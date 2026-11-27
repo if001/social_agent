@@ -79,7 +79,7 @@ flowchart TD
   O --> V[Runtime検証・RunとTool履歴保存・Outbox登録]
   V --> D[応答配送]
   V --> EI[Experience Integration]
-  EI --> S[Memory / Mood / Relationship commit]
+  EI --> S[Memory / Relationship commit]
   S --> RF[Event駆動Reflection]
 ```
 
@@ -143,17 +143,24 @@ Shared / Initial / Acquired Dispositionは、初期化・監査・Reflectionで�
 
 ```ts
 type AgentState = {
-  mood?: string;
+  mood: {
+    updatedAt: string;
+    levels: Partial<Record<Emotion, number>>;
+  };
   concerns: Concern[];
   relationships: Relationship[];
 };
 
 type Concern = {
   id: string;
-  description: string;
-  whyItMatters: string;
+  focus: string;
+  motiveKinds: MotiveKind[];
   status: "active" | "satisfied" | "abandoned";
-  reconsiderAt?: string;
+};
+
+type Desire = {
+  focus: string;
+  intention: "understand" | "verify" | "explore" | "ask" | "express" | "challenge" | "connect" | "protect" | "avoid" | "play" | "rest";
 };
 
 type Relationship = {
@@ -162,7 +169,7 @@ type Relationship = {
 };
 ```
 
-Moodは複数Eventへ影響する背景的な気分である。Concernは現在気に掛けていて次のEventにも残る事柄であり、感情、価値、関係、現在の動機、関心、未完了課題、約束、感情的なしこりを統合する。未解決課題だけに限らない。Relationshipは特定の相手との関係そのものの現在状態であり、プロフィール情報の保存先にはしない。
+Moodは複数Eventへ影響する背景的な気分であり、RuntimeがFeelingの減衰累積から更新する感情カテゴリ別ベクトルである。Concernは現在気に掛けていて次のEventにも残る事柄であり、`focus`は一つの関心対象、`motiveKinds`はそれが残る動機の向きを表す。根拠の出来事・会話ログはMemory / Event Experience、実行日時はScheduled Task、今回の行為はDesireへ置く。Concernは未解決課題だけに限らない。Relationshipは特定の相手との関係そのものの現在状態であり、プロフィール情報の保存先にはしない。
 
 FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡す。
 
@@ -614,15 +621,15 @@ State Patchは、次のEventにも影響する最小の変更だけを提案す�
 
 ```ts
 type StatePatch = {
-  mood?: string;
   relationship?: RelationshipChange;
   remember?: string;
 };
 ```
 
-- `mood`: 複数Eventへ影響する背景的な気分。
 - `relationship`: Relationship 1件のupsertまたはremove。
 - `remember`: 次回以降に価値がある即時Memory候補。
+
+MoodはState Patchではなく、Runtimeが確定したFeelingから決定論的に減衰・加算する。
 
 Concernは最終出力のPatchに含めず、`concern_propose` Toolでrun-localに提案する。提案は成功したcommit時だけ作成・派生し、失敗したrunでは永続化しない。
 
@@ -702,7 +709,7 @@ Reflection Sessionは次の順で対象別Reflectorを実行する。
 
 1. Memory：Event根拠を整理してMemoryを確定する。
 2. Concern と Relationship：確定Memoryと既存記録を読み、必要な対象だけを更新する。互いの今回変更を再帰的な根拠にはしない。
-3. Self / Mood：今回確定したMemory、Concern、Relationshipの要点だけを根拠に統合する。
+3. Self：今回確定したMemory、Concern、Relationshipの要点だけを根拠に統合する。MoodはReflectionで更新せず、Runtimeが各EventのFeelingを減衰・累積する。
 
 ConcernとRelationship Reflectorは、必要な小さな読み取りToolを反復利用してよい。同一入力の無意味な反復、Session外の探索、外部Web、ユーザーへの発話はRuntimeが禁止する。
 
@@ -742,7 +749,7 @@ Session共通の初期Self、State、Event窓、Memory窓は`reflection_runs`に
 
 - 入力にない事実、ID、日時、関係を作らない。
 - 入力Eventを網羅的に要約しない。
-- 新しいConcernを作成できる。Memory根拠と`whyItMatters`を必須とし、1回1〜3件までに制限する。Runtimeが採番したConcern IDとReflection Session / Memory根拠の対応を監査記録へ残す。既存Concernの整理、統合、具体化、終了も行う。
+- 新しいConcernを作成・派生しない。concern-formationが独立Concernを作成し、concern-dueが既存Concernからの派生を扱う。Reflectionは既存Concernの整理、統合、具体化、満足・放棄・終了だけを行う。出力は現在の`focus`で対象を解決し、`focus`、`motiveKinds`、statusだけを更新する。Runtimeが対象の照合と監査記録を担い、LLMはIDや根拠IDを出力しない。
 - Self変更には、Runtimeが解決したMemory根拠と明示的な理由を必須とする。LLMはMemory IDを出力しない。
 - 変更がなければ空のmaintenance結果を返してよい。
 - 1回の出力はMemory、Concern、Relationshipを各4件までに制限する。
@@ -768,7 +775,7 @@ ReflectionはState追加だけでなく、再整理も行う。似たMemory、Co
 
 Concern本体は現在値のままとし、作成、focus、progress、derive、review、status変更、決定論的closeをcommit層がConcern ID単位のActivityとして保存する。ActivityはConcern ID、種類、時刻、因果となるEvent / Run / Reflection Session ID、任意の根拠Memory IDだけを持つ。LLMはActivityのID・時刻を生成しない。
 
-Concern Reflectorは全active Concernをページングで一覧し、stale候補と必要なConcernだけを詳細・Activity・関連Memory・Eventへ掘り下げる。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / derive / status変更のいずれも記録されなかったConcernだけをRuntimeが`abandoned`へ移す。future `reconsiderAt`または今回明示的に継続reviewされたConcernはcloseしない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。後の経験で必要になれば、過去Concernを暗黙に復活させず新しいConcernとして形成する。
+Concern Reflectorは全active Concernをページングで一覧し、stale候補と必要なConcernだけを詳細・Activity・関連Memory・Eventへ掘り下げる。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / derive / status変更のいずれも記録されなかったConcernだけをRuntimeが`abandoned`へ移す。今回明示的に継続reviewされたConcernはcloseしない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。後の経験で必要になれば、過去Concernを暗黙に復活させず新しいConcernとして形成する。
 
 Activity導入前からあるConcernは、過去のsnapshotを推測して履歴化しない。migration時点のbaseline Activityを記録し、stale期間はその時点から開始する。
 
@@ -906,7 +913,7 @@ Agent B:
 
 - Eventの意味解釈
 - Final Feeling
-- Mood更新提案
+- RuntimeによるMood更新
 - Desire生成
 - Relationship更新提案
 - Memory内容の意味的生成

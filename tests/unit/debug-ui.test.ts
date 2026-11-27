@@ -4,6 +4,7 @@ import { DebugUiRepository, type SqlQuery } from "../../src/debug-ui/repository.
 import { createDebugUiServer } from "../../src/debug-ui/server.js";
 import { concernDueOutcome, concernLineage } from "../../src/debug-ui/concern-reevaluation-view.js";
 import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-health.js";
+import { debugPage } from "../../src/debug-ui/page.js";
 
 async function request(server: Server, url: string): Promise<{ readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }> {
   return new Promise((resolve) => {
@@ -17,8 +18,14 @@ async function request(server: Server, url: string): Promise<{ readonly status: 
 }
 
 describe("Agent Debug UI", () => {
+  it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
+    expect(debugPage).toContain("motiveKinds");
+    expect(debugPage).not.toContain("whyItMatters");
+    expect(debugPage).not.toContain("reconsiderAt");
+  });
+
   it("FR-25: summarizes lifecycle activity and current satisfied/abandoned counts without a threshold", () => {
-    expect(concernLifecycleHealth([{ id: "active", status: "active", description: "調べたい" }, { id: "satisfied", status: "satisfied", description: "分かった" }, { id: "abandoned", status: "abandoned", description: "やめた" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }])).toEqual({ current: { total: 3, active: 1, satisfied: 1, abandoned: 1 }, activities: { created: 2, derived: 1, focused: 1, progressed: 0, reviewed: 1 } });
+    expect(concernLifecycleHealth([{ id: "active", status: "active" }, { id: "satisfied", status: "satisfied" }, { id: "abandoned", status: "abandoned" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }])).toEqual({ current: { total: 3, active: 1, satisfied: 1, abandoned: 1 }, activities: { created: 2, derived: 1, focused: 1, progressed: 0, reviewed: 1 } });
   });
 
   it("NFR-12: renders Concern derivation and concern-due outcomes from durable Event and Activity fixtures", () => {

@@ -129,7 +129,7 @@ export class DebugUiRepository {
     ]);
     const reflectionAttempts = rawReflectionAttempts.map((attempt) => ({ ...attempt, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === attempt.reflectionId && execution.target === attempt.target) }));
     const reflectionMemoryBatches = rawReflectionMemoryBatches.map((batch) => ({ ...batch, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === batch.reflectionId && execution.target === "memory" && execution.batchIndex === batch.batchIndex) }));
-    const lifecycle = concernLifecycleHealth(currentConcerns.map((concern) => ({ id: String(concern.id), status: typeof concern.status === "string" ? concern.status : "unknown", description: String(concern.focus) })), []);
+    const lifecycle = concernLifecycleHealth(currentConcerns.map((concern) => ({ id: String(concern.id), status: typeof concern.status === "string" ? concern.status : "unknown" })), []);
     return { agent, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 

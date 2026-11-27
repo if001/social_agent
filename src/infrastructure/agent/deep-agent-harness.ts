@@ -24,7 +24,7 @@ const AgentCoreFlatOutputSchema = z.object({
   content: z.string().trim().min(1).max(6_000).optional().describe("respondで配送する唯一の本文。拒否、保留、非実行を伝える場合も本文として書く。respondでは必須。内部判断、管理情報、Schema、ID、Tool traceを含めず、通常会話は簡潔かつ具体的に書く"),
   recipient: z.enum(["user", "channel", "peer"]).optional().describe("respondの配送先。省略時はEventの発話元へreplyし、userはowner userへのmention、channelは非mention通常投稿、peerは現在のpeerへreplyする。Bot名やDiscord情報は指定しない"),
   reason: z.string().trim().min(1).max(800).optional().describe("no-external-actionの内部理由。このActionでは必須。peer/direct又はpeer/observedでは、会話目的が満たされたこと、又は具体的な問い・差分・次行為・自発表現がないことを書く。ユーザーへ配送するcontentには混ぜない")
-}).strict().describe("Agent Coreの最終判断。今回のFeeling・Desire・Actionだけを埋める。Memory、Relationship、Moodの持続的な保存判断はExperience Integrationへ渡す");
+}).strict().describe("Agent Coreの最終判断。今回のFeeling・Desire・Actionだけを埋める。MemoryとRelationshipの持続的な保存判断はExperience Integrationへ渡し、MoodはRuntimeがFeelingから更新する");
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
 function dispositionTendency(disposition: string): string {

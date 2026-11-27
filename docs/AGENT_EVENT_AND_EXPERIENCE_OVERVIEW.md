@@ -12,7 +12,7 @@ flowchart LR
     I --> A[MainAgent が appraisal<br/>Feeling / Desire / Action]
     A --> C[初回 commit<br/>Action・監査・Outbox]
     C --> X[Experience Integration<br/>小さな経験保存判断]
-    X --> S[短中期の更新候補<br/>Memory / Mood / Relationship / Focus Concern]
+    X --> S[短中期の更新候補<br/>Memory / Relationship / Focus Concern]
     C --> P[G1/G2<br/>次の発話を予測]
     P --> PE[次の direct message-received で<br/>予測誤差を評価]
     S --> N[次の Event の入力]
@@ -96,7 +96,7 @@ flowchart LR
     W[未処理の Event Experience 窓を固定] --> F[Memory Formation<br/>新しい経験を形成]
     F --> R[Memory Reconciliation<br/>関連Memoryを局所的に再統合]
     R --> C[Concern / Relationship<br/>を整理]
-    C --> S[Self / Mood<br/>を長期更新]
+    C --> S[Self<br/>を長期更新]
     S --> A[対象別の監査・完了状態を保存]
 ```
 
@@ -191,7 +191,7 @@ flowchart TD
 - **Recent Experiences** は直近の試行の要約であり、次の判断で同じ失敗を機械的に繰り返さないための短い入力である。永続的な本文の複製ではない。
 - **Conversation Memory** は会話・観測から得た、後の判断に効く具体的な経験の要点である。起動後に増減する。
 - **Background Experience** は Agent が事前に持つ AI としての対話・探索経験である。Conversation Memory とは別 Store で、起動後は更新しない。
-- **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship、Mood へ反映する。
+- **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship へ反映する。Moodは各Event後にRuntimeがFeelingから更新する。
 
 個体化とは、固定パラメータを増やすことではない。Agent ごとに異なる Conversation Memory、関心（Concern）、関係、Self Story と、そこからの解釈が次の予測・欲求・行動を変えていく循環である。背景経験は共通の出発点になり得る一方、会話から得た経験と Reflection が、その Agent 固有の現在地を作る。
 
