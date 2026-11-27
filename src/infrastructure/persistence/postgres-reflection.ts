@@ -10,7 +10,7 @@ import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionOutputSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionOutput, type ReflectionRepository, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
-import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -528,7 +528,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
   async #commitRelationshipTarget(input: ReflectionInput, output: z.infer<typeof RelationshipReflectorOutputSchema>): Promise<void> {
     const state = await this.database.db.select({ relationships: agentStates.relationships, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
     const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
-    const current = AgentStateSchema.parse({ concerns: [], relationships: row.relationships }).relationships;
+    const current = RelationshipSchema.array().parse(row.relationships);
     const changes: RelationshipChange[] = output.relationshipChanges.flatMap<RelationshipChange>((change) => {
       const matches = current.filter((relationship) => relationship.description === change.currentDescription && (relationship.subjectId === userMainSubjectId || relationship.subjectId.startsWith("agent:")));
       const previous = matches.length === 1 ? matches[0] : undefined;

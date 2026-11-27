@@ -956,6 +956,21 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT id FROM concerns WHERE id='forbidden-concern'")).rowCount).toBe(0);
   });
 
+  it("FR-42, NFR-8: commits a Relationship Reflector delta without validating an incomplete Agent State", async () => {
+    await pool.query("UPDATE agent_states SET relationships=$1 WHERE agent_id='a'", [JSON.stringify([{ subjectId: "user-main", description: "率直に話せる" }])]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-relationship-event','a','internal',$1,'test','completed',now())", [{ summary: "率直な訂正を受けて信頼が深まった" }]);
+    await recordExperience("reflection-relationship-event", "率直な訂正を受けて信頼が深まった");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-11-28T00:00:00.000Z"));
+    const input = await repository.load("reflection-relationship", "a");
+    if (input === undefined) throw new Error("Reflection input was not created");
+    await repository.beginTarget(input, "relationship");
+    await expect(repository.commitTarget(input, "relationship", {
+      output: { relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "率直な訂正を受け止め、確かめ合える" }] },
+      toolExecutions: []
+    })).resolves.toBeUndefined();
+    expect((await pool.query<{ relationships: { subjectId: string; description: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]?.relationships).toEqual([{ subjectId: "user-main", description: "率直な訂正を受け止め、確かめ合える" }]);
+  });
+
   it("FR-25, NFR-7: closes only stale, repeatedly presented Concerns at Reflection completion", async () => {
     const concerns = [
       { id: "stale-close", focus: "長く進展のない関心", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const },
