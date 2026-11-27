@@ -1,4 +1,4 @@
-export type LifecycleConcern = { readonly id: string; readonly status: string; readonly description: string; };
+export type LifecycleConcern = { readonly id: string; readonly status: string; };
 export type LifecycleActivity = { readonly kind: string; };
 
 /** Read-only lifecycle view. It never decides a Concern lifecycle operation. */

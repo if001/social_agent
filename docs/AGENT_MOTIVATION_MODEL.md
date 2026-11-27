@@ -42,7 +42,7 @@ flowchart LR
 
 通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の成功Event終了時の`previousAssessment`と`previousDesire`を時刻付きで受け、経過時間、重要性、未解決性、前回Actionの結果、現在Eventとの関連から残っている影響だけを用いる。今回のEventを処理し、必要なTool結果も見た後で、`desire`、最終`action`、今回終了時の構造化`feeling`を同じ構造化出力で確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience Integrationは同じContextと確定結果からMemory、Relationshipと、RuntimeがFocusした最大1件のConcernの候補を判断する。Concernは共通lifecycle commitを通じてだけ適用し、`progress`、実質的な`satisfied`、明確な価値喪失による`abandoned`以外を即時に変更しない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものをRetrieval Toolで得る。Recent Experiencesは新しい永続概念ではなく、直近2 Eventから次の判断に必要なObservation要点、Tool signal、Actionまたはfailure、進展有無を組み立てた入力である。監査用metadataと元のTool本文はEvent logとTool executionに残し、Recent Experiencesへ複製しない。`message-received`のdirectはhuman / peerを問わずself_getを公開し、concern_list、concern_get、concern_proposeを公開しない。相手文脈はRuntimeが解決済みsubjectへ束縛し、Concernの生成・派生・消化は共通の自律Eventへ分け、許可する操作はRuntimeでも強制する。
 
-予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。通常応答のMemory、Mood、RelationshipはExperience Integrationが初回commit後に判断して適用する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
+予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、MoodはRuntimeがFeelingから更新する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
 
 ## 要素と持続時間
 
@@ -63,7 +63,7 @@ flowchart LR
 | Desire | 今回のEvent | 今回の現在のコミットメントを自然言語で表す。Concernの言い換えではなく、対象と今回の行為を持つ |
 | Previous Desire | 直近Eventから一時的に継続 | 直前に成功したEventのDesireと時刻を1件だけ渡し、まだ現在の意図か判断する |
 | Action | 今回のEvent | 応答、または配送不要な完了を表す |
-| Experience Integration | 応答commit後 | Memory、Mood、Relationshipと、RuntimeがFocusした最大1件のConcernの即時候補を判断・適用する。Concernは共通lifecycle commitを通し、失敗は応答へ伝播しない |
+| Experience Integration | 応答commit後 | Memory、Relationshipと、RuntimeがFocusした最大1件のConcernの即時候補を判断・適用する。MoodはRuntimeが確定Feelingから更新する。Concernは共通lifecycle commitを通し、失敗は応答へ伝播しない |
 | Concern proposal | Eventをまたぐ気に掛けていることが生じた場合のみ | `concern_propose`でrun-localに提案し、成功commit時だけ作成・派生する |
 | Reflection | Event駆動の保守処理 | 複数の経験を圧縮し、Conversation Memory、Self、Concern、Relationshipへ長期反映する。Conversation Memory、Self、Relationship、Concernごとに部分成功を持つ |
 | Scheduled Task | Runtime上の責務 | 指定時刻に新しいEventを発生させる。心理状態ではない |
@@ -130,7 +130,8 @@ flowchart TD
     CORE --> RESULT[commit済みAssessment / Desire / Action / Tool trace]
     RESULT --> EI[Experience Integration]
     EI -->|MemoryIntent| MW[MemoryWriteService]
-    EI -->|Mood / Relationship| STATE
+    RESULT -->|Feelingの減衰・累積| STATE
+    EI -->|Relationship| STATE
 
     EVT --> PE[G1/G2 predictionEvaluation]
     MEM -. Common Retrieval .-> PE
@@ -146,7 +147,7 @@ flowchart TD
       MF[Memory Formation<br/>未統合Event -> 新規Memory] --> MR[Memory Reconciliation<br/>再活性化Memory -> 局所再統合]
       MR --> CR[Concern Reflector]
       MR --> RR[Relationship Reflector]
-      CR --> SM[Self / Mood Reflector]
+      CR --> SM[Self Reflector]
       RR --> SM
     end
     EVTLOG[Event log / Tool結果 / Action結果] --> MF
@@ -158,8 +159,7 @@ flowchart TD
     MR --> MW
     CR -->|Concern差分 + Activity| STATE
     RR -->|Relationship差分| STATE
-    SM -->|Self / Mood差分| SELF
-    SM --> STATE
+    SM -->|Self差分| SELF
     MR --> ATT[reflection_attempts<br/>target selector / output / status]
     CR --> ATT
     RR --> ATT
@@ -246,7 +246,7 @@ sequenceDiagram
 - FeelingはActionを正当化するために作らず、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価としてAgent Coreが確定する。
 - 怒りや悲しみは文体だけで表現する必要はないが、Actionの選択、Mood、必要なConcern proposal、Relationshipの少なくとも一つへ意味のある影響を持たせる。
 - 通常EventからSelfを直接変更しない。長期的なDispositionやSelf Storyの変化はReflectionで、複数経験とMemory根拠を用いて行う。
-- Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Mood、Relationshipだけを提案する。
+- Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Relationshipだけを提案する。Moodは毎Event後にRuntimeがFeelingから更新する。
 
 Eventには、入力経路を表すDomain Event `kind`と、Schedulerが発火した目的を表す`targetKind`がある。この二つを混同しない。
 
@@ -300,7 +300,7 @@ flowchart TD
 
 `idle`は既存Concernを一つfocusして進め、必要なら`explorationMode`として`deepen`、`bridge`、`distant`を記録する。これはConcernを進める方法の説明であり、Concern作成を要求するものではない。`bridge`は抽象化そのものを目的にせず、ある対象から「惹かれる性質」を取り出し、その性質を共有する別領域の人物、作品、出来事、技術、場所などへ具体化する。
 
-`distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`concern-formation` Eventごとにランダムな最大8件を`explorationCandidates`として含める。Agent Coreは候補から具体的対象を選び、その対象がなぜ今後も気に掛かるかを`whyItMatters`として示せるときだけ、独立Concernとして作る。永続cursorや固定順の巡回は持たない。「未知の領域」はDispositionやStateとして別途保存しない。
+`distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`concern-formation` Eventごとにランダムな最大8件を`explorationCandidates`として含める。Agent Coreは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はDispositionやStateとして別途保存しない。
 
 Scheduled Taskは予約の正本である。期限到来時にSchedulerがTaskをclaimし、通常のRuntimeへSystem Eventを投入する。Action、Outbox、再試行、監査の経路を迂回しない。
 
@@ -363,7 +363,7 @@ flowchart LR
     M --> N[次のPrediction / Agent Core]
     BG[Background Experience] --> N
     M --> R[Reflection Session]
-    R --> SS[Self Story / Disposition / Mood]
+    R --> SS[Self Story / Disposition]
     R --> CR[Concern / Relationship]
     R --> MW
     SS --> N
@@ -373,7 +373,7 @@ flowchart LR
 
 予測誤差は、MainAgentのFeeling、Desire、Actionを変え得る入力の一つである。Actionの結果はRecentExperienceへ記録し、MemoryIntentとしてMemoryWriteServiceへ渡す。MemoryWriteServiceはRAG候補からcreate / update / no-opを決め、会話由来Memoryを更新する。更新後のMemoryと背景経験は、次のPredictionとMainAgentのContextで再利用する。予測誤差が減ることは保証せず、誤ったMemory更新、信念維持、no-opも許容する。
 
-Reflectionは通常Action・外部探索・日常的Concern消化を行わない。SessionはMemory Formation、Memory Reconciliation、Concern / Relationship、Self / Moodの順に対象別Reflectorを実行する。Formationは未統合Eventから新しい経験だけを作る。Reconciliationは、新規Formation、Concern根拠、未再検討、遠い連想からRuntimeが候補を集め、embedding近傍・subject・時刻でcluster化した代表anchorごとに局所再統合する。候補が尽きるか軽量Reflector callの共有予算に達するまで処理する。episodicは不変であり、古いEventで新しい理解を巻き戻さない。Reflectorは解釈・理由・種別だけを出力し、Event・Memory等のIDや局所参照を出力しない。Event projectionは検索用の派生データで、Runtimeが固定Session範囲、anchorより後のEvent、検索結果から根拠を解決し、元EventとMemory mutationが監査の正本である。各ReflectorはIDを隠す専用read-only Toolで必要な根拠だけを取り、完全なStateへ差分commitする。Concern ActivityはConcernごとの因果を記録し、選択Contextに含まれないConcernを消さない。
+Reflectionは通常Action・外部探索・日常的Concern消化を行わない。SessionはMemory Formation、Memory Reconciliation、Concern / Relationship、Selfの順に対象別Reflectorを実行する。Formationは未統合Eventから新しい経験だけを作る。Reconciliationは、新規Formation、Concern根拠、未再検討、遠い連想からRuntimeが候補を集め、embedding近傍・subject・時刻でcluster化した代表anchorごとに局所再統合する。候補が尽きるか軽量Reflector callの共有予算に達するまで処理する。episodicは不変であり、古いEventで新しい理解を巻き戻さない。Reflectorは解釈・理由・種別だけを出力し、Event・Memory等のIDや局所参照を出力しない。Event projectionは検索用の派生データで、Runtimeが固定Session範囲、anchorより後のEvent、検索結果から根拠を解決し、元EventとMemory mutationが監査の正本である。各ReflectorはIDを隠す専用read-only Toolで必要な根拠だけを取り、完全なStateへ差分commitする。MoodはReflectionで変えず、Runtimeが各EventのFeelingを減衰・累積する。Concern ActivityはConcernごとの因果を記録し、選択Contextに含まれないConcernを消さない。
 
 Conversation Memoryは元会話やTool結果の保管場所ではない。後の検索で状況と判断への影響を復元できる、具体的な経験の要点を1〜2文で持つ。完全な本文が必要な場合は、Recent Experienceを肥大化させず、保存済みsnapshot IDやpathをToolで再参照する。Background ExperienceはConversation Memoryとは別Storeに保持し、起動後に更新しない。
 

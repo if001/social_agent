@@ -38,6 +38,14 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
     expect(JSON.stringify(modelJsonSchema(PredictionOutputSchema))).toContain("G1/G2の予測");
   });
 
+  it("C-07, FR-9, FR-65: exposes structured Feeling rather than free-text Feeling", () => {
+    const output = JSON.stringify(AgentCoreModelOutputJsonSchema);
+    expect(output).toContain("感情カテゴリ");
+    expect(output).toContain("強さ。1は弱く、5は非常に強い");
+    expect(output).toContain("1〜3個の感情名と強度(1〜5)で返す");
+    expect(output).not.toContain("感情語を中心とした短い自然言語状態");
+  });
+
   it("FR-8: tells every Concern writer to emit the persistent interest core instead of a research log", () => {
     for (const schema of [ConcernProposalSchema, ConcernReflectorOutputSchema]) {
       const serialized = JSON.stringify(modelJsonSchema(schema));

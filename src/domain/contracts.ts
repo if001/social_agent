@@ -561,7 +561,7 @@ export const AgentCoreInputSchema = z.object({
 });
 export type AgentCoreInput = z.infer<typeof AgentCoreInputSchema>;
 
-export const AgentCoreOutputSchema = AgentTurnSchema.describe("前回Feelingと今回の経験を踏まえて決めたDesireと最終Action。Memory、Relationship、Moodの持続的更新は応答commit後のExperience Integrationが判断する");
+export const AgentCoreOutputSchema = AgentTurnSchema.describe("前回Feelingと今回の経験を踏まえて決めたDesireと最終Action。MemoryとRelationshipの持続的更新は応答commit後のExperience Integrationが判断し、MoodはRuntimeが今回のFeelingから更新する");
 export type AgentCoreOutput = z.infer<typeof AgentCoreOutputSchema>;
 
 

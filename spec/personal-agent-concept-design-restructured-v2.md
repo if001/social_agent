@@ -273,23 +273,11 @@ ConcernはAgent Coreの最終出力へ直接混在させず、`concern_propose` 
 
 - C-07：FeelingはEventへの短期反応、Moodは複数Eventへ影響する持続的な気分として扱う。
 
-Feelingは、出来事がAgent自身にとってどのような意味を持ったかによって生じる比較的短期の感情反応である。感情語を中心とした短い自然言語状態とし、出来事の解釈、理由、願望、計画、Actionを混ぜない。
+Feelingは、出来事がAgent自身にとってどのような意味を持ったかによって生じる比較的短期の感情反応である。Agent Coreの出力では、喜び・悲しみ・怒り・驚き・不安・警戒・退屈・安堵・誇り・好奇心から異なる1〜3件を選び、各々を強度1〜5で表す構造化値とする。出来事の解釈、理由、願望、計画、Actionを混ぜない。自然言語の感情表現は外部Action本文で使えても、Feelingの正本形式ではない。
 
-```text
-少し腹が立ち、悔しい。
-```
+Feelingは原則としてTransientであり、独立した長期状態として保存しない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響を判断する。
 
-Feelingは原則としてTransientであり、独立した長期状態として保存しない。Feelingは喜び・悲しみ・怒り・驚き・不安・警戒・退屈・安堵・誇り・好奇心から異なる1〜3件を選び、各々を強度1〜5で表す。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響を判断する。
-
-MoodはFeelingより持続的で、次の複数Eventの意味づけや行動へ影響する背景的な気分である。
-
-```text
-穏やかで、好奇心が強まっている。
-
-少し沈んでいるが、落ち着いている。
-```
-
-MoodはRuntimeだけが、現在のMoodと今回のFeelingにAgentごと・感情ごとの半減期、加算係数、上限値を適用して更新する構造化ベクトルである。LLMはMoodを直接更新・提案・自由文で記述しない。設定変更は以後の更新だけへ反映し、Feeling履歴を保持しての再計算は行わない。
+MoodはFeelingより持続的で、次の複数Eventの意味づけや行動へ影響する背景的な気分である。Runtimeだけが、現在のMoodと今回のFeelingにAgentごと・感情ごとの半減期、加算係数、上限値を適用して更新する感情カテゴリ別の構造化ベクトルである。LLMはMoodを直接更新・提案・自由文で記述しない。設定変更は以後の更新だけへ反映し、Feeling履歴を保持しての再計算は行わない。
 
 ## 10. Scheduled Task
 
@@ -545,7 +533,7 @@ Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されな�
 
 ### 経験の蓄積による変化
 
-繰り返し似た意味を持つ経験をすることで、Self Story、Disposition、Moodが変化することがある。現在の実装では、この複数経験にまたがる統合をReflectionで行う。単一Eventに由来するMoodの変化はExperience Integrationが担い、ReflectionはEventの単なる要約や一時的なFeelingをMoodにしない。
+繰り返し似た意味を持つ経験をすることで、Self StoryやDispositionが変化することがある。現在の実装では、この複数経験にまたがる統合をReflectionで行う。Moodは複数経験の意味をLLMが再解釈して更新するものではなく、各EventのFeelingをRuntimeが減衰・累積して更新する。ReflectionはEventの単なる要約や一時的なFeelingをSelfにしない。
 
 ただし、これを単純な数式や固定的な学習率で表現することは前提としない。
 
@@ -586,12 +574,12 @@ Desire / Action
         ↓
 Result / New Experience
         ↓
-Experience Integration（Memory / Mood / Relationship / Focus Concern） / Reflection
+Experience Integration（Memory / Relationship / Focus Concern） / Reflection
         ↓
 loop
 ```
 
-Agent CoreはLLMを中心とする。Observationの解釈、Desireの生成、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。単一EventからのMood・Relationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Desire / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。RuntimeがそのEventでFocusした最大1件のConcernも、ここで進展・明確な満足・明確な価値喪失だけを更新できる。複数経験をまたぐSelf Story、Concern、Moodの長期更新はReflectionとConcern Eventの責務である。
+Agent CoreはLLMを中心とする。Observationの解釈、Desireの生成、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。単一EventからのRelationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Desire / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。RuntimeがそのEventでFocusした最大1件のConcernも、ここで進展・明確な満足・明確な価値喪失だけを更新できる。複数経験をまたぐSelf Story、Concernの長期更新はReflectionとConcern Eventの責務である。
 
 Feelingは、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価として、Agent Coreが最終Actionと同じ構造化出力で確定する。Event Assessmentを独立した別のLLM callとして必須にしない。Runtimeは出力のうちFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。Experience Integrationのschema・provider・保存失敗は、既にcommitしたActionやoutboxを失敗にしない。
 
@@ -701,7 +689,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 この図は固定Pipelineを意味しない。単純な依頼であれば、Observation、Tool、Responseだけで終わってよい。
 
-一方、意味のある経験では、その結果がMemory、Mood、Relationship、Self Story、Disposition、Concernへ影響し、将来の意味解釈や行動にも影響する。現在の実装では、Event単位のMemory・Mood・RelationshipをExperience Integrationが、複数経験をまたぐSelf・Concern・MoodをReflectionが担う。ReflectionのMoodは、反復・蓄積から生じる持続的な感情的構えだけを統合し、単一EventのFeelingや出来事の要約を保存しない。
+一方、意味のある経験では、その結果がMemory、Mood、Relationship、Self Story、Disposition、Concernへ影響し、将来の意味解釈や行動にも影響する。現在の実装では、Event単位のMemory・RelationshipをExperience Integrationが、MoodをRuntimeがFeelingから、複数経験をまたぐSelf・ConcernをReflectionが担う。Reflectionは単一EventのFeelingや出来事の要約をSelfへ保存しない。
 
 ## 26. 非目標
 

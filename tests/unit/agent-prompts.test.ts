@@ -59,6 +59,17 @@ describe("Agent prompts", () => {
     expect(completeAgentCoreSystemPrompt).toContain("Agent自身が知りたい具体的な不確かさ");
   });
 
+  it("C-06, C-11: keeps Desire and Concern guidance on their current small contracts", () => {
+    const formationSkill = skill("concern-formation");
+    const modelFacing = [agentCoreSystemPrompt, idleSkill, formationSkill, lifecycleSkill].join("\n");
+    expect(agentCoreSystemPrompt).toContain("focusとintentionだけ");
+    expect(agentCoreSystemPrompt).toContain("根拠の詳細は入れず");
+    expect(idleSkill).toContain("Desireの`focus`として具体化");
+    expect(formationSkill).toContain("対象を`focus`、残る動機を`motiveKinds`");
+    expect(formationSkill).toContain("候補があることや幅を増やすこと自体は動機にしません");
+    expect(modelFacing).not.toContain("whyItMatters");
+  });
+
   it("C-17, C-14: makes autonomous speech a self-motivated utterance rather than a research report", () => {
     expect(completeAgentCoreSystemPrompt).toContain("自分自身のDesireを満たす");
     expect(completeAgentCoreSystemPrompt).toContain("独り言、仮説、感情、反論、途中経過");
