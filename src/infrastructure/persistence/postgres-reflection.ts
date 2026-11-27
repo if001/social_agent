@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { Pool, QueryResultRow } from "pg";
 import type { z } from "zod";
 
@@ -30,6 +30,7 @@ export type ConcernLifecycleSettings = {
 const defaultConcernLifecycleSettings: ConcernLifecycleSettings = { staleAfterMs: 2_592_000_000, minReflectionSessions: 2 };
 const formationResolverVersion = "formation-hybrid-v1";
 const formationMinimumScore = 0.16;
+const incompatibleStoredInputReason = "Reflection retry skipped: stored input is incompatible with the current contract";
 
 function formationTerms(value: string): readonly string[] {
   return [...new Set(value.toLocaleLowerCase("ja-JP").split(/[\s、。,.!?！？「」()（）]+/u).map((term) => term.trim()).filter((term) => term.length >= 2))];
@@ -91,13 +92,30 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     return rows.map((memory) => EpisodicMemorySchema.parse({ id: memory.id, summary: memory.content, significance: memory.importance, subjects: byMemory.get(memory.id) ?? [], occurredAt: memory.occurredAt.toISOString(), createdAt: memory.createdAt.toISOString(), kind: memory.kind, evidenceEventIds: Array.isArray(memory.evidenceEventIds) ? memory.evidenceEventIds : [], ...(memory.sourceAgentId === null ? {} : { source: memory.sourceAgentId }) }));
   }
 
+  async #storedInputOrSkip(reflectionId: string, input: unknown): Promise<ReflectionInput | undefined> {
+    const parsed = ReflectionInputSchema.safeParse(input);
+    if (parsed.success) return parsed.data;
+    await this.database.db.update(reflectionRuns).set({
+      status: "completed",
+      failureReason: incompatibleStoredInputReason,
+      completedAt: this.now(),
+      updatedAt: this.now()
+    }).where(eq(reflectionRuns.id, reflectionId));
+    return undefined;
+  }
+
   async load(reflectionId: string, agentId: string): Promise<ReflectionInput | undefined> {
-    const existing = await this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.id, reflectionId), eq(reflectionRuns.agentId, agentId))).limit(1);
-    if (existing[0] !== undefined) return ReflectionInputSchema.parse(existing[0].input);
-    const retry = await this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "pending"), eq(reflectionRuns.failureReason, "Reflection has retryable target failures"))).orderBy(asc(reflectionRuns.updatedAt), asc(reflectionRuns.id)).limit(1);
-    if (retry[0] !== undefined) return ReflectionInputSchema.parse(retry[0].input);
+    const existing = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.id, reflectionId), eq(reflectionRuns.agentId, agentId))).limit(1);
+    if (existing[0] !== undefined) return this.#storedInputOrSkip(existing[0].id, existing[0].input);
+    const retries = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "pending"), eq(reflectionRuns.failureReason, "Reflection has retryable target failures"))).orderBy(asc(reflectionRuns.updatedAt), asc(reflectionRuns.id));
+    for (const retry of retries) {
+      const input = await this.#storedInputOrSkip(retry.id, retry.input);
+      if (input !== undefined) return input;
+    }
     const row = await this.#state(agentId); if (row === undefined) return undefined;
-    const last = await this.database.db.select({ completedAt: reflectionRuns.completedAt, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "completed"))).orderBy(desc(reflectionRuns.completedAt), desc(reflectionRuns.id)).limit(1);
+    // A compatibility-skipped retry is retained for audit, but never becomes
+    // the Event-window watermark: it did not actually review any Event.
+    const last = await this.database.db.select({ completedAt: reflectionRuns.completedAt, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "completed"), or(isNull(reflectionRuns.failureReason), ne(reflectionRuns.failureReason, incompatibleStoredInputReason)))).orderBy(desc(reflectionRuns.completedAt), desc(reflectionRuns.id)).limit(1);
     const previousInput = last[0]?.input as { eventWindowEnd?: unknown } | undefined;
     const since = typeof previousInput?.eventWindowEnd === "string" ? new Date(previousInput.eventWindowEnd) : last[0]?.completedAt ?? new Date(0);
     // PostgreSQL-native database clock keeps the fixed Event window aligned

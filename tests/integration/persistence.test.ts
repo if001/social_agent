@@ -551,6 +551,23 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM autonomous_schedules WHERE id='reflection:retry-one'");
   });
 
+  it("FR-41, NFR-7, NFR-8: skips an incompatible stored Reflection retry and creates a current-session input", async () => {
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('legacy-retry-event','a','internal',$1,'test','completed',now())", [{ summary: "現行Stateから再開する出来事" }]);
+    await recordExperience("legacy-retry-event", "現行Stateから再開する出来事");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-11-27T08:00:00.000Z"));
+    const seed = await repository.load("legacy-retry-seed", "a");
+    if (seed === undefined) throw new Error("Reflection seed was not created");
+    const legacyInput = { ...seed, state: { ...seed.state, concerns: [{ id: "legacy-concern", description: "旧形式のConcern", status: "active" }] } };
+    await pool.query("UPDATE reflection_runs SET input=$2,failure_reason='Reflection has retryable target failures',status='pending' WHERE id=$1", [seed.reflectionId, JSON.stringify(legacyInput)]);
+
+    const current = await repository.load("reflection-after-legacy-retry", "a");
+    expect(current?.reflectionId).toBe("reflection-after-legacy-retry");
+    expect((await pool.query<{ status: string; failure_reason: string | null }>("SELECT status,failure_reason FROM reflection_runs WHERE id='legacy-retry-seed'")).rows[0]).toEqual({ status: "completed", failure_reason: "Reflection retry skipped: stored input is incompatible with the current contract" });
+    expect((await pool.query<{ input: unknown }>("SELECT input FROM reflection_runs WHERE id='legacy-retry-seed'")).rows[0]?.input).toEqual(legacyInput);
+    await pool.query("DELETE FROM reflection_runs WHERE id IN ('legacy-retry-seed','reflection-after-legacy-retry')");
+    await pool.query("DELETE FROM events WHERE id='legacy-retry-event'");
+  });
+
   it("NFR-10: shares correlation-loop and rate limits across Runtime instances", async () => {
     const first = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     const second = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
