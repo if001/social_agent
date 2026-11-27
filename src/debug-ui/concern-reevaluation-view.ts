@@ -1,7 +1,7 @@
 export type ConcernActivityProjection = {
   readonly kind?: string;
-  readonly description?: string;
-  readonly sourceConcernDescription?: string;
+  readonly focus?: string;
+  readonly sourceConcernFocus?: string;
   readonly reason?: string | null;
   readonly evidenceMemoryIds?: readonly string[];
   readonly eventKind?: string | null;
@@ -18,8 +18,8 @@ export type ConcernDueProjection = {
 /** Read-only view model: Activity is the durable audit trail; a signal is not. */
 export function concernLineage(activities: readonly ConcernActivityProjection[]) {
   return activities.filter((item) => item.kind === "derived").map((item) => ({
-    parent: item.sourceConcernDescription || "親Concernなし",
-    child: item.description || "子Concernなし",
+    parent: item.sourceConcernFocus || "親Concernなし",
+    child: item.focus || "子Concernなし",
     reason: item.reason || "—",
     evidenceMemoryIds: item.evidenceMemoryIds || [],
     event: item.eventKind || "—",

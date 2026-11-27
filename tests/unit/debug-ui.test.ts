@@ -23,7 +23,7 @@ describe("Agent Debug UI", () => {
 
   it("NFR-12: renders Concern derivation and concern-due outcomes from durable Event and Activity fixtures", () => {
     const activities = [{
-      kind: "derived", description: "子の関心", sourceConcernDescription: "親の関心", reason: "対象が独立して残った",
+      kind: "derived", focus: "子の関心", sourceConcernFocus: "親の関心", reason: "対象が独立して残った",
       evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った", occurredAt: "2026-11-25T00:00:00.000Z"
     }];
     expect(concernLineage(activities)).toEqual([expect.objectContaining({ parent: "親の関心", child: "子の関心", evidenceMemoryIds: ["memory-1"] })]);
@@ -39,7 +39,7 @@ describe("Agent Debug UI", () => {
       if (sql.includes("FROM agents a JOIN")) return Promise.resolve([{ id: "ao" }] as T[]);
       if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }] as T[]);
       if (sql.includes("FROM concern_activities")) return Promise.resolve([{
-        concernId: "child-1", kind: "derived", description: "子の関心", sourceConcernId: "parent-1", sourceConcernDescription: "親の関心",
+        concernId: "child-1", kind: "derived", focus: "子の関心", sourceConcernId: "parent-1", sourceConcernFocus: "親の関心",
         reason: "対象が独立して残った", evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った"
       }] as T[]);
       return Promise.resolve([]);
@@ -57,7 +57,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_resolutions x"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM concern_activities"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM concern_activities"))?.sql).toContain('AS "eventKind"');
-    expect(calls.find(({ sql }) => sql.includes("FROM concern_activities"))?.sql).toContain('AS "sourceConcernDescription"');
+    expect(calls.find(({ sql }) => sql.includes("FROM concern_activities"))?.sql).toContain('AS "sourceConcernFocus"');
     expect(calls.find(({ sql }) => sql.includes("lifecycle activity totals"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("dormant active Concerns"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("embedding-neighbor Concern candidates"))?.values).toEqual(["ao"]);
@@ -71,7 +71,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.sql).toContain("e.observation#>>'{content,targetKind}'");
     expect(overview?.state).toEqual({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] });
     expect(overview?.concernActivities).toEqual([expect.objectContaining({
-      kind: "derived", description: "子の関心", sourceConcernDescription: "親の関心", eventKind: "concern-due", evidenceMemoryIds: ["memory-1"]
+      kind: "derived", focus: "子の関心", sourceConcernFocus: "親の関心", eventKind: "concern-due", evidenceMemoryIds: ["memory-1"]
     })]);
     expect(calls.find(({ sql }) => sql.includes("FROM memories"))?.values).toEqual(["ao", 1]);
   });

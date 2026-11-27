@@ -53,7 +53,7 @@ const goalInputFromCore = (input: AgentCoreInput, peerName: string): Observation
   peerName,
   self: { disposition: input.currentSelf.disposition.slice(0, 240), story: input.currentSelf.selfStory.slice(0, 320) },
   mood: input.state.mood,
-  concerns: input.state.concerns.slice(0, 3).map(({ description }) => description.slice(0, 240)),
+  concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
   memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320))
 });
 type OutgoingBuilder = (action: AgentAction, input: AgentCoreInput, peerTarget?: PeerCandidate) => readonly MessageEnvelope[];
@@ -226,7 +226,7 @@ export class AgentRuntime {
     logger.log("info", "event.committed", { commitResult: committed, stateChangeCount: update.changes.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && this.options.experienceIntegration !== undefined) {
       const focus = focusedConcernForIntegration(result, persistentState.concerns);
-      try { await this.options.experienceIntegration.enqueue({ agentId: event.agentId, sourceEvent: event, sourceRunId: input.run.runId, input, result, ...(focus === undefined ? {} : { focusConcern: { concernId: focus.id, description: focus.description, whyItMatters: focus.whyItMatters } }) }); }
+      try { await this.options.experienceIntegration.enqueue({ agentId: event.agentId, sourceEvent: event, sourceRunId: input.run.runId, input, result, ...(focus === undefined ? {} : { focusConcern: { concernId: focus.id, focus: focus.focus, motiveKinds: focus.motiveKinds } }) }); }
       catch (error) { logger.log("warn", "experience_integration.enqueue_failed_after_commit", { ...errorLogContext(error) }); }
     }
     if (committed === "committed" && this.options.prediction !== undefined) {

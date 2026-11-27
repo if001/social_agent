@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { ConcernNormalizationRepository } from "../../application/concern-normalization.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
-import { CurrentConcernDescriptionSchema, CurrentConcernImportanceSchema, DomainError, type Concern } from "../../domain/contracts.js";
+import { ConcernMotiveKindsSchema, CurrentConcernFocusSchema, DomainError, type Concern } from "../../domain/contracts.js";
 import { agentStates, concernActivities } from "./schema.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -26,8 +26,8 @@ export class PostgresConcernNormalizationRepository implements ConcernNormalizat
       if (row.version !== request.expectedVersion) throw new DomainError("CONFLICT", "Agent state version conflict");
       const current = await new ConcernRepository(transaction).list(request.agentId);
       const changes = new Map(request.changes.map((change) => [change.concernId, {
-        description: CurrentConcernDescriptionSchema.parse(change.description),
-        whyItMatters: CurrentConcernImportanceSchema.parse(change.whyItMatters)
+        focus: CurrentConcernFocusSchema.parse(change.focus),
+        motiveKinds: ConcernMotiveKindsSchema.parse(change.motiveKinds)
       }]));
       if (changes.size !== request.changes.length) throw new DomainError("VALIDATION", "Concern normalization contains duplicate targets");
       for (const concernId of changes.keys()) {

@@ -3,8 +3,8 @@ import { z } from "zod";
 /** A Runtime-bound Concern candidate. Its canonical ID never reaches the model. */
 export type ConcernReevaluationFocus = {
   readonly concernId: string;
-  readonly description: string;
-  readonly whyItMatters: string;
+  readonly focus: string;
+  readonly motiveKinds: readonly string[];
 };
 
 export type ConcernReevaluationSource = {
@@ -24,7 +24,7 @@ export type ConcernImpact = z.infer<typeof ConcernImpactSchema>;
 
 export type ConcernImpactInput = {
   readonly source: ConcernReevaluationSource;
-  readonly focus: { readonly description: string; readonly whyItMatters: string };
+  readonly focus: { readonly focus: string; readonly motiveKinds: readonly string[] };
   readonly experienceSummary: string;
   readonly memories: readonly { readonly content: string; readonly importance: string }[];
 };

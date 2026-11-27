@@ -7,7 +7,7 @@ import { buildRelevantMemoryQuery } from "../../src/application/memory-query.js"
 describe("embedding and context", () => {
   it("C-23: excludes Concern bodies from the selected Agent Core Context without spending model budget", () => {
     const input = agentCoreInputFixture();
-    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `satisfied-${String(index)}`, description: "s".repeat(800), whyItMatters: "already resolved", status: "satisfied" as const })), { id: "active-after-history", description: "a".repeat(800), whyItMatters: "it must affect the next Event", status: "active" as const }];
+    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `satisfied-${String(index)}`, focus: "s".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "satisfied" as const })), { id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
     input.state.concerns = concerns;
     const result = new ContextBuilder().build(input, { maxTokens: 2_000, maxMemories: 5, maxSocialContexts: 1 });
     expect(result.state.concerns).toEqual([]);
@@ -54,9 +54,9 @@ describe("embedding and context", () => {
 
   it("FR-3, FR-43: passes previous Desire with occurredAt and bounds its text", () => {
     const input = agentCoreInputFixture();
-    input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: "d".repeat(900) };
+    input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: { focus: "d".repeat(240), intention: "express" } };
     const result = new ContextBuilder().build(input, { maxTokens: 4_000, maxMemories: 1, maxSocialContexts: 1 });
-    expect(result.previousDesire).toEqual({ occurredAt: input.previousDesire.occurredAt, desire: "d".repeat(800) });
+    expect(result.previousDesire).toEqual({ occurredAt: input.previousDesire.occurredAt, desire: { focus: "d".repeat(240), intention: "express" } });
   });
 
   it("FR-9: keeps only the explicit previous Assessment as minimal affective context", () => {

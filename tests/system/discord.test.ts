@@ -19,7 +19,7 @@ const eventually = async (assertion: () => void): Promise<void> => { for (let at
 describe("ST-02 Discord round trip", () => {
   it("FR-1: uses the same agent state for Terminal and Discord", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const clock = new FixedClock(new Date("2026-01-01T00:00:00Z")); const queue = new AddressedFileQueue(root, { now: () => clock.now() }); const gateway = new Gateway();
-    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; return input; }); const harness = new ScriptedAgentHarness([{ desire: "respond to this event", action: { type: "respond", content: "terminal reply" } }, { desire: "respond to this event", action: { type: "respond", content: "discord reply" } }]);
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; return input; }); const harness = new ScriptedAgentHarness([{ desire: { focus: "this event", intention: "express" }, action: { type: "respond", content: "terminal reply" } }, { desire: { focus: "this event", intention: "express" }, action: { type: "respond", content: "discord reply" } }]);
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), now: () => clock.now() }); const terminal = new TerminalAdapter(queue, clock, new SequenceIdGenerator(["terminal-input"])); const discord = new DiscordAdapter({ gateway, queue, clock, ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]) });
     const controller = new AbortController(); const running = runtime.start(controller.signal); const inbound = discord.startInbound(controller.signal); const outbound = discord.startOutbound(controller.signal);
     await terminal.send("agent-a", "first"); await eventually(() => { expect(persistence.events).toHaveLength(1); }); await new OutboxDispatcher(persistence, queue).dispatch();
@@ -51,8 +51,8 @@ describe("ST-02 Discord round trip", () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const clock = new FixedClock(new Date("2026-01-01T00:00:00Z")); const queue = new AddressedFileQueue(root, { now: () => clock.now() }); const gateway = new Gateway();
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; return input; });
     const harness = new ScriptedAgentHarness([
-      { desire: "独り言を言いたい", action: { type: "respond", content: "その話題、ぼくも気になった", recipient: "channel" } },
-      { desire: "投稿へ返したい", action: { type: "respond", content: "そこは僕も同意する" } }
+      { desire: { focus: "その話題", intention: "express" }, action: { type: "respond", content: "その話題、ぼくも気になった", recipient: "channel" } },
+      { desire: { focus: "投稿", intention: "express" }, action: { type: "respond", content: "そこは僕も同意する" } }
     ]);
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "discord", queue, harness, persistence, ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), now: () => clock.now() });
     const discord = new DiscordAdapter({ gateway, queue, clock, ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), peerDiscordUserIds: new Set(["bot-b"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]) });

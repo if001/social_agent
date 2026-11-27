@@ -244,15 +244,22 @@ Conversation Goalは、そのAgentが一つのreply chainで何を知りたい�
 ```ts
 type Concern = {
   id: string;
-  description: string;
-  whyItMatters: string;
+  focus: string;
+  motiveKinds: MotiveKind[];
   status: "active" | "satisfied" | "abandoned";
+};
+
+type Desire = {
+  focus: string;
+  intention: DesireIntention;
 };
 ```
 
-- `description`: 何を気に掛けているか
-- `whyItMatters`: 現在のSelfにとってなぜ重要か
+- `focus`: 一つの持続する関心の対象。根拠の経緯、会話ログ、日時、手順、配送先は含めない
+- `motiveKinds`: その対象が残る動機の限定集合（好奇心、検証、関係、約束、表現、遊び、自己連続性、回避）
 - `status`: 継続、満足、放棄
+
+Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・質問・表現・反論・接続・保護・回避・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から、今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 

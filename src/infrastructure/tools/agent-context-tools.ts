@@ -10,7 +10,7 @@ export type ConcernActivity = { readonly id: string; readonly kind: string; read
 export type EvidenceMemory = { readonly id: string; readonly content: string; readonly importance: string; readonly occurredAt: Date };
 export type ToolExecutionObservation = { readonly tool: string; readonly result: unknown; readonly error: string | null; readonly finishedAt: Date };
 export type AgentSelfState = { readonly identity: string; readonly disposition: string; readonly selfStory: string; readonly commitments: unknown; readonly mood: unknown };
-export type ConcernDueFocus = { readonly description: string; readonly whyItMatters: string; readonly sourceMemories: readonly { readonly content: string; readonly importance: string; readonly occurredAt: Date }[] };
+export type ConcernDueFocus = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly sourceMemories: readonly { readonly content: string; readonly importance: string; readonly occurredAt: Date }[] };
 
 const compact = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
 const success = (value: unknown) => Promise.resolve({ ok: true as const, value });
@@ -75,7 +75,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
           const aAt = lastMeaningful.get(a.id) ?? ""; const bAt = lastMeaningful.get(b.id) ?? "";
           return order === "stale" ? aAt.localeCompare(bAt) || a.id.localeCompare(b.id) : bAt.localeCompare(aAt) || a.id.localeCompare(b.id);
         });
-        const values = concerns.slice(cursor, cursor + limit).map(({ id, description }) => ({ id, description: compact(description, 240), ...(lastMeaningful.get(id) === undefined ? {} : { lastMeaningfulAt: lastMeaningful.get(id) }) }));
+        const values = concerns.slice(cursor, cursor + limit).map(({ id, focus, motiveKinds }) => ({ id, focus: compact(focus, 240), motiveKinds, ...(lastMeaningful.get(id) === undefined ? {} : { lastMeaningfulAt: lastMeaningful.get(id) }) }));
         return success({ count: active.length, concerns: values, ...(cursor + values.length < active.length ? { nextCursor: cursor + values.length } : {}) });
       }
     },
@@ -87,7 +87,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       execute: async ({ concernId }: { concernId: string }, context) => {
         const row = await repository.loadState(context.agentId);
         const concern = z.array(ConcernSchema).parse(row?.concerns ?? []).find(({ id }) => id === concernId);
-        return concern === undefined ? { ok: false, error: "Concern not found" } : { ok: true, value: { ...concern, description: compact(concern.description, 400), whyItMatters: compact(concern.whyItMatters, 400) } };
+        return concern === undefined ? { ok: false, error: "Concern not found" } : { ok: true, value: { ...concern, focus: compact(concern.focus, 240) } };
       }
     },
     {
@@ -114,7 +114,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       execute: async (_input, context) => {
         if (context.concernDue === undefined) return { ok: false, error: "concern_due_focus is only available during concern-due" };
         const focus = await repository.loadConcernDueFocus(context.agentId, context.concernDue.focusConcernId, context.concernDue.evidenceMemoryIds);
-        return focus === undefined ? success({ available: false }) : success({ available: true, concern: { description: compact(focus.description, 400), whyItMatters: compact(focus.whyItMatters, 300) }, triggerExperiences: focus.sourceMemories.map((memory) => ({ summary: compact(memory.content, 320), importance: compact(memory.importance, 180), occurredAt: memory.occurredAt.toISOString() })) });
+        return focus === undefined ? success({ available: false }) : success({ available: true, concern: { focus: compact(focus.focus, 240), motiveKinds: focus.motiveKinds }, triggerExperiences: focus.sourceMemories.map((memory) => ({ summary: compact(memory.content, 320), importance: compact(memory.importance, 180), occurredAt: memory.occurredAt.toISOString() })) });
       }
     },
     {

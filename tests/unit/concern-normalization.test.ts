@@ -4,8 +4,8 @@ import { ConcernNormalizationService, type ConcernNormalizationModel, type Conce
 import { parseConcernNormalizationOptions } from "../../src/application/concern-normalization-cli.js";
 
 const concerns = [
-  { id: "c-long", description: "長い研究経緯", whyItMatters: "自分の好奇心に残る", status: "active" as const },
-  { id: "c-keep", description: "記憶の変質が気になる", whyItMatters: "曖昧さへの好奇心", status: "active" as const }
+  { id: "c-long", focus: "長い研究経緯", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const },
+  { id: "c-keep", focus: "記憶の変質", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }
 ];
 
 describe("Concern normalization", () => {
@@ -13,9 +13,9 @@ describe("Concern normalization", () => {
     const inputs: unknown[] = [];
     const model: ConcernNormalizationModel = { normalize: (input) => {
       inputs.push(input);
-      return Promise.resolve(input.description.startsWith("長い")
-        ? { description: "記憶が変質する条件を知りたい", whyItMatters: "曖昧さへの好奇心が続いている" }
-        : { description: input.description, whyItMatters: input.whyItMatters });
+      return Promise.resolve(input.focus.startsWith("長い")
+        ? { focus: "記憶が変質する条件", motiveKinds: ["curiosity"] as "curiosity"[] }
+        : { focus: input.focus, motiveKinds: ["curiosity"] as "curiosity"[] });
     } };
     let applyCalls = 0;
     const repository: ConcernNormalizationRepository = {
@@ -25,7 +25,7 @@ describe("Concern normalization", () => {
 
     const result = await new ConcernNormalizationService(model, repository).run({ agentId: "aka", apply: false, runId: "run-1", occurredAt: new Date("2026-11-22T00:00:00Z") });
 
-    expect(inputs).toEqual(concerns.map(({ description, whyItMatters }) => ({ description, whyItMatters })));
+    expect(inputs).toEqual(concerns.map(({ focus, motiveKinds }) => ({ focus, motiveKinds })));
     expect(JSON.stringify(inputs)).not.toContain("c-long");
     expect(applyCalls).toBe(0);
     expect(result).toMatchObject({ agentId: "aka", apply: false, version: 4, normalizedCount: 1, keptCount: 1 });
@@ -34,7 +34,7 @@ describe("Concern normalization", () => {
 
   it("NFR-8: collects every model result before one atomic apply", async () => {
     const applied: unknown[] = [];
-    const model: ConcernNormalizationModel = { normalize: (input) => Promise.resolve(input.description.startsWith("長い") ? { description: "核", whyItMatters: "理由" } : input) };
+    const model: ConcernNormalizationModel = { normalize: (input) => Promise.resolve(input.focus.startsWith("長い") ? { focus: "核", motiveKinds: ["curiosity"] as "curiosity"[] } : { focus: input.focus, motiveKinds: ["curiosity"] as "curiosity"[] }) };
     const repository: ConcernNormalizationRepository = {
       loadActive: () => Promise.resolve({ version: 4, concerns }),
       apply: (request) => { applied.push(request); return Promise.resolve(5); }
@@ -43,13 +43,13 @@ describe("Concern normalization", () => {
 
     const result = await new ConcernNormalizationService(model, repository).run({ agentId: "aka", apply: true, runId: "run-1", occurredAt });
 
-    expect(applied).toEqual([{ agentId: "aka", expectedVersion: 4, runId: "run-1", occurredAt, changes: [{ concernId: "c-long", description: "核", whyItMatters: "理由" }] }]);
+    expect(applied).toEqual([{ agentId: "aka", expectedVersion: 4, runId: "run-1", occurredAt, changes: [{ concernId: "c-long", focus: "核", motiveKinds: ["curiosity"] }] }]);
     expect(result.version).toBe(5);
   });
 
   it("NFR-8: reports the failed target and does not apply partial results when one model call fails", async () => {
     let calls = 0; let applied = false;
-    const model: ConcernNormalizationModel = { normalize: (input) => { calls += 1; return calls === 2 ? Promise.reject(new Error("provider failed")) : Promise.resolve(input); } };
+    const model: ConcernNormalizationModel = { normalize: (input) => { calls += 1; return calls === 2 ? Promise.reject(new Error("provider failed")) : Promise.resolve({ focus: input.focus, motiveKinds: ["curiosity"] as "curiosity"[] }); } };
     const repository: ConcernNormalizationRepository = { loadActive: () => Promise.resolve({ version: 4, concerns }), apply: () => { applied = true; return Promise.resolve(5); } };
 
     const result = await new ConcernNormalizationService(model, repository).run({ agentId: "aka", apply: true, runId: "run-1", occurredAt: new Date() });

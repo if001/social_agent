@@ -36,7 +36,7 @@ export function buildRelevantMemoryQuery(input: RelevantMemoryQueryInput): Relev
     bounded(input.observation.summary),
     ...input.observation.facts.slice(0, 8).map((value) => bounded(value, 240)),
     bounded(describeMood(input.state.mood), 240),
-    ...input.state.concerns.map(({ description, whyItMatters }) => `${bounded(description, 240)} ${bounded(whyItMatters, 240)}`),
+    ...input.state.concerns.map(({ focus, motiveKinds }) => `${bounded(focus, 240)} ${motiveKinds.join(" ")}`),
     ...relationships.map(({ description }) => bounded(description, 240))
   ].filter((value) => value.length > 0);
   return {

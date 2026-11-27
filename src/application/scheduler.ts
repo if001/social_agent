@@ -6,7 +6,7 @@ import { errorLogContext, noopLogger, type Logger } from "../observability/logge
 type ScheduleTargetBase = { readonly id: string; readonly agentId: string; readonly reason: string; readonly instruction?: string; readonly destination?: string };
 export type ScheduledTarget = ScheduleTargetBase & (
   | { readonly kind: "idle" }
-  | { readonly kind: "concern-due"; readonly batchIds: readonly string[]; readonly focusConcernId: string; readonly focusConcern: { readonly description: string; readonly whyItMatters: string }; readonly evidenceMemoryIds: readonly string[]; readonly experienceSummaries: readonly string[] }
+  | { readonly kind: "concern-due"; readonly batchIds: readonly string[]; readonly focusConcernId: string; readonly focusConcern: { readonly focus: string; readonly motiveKinds: readonly string[] }; readonly evidenceMemoryIds: readonly string[]; readonly experienceSummaries: readonly string[] }
   | { readonly kind: "concern-formation" | "reflection" | "scheduled-task" }
 );
 export interface ScheduleRepository {

@@ -122,12 +122,12 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
   }
 
   async loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined> {
-    const concern = (await this.database.db.select({ description: concerns.description, whyItMatters: concerns.whyItMatters }).from(concerns).where(and(
+    const concern = (await this.database.db.select({ focus: concerns.focus, motiveKinds: concerns.motiveKinds }).from(concerns).where(and(
       eq(concerns.agentId, agentId), eq(concerns.id, concernId), eq(concerns.status, "active"), isNull(concerns.deletedAt)
     )).limit(1))[0];
     if (concern === undefined) return undefined;
     const sourceMemories = evidenceMemoryIds.length === 0 ? [] : await this.database.db.select({ content: memories.content, importance: memories.importance, occurredAt: memories.occurredAt })
       .from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, [...evidenceMemoryIds]))).orderBy(desc(memories.occurredAt)).limit(8);
-    return { ...concern, sourceMemories };
+    return { focus: concern.focus, motiveKinds: Array.isArray(concern.motiveKinds) ? concern.motiveKinds.filter((value): value is string => typeof value === "string") : [], sourceMemories };
   }
 }

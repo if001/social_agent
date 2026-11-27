@@ -47,7 +47,7 @@ export type ExperienceIntegrationInput = {
   readonly input: AgentCoreInput;
   readonly result: AgentRunResult;
   /** Runtime-only association. Its ID is never exposed to the model. */
-  readonly focusConcern?: { readonly concernId: string; readonly description: string; readonly whyItMatters: string };
+  readonly focusConcern?: { readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly string[] };
 };
 
 export interface ExperienceIntegrationModel {

@@ -132,7 +132,7 @@ describe("Agent prompts", () => {
     expect(socialMessageSkill).toContain("具体的な未解決の問い");
     const outputSchema = JSON.stringify(AgentCoreModelOutputJsonSchema);
     expect(outputSchema).toContain("peer/observed");
-    expect(outputSchema).toContain("長期的な協力関係");
+    expect(outputSchema).toContain("具体的な未解決の問い");
   });
 
   it("AC-9: keeps the base and effective skill prompt compact", async () => {
