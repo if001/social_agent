@@ -41,6 +41,7 @@
     "concern:normalize": "node --env-file=.env --import tsx scripts/normalize-active-concerns.ts",
     "concern:signals:migrate": "node --env-file=.env --import tsx scripts/migrate-concern-reevaluation-signals.ts",
     "concern:shape:migrate": "node --env-file=.env --import tsx scripts/migrate-concern-shape.ts",
+    "concern:active:migrate": "node --env-file=.env --import tsx scripts/migrate-active-concern-shapes.ts",
     "state:compact": "node --env-file=.env --import tsx scripts/compact-current-state.ts",
     "experience:requeue:missing-event-experience": "node --env-file=.env --import tsx scripts/requeue-integrations-missing-event-experience.ts",
     "prediction:migrate": "node --env-file=.env --import tsx scripts/migrate-prediction-contract.ts",
