@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EmotionCodes, MotiveKindCodes } from "./agent-state-metadata.js";
 
 const Id = z.string().min(1);
 const Instant = z.iso.datetime({ offset: true });
@@ -18,7 +19,7 @@ export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12)
 export const PersistedCommitmentsSchema = z.array(NaturalLanguage).describe("永続化済みのCommitments。旧データを安全に読むため、writerより広い形を許す");
 export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("現在の関係の型、会話上の安定した前提、未解決の約束だけを表す。個別出来事や日付の列挙はMemoryへ残す");
 export const ConcernFocusSchema = z.string().trim().min(1).max(240).describe("複数Eventにわたって残る一つの関心対象。根拠、会話ログ、日時、手順、配送先は含めない");
-export const MotiveKindSchema = z.enum(["curiosity", "verification", "relationship", "commitment", "expression", "play", "self-continuity", "avoidance"]);
+export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe("この関心が残る動機を1〜3件選ぶ。根拠の詳細や今回の行為は含めない");
 /** Persisted legacy rows can have no reliable motive classification. */
@@ -35,7 +36,7 @@ export type AgentDesire = z.infer<typeof AgentDesireSchema>;
 const AgentContent = z.string().trim().min(1).max(6_000);
 const AgentReason = z.string().trim().min(1).max(800);
 const AgentStateDescription = z.string().trim().min(1).max(800);
-export const EmotionSchema = z.enum(["joy", "sadness", "anger", "surprise", "anxiety", "vigilance", "boredom", "relief", "pride", "curiosity"]);
+export const EmotionSchema = z.enum(EmotionCodes);
 export type Emotion = z.infer<typeof EmotionSchema>;
 export const AffectSchema = z.object({
   emotion: EmotionSchema.describe("今回の経験で生じた感情カテゴリ"),

@@ -1,4 +1,5 @@
 import { DefaultAffectDynamics, EmotionSchema, MoodSchema, type AffectDynamics, type Feeling, type Mood } from "../domain/contracts.js";
+import { describeMood as renderMood } from "../domain/agent-state-view.js";
 
 const entries = EmotionSchema.options;
 
@@ -22,14 +23,7 @@ export function evolveMood(current: Mood, at: Date, feeling: Feeling | undefined
   return MoodSchema.parse({ updatedAt: at.toISOString(), levels });
 }
 
-const labels: Record<typeof entries[number], string> = { joy: "喜び", sadness: "悲しみ", anger: "怒り", surprise: "驚き", anxiety: "不安", vigilance: "警戒", boredom: "退屈", relief: "安堵", pride: "誇り", curiosity: "好奇心" };
-
 /** ID-free compact view shared by every LLM input and the Debug UI. */
 export function describeMood(mood: Mood, limit = 3): string {
-  const parts = Object.entries(mood.levels)
-    .filter((entry): entry is [typeof entries[number], number] => EmotionSchema.safeParse(entry[0]).success && typeof entry[1] === "number")
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .slice(0, limit)
-    .map(([emotion, level]) => `${labels[emotion]} ${Math.max(1, Math.min(5, Math.round(level / 4)))}`);
-  return parts.length === 0 ? "特に強い気分はない" : parts.join(" / ");
+  return renderMood(mood, limit);
 }

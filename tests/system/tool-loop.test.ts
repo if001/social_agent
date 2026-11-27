@@ -126,7 +126,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
         await middleware.wrapModelCall(request, () => Promise.resolve({ content: "select concern" }));
         config.context.collector.count = 1;
         await middleware.wrapModelCall(request, (effective) => { secondCallTools = effective.tools.map(({ name }) => name); return Promise.resolve({ content: "propose concern" }); });
-        return { structuredResponse: { desire: "新しい関心を持つ", actionType: "respond", content: "関心を深めたいと思っています" } };
+        return { structuredResponse: { desire: { focus: "新しい関心", intention: "深める" }, action: { type: "respond", content: "関心を深めたいと思っています" } } };
       } };
     } });
 
@@ -147,7 +147,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
         if (listTool === undefined) throw new Error("concern_list Tool is missing");
         await listTool.invoke({ limit: 8 }, { context: config.context });
         observedExecutions = config.context.collector.executions;
-        return { structuredResponse: { desire: "今は新しいConcernを提案せず応答したい", actionType: "respond", content: "今は新しい関心を無理に作らず、話せることがあります" } };
+        return { structuredResponse: { desire: { focus: "今の会話", intention: "応答する" }, action: { type: "respond", content: "今は新しい関心を無理に作らず、話せることがあります" } } };
       } };
     } });
     const result = await invoker.invoke({ messages: [{ role: "user", content: "idle" }] }, { signal: new AbortController().signal, recursionLimit: 6, maxModelCalls: 6, agentId: "agent-a", runId: "empty-concern-no-proposal", eventId: "empty-concern-no-proposal-event", eventKind: "internal", maxToolCalls: 5 });

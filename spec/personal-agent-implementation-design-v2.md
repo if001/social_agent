@@ -853,6 +853,8 @@ Model → Tool call → Tool実行 → Tool Result → Model → 最終構造化
 
 Toolの引数処理とloopはライブラリに任せ、通常コードは権限制約、実行上限、結果の用途別変換、実行記録を担当する。Tool Resultを同じloopへ返した後、RuntimeへTool名、入力、結果、成否、時刻、Event / Runとの関連を渡す。RuntimeはTool Result Eventとして記録するが、それを自動的に別のInteractionとして再投入して二重実行しない。
 
+完全なTool入出力は監査値として保持する。Agentへ返すResultは、ToolごとのRuntime rendererが生成する短い自然言語viewを基本とする。構造化最終出力のschemaとこのviewは独立であり、viewを保存上の正本、LLMの再出力契約、別の意味判断にはしない。enumはDomain metadataの一か所で表示名へ変換し、未知値又は表示名の欠落時には元のcodeを表示してTool成功を維持する。対象指定・次ページ・ファイル操作に必要な参照だけは、Tool contractで明示した範囲で返せる。監査、Experience Integration、過去Tool履歴も同じrendererを経由して、Agent向け表示ロジックを二重化しない。
+
 Tool Resultも新しいEventであり、FeelingやDesireへ影響してよい。
 
 ```text

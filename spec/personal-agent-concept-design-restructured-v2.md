@@ -551,6 +551,8 @@ Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されな�
 
 本構想では、多段の認知Pipelineを前提としない。基本形は、Event / Observationを受け取ったAgent Coreが、必要なContextをToolで取得し、意味・感情・Desire・Actionを一つの構造化出力として確定する小さなループである。応答commit後のExperience Integrationは次のActionを再判断しない保存判断専用の後続処理であり、この認知ループを分割するものではない。
 
+Toolの入力と、Agentが読むTool Resultは同じ表現である必要はない。Runtimeの正本、Tool入力、Agent Coreの最終出力は、検証可能な構造を保つ。一方、Tool ResultはAgentが経験・状態・探索結果を意味として読むための自然言語viewを基本とする。たとえばConcernは「関心: …／動機: …」、Feelingは「感情: 怒り（強さ3）」として渡せる。このviewは正本からRuntimeが決定論的に生成する派生値であり、LLMが再要約・保存する状態ではない。後続Toolの対象指定又はファイル探索・ページングに本当に必要な安定参照だけは併記してよいが、表示のために永続IDを露出しない。
+
 ```text
 Event / Observation
         ↓

@@ -13,6 +13,15 @@ export interface ScheduledTaskToolRepository {
 }
 
 const result = (row: ScheduledTaskRecord) => ({ id: row.id, executeAt: row.executeAt.toISOString(), instruction: row.instruction, ...(row.reason === null ? {} : { reason: row.reason }), ...(row.destination === null ? {} : { destination: row.destination }), status: row.status, attempt: row.attempt });
+const taskView = (value: unknown): string => {
+  const row = typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
+  const tasks = Array.isArray(row.tasks) ? row.tasks : [row];
+  if (tasks.length === 0) return "該当するScheduled Taskはない";
+  return tasks.map((entry) => {
+    const task = typeof entry === "object" && entry !== null ? entry as Record<string, unknown> : {};
+    return `- 参照: ${typeof task.id === "string" ? task.id : "不明"}\n  実行時刻: ${typeof task.executeAt === "string" ? task.executeAt : "不明"}\n  内容: ${typeof task.instruction === "string" ? task.instruction : "不明"}\n  状態: ${typeof task.status === "string" ? task.status : "不明"}`;
+  }).join("\n");
+};
 const instructionDescription = "期限到来時に実行する仕事だけを1〜2文で書く。必要なら対象、参照する情報、期待する結果を含める。実行日時、予約理由、送信先、Toolの使い方、共通動作規則は書かない";
 const reasonDescription = "人から受けた将来・定期依頼、又はAgent自身にとって時刻が本質的な例外である理由。期限到来時の作業手順は書かない";
 const CreateSchema = z.object({ executeAt: z.iso.datetime({ offset: true }).describe("実行する将来のISO 8601日時"), instruction: z.string().trim().min(1).max(1_000).describe(instructionDescription), reason: z.string().trim().min(1).max(1_000).describe(reasonDescription), destination: z.string().trim().min(1).max(1_000).optional().describe("結果の明示的な配送先。通常は省略する") }).strict();
@@ -28,7 +37,7 @@ const UpdateSchema = z.object({
 
 export function createScheduledTaskTools(repository: ScheduledTaskToolRepository, ids: IdGenerator, now: () => Date): readonly RegisteredTool[] {
   const create: RegisteredTool<z.infer<typeof CreateSchema>> = {
-      name: "schedule_task", description: "主として人から明示された将来依頼を、指定時刻に一度だけ実行する仕事として予約する。Agent自身では時刻が本質的な観測・時間差比較・明示的な将来履行だけに使う。会話の次の一手や単なる再検討には使わず、予約時には実行しない。", resultPolicy: { kind: "standard" },
+      name: "schedule_task", description: "主として人から明示された将来依頼を、指定時刻に一度だけ実行する仕事として予約する。Agent自身では時刻が本質的な観測・時間差比較・明示的な将来履行だけに使う。会話の次の一手や単なる再検討には使わず、予約時には実行しない。", resultPolicy: { kind: "standard", modelView: taskView },
       schema: CreateSchema,
       execute: async (input, context) => {
         if (context.eventId === undefined) throw new DomainError("VALIDATION", "schedule_task requires an Event context");
@@ -38,14 +47,14 @@ export function createScheduledTaskTools(repository: ScheduledTaskToolRepository
       }
     };
   const list: RegisteredTool<z.infer<typeof ListSchema>> = {
-      name: "scheduled_task_list", description: "自分が所有するScheduled Taskを一覧する。", resultPolicy: { kind: "standard" },
+      name: "scheduled_task_list", description: "自分が所有するScheduled Taskを一覧する。", resultPolicy: { kind: "standard", modelView: taskView },
       schema: ListSchema,
       execute: async (input, context) => {
         return { ok: true, value: { tasks: (await repository.list(context.agentId, input.status, input.limit)).map(result) } };
       }
     };
   const cancel: RegisteredTool<z.infer<typeof CancelSchema>> = {
-      name: "scheduled_task_cancel", description: "自分が所有する未実行のScheduled Taskを取り消す。", resultPolicy: { kind: "standard" },
+      name: "scheduled_task_cancel", description: "自分が所有する未実行のScheduled Taskを取り消す。", resultPolicy: { kind: "standard", modelView: taskView },
       schema: CancelSchema,
       execute: async (input, context) => {
         const row = await repository.cancel(context.agentId, input.taskId); if (row === undefined) throw new DomainError("NOT_FOUND", "Scheduled Task was not found or cannot be cancelled");
@@ -53,7 +62,7 @@ export function createScheduledTaskTools(repository: ScheduledTaskToolRepository
       }
     };
   const update: RegisteredTool<z.infer<typeof UpdateSchema>> = {
-    name: "scheduled_task_update", description: "自分が所有する未実行のScheduled Taskだけを変更する。会話の次の一手や単なる再検討をScheduled Taskへ変換するためには使わない。", resultPolicy: { kind: "standard" },
+    name: "scheduled_task_update", description: "自分が所有する未実行のScheduled Taskだけを変更する。会話の次の一手や単なる再検討をScheduled Taskへ変換するためには使わない。", resultPolicy: { kind: "standard", modelView: taskView },
     schema: UpdateSchema,
     execute: async (input, context) => {
       if (input.executeAt !== undefined && new Date(input.executeAt).getTime() <= now().getTime()) throw new DomainError("VALIDATION", "executeAt must be in the future");

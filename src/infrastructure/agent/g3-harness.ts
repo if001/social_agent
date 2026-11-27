@@ -10,6 +10,7 @@ import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunCo
 import { createAgentCoreMiddleware } from "./deep-agent-middleware.js";
 import { modelJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
+import { projectToolResultForModel } from "./tool-result-model-view.js";
 
 export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相手（human又はpeer）の発話について、指定された不確かさだけを深掘りします。
 
@@ -46,7 +47,7 @@ export function createOllamaG3Model(config: OllamaChatConfig & { readonly toolRe
   const all = config.toolRegistry?.registered() ?? [];
   const selected = all.filter(({ name }) => g3ToolNames.has(name));
   const registry = new ToolRegistry(selected);
-  const tools = createDeepAgentTools(registry, () => new Date(), logger, toModelRecordView);
+  const tools = createDeepAgentTools(registry, () => new Date(), logger, (name, value) => projectToolResultForModel(name, value, registry, "immediate"));
   const responseFormat = toolStrategy(modelJsonSchema(G3OutputSchema), { handleError: (error) => {
     logger.log("warn", "g3.structured_output_invalid", errorLogContext(error));
     return "最終出力がSchema不一致です。本文やMarkdownを返さず、構造化出力専用Toolを1回だけ呼んでください。findings と hypotheses の2配列を必ず返します。findingsは取得済み根拠に基づく情報だけ、hypothesesは未確定の解釈だけを入れ、該当しなければ空配列にします。";

@@ -4,6 +4,7 @@ import { errorLogContext, noopLogger, type Logger } from "../../observability/lo
 import { modelJsonSchema } from "./model-json-schema.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { parseModelJson } from "./model-json-parser.js";
+import { MotiveKindCodes } from "../../domain/agent-state-metadata.js";
 
 export const concernNormalizationSystemPrompt = `あなたは既存active Concernを現在の契約へ正規化する軽量保守担当です。
 
@@ -23,7 +24,7 @@ Concernは、複数EventにわたってAgentが現在も気に掛ける、一つ
 const concernNormalizationRepairPrompt = `${concernNormalizationSystemPrompt}\n直前の出力はschema検証に失敗しました。新しい意味判断を行わず、固定inputと直前出力を使い、focusとmotiveKindsを必須として修復してください。`;
 const legacyConcernMigrationSystemPrompt = `あなたは旧形式のactive Concernを現在の契約へ移行する軽量保守担当です。
 
-入力のdescriptionとwhyItMattersだけを根拠に、一つの持続する関心対象をfocus、残る動機をmotiveKindsとして返してください。focusは短い自然言語句にし、根拠の経緯、会話ログ、日時、手順、配送先、完了報告は含めません。motiveKindsはcuriosity、verification、relationship、commitment、expression、play、self-continuity、avoidanceから1〜3件を選びます。入力にない事実・関心・動機を追加しません。ID、status、説明文、Markdownを返さず、JSON objectだけを返してください。`;
+入力のdescriptionとwhyItMattersだけを根拠に、一つの持続する関心対象をfocus、残る動機をmotiveKindsとして返してください。focusは短い自然言語句にし、根拠の経緯、会話ログ、日時、手順、配送先、完了報告は含めません。motiveKindsは${MotiveKindCodes.join("、")}から1〜3件を選びます。入力にない事実・関心・動機を追加しません。ID、status、説明文、Markdownを返さず、JSON objectだけを返してください。`;
 const legacyConcernMigrationRepairPrompt = `${legacyConcernMigrationSystemPrompt}\n直前の出力はschema検証に失敗しました。固定inputと直前出力だけを使い、focusとmotiveKindsを必須としてJSONを修復してください。`;
 
 export type LegacyConcernMigrationInput = { readonly description: string; readonly whyItMatters: string };

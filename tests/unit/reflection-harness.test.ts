@@ -13,6 +13,7 @@ import {
   TargetStructuredReflectionModel,
   reflectionStructuredOutputRepairMessageFor,
   reflectionConcernContext,
+  reflectionToolResultView,
   reflectionToolResultForModel,
   reflectionToolRunScope,
   reflectionSystemPrompt,
@@ -20,6 +21,8 @@ import {
   targetedReflectorRepairInput,
   type ReflectionInvoker
 } from "../../src/infrastructure/agent/reflection-harness.js";
+import { ToolRegistry } from "../../src/application/tool-registry.js";
+import { createAgentContextTools, type AgentContextToolRepository } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { noopLogger } from "../../src/observability/logger.js";
 
 const skill = (name: string) => readFileSync(join(process.cwd(), "skills", name, "SKILL.md"), "utf8");
@@ -59,8 +62,16 @@ describe("structured Reflection model", () => {
     expect(context.stats).toMatchObject({ active: 16, selected: 16 });
     expect(context.concerns.every(({ focus }) => focus === long)).toBe(true);
   });
-  it("FR-80: hides persistent IDs, local handles, and cursors from Reflection Tool results", () => {
+  it("FR-80: hides persistent IDs from fixed Reflection inputs and repair payloads", () => {
     expect(reflectionToolResultForModel({ id: "event-1", content: "根拠", reconciliationAnchors: [{ id: "memory-1", summary: "監査専用" }], targetSnapshots: { concern: { state: "監査専用" } }, nested: { memoryId: "memory-1", cursor: "next", summary: "残す" } })).toEqual({ content: "根拠", nested: { summary: "残す" } });
+  });
+  it("FR-80, FR-114: uses the shared natural-language Tool renderer while preserving a required continuation reference", () => {
+    const repository: AgentContextToolRepository = {
+      retrieve: () => Promise.resolve([]), retrieveEvents: () => Promise.resolve([]), loadState: () => Promise.resolve({ concerns: [], relationships: [], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }),
+      listConcernActivityTimes: () => Promise.resolve(new Map()), listConcernActivities: () => Promise.resolve([]), listEvidenceMemories: () => Promise.resolve([]), findEventActor: () => Promise.resolve(undefined), findRecentHumanActor: () => Promise.resolve(undefined), listRecentActionResults: () => Promise.resolve([]), listToolExecutions: () => Promise.resolve([]), loadSelf: () => Promise.resolve(undefined), loadConcernDueFocus: () => Promise.resolve(undefined)
+    };
+    const registry = new ToolRegistry(createAgentContextTools(repository));
+    expect(reflectionToolResultView("concern_list", { count: 2, concerns: [{ id: "concern-1", focus: "記憶の変質", motiveKinds: ["curiosity"] }], nextCursor: 1 }, registry)).toBe("現在のConcern（2件）\n- 参照: concern-1\n  関心: 記憶の変質\n  動機: 知りたい\n続きの参照: 1");
   });
   it("FR-60: repairs a target Reflector against its own schema rather than the legacy combined Reflection schema", () => {
     const message = reflectionStructuredOutputRepairMessageFor("memory");
