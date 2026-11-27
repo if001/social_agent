@@ -10,10 +10,11 @@ import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionOutputSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionOutput, type ReflectionRepository, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
-import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, ToolExecutionRecordSchema, type Concern, type ConcernActivityKind, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agents, agentStates, autonomousSchedules, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions } from "./schema.js";
+import { agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
+import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 
 type ConcernChange = z.infer<typeof ConcernChangeSchema>;
 type RelationshipChange = z.infer<typeof RelationshipChangeSchema>;
@@ -228,7 +229,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const memoryEmbeddings = this.memoryUpdateSink === undefined && embeddingPreparer !== undefined
       ? await Promise.all(output.memories.map((memory) => embeddingPreparer.prepareMemory(memory.summary)))
       : [];
-    return this.database.transaction(async (client) => {
+    const committed = await this.database.transaction(async (client) => {
       const run = (await client.select({ status: reflectionRuns.status }).from(reflectionRuns).where(and(eq(reflectionRuns.id, input.reflectionId), eq(reflectionRuns.agentId, input.agentId))).for("update").limit(1))[0];
       if (run?.status === "completed") return "duplicate";
       if (run === undefined) throw new DomainError("NOT_FOUND", "Reflection run was not found");
@@ -253,6 +254,8 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       await client.update(reflectionRuns).set({ status: "completed", plan, output, failureReason: null, completedAt: occurredAt, updatedAt: occurredAt }).where(eq(reflectionRuns.id, input.reflectionId));
       return "committed";
     });
+    if (committed === "committed" && this.memoryEmbedding !== undefined) await new PostgresConcernEmbeddingLifecycle(this.database, this.memoryEmbedding).backfill({ agentId: input.agentId, limit: 20 });
+    return committed;
   }
 
   async fail(input: ReflectionInput, error: unknown): Promise<void> {
@@ -413,6 +416,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       for (const [index, concern] of applied.concerns.filter(({ status }) => status === "active").entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:presented:${String(index)}:${concern.id}`, concernId: concern.id, kind: "presented", reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
       for (const [index, activity] of applied.activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
     });
+    if (this.memoryEmbedding !== undefined) await new PostgresConcernEmbeddingLifecycle(this.database, this.memoryEmbedding).backfill({ agentId: input.agentId, limit: 20 });
   }
 
   /**

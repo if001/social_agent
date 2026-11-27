@@ -115,7 +115,10 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       outbox: outgoing
       , ...(conversation === undefined ? {} : { conversation })
     });
-    if (committed === "committed" && this.concernEmbeddings !== undefined) await new PostgresConcernEmbeddingLifecycle(this.database, this.concernEmbeddings).embedConcernIds(event.agentId, update.concernActivities.filter(({ kind }) => kind === "created" || kind === "derived").map(({ concernId }) => concernId));
+    // ConcernRepository invalidates the retrieval index when active focus
+    // changes.  Refill every pending active index here, rather than assuming
+    // that only create/derive activities need an embedding.
+    if (committed === "committed" && this.concernEmbeddings !== undefined) await new PostgresConcernEmbeddingLifecycle(this.database, this.concernEmbeddings).backfill({ agentId: event.agentId, limit: 20 });
     return committed;
   }
 

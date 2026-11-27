@@ -22,6 +22,8 @@
     "db:grant:reflection-tools": "node --env-file=.env --import tsx scripts/grant-reflection-tool-executions.ts",
     "db:rebaseline:app-schema": "node --import tsx scripts/rebaseline-drizzle-app-schema.ts",
     "db:rebaseline:test-migrations": "node --env-file=.env.db.test --import tsx scripts/rebaseline-test-migration-ledger.ts",
+    "db:provision:test": "node --env-file=.env.db.test --import tsx scripts/provision-test-database.ts",
+    "db:grant:test-runtime": "node --env-file=.env.db.test --import tsx scripts/grant-test-runtime-privileges.ts",
     "db:grant:observation-gate": "node --env-file=.env --import tsx scripts/grant-observation-gate-privileges.ts",
     "db:grant:observation-gate:test": "node --env-file=.env.db.test --import tsx scripts/grant-observation-gate-privileges.ts",
     "db:grant:concerns": "node --env-file=.env --import tsx scripts/grant-concerns-privileges.ts",

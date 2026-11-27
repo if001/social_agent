@@ -40,11 +40,11 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
     if (written.length === 0) return undefined;
     const active = await this.database.db.select().from(concerns).where(and(eq(concerns.agentId, source.agentId), eq(concerns.status, "active"), isNull(concerns.deletedAt)));
     const words = written.flatMap(({ content }) => terms(content));
-    const embedding = written.find(({ embeddingStatus, embedding }) => embeddingStatus === "ready" && embedding !== null)?.embedding ?? null;
+    const embeddings = written.filter(({ embeddingStatus, embedding }) => embeddingStatus === "ready" && embedding !== null).map(({ embedding }) => embedding as readonly number[]);
     const selected = active.map((concern) => {
-      const text = `${concern.focus} ${Array.isArray(concern.motiveKinds) ? concern.motiveKinds.join(" ") : ""}`.toLocaleLowerCase("ja");
+      const text = concern.focus.toLocaleLowerCase("ja");
       const keyword = words.reduce((score, word) => score + (text.includes(word) ? 1 : 0), 0);
-      const semantic = concern.embeddingStatus === "ready" ? cosine(embedding, concern.embedding) : 0;
+      const semantic = concern.embeddingStatus === "ready" ? Math.max(0, ...embeddings.map((embedding) => cosine(embedding, concern.embedding))) : 0;
       return { concern, score: semantic * 10 + keyword };
     }).filter(({ score }) => score > 0).sort((left, right) => right.score - left.score || left.concern.id.localeCompare(right.concern.id))[0]?.concern;
     return selected === undefined ? undefined : { concernId: selected.id, focus: selected.focus, motiveKinds: Array.isArray(selected.motiveKinds) ? selected.motiveKinds.filter((value): value is string => typeof value === "string") : [] };

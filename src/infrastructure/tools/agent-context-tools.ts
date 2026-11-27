@@ -63,7 +63,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
     },
     {
       name: "concern_list",
-      description: "自分のactive ConcernをFocus選択用の短い一覧で取得する。必要ならcursorで次ページを読む。stale順は長く進展していないもの、recent-progress順は最近動いたものを優先する。自律Eventではまずこれで1件を選ぶ。",
+      description: "自分のactive ConcernをFocus選択用の短い一覧で取得する。focusは関心対象、motiveKindsはそれが自分に残る向きであり、現在のSelf・Mood・経験と照らして今取り組む1件を選ぶ材料になる。必要ならcursorで次ページを読む。stale順は長く進展していないもの、recent-progress順は最近動いたものを優先する。自律Eventではまずこれで1件を選ぶ。",
       schema: z.object({ limit: z.number().int().min(1).max(12).default(8).describe("返す最大件数"), cursor: z.number().int().min(0).default(0).describe("前回のnextCursor。最初は0"), order: z.enum(["stale", "recent-progress"]).default("stale").describe("一覧の並び順") }).strict(),
       resultPolicy: { kind: "standard" },
       execute: async ({ limit, cursor, order }: { limit: number; cursor: number; order: "stale" | "recent-progress" }, context) => {
