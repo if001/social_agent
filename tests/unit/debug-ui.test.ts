@@ -1,4 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { DebugUiRepository, type SqlQuery } from "../../src/debug-ui/repository.js";
 import { createDebugUiServer } from "../../src/debug-ui/server.js";
@@ -24,6 +26,10 @@ describe("Agent Debug UI", () => {
     expect(debugPage).not.toContain("reconsiderAt");
     expect(debugPage).not.toContain("derivationReason");
     expect(debugPage).not.toContain("m.importance");
+    const pageSource = readFileSync(resolve(process.cwd(), "src/debug-ui/page.ts"), "utf8");
+    expect(pageSource).not.toContain(".replaceAll(");
+    expect(pageSource).not.toContain("m.importance");
+    expect(pageSource).not.toContain("derivationReason");
   });
 
   it("FR-25: summarizes lifecycle activity and current satisfied/abandoned counts without a threshold", () => {
@@ -32,7 +38,7 @@ describe("Agent Debug UI", () => {
 
   it("NFR-12: renders Concern derivation and concern-due outcomes from durable Event and Activity fixtures", () => {
     const activities = [{
-      kind: "derived", focus: "子の関心", sourceConcernFocus: "親の関心", reason: "対象が独立して残った",
+      kind: "derived", focus: "子の関心", sourceConcernFocus: "親の関心",
       evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った", occurredAt: "2026-11-25T00:00:00.000Z"
     }];
     expect(concernLineage(activities)).toEqual([expect.objectContaining({ parent: "親の関心", child: "子の関心", evidenceMemoryIds: ["memory-1"] })]);
@@ -49,7 +55,7 @@ describe("Agent Debug UI", () => {
       if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }] as T[]);
       if (sql.includes("FROM concern_activities")) return Promise.resolve([{
         concernId: "child-1", kind: "derived", focus: "子の関心", sourceConcernId: "parent-1", sourceConcernFocus: "親の関心",
-        reason: "対象が独立して残った", evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った"
+        evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った"
       }] as T[]);
       return Promise.resolve([]);
     };
@@ -74,6 +80,8 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.sql).toContain('ended_reason AS "endedReason"');
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.sql).toContain('source_event_id AS "sourceEventId"');
+    expect(calls.filter(({ sql }) => sql.includes("FROM scheduled_tasks")).every(({ sql }) => !/\breason\b|\bdestination\b/u.test(sql))).toBe(true);
+    expect(calls.filter(({ sql }) => sql.includes("FROM concern_activities")).every(({ sql }) => !/ca\.reason\b/u.test(sql))).toBe(true);
     expect(calls.find(({ sql }) => sql.includes("FROM autonomous_schedules"))?.sql).not.toContain("exploration_mode");
     expect(calls.find(({ sql }) => sql.includes("FROM autonomous_schedules"))?.sql).not.toContain("exploration_cursor");
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.values).toEqual(["ao", 100]);
@@ -104,6 +112,8 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("THEN 'ignored'");
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain('e.agent_id AS "agentId"');
     expect(calls.find(({ sql }) => sql.includes("FROM memory_mutations m LEFT JOIN events"))?.values).toEqual(["ao", 1]);
+    expect(calls.filter(({ sql }) => sql.includes("FROM memory_mutations")).every(({ sql }) => !/\bintent\b/u.test(sql))).toBe(true);
+    expect(calls.filter(({ sql }) => sql.includes("FROM state_changes")).every(({ sql }) => !/\breason\b/u.test(sql))).toBe(true);
     expect(calls.filter(({ sql }) => sql.includes("FROM agent_runs WHERE agent_id=$1 AND event_id=$2"))[0]?.values).toEqual(["ao", "event-1"]);
     expect(calls.find(({ sql }) => sql.includes("FROM tool_executions"))?.sql).toContain("error IS NULL AS ok");
     expect(calls.find(({ sql }) => sql.includes("FROM prediction_records p LEFT JOIN agent_runs"))?.values).toEqual(["ao", "event-1"]);
