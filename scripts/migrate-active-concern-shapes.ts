@@ -10,7 +10,7 @@ import { concerns } from "../src/infrastructure/persistence/schema.js";
 import { and, eq, ne } from "drizzle-orm";
 
 type Phase = "prepare" | "apply";
-type Options = { readonly phase: Phase; readonly agentId: string; readonly apply: boolean };
+type Options = { readonly phase: Phase; readonly agentId: string; readonly apply: boolean; readonly limit?: number; readonly afterId?: string };
 type LegacyConcernRow = { readonly id: string; readonly description: string; readonly why_it_matters: string };
 type StagedConcern = { readonly concern_id: string; readonly focus: string; readonly motive_kinds: unknown };
 
@@ -23,16 +23,18 @@ const required = (name: string): string => {
 const databaseUrl = () => required("ADMIN_POSTGRES_URL").replace("postgresql+psycopg://", "postgresql://");
 
 function options(args: readonly string[]): Options {
-  let phase: Phase | undefined; let agentId: string | undefined; let apply = false;
+  let phase: Phase | undefined; let agentId: string | undefined; let apply = false; let limit: number | undefined; let afterId: string | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index]; if (value === "--") continue;
     if (value === "--phase") { const candidate = args[index + 1]; if (candidate !== "prepare" && candidate !== "apply") throw new Error("--phase must be prepare or apply"); phase = candidate; index += 1; continue; }
     if (value === "--agent-id") { const candidate = args[index + 1]; if (candidate === undefined || candidate.trim() === "") throw new Error("--agent-id requires a value"); agentId = candidate; index += 1; continue; }
+    if (value === "--limit") { const candidate = Number.parseInt(args[index + 1] ?? "", 10); if (!Number.isInteger(candidate) || candidate <= 0 || candidate > 20) throw new Error("--limit must be an integer between 1 and 20"); limit = candidate; index += 1; continue; }
+    if (value === "--after-id") { const candidate = args[index + 1]; if (candidate === undefined || candidate.trim() === "") throw new Error("--after-id requires a value"); afterId = candidate; index += 1; continue; }
     if (value === "--apply") { apply = true; continue; }
-    throw new Error("Usage: pnpm concern:active:migrate -- --phase <prepare|apply> --agent-id <shiro|aka> [--apply]");
+    throw new Error("Usage: pnpm concern:active:migrate -- --phase <prepare|apply> --agent-id <shiro|aka> [--limit <1..20> --after-id <id>] [--apply]");
   }
   if (phase === undefined || agentId === undefined) throw new Error("--phase and --agent-id are required");
-  return { phase, agentId, apply };
+  return { phase, agentId, apply, ...(limit === undefined ? {} : { limit }), ...(afterId === undefined ? {} : { afterId }) };
 }
 
 async function ensureStaging(pool: Pool): Promise<void> {
@@ -56,7 +58,7 @@ async function prepare(pool: Pool, input: Options): Promise<void> {
   const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='concerns'");
   const names = new Set(columns.rows.map(({ column_name }) => column_name));
   if (!names.has("description") || !names.has("why_it_matters")) throw new Error("prepare must run before pnpm db:migrate removes description and why_it_matters");
-  const rows = await pool.query<LegacyConcernRow>("SELECT id,description,why_it_matters FROM app.concerns WHERE agent_id=$1 AND status='active' AND deleted_at IS NULL ORDER BY created_at,id", [input.agentId]);
+  const rows = await pool.query<LegacyConcernRow>("SELECT id,description,why_it_matters FROM app.concerns WHERE agent_id=$1 AND status='active' AND deleted_at IS NULL AND ($2::text IS NULL OR id>$2) ORDER BY id LIMIT $3", [input.agentId, input.afterId ?? null, input.limit ?? 20]);
   const model = createOllamaLegacyConcernMigrationModel({ baseUrl: required("OLLAMA_BASE_URL"), apiKey: required("OLLAMA_API_KEY"), model: required("OLLAMA_CHAT_MODEL"), think: "low" });
   const staged = await mapConcurrent(rows.rows, 3, async (row) => {
     const decision = await model.migrate({ description: row.description, whyItMatters: row.why_it_matters }, AbortSignal.timeout(120_000));
