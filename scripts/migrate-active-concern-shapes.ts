@@ -9,7 +9,7 @@ import { createRuntimeDatabase } from "../src/infrastructure/persistence/runtime
 import { concerns } from "../src/infrastructure/persistence/schema.js";
 import { and, eq, ne } from "drizzle-orm";
 
-type Phase = "prepare" | "apply";
+type Phase = "prepare" | "apply" | "repair";
 type Options = { readonly phase: Phase; readonly agentId: string; readonly apply: boolean; readonly limit?: number; readonly afterId?: string };
 type LegacyConcernRow = { readonly id: string; readonly description: string; readonly why_it_matters: string };
 type StagedConcern = { readonly concern_id: string; readonly focus: string; readonly motive_kinds: unknown };
@@ -26,12 +26,12 @@ function options(args: readonly string[]): Options {
   let phase: Phase | undefined; let agentId: string | undefined; let apply = false; let limit: number | undefined; let afterId: string | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index]; if (value === "--") continue;
-    if (value === "--phase") { const candidate = args[index + 1]; if (candidate !== "prepare" && candidate !== "apply") throw new Error("--phase must be prepare or apply"); phase = candidate; index += 1; continue; }
+    if (value === "--phase") { const candidate = args[index + 1]; if (candidate !== "prepare" && candidate !== "apply" && candidate !== "repair") throw new Error("--phase must be prepare, apply or repair"); phase = candidate; index += 1; continue; }
     if (value === "--agent-id") { const candidate = args[index + 1]; if (candidate === undefined || candidate.trim() === "") throw new Error("--agent-id requires a value"); agentId = candidate; index += 1; continue; }
     if (value === "--limit") { const candidate = Number.parseInt(args[index + 1] ?? "", 10); if (!Number.isInteger(candidate) || candidate <= 0 || candidate > 20) throw new Error("--limit must be an integer between 1 and 20"); limit = candidate; index += 1; continue; }
     if (value === "--after-id") { const candidate = args[index + 1]; if (candidate === undefined || candidate.trim() === "") throw new Error("--after-id requires a value"); afterId = candidate; index += 1; continue; }
     if (value === "--apply") { apply = true; continue; }
-    throw new Error("Usage: pnpm concern:active:migrate -- --phase <prepare|apply> --agent-id <shiro|aka> [--limit <1..20> --after-id <id>] [--apply]");
+    throw new Error("Usage: pnpm concern:active:migrate -- --phase <prepare|apply|repair> --agent-id <shiro|aka> [--limit <1..20> --after-id <id>] [--apply]");
   }
   if (phase === undefined || agentId === undefined) throw new Error("--phase and --agent-id are required");
   return { phase, agentId, apply, ...(limit === undefined ? {} : { limit }), ...(afterId === undefined ? {} : { afterId }) };
@@ -100,8 +100,27 @@ async function apply(pool: Pool, input: Options): Promise<void> {
   process.stdout.write(`${JSON.stringify({ phase: "apply", agentId: input.agentId, embedding: embedded })}\n`);
 }
 
+/** Repairs rows created by an old process while the schema migration was in progress. */
+async function repair(pool: Pool, input: Options): Promise<void> {
+  const rows = await pool.query<{ id: string; focus: string }>("SELECT id,focus FROM app.concerns WHERE agent_id=$1 AND status='active' AND deleted_at IS NULL AND motive_kinds='[]'::jsonb AND ($2::text IS NULL OR id>$2) ORDER BY id LIMIT $3", [input.agentId, input.afterId ?? null, input.limit ?? 20]);
+  const model = createOllamaLegacyConcernMigrationModel({ baseUrl: required("OLLAMA_BASE_URL"), apiKey: required("OLLAMA_API_KEY"), model: required("OLLAMA_CHAT_MODEL"), think: "low" });
+  const values = await mapConcurrent(rows.rows, 3, async (row) => {
+    const decision = await model.migrate({ description: row.focus, whyItMatters: "" }, AbortSignal.timeout(120_000));
+    return { concernId: row.id, focus: CurrentConcernFocusSchema.parse(decision.focus), motiveKinds: ConcernMotiveKindsSchema.parse(decision.motiveKinds) };
+  });
+  process.stdout.write(`${JSON.stringify({ phase: "repair", agentId: input.agentId, activeCount: values.length, concerns: values }, null, 2)}\n`);
+  if (!input.apply || values.length === 0) return;
+  const database = createRuntimeDatabase(pool);
+  await database.transaction(async (transaction) => {
+    for (const value of values) await transaction.update(concerns).set({ focus: value.focus, motiveKinds: value.motiveKinds, embedding: null, embeddingModel: null, embeddingDimension: null, embeddingStatus: "pending", embeddingError: null, embeddingLastAttemptAt: null, updatedAt: new Date() }).where(and(eq(concerns.id, value.concernId), eq(concerns.agentId, input.agentId), eq(concerns.status, "active")));
+  });
+  const embedding = new PostgresMemoryEmbeddingLifecycle(database, new OllamaEmbeddingProvider({ baseUrl: required("OLLAMA_EMBEDDING_BASE_URL"), model: required("OLLAMA_EMBEDDING_MODEL"), dimension: Number.parseInt(required("OLLAMA_EMBEDDING_DIMENSION"), 10) }), required("OLLAMA_EMBEDDING_MODEL"));
+  const embedded = await new PostgresConcernEmbeddingLifecycle(database, embedding).embedConcernIds(input.agentId, values.map(({ concernId }) => concernId));
+  process.stdout.write(`${JSON.stringify({ phase: "repair", agentId: input.agentId, embedding: embedded })}\n`);
+}
+
 async function main(): Promise<void> {
   const input = options(process.argv.slice(2)); const pool = new Pool({ connectionString: databaseUrl(), options: "-c search_path=app,public,ext" });
-  try { if (input.phase === "prepare") await prepare(pool, input); else await apply(pool, input); } finally { await pool.end(); }
+  try { if (input.phase === "prepare") await prepare(pool, input); else if (input.phase === "apply") await apply(pool, input); else await repair(pool, input); } finally { await pool.end(); }
 }
 void main().catch((error: unknown) => { process.stderr.write(`${error instanceof Error ? error.message : "Concern migration failed"}\n`); process.exitCode = 1; });
