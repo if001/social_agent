@@ -39,17 +39,29 @@ async function ensureStaging(pool: Pool): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS ${stagingTable} (concern_id text PRIMARY KEY, agent_id text NOT NULL, focus text NOT NULL, motive_kinds jsonb NOT NULL, prepared_at timestamptz NOT NULL DEFAULT now())`);
 }
 
+async function mapConcurrent<T, R>(values: readonly T[], limit: number, work: (value: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(values.length); let next = 0;
+  const worker = async (): Promise<void> => {
+    while (true) {
+      const index = next; next += 1;
+      if (index >= values.length) return;
+      results[index] = await work(values[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, values.length) }, () => worker()));
+  return results;
+}
+
 async function prepare(pool: Pool, input: Options): Promise<void> {
   const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='concerns'");
   const names = new Set(columns.rows.map(({ column_name }) => column_name));
   if (!names.has("description") || !names.has("why_it_matters")) throw new Error("prepare must run before pnpm db:migrate removes description and why_it_matters");
   const rows = await pool.query<LegacyConcernRow>("SELECT id,description,why_it_matters FROM app.concerns WHERE agent_id=$1 AND status='active' AND deleted_at IS NULL ORDER BY created_at,id", [input.agentId]);
   const model = createOllamaLegacyConcernMigrationModel({ baseUrl: required("OLLAMA_BASE_URL"), apiKey: required("OLLAMA_API_KEY"), model: required("OLLAMA_CHAT_MODEL"), think: "low" });
-  const staged: { readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly string[] }[] = [];
-  for (const row of rows.rows) {
+  const staged = await mapConcurrent(rows.rows, 3, async (row) => {
     const decision = await model.migrate({ description: row.description, whyItMatters: row.why_it_matters }, AbortSignal.timeout(120_000));
-    staged.push({ concernId: row.id, focus: CurrentConcernFocusSchema.parse(decision.focus), motiveKinds: ConcernMotiveKindsSchema.parse(decision.motiveKinds) });
-  }
+    return { concernId: row.id, focus: CurrentConcernFocusSchema.parse(decision.focus), motiveKinds: ConcernMotiveKindsSchema.parse(decision.motiveKinds) };
+  });
   process.stdout.write(`${JSON.stringify({ phase: "prepare", agentId: input.agentId, activeCount: rows.rows.length, staged }, null, 2)}\n`);
   if (!input.apply) return;
   await ensureStaging(pool);
