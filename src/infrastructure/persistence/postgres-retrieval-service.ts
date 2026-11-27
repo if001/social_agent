@@ -9,7 +9,6 @@ type Row = QueryResultRow & {
   id: string;
   kind: string;
   content: string;
-  importance: string;
   occurred_at: Date;
   vector_rank: string | null;
   keyword_rank: string | null;
@@ -48,12 +47,12 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
     const subjectFilter = input.subjectFilter ?? false;
     const occurredAfter = input.occurredAfter ?? null;
     const result = await this.pool.query<Row>(`WITH base AS (
-      SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.importance,m.retrieval_priority,m.occurred_at,m.embedding,m.embedding_status,
+      SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.occurred_at,m.embedding,m.embedding_status,
         (SELECT count(*)::int FROM memory_subjects ms WHERE ms.memory_id=m.id AND ms.subject_id=ANY($4::text[])) AS subject_hits
       FROM memories m
       WHERE m.agent_id=$1 AND $6::boolean AND m.kind=ANY($5::text[]) AND ($10::timestamptz IS NULL OR m.occurred_at >= $10)
       UNION ALL
-      SELECT 'background'::text,b.id,'background'::text,concat_ws(' ',b.place,b.action,b.feeling,b.outcome,b.lesson),b.importance,'normal'::text,b.occurred_at,b.embedding,b.embedding_status,0
+      SELECT 'background'::text,b.id,'background'::text,concat_ws(' ',b.place,b.action,b.feeling,b.outcome,b.lesson),b.occurred_at,b.embedding,b.embedding_status,0
       FROM background_experiences b
       WHERE b.agent_id=$1 AND $7::boolean AND ($10::timestamptz IS NULL OR b.occurred_at >= $10)
     ), scored AS (
@@ -69,8 +68,7 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
         row_number() OVER (ORDER BY occurred_at DESC,id) AS recency_rank
       FROM scored
     ) SELECT ranked.* FROM ranked WHERE (NOT $9::boolean OR subject_hits>0) ORDER BY
-      COALESCE(1.0/(60+vector_rank),0)+COALESCE(1.0/(60+keyword_rank),0)+COALESCE(1.0/(60+subject_rank),0)+0.25/(60+recency_rank)+
-      CASE retrieval_priority WHEN 'critical' THEN 0.012 WHEN 'high' THEN 0.006 WHEN 'low' THEN -0.002 ELSE 0 END DESC,
+      COALESCE(1.0/(60+vector_rank),0)+COALESCE(1.0/(60+keyword_rank),0)+COALESCE(1.0/(60+subject_rank),0)+0.25/(60+recency_rank) DESC,
       occurred_at DESC,id ASC LIMIT $8`, [input.agentId, vectorValue, keywords, subjectIds, conversationKinds, includeConversation, includeBackground, limit, subjectFilter, occurredAfter]);
     return result.rows.map((row, index) => {
       const matchedBy: RetrievalSignal[] = [];
@@ -78,7 +76,7 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
       if (rank(row.keyword_rank) !== undefined) matchedBy.push("keyword");
       if (rank(row.subject_rank) !== undefined) matchedBy.push("subject");
       matchedBy.push("recency");
-      return { source: row.source, id: row.id, kind: row.kind, content: row.content, occurredAt: row.occurred_at.toISOString(), importance: row.importance, matchedBy, finalRank: index + 1 };
+      return { source: row.source, id: row.id, kind: row.kind, content: row.content, occurredAt: row.occurred_at.toISOString(), matchedBy, finalRank: index + 1 };
     });
   }
 

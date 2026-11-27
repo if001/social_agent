@@ -6,7 +6,7 @@ import { autonomousSchedules, concernReevaluationBatches, concernReevaluationBat
 
 type DueAutonomousRow = { id: string; agentId: string; kind: "idle" | "concern-formation" | "reflection"; reason: string };
 type DueConcernBatchRow = { id: string; agentId: string; focusConcernId: string; focus: string; motiveKinds: unknown; impactReason: string | null; sourceEventId: string | null };
-type DueTaskRow = { id: string; agentId: string; instruction: string; reason: string | null; destination: string | null };
+type DueTaskRow = { id: string; agentId: string; instruction: string };
 
 export class PostgresScheduleRepository implements ScheduleRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly leaseMs = 60_000, private readonly agentId?: string, private readonly retryDelayMs = 300_000) {}
@@ -16,7 +16,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
     return this.database.transaction(async (tx) => {
       const taskCandidates = await tx.select({
         id: scheduledTasks.id, agentId: scheduledTasks.agentId, instruction: scheduledTasks.instruction,
-        reason: scheduledTasks.reason, destination: scheduledTasks.destination, attempt: scheduledTasks.attempt
+        attempt: scheduledTasks.attempt
       }).from(scheduledTasks).where(and(
         eq(scheduledTasks.status, "scheduled"), lte(scheduledTasks.executeAt, now),
         or(isNull(scheduledTasks.leaseUntil), lte(scheduledTasks.leaseUntil, now)),
@@ -97,7 +97,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         return { id: `concern-due:${first.agentId}:${first.focusConcernId}`, agentId: first.agentId, kind: "concern-due", reason: first.impactReason ?? "新しい経験がConcernの派生を促した", batchIds, focusConcernId: first.focusConcernId, focusConcern: { focus: first.focus, motiveKinds: Array.isArray(first.motiveKinds) ? first.motiveKinds.filter((value): value is string => typeof value === "string") : [] }, evidenceMemoryIds: memoryRows.map(({ id }) => id), experienceSummaries };
       }));
       return [
-        ...taskRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: "scheduled-task", reason: row.reason ?? "Scheduled Taskの期限到来", instruction: row.instruction, ...(row.destination === null ? {} : { destination: row.destination }) })),
+        ...taskRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: "scheduled-task", reason: "Scheduled Taskの期限到来", instruction: row.instruction })),
         ...autonomousRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: row.kind, reason: row.reason })),
         ...signalTargets.flatMap((target): ScheduledTarget[] => target === undefined ? [] : [target])
       ];

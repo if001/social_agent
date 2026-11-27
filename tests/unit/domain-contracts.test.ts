@@ -48,8 +48,12 @@ describe("domain contracts", () => {
     expect(properties.commitments?.description).toContain("守りたいもの");
     expect(properties.commitments).toMatchObject({ maxItems: 12 });
     expect(properties.commitments?.items).toMatchObject({ maxLength: 400 });
+    expect(properties.identity).toMatchObject({ maxLength: 600 });
+    expect(properties.disposition).toMatchObject({ maxLength: 800 });
     expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: Array.from({ length: 13 }, () => "約束を守る") }).success).toBe(false);
     expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: ["あ".repeat(401)] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ identity: "あ".repeat(601), disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "あ".repeat(801), selfStory: "対話から学んできた", commitments: [] }).success).toBe(false);
   });
 
   it("FR-6: keeps legacy persisted Self readable while enforcing the bounded writer contract", () => {
@@ -71,15 +75,15 @@ describe("domain contracts", () => {
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
   });
 
-  it("C-06: preserves legacy unknown motives while bounding model-facing focus and motiveKinds", () => {
+  it("C-06, FR-93: preserves legacy unknown motives while bounding model-facing focus and motiveKinds", () => {
     const legacy = { id: "c1", focus: "d".repeat(1_000), motiveKinds: [], status: "active" as const };
     expect(ConcernSchema.safeParse(legacy).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "satisfied" }).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
     expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "d".repeat(241), motiveKinds: ["curiosity"] }).success).toBe(false);
     expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: [] }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"], derivationReason: "新しい経験が別の関心を生んだ" }).success).toBe(true);
+    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(true);
+    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(true);
     expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: ["curiosity"], derivationReason: "不要" }).success).toBe(false);
     expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] }).success).toBe(false);
@@ -88,9 +92,9 @@ describe("domain contracts", () => {
   });
 
   it("FR-69, NFR-7: permits lineage audit fields only on derived Concern Activity", () => {
-    expect(ConcernActivityIntentSchema.safeParse({ concernId: "child", kind: "derived", eventId: "event", sourceConcernId: "parent", reason: "新しい経験で別の関心が残った", evidenceMemoryIds: ["memory"] }).success).toBe(true);
+    expect(ConcernActivityIntentSchema.safeParse({ concernId: "child", kind: "derived", eventId: "event", sourceConcernId: "parent", evidenceMemoryIds: ["memory"] }).success).toBe(true);
     expect(ConcernActivityIntentSchema.safeParse({ concernId: "created", kind: "created", eventId: "event", sourceConcernId: "parent" }).success).toBe(false);
-    expect(ConcernActivityIntentSchema.safeParse({ concernId: "derived", kind: "derived", eventId: "event", sourceConcernId: "parent", reason: "理由だけ" }).success).toBe(false);
+    expect(ConcernActivityIntentSchema.safeParse({ concernId: "derived", kind: "derived", eventId: "event", sourceConcernId: "parent" }).success).toBe(false);
   });
 
   it("FR-23: bounds generated Agent Core text by each field's purpose", () => {
@@ -100,7 +104,7 @@ describe("domain contracts", () => {
     expect(AgentTurnSchema.safeParse({ ...base, action: { type: "no-external-action", reason: "r".repeat(801) } }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, patch: { concern: { operation: "upsert", concern: { id: "c", focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } } } }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, patch: { relationship: { operation: "upsert", relationship: { subjectId: "user", description: "d".repeat(801) } } } }).success).toBe(false);
-    expect(AgentTurnSchema.safeParse({ ...base, patch: { remember: { content: "m".repeat(801), perspective: "user", purpose: "user-context" } } }).success).toBe(false);
+    expect(AgentTurnSchema.safeParse({ ...base, patch: { remember: { content: "m".repeat(801), perspective: "user" } } }).success).toBe(false);
   });
 
   it("FR-3, FR-9: bounds Event Feeling to named affects with intensity", () => {
@@ -131,7 +135,7 @@ describe("domain contracts", () => {
     expect(MessageEnvelopeSchema.safeParse(messageFixture({ attempt: 33 })).success).toBe(false);
     expect(MessageEnvelopeSchema.safeParse(messageFixture({ expiresAt: "2025-01-01T00:00:00Z" })).success).toBe(false);
     const input = agentCoreInputFixture();
-    expect(AgentCoreInputSchema.safeParse({ ...input, memories: [{ id: "m", agentId: "agent-b", kind: "episodic", content: "Other experience", occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-02T00:00:00Z", relatedSubjectIds: [], importance: "Relevant", evidenceEventIds: [] }] }).success).toBe(false);
+    expect(AgentCoreInputSchema.safeParse({ ...input, memories: [{ id: "m", agentId: "agent-b", kind: "episodic", content: "Other experience", occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-02T00:00:00Z", relatedSubjectIds: [], evidenceEventIds: [] }] }).success).toBe(false);
   });
 
   it("FR-5, FR-6: rejects removed legacy Self input", () => {

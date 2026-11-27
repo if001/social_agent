@@ -30,10 +30,26 @@ const AgentCoreFlatOutputSchema = z.object({
 }).strict().describe("Agent Coreの最終判断。今回のFeeling・Desire・Actionだけを埋める。MemoryとRelationshipの持続的な保存判断はExperience Integrationへ渡し、MoodはRuntimeがFeelingから更新する");
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
-function dispositionTendency(disposition: string): string {
-  const sentences = disposition.split(/(?<=[。！？])/u).map((value) => value.trim()).filter((value) => value.length > 0);
-  const selected = [sentences[0], ...sentences.filter((value) => /対話相手|相手|人と話/u.test(value))].filter((value, index, values): value is string => value !== undefined && values.indexOf(value) === index);
-  return selected.join(" ").slice(0, 400);
+function recentView(input: AgentCoreInput): Record<string, unknown> | undefined {
+  const experiences = input.recentExperiences.slice(-2).map((experience) => {
+    const lastStep = experience.steps.at(-1);
+    const outcome = lastStep?.type === "action"
+      ? lastStep.action.type === "respond" ? "外部へ発話した" : "外部へ発話しなかった"
+      : lastStep?.type === "failure" ? "処理に失敗した" : undefined;
+    return {
+      occurredAt: experience.occurredAt,
+      event: experience.observation.summary,
+      facts: experience.observation.facts,
+      ...(outcome === undefined ? {} : { outcome }),
+      ...(experience.progressChanged ? { progress: "進展があった" } : {})
+    };
+  });
+  const view = {
+    ...(input.previousAssessment === undefined ? {} : { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } }),
+    ...(input.previousDesire === undefined ? {} : { lastDesire: { occurredAt: input.previousDesire.occurredAt, focus: input.previousDesire.desire.focus, intention: input.previousDesire.desire.intention } }),
+    ...(experiences.length === 0 ? {} : { events: experiences })
+  };
+  return Object.keys(view).length === 0 ? undefined : view;
 }
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
@@ -213,12 +229,10 @@ export class DeepAgentHarness implements AgentHarness {
     const promptInput = agentCoreModelView({
       event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
       identity: input.currentSelf.identity,
-      dispositionTendency: dispositionTendency(input.currentSelf.disposition),
+      disposition: input.currentSelf.disposition,
       ...(input.persona === undefined ? {} : { persona: input.persona }),
-      recentExperiences: input.recentExperiences.slice(-2),
+      ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
       runtimeConstraints: input.runtimeConstraints,
-      ...(input.previousAssessment === undefined ? {} : { previousAssessment: `直近のEvent終了時の感情（${input.previousAssessment.occurredAt}）: ${describeFeeling(input.previousAssessment.feeling)}` }),
-      ...(input.previousDesire === undefined ? {} : { previousDesire: input.previousDesire }),
       ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
     });
     attempts: for (let attempt = 0; attempt < maxAttempts && consumedModelCalls < input.limits.maxSteps; attempt += 1) {

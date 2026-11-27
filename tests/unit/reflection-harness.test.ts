@@ -34,7 +34,7 @@ const input: ReflectionInput = {
   self: { identity: "Agent A", disposition: "丁寧に確かめる", selfStory: "対話から学んでいる", commitments: ["約束を守る"] },
   state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [{ subjectId: "user", description: "率直に話せる" }] },
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],
-  memories: [{ id: "memory-1", summary: "約束を果たした", significance: "信頼が深まった", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
+  memories: [{ id: "memory-1", summary: "約束を果たした。信頼が深まった。", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
 };
 
 describe("structured Reflection model", () => {
@@ -149,7 +149,7 @@ describe("structured Reflection model", () => {
     const repairMessages: string[] = [];
     const first: ReflectionInvoker = { invoke: (messages) => { firstMessages.push(messages[0]?.content ?? ""); return Promise.resolve({}); } };
     const repair: ReflectionInvoker = { invoke: (messages) => { repairMessages.push(messages[0]?.content ?? ""); return Promise.resolve({ structuredResponse: { memories: [] } }); } };
-    const scoped = { events: input.events.map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories: input.memories.map(({ summary, significance, occurredAt }) => ({ summary, significance, occurredAt })) };
+    const scoped = { events: input.events.map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories: input.memories.map(({ summary, occurredAt }) => ({ summary, occurredAt })) };
 
     await expect(new TargetStructuredReflectionModel(first, repair, MemoryReflectorOutputSchema, "memory prompt", noopLogger).reflect(scoped, new AbortController().signal, input.agentId, input.reflectionId)).resolves.toEqual({ output: { memories: [] }, toolExecutions: [] });
 
@@ -167,7 +167,6 @@ describe("structured Reflection model", () => {
   it("FR-42, NFR-7: repairs five Memory candidates into the schema maximum of four", async () => {
     const memory = (index: number) => ({
       content: `今後も使う経験 ${String(index)}`,
-      reason: `判断に再利用する理由 ${String(index)}`,
       target: "semantic",
       perspective: "self"
     });
@@ -241,16 +240,16 @@ describe("structured Reflection model", () => {
   it("FR-42: rejects incomplete Self updates, non-ISO timestamps, and overlong Concerns before domain conversion", () => {
     const base = { memories: [], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] };
     expect(ReflectionModelOutputSchema.safeParse({ ...base, selfChangeReason: "理由だけ" }).success).toBe(false);
-    expect(ReflectionModelOutputSchema.safeParse({ ...base, memories: [{ summary: "経験", significance: "重要", subjects: [], occurredAt: "2026-01-01" }] }).success).toBe(false);
+    expect(ReflectionModelOutputSchema.safeParse({ ...base, memories: [{ summary: "経験", subjects: [], occurredAt: "2026-01-01" }] }).success).toBe(false);
     expect(ReflectionModelOutputSchema.safeParse({ ...base, concernChanges: [{ operation: "create", description: "長".repeat(801), whyItMatters: "理由" }], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
   });
 
   it("FR-42: logs schema paths without logging the invalid output value", async () => {
     const logs: { readonly step: string; readonly context?: Readonly<Record<string, string | number | boolean | null | undefined>> }[] = [];
     const logger = { child: () => logger, log: (_level: string, step: string, context?: Readonly<Record<string, string | number | boolean | null | undefined>>) => { logs.push({ step, ...(context === undefined ? {} : { context }) }); } };
-    const model = new StructuredReflectionModel({ invoke: () => Promise.resolve({ structuredResponse: { memories: [], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [], selfChangeReason: "理由だけ" } }) }, logger, 0);
+    const model = new StructuredReflectionModel({ invoke: () => Promise.resolve({ structuredResponse: { memories: [{}], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] } }) }, logger, 0);
     await expect(model.reflect(input, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
-    expect(logs.find(({ step }) => step === "reflection.output_invalid")?.context?.validationIssues).toContain("selfChangeReason");
+    expect(logs.find(({ step }) => step === "reflection.output_invalid")?.context?.validationIssues).toContain("memories");
   });
 
   it("FR-42: describes every model-facing property and removes provider-only regex constraints", () => {

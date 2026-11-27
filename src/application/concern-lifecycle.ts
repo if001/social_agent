@@ -15,9 +15,9 @@ export class ConcernLifecycleService {
   focus(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "focused" }; }
   progress(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "progressed" }; }
 
-  applyProposals(current: readonly Concern[], proposals: readonly ResolvedConcernProposal[], nextId: () => string): { readonly concerns: readonly Concern[]; readonly activities: readonly (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "derivationReason" | "evidenceMemoryIds">)[] } {
+  applyProposals(current: readonly Concern[], proposals: readonly ResolvedConcernProposal[], nextId: () => string): { readonly concerns: readonly Concern[]; readonly activities: readonly (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "evidenceMemoryIds">)[] } {
     const concerns = [...current];
-    const activities: (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "derivationReason" | "evidenceMemoryIds">)[] = [];
+    const activities: (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "evidenceMemoryIds">)[] = [];
     for (const proposal of proposals) {
       if (proposal.operation === "derive") {
         const source = concerns.find(({ id }) => id === proposal.sourceConcernId);
@@ -26,7 +26,7 @@ export class ConcernLifecycleService {
       const id = nextId();
       concerns.push({ id, focus: proposal.focus, motiveKinds: proposal.motiveKinds, status: "active" });
       activities.push(proposal.operation === "derive"
-        ? { concernId: id, kind: "derived", sourceConcernId: proposal.sourceConcernId, derivationReason: proposal.derivationReason, evidenceMemoryIds: proposal.evidenceMemoryIds }
+        ? { concernId: id, kind: "derived", sourceConcernId: proposal.sourceConcernId, evidenceMemoryIds: proposal.evidenceMemoryIds }
         : { concernId: id, kind: "created" });
     }
     return { concerns, activities };

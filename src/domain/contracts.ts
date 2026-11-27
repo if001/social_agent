@@ -4,8 +4,8 @@ import { EmotionCodes, MotiveKindCodes } from "./agent-state-metadata.js";
 const Id = z.string().min(1);
 const Instant = z.iso.datetime({ offset: true });
 const NaturalLanguage = z.string().trim().min(1).max(16_000);
-export const CurrentSelfIdentitySchema = NaturalLanguage.describe("Agentが自分が誰であるかを表す現在の自己認識。出来事の履歴、現在のTask、今回のDesireは書かない");
-export const CurrentDispositionSchema = NaturalLanguage.describe("価値を感じやすい対象と意味づけの持続的な傾向。今回の出来事の結論や実行計画は書かない");
+export const CurrentSelfIdentitySchema = z.string().trim().min(1).max(600).describe("Agentが自分が誰であるかを表す現在の自己認識。出来事の履歴、現在のTask、今回のDesireは書かない");
+export const CurrentDispositionSchema = z.string().trim().min(1).max(800).describe("価値を感じやすい対象と意味づけの持続的な傾向。今回の出来事の結論や実行計画は書かない");
 export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe("現在の自己理解・継続する役割・現在の変化だけを表す。出来事の時系列、調査結果、完了済みTaskの履歴はMemoryへ残す");
 export const CurrentCommitmentSchema = z.string().trim().min(1).max(400).describe("Selfが長期に守りたいもの、続けたい関係、または譲りたくないことを一つだけ表す。出来事の履歴はMemory、実行日時と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは書かない");
 export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12).describe("全Eventで参照する、守りたいもの・続けたい関係・譲りたくないことからなる現在のCommitmentsの完全な配列。今回の差分や優先順位ではなく、残す全項目を最大12件で返す");
@@ -64,8 +64,8 @@ export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
 export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
 
 export const PersistedSelfSchema = z.object({
-  identity: CurrentSelfIdentitySchema,
-  disposition: CurrentDispositionSchema,
+  identity: NaturalLanguage,
+  disposition: NaturalLanguage,
   selfStory: CurrentSelfStorySchema,
   commitments: PersistedCommitmentsSchema
 }).describe("永続化済みの現在Self。既存データを読むための互換形");
@@ -111,18 +111,14 @@ export const ConcernActivityIntentSchema = z.object({
   eventId: Id,
   /** Only a derived Activity records lineage; this is never model supplied. */
   sourceConcernId: Id.optional(),
-  /** Immutable explanation of why the child forked from its parent. */
-  reason: z.string().trim().min(1).max(800).optional(),
   evidenceMemoryIds: z.array(Id).min(1).max(8).optional()
 }).strict().superRefine((value, context) => {
   if (value.kind === "derived") {
     if (value.sourceConcernId === undefined) context.addIssue({ code: "custom", path: ["sourceConcernId"], message: "derived Activity requires a sourceConcernId" });
-    if (value.reason === undefined) context.addIssue({ code: "custom", path: ["reason"], message: "derived Activity requires a reason" });
     if (value.evidenceMemoryIds === undefined) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "derived Activity requires signal Memory evidence" });
     return;
   }
   if (value.sourceConcernId !== undefined) context.addIssue({ code: "custom", path: ["sourceConcernId"], message: "only derived Activity may have a sourceConcernId" });
-  if (value.reason !== undefined) context.addIssue({ code: "custom", path: ["reason"], message: "only derived Activity may have a derivation reason" });
 });
 export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 
@@ -130,13 +126,9 @@ export const ConcernProposalSchema = z.object({
   operation: z.enum(["create", "derive"]).describe("createは独立した新規Concern、deriveは既存Concernから生じた後続Concern。createはconcern-formationまたはidle、deriveはconcern-dueでのみ使う"),
   focus: CurrentConcernFocusSchema,
   motiveKinds: ConcernMotiveKindsSchema,
-  derivationReason: z.string().trim().min(1).max(800).optional().describe("derive時だけ、親Concernから別のConcernをforkする理由。子Concernの動機や出来事のログではなく、今回の新しい経験が親の関心をなぜ別の持続的関心へ分けるかを短く書く。createでは指定しない"),
   explorationMode: z.enum(["deepen", "bridge", "distant"]).optional().describe("提案したConcernの探索の向き。deepenは同じ対象の深掘り、bridgeは性質を共有する別領域、distantは既存Focusから離れた具体対象への移動。exploration-domains候補はconcern-formationだけが受け取る"),
   transition: z.literal("fork").optional().describe("deriveは派生元を残して並行追跡するforkだけを許可する")
-}).strict().superRefine((value, context) => {
-  if (value.operation === "derive" && value.derivationReason === undefined) context.addIssue({ code: "custom", path: ["derivationReason"], message: "derive requires a derivationReason" });
-  if (value.operation === "create" && value.derivationReason !== undefined) context.addIssue({ code: "custom", path: ["derivationReason"], message: "create must not have a derivationReason" });
-}).describe("Agent実行中は永続化せず、成功したEvent commit時だけ適用するConcern提案。deriveの親はモデルがIDで指定せず、concern-dueの直前focusをRuntimeが結び付ける");
+}).strict().describe("Agent実行中は永続化せず、成功したEvent commit時だけ適用するConcern提案。deriveの親と根拠MemoryはモデルがIDで指定せず、concern-dueの直前focusをRuntimeが結び付ける");
 export type ConcernProposal = z.infer<typeof ConcernProposalSchema>;
 
 /** Runtime-resolved proposal. Parent identifiers are never part of the model contract. */
@@ -169,11 +161,9 @@ export type CurrentAgentState = z.infer<typeof CurrentAgentStateSchema>;
 export const EpisodicMemorySchema = z.object({
   id: Id,
   summary: NaturalLanguage,
-  significance: NaturalLanguage,
   subjects: z.array(Id),
   occurredAt: Instant,
   createdAt: Instant,
-  source: NaturalLanguage.optional(),
   // Maintenance passes need the storage kind to apply its update rule.  It is
   // optional for older persisted Reflection inputs.
   kind: z.enum(["episodic", "semantic", "self-related", "self-change", "common-ground"]).optional(),
@@ -279,8 +269,6 @@ export const ScheduledTaskSchema = z.object({
   agentId: Id,
   executeAt: Instant,
   instruction: NaturalLanguage,
-  reason: NaturalLanguage.optional(),
-  destination: NaturalLanguage.optional(),
   status: ScheduledTaskStatusSchema,
   attempt: z.number().int().nonnegative(),
   sourceEventId: Id,
@@ -315,9 +303,6 @@ export const MemorySchema = z.object({
   occurredAt: Instant,
   createdAt: Instant,
   relatedSubjectIds: z.array(Id),
-  importance: NaturalLanguage,
-  retrievalPriority: z.enum(["low", "normal", "high", "critical"]).default("normal"),
-  sourceAgentId: Id.optional(),
   evidenceEventIds: z.array(Id)
 });
 export type Memory = z.infer<typeof MemorySchema>;
@@ -372,7 +357,6 @@ export const RetrievedItemSchema = z.object({
   kind: z.string().min(1),
   content: NaturalLanguage,
   occurredAt: Instant,
-  importance: NaturalLanguage,
   matchedBy: z.array(RetrievalSignalSchema),
   finalRank: z.number().int().positive()
 });
@@ -445,15 +429,10 @@ export const RelationshipChangeSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("remove").describe("Relationshipを削除する"), subjectId: Id.describe("削除するRelationshipの相手ID") })
 ]).describe("次のEventにも残すRelationshipの変更。変更不要なら出力しない");
 export const MemoryPerspectiveSchema = z.enum(["user", "self"]).describe("このMemoryを誰の経験として保存するか。userは対話相手について確認できた事実、selfはAgent自身の探索・行動・判断から得た経験");
-export const MemoryPurposeSchema = z.enum(["user-context", "self-guidance"]).describe("次回どの判断に使うMemoryか。user-contextは相手への自然な問いや関係の継続、self-guidanceはConcern・探索方法・自分の判断に使う");
 export const MemoryProposalSchema = z.object({
-  content: z.string().trim().min(1).max(800).describe("今回すぐ記憶候補として残す、1〜2文の具体的な要点。ユーザー事実と自分の探索経験を一つに混ぜない"),
-  perspective: MemoryPerspectiveSchema,
-  purpose: MemoryPurposeSchema
-}).strict().superRefine((value, context) => {
-  if (value.perspective === "user" && value.purpose !== "user-context") context.addIssue({ code: "custom", path: ["purpose"], message: "user perspective requires user-context purpose" });
-  if (value.perspective === "self" && value.purpose !== "self-guidance") context.addIssue({ code: "custom", path: ["purpose"], message: "self perspective requires self-guidance purpose" });
-}).describe("保存するMemoryの視点と再利用先。単発のTool失敗は実行記録に残るため、繰り返された経験や次の方法を変える学びとして残る場合だけselfで提案する");
+  content: z.string().trim().min(1).max(800).describe("出来事・得たこと・今後の意味が分かる、1〜2文の検索可能な経験テキスト。ユーザー事実と自分の探索経験を一つに混ぜない"),
+  perspective: MemoryPerspectiveSchema
+}).strict().describe("保存するMemoryの視点。単発のTool失敗は実行記録に残るため、繰り返された経験や次の方法を変える学びとして残る場合だけselfで提案する");
 export type MemoryProposal = z.infer<typeof MemoryProposalSchema>;
 export const AgentTurnSchema = z.object({
   desire: AgentDesireSchema,
@@ -463,17 +442,12 @@ export type AgentTurn = z.infer<typeof AgentTurnSchema>;
 
 export const MemoryIntentTargetSchema = z.enum(["episodic", "semantic", "self-related", "self-change", "common-ground"]).describe("保存先Memoryのkind。RelationshipやConcernは含めない");
 export const MemoryIntentSchema = z.object({
-  content: NaturalLanguage.describe("次回以降の検索と判断で再利用する、具体的で短い経験の要点"),
-  reason: NaturalLanguage.describe("この内容をMemoryとして残す理由。予測誤差や観測との関係を書く"),
+  content: NaturalLanguage.describe("出来事・得たこと・今後の意味が分かる、次回以降の検索と判断で再利用する具体的で短い経験テキスト"),
   evidenceEventIds: z.array(Id).max(16).describe("このMemoryIntentの根拠となるEvent ID。入力に存在するIDだけを使う"),
   confidence: z.enum(["high", "medium", "low"]).describe("更新してよい確信度。確率値ではなく離散値"),
   target: MemoryIntentTargetSchema,
-  perspective: MemoryPerspectiveSchema.default("self"),
-  purpose: MemoryPurposeSchema.default("self-guidance")
-}).strict().superRefine((value, context) => {
-  if (value.perspective === "user" && value.purpose !== "user-context") context.addIssue({ code: "custom", path: ["purpose"], message: "user perspective requires user-context purpose" });
-  if (value.perspective === "self" && value.purpose !== "self-guidance") context.addIssue({ code: "custom", path: ["purpose"], message: "self perspective requires self-guidance purpose" });
-}).describe("予測誤差や観測から作成・更新したいMemoryの意図。視点と再利用先を明示し、operationや候補Indexは持たない");
+  perspective: MemoryPerspectiveSchema.default("self")
+}).strict().describe("予測誤差や観測から作成・更新したいMemoryの意図。視点を明示し、operationや候補Indexは持たない");
 export type MemoryIntent = z.infer<typeof MemoryIntentSchema>;
 
 export const PredictionExpectationSchema = z.enum(["very_high", "high", "medium", "low", "very_low"]).describe("次ターンにこの候補が現れる期待度。確率値や校正済みスコアではなく離散値");
@@ -524,7 +498,6 @@ export const MemoryUpdatePayloadSchema = z.looseObject({
   sourceId: Id.optional(),
   intents: z.array(MemoryIntentSchema).min(1).max(10),
   subjectsByIntent: z.array(z.array(Id)).optional(),
-  sourceAgentIds: z.array(Id.optional()).optional(),
   formation: z.literal(true).optional()
 });
 export type MemoryUpdatePayload = z.infer<typeof MemoryUpdatePayloadSchema>;

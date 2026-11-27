@@ -6,7 +6,7 @@ const MAX_MEMORY_CONTENT_TOKENS = 1_600;
 const MAX_CONCERNS = 16;
 
 type ConcernView = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly status: "active" };
-type MemoryView = { readonly kind: string; readonly summary: string; readonly significance: string; readonly occurredAt: string };
+type MemoryView = { readonly kind: string; readonly summary: string; readonly occurredAt: string };
 
 export type ReflectionConcernContext = {
   readonly memories: readonly MemoryView[];
@@ -16,7 +16,7 @@ export type ReflectionConcernContext = {
 
 /** Select whole records only; no Concern or Memory text is mechanically cut. */
 export function reflectionConcernContext(input: Pick<ReflectionInput, "memories" | "state">, _now: Date = new Date()): ReflectionConcernContext {
-  const memoryCandidates: MemoryView[] = input.memories.map(({ kind, summary, significance, occurredAt }) => ({ kind: kind ?? "episodic", summary, significance, occurredAt }));
+  const memoryCandidates: MemoryView[] = input.memories.map(({ kind, summary, occurredAt }) => ({ kind: kind ?? "episodic", summary, occurredAt }));
   const memories: MemoryView[] = [];
   let memoryTokens = 0;
   for (const memory of memoryCandidates) {

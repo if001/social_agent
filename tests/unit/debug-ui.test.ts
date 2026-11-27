@@ -22,6 +22,8 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("motiveKinds");
     expect(debugPage).not.toContain("whyItMatters");
     expect(debugPage).not.toContain("reconsiderAt");
+    expect(debugPage).not.toContain("derivationReason");
+    expect(debugPage).not.toContain("m.importance");
   });
 
   it("FR-25: summarizes lifecycle activity and current satisfied/abandoned counts without a threshold", () => {

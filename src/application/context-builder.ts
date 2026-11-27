@@ -66,11 +66,11 @@ export class ContextBuilder {
     }
     used += recentCost;
     const recentEventIds = new Set(recentExperiences.map(({ eventId }) => eventId));
-    const duplicateMemoryIds = new Set(source.memories.filter((item) => item.agentId === source.run.agentId && item.kind === "episodic" && (item.retrievalPriority === "low" || item.retrievalPriority === "normal") && item.evidenceEventIds.some((id) => recentEventIds.has(id))).map(({ id }) => id));
+    const duplicateMemoryIds = new Set(source.memories.filter((item) => item.agentId === source.run.agentId && item.kind === "episodic" && item.evidenceEventIds.some((id) => recentEventIds.has(id))).map(({ id }) => id));
     if (duplicateMemoryIds.size > 0) this.logger.log("info", "context.memory_duplicates_excluded", { agentId: source.run.agentId, count: duplicateMemoryIds.size });
     const selectedMemories: Memory[] = [];
     for (const item of source.memories.filter((item) => item.agentId === source.run.agentId && !duplicateMemoryIds.has(item.id)).slice(0, Math.min(5, budget.maxMemories))) {
-      const bounded = { ...item, content: text(item.content, 1_200), importance: text(item.importance, 300) };
+      const bounded = { ...item, content: text(item.content, 1_200) };
       const cost = estimateTokens(bounded);
       if (used + cost <= budget.maxTokens) { selectedMemories.push(bounded); used += cost; }
     }

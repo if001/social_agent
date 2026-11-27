@@ -30,12 +30,12 @@ export class PostgresMemoryRetriever implements MemoryRepository {
       limit: Math.max(limit * 4, 24)
     });
     if (candidates.length === 0) return { memories: [], trace: [] };
-    const rows = await this.database.db.select({ id: memories.id, agentId: memories.agentId, kind: memories.kind, content: memories.content, importance: memories.importance, retrievalPriority: memories.retrievalPriority, occurredAt: memories.occurredAt, createdAt: memories.createdAt, sourceAgentId: memories.sourceAgentId, evidenceEventIds: memories.evidenceEventIds }).from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, candidates.map(({ id }) => id))));
+    const rows = await this.database.db.select({ id: memories.id, agentId: memories.agentId, kind: memories.kind, content: memories.content, occurredAt: memories.occurredAt, createdAt: memories.createdAt, evidenceEventIds: memories.evidenceEventIds }).from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, candidates.map(({ id }) => id))));
     const byId = new Map(rows.map((row) => [row.id, row]));
     const ranked = candidates.flatMap((candidate) => {
       const row = byId.get(candidate.id);
       if (row === undefined) return [];
-      const memory: Memory = { id: row.id, agentId: row.agentId, kind: row.kind as Memory["kind"], content: row.content, occurredAt: row.occurredAt.toISOString(), createdAt: row.createdAt.toISOString(), relatedSubjectIds: [], importance: row.importance, retrievalPriority: row.retrievalPriority as Memory["retrievalPriority"], ...(row.sourceAgentId === null ? {} : { sourceAgentId: row.sourceAgentId }), evidenceEventIds: row.evidenceEventIds as string[] };
+      const memory: Memory = { id: row.id, agentId: row.agentId, kind: row.kind as Memory["kind"], content: row.content, occurredAt: row.occurredAt.toISOString(), createdAt: row.createdAt.toISOString(), relatedSubjectIds: [], evidenceEventIds: row.evidenceEventIds as string[] };
       const matchedBy: RetrievalSignal[] = candidate.matchedBy;
       return [{ memory, matchedBy, finalRank: candidate.finalRank }];
     });

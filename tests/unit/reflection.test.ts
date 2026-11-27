@@ -5,14 +5,13 @@ const input: ReflectionInput = {
   self: { identity: "Agent A", disposition: "丁寧に確かめる", selfStory: "対話から学んでいる", commitments: ["約束を守る"] },
   state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [] },
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],
-  memories: [{ id: "memory-1", summary: "約束を果たした", significance: "信頼が深まった", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
+  memories: [{ id: "memory-1", summary: "約束を果たした。信頼が深まった。", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
 };
 
 describe("Reflection", () => {
   it("FR-77, FR-78: Memory Reflector candidates contain no persistent Event, Memory, or subject IDs", () => {
     const memory = {
       content: "ユーザーは展示を訪れる予定を話した",
-      reason: "次回に訪問できたか自然に尋ねるため",
       target: "episodic" as const,
       perspective: "user" as const
     };
@@ -28,10 +27,10 @@ describe("Reflection", () => {
   });
 
   it("FR-77, FR-79: Reconciliation is bound by Runtime and accepts no anchor or evidence IDs", () => {
-    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "keep", reason: "維持する" }] }).success).toBe(true);
-    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後", reason: "後続Eventで訂正" }] }).success).toBe(true);
-    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後", reason: "後続Eventで訂正", memoryId: "memory-1" }] }).success).toBe(false);
-    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後", reason: "後続Eventで訂正", evidenceEventIds: ["event-1"] }] }).success).toBe(false);
+    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "keep" }] }).success).toBe(true);
+    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後" }] }).success).toBe(true);
+    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後", memoryId: "memory-1" }] }).success).toBe(false);
+    expect(MemoryReconciliationOutputSchema.safeParse({ changes: [{ operation: "update", content: "訂正後", evidenceEventIds: ["event-1"] }] }).success).toBe(false);
   });
 
   it("FR-77: Relationship Reflector identifies an existing relationship by text, never subject ID", () => {
@@ -53,7 +52,7 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: (_input, _target, error) => { failures.push(error); return Promise.resolve(); },
       blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, {
-      reflect: () => Promise.resolve({ output: { memories: [{ content: "根拠外の記憶", reason: "test", evidenceEventIds: ["foreign-event"], target: "episodic", perspective: "self", subjects: [] }] }, toolExecutions: [] })
+      reflect: () => Promise.resolve({ output: { memories: [{ content: "根拠外の記憶", evidenceEventIds: ["foreign-event"], target: "episodic", perspective: "self", subjects: [] }] }, toolExecutions: [] })
     });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(failures).toHaveLength(1);
@@ -75,7 +74,7 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, { reflect: (target, value) => {
       calls.push({ target, eventIds: value.events.map(({ id }) => id) });
-      if (target === "memory") return Promise.resolve({ output: { memories: [{ content: `Memory ${String(value.events[0]?.summary)}`, reason: "batch", target: "episodic", perspective: "self" }] }, toolExecutions: [] });
+      if (target === "memory") return Promise.resolve({ output: { memories: [{ content: `Memory ${String(value.events[0]?.summary)}`, target: "episodic", perspective: "self" }] }, toolExecutions: [] });
       if (target === "concern") return Promise.resolve({ output: { concernChanges: [] }, toolExecutions: [] });
       if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
       return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
@@ -99,7 +98,7 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, { reflect: (target) => {
       calls.push(target);
-      if (target === "memory") return Promise.resolve({ output: { memories: [{ content: "Retry memory", reason: "batch", target: "episodic", perspective: "self" }] }, toolExecutions: [] });
+      if (target === "memory") return Promise.resolve({ output: { memories: [{ content: "Retry memory", target: "episodic", perspective: "self" }] }, toolExecutions: [] });
       if (target === "concern") return Promise.resolve({ output: { concernChanges: [] }, toolExecutions: [] });
       if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
       return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
@@ -162,14 +161,14 @@ describe("Reflection", () => {
       commitTarget: (value, target) => { const anchor = value.memories[0]; if (target === "reconciliation" && anchor !== undefined) commits.push(anchor.id); return Promise.resolve(); },
       completeTarget: (_value, target) => { completions.push(target); return Promise.resolve(); },
       failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
-    }, { reflect: () => Promise.resolve({ output: { changes: [{ operation: "keep", reason: "現時点では維持する" }] }, toolExecutions: [] }) });
+    }, { reflect: () => Promise.resolve({ output: { changes: [{ operation: "keep" }] }, toolExecutions: [] }) });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(commits).toEqual(["memory-1", "memory-2"]);
     expect(completions).toEqual(["reconciliation"]);
   });
 
   it("FR-41, FR-60: passes Memory committed in this Session to a later Concern Reflector for existing Concern organization", async () => {
-    const committedMemory = { id: "memory-created", summary: "新しく確定した経験", significance: "次の関心の根拠", subjects: ["user"], occurredAt: "2026-01-01T00:02:00Z", createdAt: "2026-01-01T00:02:00Z" };
+    const committedMemory = { id: "memory-created", summary: "新しく確定した経験。次の関心の根拠。", subjects: ["user"], occurredAt: "2026-01-01T00:02:00Z", createdAt: "2026-01-01T00:02:00Z" };
     const concernInputs: ReflectionInput[] = [];
     const reflection = new TargetedReflection({
       load: () => Promise.resolve({ ...input, state: { ...input.state, concerns: [{ id: "existing", focus: "既存の関心", motiveKinds: ["verification"], status: "active" }] } }),
@@ -177,7 +176,7 @@ describe("Reflection", () => {
       beginTarget: () => Promise.resolve("pending"), memoryBatches: (value) => Promise.resolve([{ batchIndex: 0, events: value.events }]), beginMemoryBatch: () => Promise.resolve("pending"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(), commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, {
       reflect: (target, value) => {
-        if (target === "memory") return Promise.resolve({ output: { memories: [{ content: committedMemory.summary, reason: committedMemory.significance, target: "episodic", perspective: "user" }] }, toolExecutions: [] });
+        if (target === "memory") return Promise.resolve({ output: { memories: [{ content: committedMemory.summary, target: "episodic", perspective: "user" }] }, toolExecutions: [] });
         if (target === "concern") { concernInputs.push(value); return Promise.resolve({ output: { concernChanges: [{ operation: "upsert", currentFocus: "既存の関心", focus: "経験を踏まえた既存の関心", motiveKinds: ["verification"], status: "active" }] }, toolExecutions: [] }); }
         if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
         return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
@@ -195,13 +194,13 @@ describe("Reflection", () => {
   });
 
   it("FR-41, NFR-2: requires grounded evidence for a Self change", () => {
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, selfChangeReason: "一度の経験", evidenceMemoryIds: [] }).success).toBe(false);
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: { ...input.self, selfStory: "約束を重ねて信頼を育てている" }, selfChangeReason: "反復した経験", evidenceMemoryIds: ["memory-1"] }).success).toBe(true);
+    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, evidenceMemoryIds: [] }).success).toBe(false);
+    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: { ...input.self, selfStory: "約束を重ねて信頼を育てている" }, evidenceMemoryIds: ["memory-1"] }).success).toBe(true);
   });
 
   it("NFR-1, NFR-2: rejects evidence outside the loaded Agent context and records failure", async () => {
     const failures: unknown[] = [];
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: (_input, error) => { failures.push(error); return Promise.resolve(); } }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, selfChangeReason: "反復した経験", evidenceMemoryIds: ["foreign-memory"] }) });
+    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: (_input, error) => { failures.push(error); return Promise.resolve(); } }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, evidenceMemoryIds: ["foreign-memory"] }) });
     await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
     expect(failures).toHaveLength(1);
   });

@@ -1,5 +1,7 @@
 # Agentの動機・感情・行動モデル
 
+> Runtimeは完全なEvent / Run / Experienceを監査用に保持してよいが、Agent Coreのpromptには直近Feeling、直近Desire、最大2 Eventの事実と結果からなる短い`recentView`だけを渡す。以下の`previousAssessment`、`previousDesire`、Recent ExperienceはRuntimeの由来を示す語であり、モデルへ別々の完全Recordを複写する意味ではない。
+
 この文書は、再設計後の正規モデルにおいて、AgentのSelf、持続状態、Event内の意味・感情・欲求・行動、経験の長期反映がどうつながるかを示す。あわせて、SchedulerがどのEventを生成し、何が各状態を変更できるかを明確にする。旧Motive、activeMotive、Social Context、Post-process、Long-term Candidateは使用しない。
 
 本書では、会話由来MemoryをConversation Memory、生成済みの背景経験をBackground Experience、`memory-update` EventをMemoryUpdate Event、G1/G2の評価をpredictionEvaluation、Reflectionの計画をreflection planと呼ぶ。
