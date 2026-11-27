@@ -2,7 +2,6 @@ export type ConcernActivityProjection = {
   readonly kind?: string;
   readonly focus?: string;
   readonly sourceConcernFocus?: string;
-  readonly reason?: string | null;
   readonly evidenceMemoryIds?: readonly string[];
   readonly eventKind?: string | null;
   readonly eventSummary?: string | null;
@@ -20,7 +19,6 @@ export function concernLineage(activities: readonly ConcernActivityProjection[])
   return activities.filter((item) => item.kind === "derived").map((item) => ({
     parent: item.sourceConcernFocus || "親Concernなし",
     child: item.focus || "子Concernなし",
-    reason: item.reason || "—",
     evidenceMemoryIds: item.evidenceMemoryIds || [],
     event: item.eventKind || "—",
     eventSummary: item.eventSummary || "—",
