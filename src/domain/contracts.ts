@@ -23,6 +23,7 @@ export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe("この関心が残る動機を1〜3件選ぶ。根拠の詳細や今回の行為は含めない");
 /** Persisted legacy rows can have no reliable motive classification. */
 const PersistedConcernMotiveKindsSchema = z.array(MotiveKindSchema).max(3).default([]);
+const PersistedConcernFocusSchema = z.string().max(16_000).default("");
 export const DesireFocusSchema = z.string().trim().min(1).max(240).describe("今回働きかけたい具体的な対象。Action、Tool、配送先、根拠の詳細は含めない");
 export const DesireIntentionSchema = z.enum(["understand", "verify", "explore", "ask", "express", "challenge", "connect", "protect", "avoid", "play", "rest"]);
 export type DesireIntention = z.infer<typeof DesireIntentionSchema>;
@@ -80,9 +81,15 @@ export type Self = z.infer<typeof SelfSchema>;
 
 export const ConcernSchema = z.object({
   id: Id.describe("Concernを同一Agent内で識別する安定したID"),
-  focus: NaturalLanguage.describe("永続化済みConcernの関心対象。旧データを安全に読むためwriterより広い長さを許す"),
+  focus: PersistedConcernFocusSchema.describe("永続化済みConcernの関心対象。inactiveの監査行は空でよい"),
   motiveKinds: PersistedConcernMotiveKindsSchema,
   status: z.enum(["active", "satisfied", "abandoned"]).describe("activeは継続中、satisfiedは満足して完了、abandonedは取り下げ")
+}).superRefine((value, context) => {
+  if (value.status !== "active") return;
+  if (value.focus.trim() === "") context.addIssue({ code: "custom", path: ["focus"], message: "active Concern requires a non-empty focus" });
+  // motiveKinds=[] denotes a pre-109 row. It remains readable until the explicit
+  // LLM migration compacts its legacy description into the current bounded focus.
+  else if (value.motiveKinds.length > 0 && !ConcernFocusSchema.safeParse(value.focus).success) context.addIssue({ code: "custom", path: ["focus"], message: "classified active Concern requires a bounded focus" });
 }).describe("Agentが複数Eventにわたり持続して気に掛ける事項");
 export type Concern = z.infer<typeof ConcernSchema>;
 
@@ -420,7 +427,7 @@ export type FinalAction = z.infer<typeof FinalActionSchema>;
 export const AgentActionSchema = FinalActionSchema;
 export type AgentAction = FinalAction;
 
-const ProposedConcernSchema = ConcernSchema.extend({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema });
+const ProposedConcernSchema = ConcernSchema.safeExtend({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema });
 const NewConcernSchema = z.object({
   focus: CurrentConcernFocusSchema,
   motiveKinds: ConcernMotiveKindsSchema,
