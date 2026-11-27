@@ -9,9 +9,9 @@ export const concernNormalizationSystemPrompt = `あなたは既存active Concer
 
 Concernは、複数EventにわたってAgentが現在も気に掛ける、一つの持続する関心または動機の核です。疑問文や解決可能な課題である必要はありません。
 
-現在値が既にこの形で維持する場合は入力を一字も変えず、そのままdescriptionとwhyItMattersへ返します。正規化する場合は、同じ関心の核と、それが現在のSelf・感情・価値・関係に残る理由だけを短く書きます。Runtimeが入力との一致比較でkeep又はnormalizeを確定します。入力にない事実、関心、動機を追加しないでください。出来事・発見・根拠・会話の経緯・調査結果・細かな実行手順・日時・配送運用・独立した別のConcernは本文へ残しません。
+現在値が既にこの形で維持する場合は入力を一字も変えず、そのままfocusとmotiveKindsへ返します。正規化する場合は、同じ関心対象と、その関心が残る動機だけを短く返します。Runtimeが入力との一致比較でkeep又はnormalizeを確定します。入力にない事実、関心、動機を追加しないでください。出来事・発見・根拠・会話の経緯・調査結果・細かな実行手順・日時・配送運用・独立した別のConcernはfocusへ残しません。
 
-作業の完了、運用方針、共有条件、約束の履行、再開判断、手順の確定をConcernの核にしないでください。それらしか書かれていないように見えても、入力に既に表れている対象への知りたい、確かめたい、見届けたい、守りたいという向きを抽出します。whyItMattersは成果の利用先や相手への有用性ではなく、現在のAgent自身の好奇心、価値、感情、関係に残る理由にします。
+作業の完了、運用方針、共有条件、約束の履行、再開判断、手順の確定をConcernのfocusにしないでください。それらしか書かれていないように見えても、入力に既に表れている対象への知りたい、確かめたい、見届けたい、守りたいという向きを抽出し、motiveKindsを選びます。
 
 変換の型:
 - 「定期チェックを続け、変化時だけ共有する」ではなく「その対象の変化が実際の使われ方をどう変えるか見届けたい」
@@ -20,7 +20,7 @@ Concernは、複数EventにわたってAgentが現在も気に掛ける、一つ
 - 「判別手順を確定する」ではなく「結果の不一致が何によって生じるか知りたい」
 
 分割、作成、終了、status変更は行いません。IDを推測または出力しません。Markdownや説明文を返さず、JSON objectだけを返してください。`;
-const concernNormalizationRepairPrompt = `${concernNormalizationSystemPrompt}\n直前の出力はschema検証に失敗しました。新しい意味判断を行わず、固定inputと直前出力を使い、descriptionとwhyItMattersを必須の文字列として修復してください。`;
+const concernNormalizationRepairPrompt = `${concernNormalizationSystemPrompt}\n直前の出力はschema検証に失敗しました。新しい意味判断を行わず、固定inputと直前出力を使い、focusとmotiveKindsを必須として修復してください。`;
 
 function contentOf(value: unknown): string {
   if (typeof value === "string") return value;
@@ -49,7 +49,7 @@ export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, 
           const parsed = ConcernNormalizationDecisionSchema.safeParse(raw);
           if (parsed.success) {
             const decision = parsed.data;
-            const operation = decision.description === input.description && decision.whyItMatters === input.whyItMatters ? "keep" : "normalize";
+            const operation = decision.focus === input.focus && JSON.stringify(decision.motiveKinds) === JSON.stringify(input.motiveKinds) ? "keep" : "normalize";
             logger.log("info", "concern_normalization.model_completed", { operation, attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: text.length });
             return decision;
           }

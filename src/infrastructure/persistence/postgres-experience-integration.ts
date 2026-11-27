@@ -16,7 +16,7 @@ import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, concernActivities, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, stateChanges } from "./schema.js";
 
 type PendingIntegrationRow = { id: string; agent_id: string; source_event_id: string; source_run_id: string; kind: DomainEvent["kind"]; occurred_at: Date; observation: Record<string, unknown>; input_snapshot: unknown; result: Record<string, unknown>; integration_input: unknown };
-const FocusConcernInputSchema = z.object({ concernId: z.string().min(1), description: z.string().min(1), whyItMatters: z.string().min(1) }).strict();
+const FocusConcernInputSchema = z.object({ concernId: z.string().min(1), focus: z.string().min(1), motiveKinds: z.array(z.string()).max(3) }).strict();
 const concernLifecycle = new ConcernLifecycleService();
 const LegacyPeerActionSchema = z.object({
   type: z.literal("respond"),
@@ -27,14 +27,6 @@ const LegacyNamedRecipientActionSchema = z.object({
   type: z.literal("respond"),
   content: z.string().trim().min(1).max(6_000),
   recipient: z.string().trim().min(1).max(120)
-}).strict();
-const LegacyDerivedConcernProposalSchema = z.object({
-  operation: z.literal("derive"),
-  description: z.string().trim().min(1).max(400),
-  whyItMatters: z.string().trim().min(1).max(300),
-  sourceConcernId: z.string().min(1),
-  explorationMode: z.enum(["deepen", "bridge", "distant"]).optional(),
-  transition: z.enum(["replace", "fork"]).optional()
 }).strict();
 const experienceContent = (experience: { readonly summary: string; readonly facts: readonly string[] }) => `${experience.summary}\n${experience.facts.join("\n")}`;
 const experienceHash = (experience: { readonly summary: string; readonly facts: readonly string[] }) => createHash("sha256").update(experienceContent(experience)).digest("hex");
@@ -73,35 +65,14 @@ function normalizeLegacyRecentActions(value: Record<string, unknown>): Record<st
   }) };
 }
 
-function normalizeLegacyConcernProposals(value: unknown): unknown {
-  if (!Array.isArray(value)) return value;
-  let normalized = false;
-  const proposals: unknown[] = [];
-  for (const proposal of value) {
-    let current = proposal;
-    if (typeof current === "object" && current !== null && "reconsiderAt" in current) {
-      const { reconsiderAt: _legacySchedule, ...withoutSchedule } = current as Record<string, unknown>;
-      current = withoutSchedule;
-      normalized = true;
-    }
-    if (LegacyDerivedConcernProposalSchema.safeParse(current).success) {
-      normalized = true;
-      continue;
-    }
-    proposals.push(current);
-  }
-  return normalized ? proposals : value;
-}
-
 function normalizeLegacyRunResult(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   const result = value as Record<string, unknown>;
   if (typeof result.output !== "object" || result.output === null) return value;
   const output = result.output as Record<string, unknown>;
   const action = normalizeLegacyResponseAction(output.action);
-  const concernProposals = normalizeLegacyConcernProposals(result.concernProposals);
-  if (action === output.action && concernProposals === result.concernProposals) return value;
-  return { ...result, ...(action === output.action ? {} : { output: { ...output, action } }), ...(concernProposals === result.concernProposals ? {} : { concernProposals }) };
+  if (action === output.action) return value;
+  return { ...result, output: { ...output, action } };
 }
 
 /** Removes known legacy fields before strictly restoring the canonical Core input. */

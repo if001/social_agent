@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AgentStateSchema, ConcernChangeSchema, CurrentConcernDescriptionSchema, CurrentConcernImportanceSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
+import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 
 const Id = z.string().trim().min(1);
 const Text = z.string().trim().min(1).max(16_000);
@@ -142,7 +142,7 @@ export const MemoryReconciliationOutputSchema = z.object({
 }).strict();
 export const ConcernReflectorOutputSchema = z.object({
   concernChanges: z.array(z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("upsert"), currentDescription: Text.describe("更新対象を示す現在のConcern本文。既存の長大な本文も照合できるが、IDや局所参照ではない"), description: CurrentConcernDescriptionSchema, whyItMatters: CurrentConcernImportanceSchema, status: z.enum(["active", "satisfied", "abandoned"]) }).strict(),
+    z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "satisfied", "abandoned"]) }).strict(),
     z.object({ operation: z.literal("remove"), currentDescription: Text.describe("削除対象を示す現在のConcern本文。IDや局所参照ではない") }).strict()
   ])).max(4).describe("既存Concernだけを整理する差分。ID・根拠Memory IDは出力しない。新規Concernの作成・派生はconcern-formation / concern-dueの責務であり、Reflectionでは出力しない。変更不要なら空配列")
 }).strict();

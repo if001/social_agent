@@ -33,7 +33,7 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
   });
 
   it("keeps MainAgent and G1/G2 schema descriptions available for DeepAgent toolStrategy", () => {
-    expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).toContain("今回のEvent");
+    expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).toContain("今回のfocus");
     expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).toContain("今回確定するAction");
     expect(JSON.stringify(modelJsonSchema(PredictionOutputSchema))).toContain("G1/G2の予測");
   });
@@ -42,9 +42,9 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
     for (const schema of [ConcernProposalSchema, ConcernReflectorOutputSchema]) {
       const serialized = JSON.stringify(modelJsonSchema(schema));
       expect(serialized).toContain("複数Event");
-      expect(serialized).toContain("一つの持続する関心");
-      expect(serialized).toContain("経緯");
-      expect(serialized).toContain("実行手順");
+      expect(serialized).toContain("一つの関心対象");
+      expect(serialized).toContain("会話ログ");
+      expect(serialized).toContain("手順");
       if (schema === ConcernProposalSchema) expect(serialized).toContain("親Concernから別のConcernをforkする理由");
     }
   });
@@ -54,18 +54,18 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
     const outputSchema = modelJsonSchema(ConcernNormalizationDecisionSchema);
     const input = JSON.stringify(inputSchema);
     const output = JSON.stringify(outputSchema);
-    expect(Object.keys((inputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(["description", "whyItMatters"]);
+    expect(Object.keys((inputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(["focus", "motiveKinds"]);
     expect(input).not.toContain("concernId");
     expect(input).not.toContain("reconsiderAt");
     expect(output).not.toContain("concernId");
     expect(output).not.toContain("status");
     expect(output).not.toContain("reconsiderAt");
     expect(output).toContain("一つの持続する関心");
-    expect(Object.keys((outputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(["description", "whyItMatters"]);
+    expect(Object.keys((outputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(["focus", "motiveKinds"]);
     expect(concernNormalizationSystemPrompt).toContain("入力にない事実、関心、動機を追加しない");
     expect(concernNormalizationSystemPrompt).toContain("分割、作成、終了");
     expect(concernNormalizationSystemPrompt).toContain("維持する場合は入力を一字も変えず");
-    expect(concernNormalizationSystemPrompt).toContain("作業の完了、運用方針、共有条件、約束の履行、再開判断、手順の確定をConcernの核にしない");
+    expect(concernNormalizationSystemPrompt).toContain("作業の完了、運用方針、共有条件、約束の履行、再開判断、手順の確定をConcernのfocusにしない");
     expect(concernNormalizationSystemPrompt).toContain("対象への知りたい、確かめたい、見届けたい、守りたいという向き");
   });
 });

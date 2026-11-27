@@ -5,7 +5,7 @@ const MAX_FIXED_CONTENT_TOKENS = 5_000;
 const MAX_MEMORY_CONTENT_TOKENS = 1_600;
 const MAX_CONCERNS = 16;
 
-type ConcernView = { readonly description: string; readonly whyItMatters: string; readonly status: "active" };
+type ConcernView = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly status: "active" };
 type MemoryView = { readonly kind: string; readonly summary: string; readonly significance: string; readonly occurredAt: string };
 
 export type ReflectionConcernContext = {
@@ -32,7 +32,7 @@ export function reflectionConcernContext(input: Pick<ReflectionInput, "memories"
   let contentTokens = memoryTokens;
   for (const concern of ordered) {
     if (concerns.length >= MAX_CONCERNS) break;
-    const view: ConcernView = { description: concern.description, whyItMatters: concern.whyItMatters, status: "active" };
+    const view: ConcernView = { focus: concern.focus, motiveKinds: concern.motiveKinds, status: "active" };
     const cost = estimateTokens(view);
     if (contentTokens + cost > MAX_FIXED_CONTENT_TOKENS) continue;
     concerns.push(view);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentActionSchema, AgentCoreInputSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernProposalSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
+import { AgentActionSchema, AgentCoreInputSchema, AgentDesireSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernProposalSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
 import { ConcernReflectorOutputSchema } from "../../src/application/reflection.js";
 import { agentCoreInputFixture, messageFixture } from "../../src/testing/contract-fixtures.js";
 import { modelObservationForAgentCore, observationFromEvent } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
@@ -30,11 +30,13 @@ describe("domain contracts", () => {
 
   it("FR-6, FR-7, FR-10: defines the redesigned natural-language Self, State, Memory, Assessment and Turn", () => {
     expect(SelfSchema.parse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: ["約束を守る"] })).toBeDefined();
-    expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", description: "関係を修復する", whyItMatters: "信頼を大切にしている", status: "active" }], relationships: [{ subjectId: "user", description: "率直に話せる相手" }] })).toBeDefined();
+    expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }], relationships: [{ subjectId: "user", description: "率直に話せる相手" }] })).toBeDefined();
     expect(EpisodicMemorySchema.parse({ id: "m1", summary: "約束が破られた", significance: "信頼への懸念が生じた", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:01Z" })).toBeDefined();
     expect(EventAssessmentSchema.parse({ feeling: [{ emotion: "anger", intensity: 4 }, { emotion: "sadness", intensity: 2 }] })).toBeDefined();
-    expect(AgentTurnSchema.safeParse({ desire: "境界を伝えたい", action: { type: "respond", content: "今回は待つ" } }).success).toBe(true);
-    expect(AgentTurnSchema.safeParse({ desire: "待つ", action: { type: "wait" } }).success).toBe(false);
+    expect(AgentDesireSchema.safeParse({ focus: "境界", intention: "express" }).success).toBe(true);
+    expect(AgentDesireSchema.safeParse({ focus: "境界", intention: "返答する" }).success).toBe(false);
+    expect(AgentTurnSchema.safeParse({ desire: { focus: "境界", intention: "express" }, action: { type: "respond", content: "今回は待つ" } }).success).toBe(true);
+    expect(AgentTurnSchema.safeParse({ desire: { focus: "待機", intention: "rest" }, action: { type: "wait" } }).success).toBe(false);
   });
 
   it("FR-6: gives every Self field a distinct compact current-state contract", () => {
@@ -69,18 +71,18 @@ describe("domain contracts", () => {
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
   });
 
-  it("FR-8: keeps legacy Concern readable while bounding every model-facing Concern writer", () => {
-    const legacy = { id: "c1", description: "d".repeat(1_000), whyItMatters: "w".repeat(1_000), status: "active" as const };
+  it("C-06: preserves legacy unknown motives while bounding model-facing focus and motiveKinds", () => {
+    const legacy = { id: "c1", focus: "d".repeat(1_000), motiveKinds: [], status: "active" as const };
     expect(ConcernSchema.safeParse(legacy).success).toBe(true);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", description: "d".repeat(401), whyItMatters: "理由" }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", description: "関心", whyItMatters: "w".repeat(301) }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", description: "関心", whyItMatters: "理由" }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", description: "関心", whyItMatters: "理由", derivationReason: "新しい経験が別の関心を生んだ" }).success).toBe(true);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", description: "関心", whyItMatters: "理由", derivationReason: "不要" }).success).toBe(false);
-    expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { description: "d".repeat(401), whyItMatters: "理由", status: "active" } }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "create", description: "新しい関心", whyItMatters: "理由" }] }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentDescription: legacy.description, description: "d".repeat(401), whyItMatters: "理由", status: "active" }] }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentDescription: legacy.description, description: "関心", whyItMatters: "理由", status: "active" }] }).success).toBe(true);
+    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "d".repeat(241), motiveKinds: ["curiosity"] }).success).toBe(false);
+    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: [] }).success).toBe(false);
+    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(false);
+    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"], derivationReason: "新しい経験が別の関心を生んだ" }).success).toBe(true);
+    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: ["curiosity"], derivationReason: "不要" }).success).toBe(false);
+    expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] }).success).toBe(false);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentFocus: legacy.focus, focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" }] }).success).toBe(false);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentFocus: legacy.focus, focus: "関心", motiveKinds: ["curiosity"], status: "active" }] }).success).toBe(true);
   });
 
   it("FR-69, NFR-7: permits lineage audit fields only on derived Concern Activity", () => {
@@ -94,7 +96,7 @@ describe("domain contracts", () => {
     expect(AgentTurnSchema.safeParse({ ...base, desire: "d".repeat(801) }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, action: { type: "respond", content: "c".repeat(6_001) } }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, action: { type: "no-external-action", reason: "r".repeat(801) } }).success).toBe(false);
-    expect(AgentTurnSchema.safeParse({ ...base, patch: { concern: { operation: "upsert", concern: { id: "c", description: "d".repeat(801), whyItMatters: "理由", status: "active" } } } }).success).toBe(false);
+    expect(AgentTurnSchema.safeParse({ ...base, patch: { concern: { operation: "upsert", concern: { id: "c", focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } } } }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, patch: { relationship: { operation: "upsert", relationship: { subjectId: "user", description: "d".repeat(801) } } } }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ ...base, patch: { remember: { content: "m".repeat(801), perspective: "user", purpose: "user-context" } } }).success).toBe(false);
   });

@@ -38,26 +38,26 @@ describe("structured Reflection model", () => {
   it("FR-41, FR-60: bounds Concern Reflector input to active lifecycle candidates", () => {
     const concerns = Array.from({ length: 100 }, (_, index) => ({
       id: `concern-${String(index)}`,
-      description: `継続中のConcern ${String(index)} ${"本文".repeat(80)}`,
-      whyItMatters: `理由 ${"根拠".repeat(80)}`,
+      focus: `継続中のConcern ${String(index)} ${"本文".repeat(60)}`,
+      motiveKinds: ["curiosity"] as "curiosity"[],
       status: "active" as const,
     }));
-    const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns: [...concerns, { id: "satisfied", description: "完了", whyItMatters: "完了した", status: "satisfied" }] } }, new Date("2026-01-01T00:00:00.000Z"));
+    const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns: [...concerns, { id: "satisfied", focus: "完了", motiveKinds: ["curiosity"], status: "satisfied" }] } }, new Date("2026-01-01T00:00:00.000Z"));
 
     expect(context.stats).toMatchObject({ total: 101, active: 100, selected: 16, memorySelected: 1 });
     expect(context.concerns).toHaveLength(16);
-    expect(context.concerns[0]?.description).toContain("Concern 0");
+    expect(context.concerns[0]?.focus).toContain("Concern 0");
     expect(JSON.stringify(context.concerns)).not.toContain("satisfied");
   });
 
   it("FR-41, FR-60: selects whole records within the fixed Concern input budget", () => {
-    const long = "本文".repeat(8_000);
-    const concerns = Array.from({ length: 16 }, (_, index) => ({ id: `long-${String(index)}`, description: long, whyItMatters: long, status: "active" as const }));
+    const long = "本文".repeat(120);
+    const concerns = Array.from({ length: 16 }, (_, index) => ({ id: `long-${String(index)}`, focus: long, motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }));
     const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns } });
     expect(context.stats.estimatedContentTokens).toBeLessThanOrEqual(5_000);
-    expect(context.concerns).toHaveLength(0);
-    expect(context.stats).toMatchObject({ active: 16, selected: 0 });
-    expect(context.concerns.every(({ description, whyItMatters }) => description === long && whyItMatters === long)).toBe(true);
+    expect(context.concerns).toHaveLength(16);
+    expect(context.stats).toMatchObject({ active: 16, selected: 16 });
+    expect(context.concerns.every(({ focus }) => focus === long)).toBe(true);
   });
   it("FR-80: hides persistent IDs, local handles, and cursors from Reflection Tool results", () => {
     expect(reflectionToolResultForModel({ id: "event-1", content: "根拠", reconciliationAnchors: [{ id: "memory-1", summary: "監査専用" }], targetSnapshots: { concern: { state: "監査専用" } }, nested: { memoryId: "memory-1", cursor: "next", summary: "残す" } })).toEqual({ content: "根拠", nested: { summary: "残す" } });
@@ -185,7 +185,7 @@ describe("structured Reflection model", () => {
       { reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2 },
       {
         memories: [],
-        concernChanges: [{ operation: "upsert", id: "concern-1", description: "約束を続ける", whyItMatters: "信頼に関わる", status: "active" }],
+        concernChanges: [{ operation: "upsert", id: "concern-1", focus: "約束", motiveKinds: ["commitment"], status: "active" }],
         relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "約束を守り合う関係" }],
         evidenceMemoryIds: []
       }

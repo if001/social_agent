@@ -15,8 +15,8 @@ describe("live evaluation runner", () => {
     expect(() => parseOllamaJsonContent("```json\nnot-json\n```")).toThrow("Ollama evaluation content was not JSON");
   });
   it("FR-3: classifies observable behavior from Assessment, Action, and successful Tools", () => {
-    expect(classifyBehaviors({ assessment: { feeling: [{ emotion: "joy", intensity: 3 }] }, output: { desire: "尋ねたい", action: { type: "respond", content: "別の方法も試してみませんか？" } }, toolExecutions: [] })).toEqual(["share", "question", "emotion-expression", "digression"]);
-    expect(classifyBehaviors({ output: { desire: "調べる", action: { type: "no-external-action", reason: "調査済み" } }, toolExecutions: [{ callId: "c", runId: "r", eventId: "e", name: "lookup", input: {}, ok: true, result: {}, startedAt: "2026-01-01T00:00:00.000Z", finishedAt: "2026-01-01T00:00:00.000Z" }] })).toEqual(["no-external-action", "tool"]);
+    expect(classifyBehaviors({ assessment: { feeling: [{ emotion: "joy", intensity: 3 }] }, output: { desire: { focus: "別の方法", intention: "ask" }, action: { type: "respond", content: "別の方法も試してみませんか？" } }, toolExecutions: [] })).toEqual(["share", "question", "emotion-expression", "digression"]);
+    expect(classifyBehaviors({ output: { desire: { focus: "調査対象", intention: "explore" }, action: { type: "no-external-action", reason: "調査済み" } }, toolExecutions: [{ callId: "c", runId: "r", eventId: "e", name: "lookup", input: {}, ok: true, result: {}, startedAt: "2026-01-01T00:00:00.000Z", finishedAt: "2026-01-01T00:00:00.000Z" }] })).toEqual(["no-external-action", "tool"]);
   });
   it("FR-12: describes the Agent Core purpose, inputs, output fields, and constraints in Japanese", () => {
     const scenario = evaluationScenarios[0]; if (scenario === undefined) throw new Error("missing fixture");
@@ -44,7 +44,7 @@ describe("live evaluation runner", () => {
   });
   it("FR-23: leaves commit-layer state unchanged and records evaluation-sink delivery through the runtime executor", async () => {
     const scenario = evaluationScenarios[0]; if (scenario === undefined) throw new Error("missing fixture");
-    const executor = new AgentCoreScenarioExecutor({ run: () => Promise.resolve({ output: { desire: "称賛へ応えたい", action: { type: "respond", content: "ありがとう" }, patch: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } } }, toolExecutions: [] }) }, () => Promise.resolve());
+    const executor = new AgentCoreScenarioExecutor({ run: () => Promise.resolve({ output: { desire: { focus: "称賛", intention: "express" }, action: { type: "respond", content: "ありがとう" }, patch: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } } }, toolExecutions: [] }) }, () => Promise.resolve());
     const result = await executor.execute(scenario, 1, new AbortController().signal);
     expect(result.deliverySucceeded).toBe(true);
     expect(result.deliveryRecords).toMatchObject([{ destination: "evaluation-sink", delivered: true }]);

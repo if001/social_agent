@@ -16,8 +16,8 @@ export class ConcernRepository {
     )).orderBy(concerns.createdAt, concerns.id);
     return rows.map((row) => ConcernSchema.parse({
       id: row.id,
-      description: row.description,
-      whyItMatters: row.whyItMatters,
+      focus: row.focus,
+      motiveKinds: row.motiveKinds,
       status: row.status
     }));
   }
@@ -34,14 +34,14 @@ export class ConcernRepository {
     for (const concern of parsed) await this.client.insert(concerns).values({
       id: concern.id,
       agentId,
-      description: concern.description,
-      whyItMatters: concern.whyItMatters,
+      focus: concern.focus,
+      motiveKinds: concern.motiveKinds,
       status: concern.status,
       deletedAt: null,
       updatedAt: at
     }).onConflictDoUpdate({ target: concerns.id, set: {
-      description: concern.description,
-      whyItMatters: concern.whyItMatters,
+      focus: concern.focus,
+      motiveKinds: concern.motiveKinds,
       status: concern.status,
       version: sql`${concerns.version}+1`,
       deletedAt: null,

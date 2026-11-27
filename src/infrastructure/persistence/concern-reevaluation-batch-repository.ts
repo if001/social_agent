@@ -42,12 +42,12 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
     const words = written.flatMap(({ content }) => terms(content));
     const embedding = written.find(({ embeddingStatus, embedding }) => embeddingStatus === "ready" && embedding !== null)?.embedding ?? null;
     const selected = active.map((concern) => {
-      const text = `${concern.description} ${concern.whyItMatters}`.toLocaleLowerCase("ja");
+      const text = `${concern.focus} ${Array.isArray(concern.motiveKinds) ? concern.motiveKinds.join(" ") : ""}`.toLocaleLowerCase("ja");
       const keyword = words.reduce((score, word) => score + (text.includes(word) ? 1 : 0), 0);
       const semantic = concern.embeddingStatus === "ready" ? cosine(embedding, concern.embedding) : 0;
       return { concern, score: semantic * 10 + keyword };
     }).filter(({ score }) => score > 0).sort((left, right) => right.score - left.score || left.concern.id.localeCompare(right.concern.id))[0]?.concern;
-    return selected === undefined ? undefined : { concernId: selected.id, description: selected.description, whyItMatters: selected.whyItMatters };
+    return selected === undefined ? undefined : { concernId: selected.id, focus: selected.focus, motiveKinds: Array.isArray(selected.motiveKinds) ? selected.motiveKinds.filter((value): value is string => typeof value === "string") : [] };
   }
 
   async input(source: ConcernReevaluationSource, focus: ConcernReevaluationFocus): Promise<ConcernImpactInput> {
@@ -55,7 +55,7 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
       this.#memories(source),
       source.sourceEventId === undefined ? Promise.resolve(undefined) : this.database.db.select({ summary: eventExperiences.summary }).from(eventExperiences).where(eq(eventExperiences.eventId, source.sourceEventId)).limit(1).then((rows) => rows[0])
     ]);
-    return { source, focus: { description: focus.description, whyItMatters: focus.whyItMatters }, experienceSummary: eventExperience?.summary ?? written.map(({ content }) => content).join(" / ").slice(0, 800), memories: written.slice(0, 3).map(({ content, importance }) => ({ content: content.slice(0, 400), importance: importance.slice(0, 240) })) };
+    return { source, focus: { focus: focus.focus, motiveKinds: focus.motiveKinds }, experienceSummary: eventExperience?.summary ?? written.map(({ content }) => content).join(" / ").slice(0, 800), memories: written.slice(0, 3).map(({ content, importance }) => ({ content: content.slice(0, 400), importance: importance.slice(0, 240) })) };
   }
 
   async discard(source: ConcernReevaluationSource, reason: string): Promise<void> { await this.#update(source, { status: "discarded", impactReason: reason, failureReason: null, nextDueAt: null, leaseUntil: null }); }

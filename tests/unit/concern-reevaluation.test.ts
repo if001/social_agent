@@ -23,13 +23,13 @@ describe("ConcernReevaluation", () => {
     let received: unknown;
     const service = new ConcernReevaluation({
       begin: async () => "created",
-      focus: async () => ({ concernId: "c1", description: "展示の現況を知りたい", whyItMatters: "自分に残っている" }),
+      focus: async () => ({ concernId: "c1", focus: "展示の現況", motiveKinds: ["curiosity"] }),
       input: async (_source, focus) => ({ source, focus, experienceSummary: "展示の現況を聞いた", memories: [{ content: "ユーザーは展示へ行った", importance: "今後の判断に使う" }] }),
       discard: async () => undefined,
       pending: async (_source, focus, impact) => { received = { focus, impact }; },
       fail: async () => undefined
     }, { assess: async () => ({ decision: "reconsider", reason: "見学後の現況という別の関心が残った" }) });
     await service.consider(source, new AbortController().signal);
-    expect(received).toEqual({ focus: { concernId: "c1", description: "展示の現況を知りたい", whyItMatters: "自分に残っている" }, impact: { decision: "reconsider", reason: "見学後の現況という別の関心が残った" } });
+    expect(received).toEqual({ focus: { concernId: "c1", focus: "展示の現況", motiveKinds: ["curiosity"] }, impact: { decision: "reconsider", reason: "見学後の現況という別の関心が残った" } });
   });
 });

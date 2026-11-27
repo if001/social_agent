@@ -10,7 +10,7 @@ import { parseDecisionInput } from "../../src/infrastructure/persistence/postgre
 const input = () => {
   const core = agentCoreInputFixture();
   core.observation = { ...core.observation, actor: { id: "user-1", type: "human" } };
-  return { integrationId: "integration-1", agentId: core.run.agentId, sourceEvent: { id: core.run.eventId, agentId: core.run.agentId, kind: "user-message" as const, occurredAt: core.run.occurredAt, payload: {} }, sourceRunId: core.run.runId, input: core, result: { output: { desire: "会話を続けたい", action: { type: "respond" as const, content: "了解" } }, toolExecutions: [] } };
+  return { integrationId: "integration-1", agentId: core.run.agentId, sourceEvent: { id: core.run.eventId, agentId: core.run.agentId, kind: "user-message" as const, occurredAt: core.run.occurredAt, payload: {} }, sourceRunId: core.run.runId, input: core, result: { output: { desire: { focus: "会話", intention: "connect" as const }, action: { type: "respond" as const, content: "了解" } }, toolExecutions: [] } };
 };
 
 describe("ExperienceIntegration", () => {

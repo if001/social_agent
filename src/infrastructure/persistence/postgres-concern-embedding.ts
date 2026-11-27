@@ -12,10 +12,10 @@ export class PostgresConcernEmbeddingLifecycle {
   async embedConcernIds(agentId: string, ids: readonly string[]): Promise<ConcernEmbeddingResult> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return { attempted: 0, ready: 0, failed: 0 };
-    const rows = await this.database.db.select({ id: concerns.id, description: concerns.description, whyItMatters: concerns.whyItMatters }).from(concerns).where(and(eq(concerns.agentId, agentId), inArray(concerns.id, unique), or(isNull(concerns.embedding), ne(concerns.embeddingStatus, "ready"))));
+    const rows = await this.database.db.select({ id: concerns.id, focus: concerns.focus, motiveKinds: concerns.motiveKinds }).from(concerns).where(and(eq(concerns.agentId, agentId), inArray(concerns.id, unique), or(isNull(concerns.embedding), ne(concerns.embeddingStatus, "ready"))));
     let ready = 0;
     for (const row of rows) {
-      const at = new Date(); const value = await this.embeddings.prepareMemory(`${row.description}\n${row.whyItMatters}`);
+      const at = new Date(); const value = await this.embeddings.prepareMemory(`${row.focus}\n${Array.isArray(row.motiveKinds) ? row.motiveKinds.join(" ") : ""}`);
       if (value.status === "ready") ready += 1;
       await this.database.db.update(concerns).set({ embedding: value.vector === undefined ? null : [...value.vector], embeddingModel: value.model ?? null, embeddingDimension: value.dimension ?? null, embeddingStatus: value.status, embeddingError: value.error ?? null, embeddingLastAttemptAt: at, updatedAt: at }).where(and(eq(concerns.id, row.id), eq(concerns.agentId, agentId)));
     }

@@ -24,7 +24,7 @@ export class ConcernLifecycleService {
         if (source === undefined || source.status !== "active") continue;
       }
       const id = nextId();
-      concerns.push({ id, description: proposal.description, whyItMatters: proposal.whyItMatters, status: "active" });
+      concerns.push({ id, focus: proposal.focus, motiveKinds: proposal.motiveKinds, status: "active" });
       activities.push(proposal.operation === "derive"
         ? { concernId: id, kind: "derived", sourceConcernId: proposal.sourceConcernId, derivationReason: proposal.derivationReason, evidenceMemoryIds: proposal.evidenceMemoryIds }
         : { concernId: id, kind: "created" });

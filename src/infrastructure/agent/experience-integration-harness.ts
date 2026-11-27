@@ -54,7 +54,7 @@ export const experienceIntegrationModelInput = (input: ExperienceIntegrationInpu
     memory: event,
     ...(hasSourceActor(input) ? { relationship: toModelRecordView({ event }) } : {}),
     mood: toModelRecordView({ event, currentMood: input.input.state.mood }),
-    ...(input.focusConcern === undefined ? {} : { focusConcern: toModelRecordView({ event, concern: { description: input.focusConcern.description, whyItMatters: input.focusConcern.whyItMatters } }) })
+    ...(input.focusConcern === undefined ? {} : { focusConcern: toModelRecordView({ event, concern: { focus: input.focusConcern.focus, motiveKinds: input.focusConcern.motiveKinds } }) })
   };
 };
 

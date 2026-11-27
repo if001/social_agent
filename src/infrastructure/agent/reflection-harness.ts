@@ -5,7 +5,7 @@ import { z } from "zod";
 import { estimateTokens } from "../../application/context-builder.js";
 import { reflectionConcernContext } from "../../application/reflection-concern-context.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionModel, type ReflectionOutput, type ReflectionTarget, type TargetedReflectionModel, type ReflectorResult } from "../../application/reflection.js";
-import { CurrentCommitmentsSchema, CurrentConcernDescriptionSchema, CurrentConcernImportanceSchema, CurrentDispositionSchema, CurrentRelationshipDescriptionSchema, CurrentSelfIdentitySchema, CurrentSelfStorySchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, CurrentRelationshipDescriptionSchema, CurrentSelfIdentitySchema, CurrentSelfStorySchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { modelJsonSchema } from "./model-json-schema.js";
 import { ToolRegistry } from "../../application/tool-registry.js";
@@ -24,14 +24,14 @@ const ReflectionMemorySchema = z.object({
 const ReflectionConcernChangeSchema = z.object({
   operation: z.enum(["upsert", "remove"]).describe("既存Concernを更新するならupsert、重複や不要な既存Concernを消すならremove。新規作成・派生はconcern-formation / concern-dueの責務でありReflectionでは行わない"),
   id: z.string().min(1).optional().describe("入力state.concernsに存在するConcern ID。upsertとremoveでは必須"),
-  description: CurrentConcernDescriptionSchema.optional(),
-  whyItMatters: CurrentConcernImportanceSchema.optional(),
+  focus: CurrentConcernFocusSchema.optional(),
+  motiveKinds: ConcernMotiveKindsSchema.optional(),
   status: z.enum(["active", "satisfied", "abandoned"]).optional().describe("activeは継続、satisfiedは満足して完了、abandonedは取り下げ。upsertでは必須"),
 }).strict().superRefine((value, context) => {
   if (value.id === undefined) context.addIssue({ code: "custom", path: ["id"], message: "upsert and remove require id" });
   if (value.operation === "upsert") {
-    if (value.description === undefined) context.addIssue({ code: "custom", path: ["description"], message: "upsert requires description" });
-    if (value.whyItMatters === undefined) context.addIssue({ code: "custom", path: ["whyItMatters"], message: "upsert requires whyItMatters" });
+    if (value.focus === undefined) context.addIssue({ code: "custom", path: ["focus"], message: "upsert requires focus" });
+    if (value.motiveKinds === undefined) context.addIssue({ code: "custom", path: ["motiveKinds"], message: "upsert requires motiveKinds" });
     if (value.status === undefined) context.addIssue({ code: "custom", path: ["status"], message: "upsert requires status" });
   }
 }).describe("複数Eventにわたり判断へ影響するConcernの変更。今回だけの感想や実行手順は入れない");
@@ -91,7 +91,7 @@ function domainOutputFromModel(raw: unknown, input: ReflectionInput): unknown {
   const value = parsed.data;
   const concernChanges = value.concernChanges.map((change) => {
     if (change.operation === "remove") return { operation: change.operation, id: change.id };
-    return { operation: change.operation, concern: { id: change.id, description: change.description, whyItMatters: change.whyItMatters, status: change.status } };
+    return { operation: change.operation, concern: { id: change.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } };
   });
   const relationshipChanges: ReflectionOutput["relationshipChanges"] = value.relationshipChanges.flatMap<ReflectionOutput["relationshipChanges"][number]>((change) => {
     const current = input.state.relationships.find((relationship) => relationship.description === change.currentDescription);

@@ -397,12 +397,12 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
       const repository = new ConcernRepository(client);
       const current = await repository.list(input.agentId);
-      const byDescription = new Map(current.map((concern) => [concern.description, concern]));
+      const byFocus = new Map(current.map((concern) => [concern.focus, concern]));
       const changes: ConcernChange[] = output.concernChanges.flatMap<ConcernChange>((change) => {
-        const previous = byDescription.get(change.currentDescription);
+        const previous = byFocus.get(change.operation === "remove" ? change.currentDescription : change.currentFocus);
         if (previous === undefined) return [];
         if (change.operation === "remove") return [{ operation: "remove" as const, id: previous.id }];
-        return [{ operation: "upsert" as const, concern: { id: previous.id, description: change.description, whyItMatters: change.whyItMatters, status: change.status } }];
+        return [{ operation: "upsert" as const, concern: { id: previous.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } }];
       });
       const applied = concernLifecycle.reconcile(current, changes, () => this.ids.next());
       const at = this.now();

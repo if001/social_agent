@@ -86,8 +86,9 @@ function previousDesire(row: PreviousDesireRow | undefined): PreviousDesire | un
   if (row === undefined || typeof row.result !== "object" || row.result === null) return undefined;
   const result = row.result as Record<string, unknown>;
   const output = typeof result.output === "object" && result.output !== null ? result.output as Record<string, unknown> : undefined;
-  if (output === undefined || typeof output.desire !== "string" || output.desire.trim() === "") return undefined;
-  return PreviousDesireSchema.parse({ desire: output.desire, occurredAt: row.occurred_at.toISOString() });
+  if (output === undefined) return undefined;
+  const desire = PreviousDesireSchema.shape.desire.safeParse(output.desire);
+  return desire.success ? PreviousDesireSchema.parse({ desire: desire.data, occurredAt: row.occurred_at.toISOString() }) : undefined;
 }
 function transport(event: DomainEvent): AgentCoreInput["run"]["transport"] {
   const value = event.payload.transport;

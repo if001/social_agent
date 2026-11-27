@@ -5,7 +5,7 @@ import type { RuntimeDatabase } from "./runtime-database.js";
 import { autonomousSchedules, concernReevaluationBatches, concernReevaluationBatchMemories, concerns, eventExperiences, memories, reflectionRuns, scheduledTasks } from "./schema.js";
 
 type DueAutonomousRow = { id: string; agentId: string; kind: "idle" | "concern-formation" | "reflection"; reason: string };
-type DueConcernBatchRow = { id: string; agentId: string; focusConcernId: string; description: string; whyItMatters: string; impactReason: string | null; sourceEventId: string | null };
+type DueConcernBatchRow = { id: string; agentId: string; focusConcernId: string; focus: string; motiveKinds: unknown; impactReason: string | null; sourceEventId: string | null };
 type DueTaskRow = { id: string; agentId: string; instruction: string; reason: string | null; destination: string | null };
 
 export class PostgresScheduleRepository implements ScheduleRepository {
@@ -54,7 +54,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
       if (signalRemaining > 0) {
         const candidates = await tx.select({
           id: concernReevaluationBatches.id, agentId: concernReevaluationBatches.agentId, focusConcernId: concernReevaluationBatches.focusConcernId,
-          description: concerns.description, whyItMatters: concerns.whyItMatters, impactReason: concernReevaluationBatches.impactReason,
+          focus: concerns.focus, motiveKinds: concerns.motiveKinds, impactReason: concernReevaluationBatches.impactReason,
           sourceEventId: concernReevaluationBatches.sourceEventId
         }).from(concernReevaluationBatches).innerJoin(concerns, eq(concerns.id, concernReevaluationBatches.focusConcernId)).where(and(
           eq(concernReevaluationBatches.status, "pending"), lte(concernReevaluationBatches.nextDueAt, now), isNotNull(concernReevaluationBatches.focusConcernId),
@@ -76,7 +76,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
           const claimedIds = new Set(claimed.map(({ id }) => id));
           const rows = await tx.select({
             id: concernReevaluationBatches.id, agentId: concernReevaluationBatches.agentId, focusConcernId: concernReevaluationBatches.focusConcernId,
-            description: concerns.description, whyItMatters: concerns.whyItMatters, impactReason: concernReevaluationBatches.impactReason,
+            focus: concerns.focus, motiveKinds: concerns.motiveKinds, impactReason: concernReevaluationBatches.impactReason,
             sourceEventId: concernReevaluationBatches.sourceEventId
           }).from(concernReevaluationBatches).innerJoin(concerns, eq(concerns.id, concernReevaluationBatches.focusConcernId))
             .where(inArray(concernReevaluationBatches.id, [...claimedIds])).orderBy(asc(concernReevaluationBatches.nextDueAt), asc(concernReevaluationBatches.id));
@@ -94,7 +94,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         const experienceRows = sourceEventIds.length === 0 ? [] : await tx.select({ summary: eventExperiences.summary })
           .from(eventExperiences).where(inArray(eventExperiences.eventId, sourceEventIds)).limit(8);
         const experienceSummaries = experienceRows.length > 0 ? experienceRows.map(({ summary }) => summary) : memoryRows.map(({ content }) => content.slice(0, 400));
-        return { id: `concern-due:${first.agentId}:${first.focusConcernId}`, agentId: first.agentId, kind: "concern-due", reason: first.impactReason ?? "新しい経験がConcernの派生を促した", batchIds, focusConcernId: first.focusConcernId, focusConcern: { description: first.description, whyItMatters: first.whyItMatters }, evidenceMemoryIds: memoryRows.map(({ id }) => id), experienceSummaries };
+        return { id: `concern-due:${first.agentId}:${first.focusConcernId}`, agentId: first.agentId, kind: "concern-due", reason: first.impactReason ?? "新しい経験がConcernの派生を促した", batchIds, focusConcernId: first.focusConcernId, focusConcern: { focus: first.focus, motiveKinds: Array.isArray(first.motiveKinds) ? first.motiveKinds.filter((value): value is string => typeof value === "string") : [] }, evidenceMemoryIds: memoryRows.map(({ id }) => id), experienceSummaries };
       }));
       return [
         ...taskRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: "scheduled-task", reason: row.reason ?? "Scheduled Taskの期限到来", instruction: row.instruction, ...(row.destination === null ? {} : { destination: row.destination }) })),

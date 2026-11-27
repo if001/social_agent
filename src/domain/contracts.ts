@@ -17,7 +17,20 @@ export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12)
  */
 export const PersistedCommitmentsSchema = z.array(NaturalLanguage).describe("永続化済みのCommitments。旧データを安全に読むため、writerより広い形を許す");
 export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("現在の関係の型、会話上の安定した前提、未解決の約束だけを表す。個別出来事や日付の列挙はMemoryへ残す");
-const AgentDesire = z.string().trim().min(1).max(800);
+export const ConcernFocusSchema = z.string().trim().min(1).max(240).describe("複数Eventにわたって残る一つの関心対象。根拠、会話ログ、日時、手順、配送先は含めない");
+export const MotiveKindSchema = z.enum(["curiosity", "verification", "relationship", "commitment", "expression", "play", "self-continuity", "avoidance"]);
+export type MotiveKind = z.infer<typeof MotiveKindSchema>;
+export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe("この関心が残る動機を1〜3件選ぶ。根拠の詳細や今回の行為は含めない");
+/** Persisted legacy rows can have no reliable motive classification. */
+const PersistedConcernMotiveKindsSchema = z.array(MotiveKindSchema).max(3).default([]);
+export const DesireFocusSchema = z.string().trim().min(1).max(240).describe("今回働きかけたい具体的な対象。Action、Tool、配送先、根拠の詳細は含めない");
+export const DesireIntentionSchema = z.enum(["understand", "verify", "explore", "ask", "express", "challenge", "connect", "protect", "avoid", "play", "rest"]);
+export type DesireIntention = z.infer<typeof DesireIntentionSchema>;
+export const AgentDesireSchema = z.object({
+  focus: DesireFocusSchema,
+  intention: DesireIntentionSchema.describe("今回そのfocusに対してしたいこと。Action、Tool、配送先はここで決めない")
+}).strict().describe("今回のEventだけにおける、focusと意図からなる現在のDesire");
+export type AgentDesire = z.infer<typeof AgentDesireSchema>;
 const AgentContent = z.string().trim().min(1).max(6_000);
 const AgentReason = z.string().trim().min(1).max(800);
 const AgentStateDescription = z.string().trim().min(1).max(800);
@@ -67,16 +80,15 @@ export type Self = z.infer<typeof SelfSchema>;
 
 export const ConcernSchema = z.object({
   id: Id.describe("Concernを同一Agent内で識別する安定したID"),
-  description: NaturalLanguage.describe("気に掛け、今後進めたいことの具体的な内容"),
-  whyItMatters: NaturalLanguage.describe("このConcernが現在のSelfにとって重要な理由"),
+  focus: NaturalLanguage.describe("永続化済みConcernの関心対象。旧データを安全に読むためwriterより広い長さを許す"),
+  motiveKinds: PersistedConcernMotiveKindsSchema,
   status: z.enum(["active", "satisfied", "abandoned"]).describe("activeは継続中、satisfiedは満足して完了、abandonedは取り下げ")
 }).describe("Agentが複数Eventにわたり持続して気に掛ける事項");
 export type Concern = z.infer<typeof ConcernSchema>;
 
 /** Model-facing and write-side Concern contract. Persisted legacy Concerns
  * remain readable through ConcernSchema and are compacted when rewritten. */
-export const CurrentConcernDescriptionSchema = z.string().trim().min(1).max(400).describe("複数Eventにわたって残る、一つの持続する関心または動機の核。疑問文や解決可能な課題である必要はない。根拠の経緯、発見の列挙、会話ログ、実行日時、実行手順は含めない");
-export const CurrentConcernImportanceSchema = z.string().trim().min(1).max(300).describe("その一つの持続する関心が、現在のSelf、感情、価値または関係にとって残る理由。根拠の経緯、実行手順、今回だけの行為は含めない");
+export const CurrentConcernFocusSchema = ConcernFocusSchema;
 
 export const ConcernActivityKindSchema = z.enum(["baseline", "created", "derived", "reviewed", "focused", "progressed", "status-changed", "presented", "removed", "closed"]);
 export type ConcernActivityKind = z.infer<typeof ConcernActivityKindSchema>;
@@ -108,9 +120,9 @@ export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 
 export const ConcernProposalSchema = z.object({
   operation: z.enum(["create", "derive"]).describe("createは独立した新規Concern、deriveは既存Concernから生じた後続Concern。createはconcern-formationまたはidle、deriveはconcern-dueでのみ使う"),
-  description: CurrentConcernDescriptionSchema,
-  whyItMatters: CurrentConcernImportanceSchema,
-  derivationReason: z.string().trim().min(1).max(800).optional().describe("derive時だけ、親Concernから別のConcernをforkする理由。子Concernが重要な理由（whyItMatters）や出来事のログではなく、今回の新しい経験が親の関心をなぜ別の持続的関心へ分けるかを短く書く。createでは指定しない"),
+  focus: CurrentConcernFocusSchema,
+  motiveKinds: ConcernMotiveKindsSchema,
+  derivationReason: z.string().trim().min(1).max(800).optional().describe("derive時だけ、親Concernから別のConcernをforkする理由。子Concernの動機や出来事のログではなく、今回の新しい経験が親の関心をなぜ別の持続的関心へ分けるかを短く書く。createでは指定しない"),
   explorationMode: z.enum(["deepen", "bridge", "distant"]).optional().describe("提案したConcernの探索の向き。deepenは同じ対象の深掘り、bridgeは性質を共有する別領域、distantは既存Focusから離れた具体対象への移動。exploration-domains候補はconcern-formationだけが受け取る"),
   transition: z.literal("fork").optional().describe("deriveは派生元を残して並行追跡するforkだけを許可する")
 }).strict().superRefine((value, context) => {
@@ -171,7 +183,7 @@ export const PreviousAssessmentSchema = EventAssessmentSchema.extend({
 export type PreviousAssessment = z.infer<typeof PreviousAssessmentSchema>;
 
 export const PreviousDesireSchema = z.object({
-  desire: AgentDesire.describe("直近の成功Eventで確定したDesire"),
+  desire: AgentDesireSchema.describe("直近の成功Eventで確定したDesire"),
   occurredAt: Instant.describe("このDesireが確定したEventの発生時刻")
 }).strict().describe("直近の成功Eventで確定したDesire。経過時間と現在Eventとの関連を踏まえ、まだ現在の意図か判断する");
 export type PreviousDesire = z.infer<typeof PreviousDesireSchema>;
@@ -408,10 +420,10 @@ export type FinalAction = z.infer<typeof FinalActionSchema>;
 export const AgentActionSchema = FinalActionSchema;
 export type AgentAction = FinalAction;
 
-const ProposedConcernSchema = ConcernSchema.extend({ description: CurrentConcernDescriptionSchema, whyItMatters: CurrentConcernImportanceSchema });
+const ProposedConcernSchema = ConcernSchema.extend({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema });
 const NewConcernSchema = z.object({
-  description: CurrentConcernDescriptionSchema,
-  whyItMatters: CurrentConcernImportanceSchema,
+  focus: CurrentConcernFocusSchema,
+  motiveKinds: ConcernMotiveKindsSchema,
   status: z.literal("active").describe("新規Concernはactiveで作成する")
 }).strict();
 const ProposedRelationshipSchema = RelationshipSchema.extend({ description: AgentStateDescription });
@@ -436,7 +448,7 @@ export const MemoryProposalSchema = z.object({
 }).describe("保存するMemoryの視点と再利用先。単発のTool失敗は実行記録に残るため、繰り返された経験や次の方法を変える学びとして残る場合だけselfで提案する");
 export type MemoryProposal = z.infer<typeof MemoryProposalSchema>;
 export const AgentTurnSchema = z.object({
-  desire: AgentDesire.describe("現在のSelf、状態、Observation、前回Assessment、previousDesire、取得したContextとTool結果から生じた今回の具体的な現在のコミットメント。自律Eventでは探索対象を選んだ根拠をSelf、Concern、会話Memory、Background Experience、Mood、探索結果のいずれかへ辿れるようにする。Concernの言い換えにしない"),
+  desire: AgentDesireSchema,
   action: FinalActionSchema
 }).strict();
 export type AgentTurn = z.infer<typeof AgentTurnSchema>;

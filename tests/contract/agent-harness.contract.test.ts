@@ -13,7 +13,7 @@ import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contrac
 import { AgentCoreOutputSchema, DomainError, type AgentCoreOutput } from "../../src/domain/contracts.js";
 const idleSkill = readFileSync(join(process.cwd(), "skills", "idle", "SKILL.md"), "utf8");
 
-const output: AgentCoreOutput = { desire: "respond to this event", action: { type: "respond", content: "Hello" } };
+const output: AgentCoreOutput = { desire: { focus: "this event", intention: "express" }, action: { type: "respond", content: "Hello" } };
 const result = { output, toolExecutions: [] };
 
 describe("AgentHarness contract", () => {
@@ -85,7 +85,7 @@ describe("AgentHarness contract", () => {
   });
 
   it("FR-24, FR-12: collects successful concern_propose results outside the final output schema", async () => {
-    const proposal = { operation: "create" as const, description: "復元音声の検証方法を確認する", whyItMatters: "紹介できる確度を判断するため", explorationMode: "distant" as const };
+    const proposal = { operation: "create" as const, focus: "復元音声の検証方法", motiveKinds: ["verification"] as const, explorationMode: "distant" as const };
     const execution = { callId: "tool-1", runId: "run-1", eventId: "event-1", name: "concern_propose", input: proposal, ok: true, result: { queued: true, proposal }, startedAt: "2026-01-01T00:00:00Z", finishedAt: "2026-01-01T00:00:00Z" };
     const invoker: DeepAgentInvoker = { invoke: () => Promise.resolve({ structuredResponse: output, toolExecutions: [execution] }) };
     const input = agentCoreInputFixture(); input.availableTools = [{ name: "concern_propose", description: "propose", inputSchema: {} }];
@@ -152,10 +152,11 @@ describe("AgentHarness contract", () => {
   it("FR-3, FR-43, AC-6: passes previous Desire with its occurredAt into Agent Core", async () => {
     let decisionInput = "";
     const invoker: DeepAgentInvoker = { invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output, modelCalls: 1 }); } };
-    const input = agentCoreInputFixture(); input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: "探索方法を変えたい" };
+    const input = agentCoreInputFixture(); input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: { focus: "探索方法", intention: "explore" } };
     await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
     expect(decisionInput).toContain("previousDesire");
-    expect(decisionInput).toContain("探索方法を変えたい");
+    expect(decisionInput).toContain("探索方法");
+    expect(decisionInput).toContain("explore");
     expect(decisionInput).toContain("2026-01-02T02:54:05.000Z");
   });
 
@@ -231,7 +232,7 @@ describe("AgentHarness contract", () => {
     const input = agentCoreInputFixture();
     input.observation = { ...input.observation, kind: "message-received", content: { senderKind: "peer", addressing: "observed" } };
     const harness = new DeepAgentHarness({
-      invoker: { invoke: () => Promise.resolve({ structuredResponse: { desire: "投稿へ返したい", action: { type: "respond", content: "そこは僕も同意する" } } }) },
+      invoker: { invoke: () => Promise.resolve({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, action: { type: "respond", content: "そこは僕も同意する" } } }) },
       registeredToolNames: new Set()
     });
     await expect(harness.run(input, new AbortController().signal)).resolves.toMatchObject({ output: { action: { type: "respond", content: "そこは僕も同意する" } } });
@@ -239,8 +240,8 @@ describe("AgentHarness contract", () => {
 
   it("FR-88: converts the compact model reply route to the ID-free Action contract", async () => {
     const assessmentModel = { bindTools: () => ({ invoke: () => Promise.resolve({ tool_calls: [] }) }) };
-    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", modelFactory: () => assessmentModel as unknown as ReturnType<NonNullable<Parameters<typeof createOllamaDeepAgentInvoker>[0]["modelFactory"]>>, agentFactory: () => ({ invoke: () => Promise.resolve({ structuredResponse: { desire: "投稿へ返したい", actionType: "respond", content: "そこは僕も同意する" } }) }) });
-    await expect(invoker.invoke({ messages: [{ role: "user", content: "test" }] }, { signal: new AbortController().signal, recursionLimit: 8, maxModelCalls: 1, maxToolCalls: 0, agentId: "agent-a", runId: "run-a", eventId: "event-a", eventKind: "message-received" })).resolves.toMatchObject({ structuredResponse: { desire: "投稿へ返したい", action: { type: "respond", content: "そこは僕も同意する" } } });
+    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", modelFactory: () => assessmentModel as unknown as ReturnType<NonNullable<Parameters<typeof createOllamaDeepAgentInvoker>[0]["modelFactory"]>>, agentFactory: () => ({ invoke: () => Promise.resolve({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, actionType: "respond", content: "そこは僕も同意する" } }) }) });
+    await expect(invoker.invoke({ messages: [{ role: "user", content: "test" }] }, { signal: new AbortController().signal, recursionLimit: 8, maxModelCalls: 1, maxToolCalls: 0, agentId: "agent-a", runId: "run-a", eventId: "event-a", eventKind: "message-received" })).resolves.toMatchObject({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, action: { type: "respond", content: "そこは僕も同意する" } } });
   });
 
   it("FR-14, FR-15: repairs invalid output once and then stops", async () => {
@@ -275,7 +276,7 @@ describe("AgentHarness contract", () => {
     const modelProperties = AgentCoreModelOutputJsonSchema.properties as Record<string, Record<string, unknown>>;
     expect(Object.keys(modelProperties)).toHaveLength(6);
     expect(Object.values(modelProperties).every(({ description }) => typeof description === "string" && description.length > 0)).toBe(true);
-    expect(modelProperties).toMatchObject({ feeling: { minItems: 1, maxItems: 3 }, desire: { maxLength: 800 }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
+    expect(modelProperties).toMatchObject({ feeling: { minItems: 1, maxItems: 3 }, desire: { properties: { focus: { maxLength: 240 }, intention: { enum: expect.arrayContaining(["express", "explore", "ask"]) } } }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
     expect(modelProperties).not.toHaveProperty("mood"); expect(modelProperties).not.toHaveProperty("rememberContent");
     expect(modelProperties).not.toHaveProperty("concernOperation");
   });

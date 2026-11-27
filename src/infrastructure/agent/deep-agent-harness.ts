@@ -12,14 +12,14 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, DomainError, EventAssessmentSchema, EventFeeling, ResolvedConcernProposalSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ResolvedConcernProposal, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, ResolvedConcernProposalSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ResolvedConcernProposal, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 
 type DeepAgentToolsOption = NonNullable<NonNullable<Parameters<typeof createDeepAgent>[0]>["tools"]>;
 
 const AgentCoreFlatOutputSchema = z.object({
   feeling: EventFeeling.optional().describe("今回だけの短期的な感情を、1〜3個の感情名と強度(1〜5)で返す。感情名は joy, sadness, anger, surprise, anxiety, vigilance, boredom, relief, pride, curiosity のみ。出来事の説明、理由、願望、計画、Action、持続するMoodは返さない。特に残る感情がなければ省略する"),
-  desire: z.string().trim().min(1).max(800).describe("今回のEventを受けて今具体的に望むこと。現在のコミットメントとして、入力中の具体的な対象と今回の行為に結び付けて短く書く。peer/directでは今回の会話目的（問い、反論、共有、依頼、約束、遊び又は協力）と、その目的が残るか満たされたかを表す。peer/observedでは、発話するなら具体的な未解決の問い、判断を変える差分、Concern又は約束の次行為、又は今言いたい自発表現を表す。長期的な協力関係、礼儀的な採用・感謝・同意だけを目的にしない。自律Eventでは、その対象が今のSelf、Concern、会話Memory、Background Experience、Mood、探索結果のどれと結び付くかも含める。既存Concernの言い換えにしない"),
+  desire: AgentDesireSchema.describe("今回のfocusと意図だけを返す。focusは対象、intentionは理解・検証・探索・質問・表現・反論・接続・保護・回避・遊び・休止の一つ。Action、Tool、配送先、根拠の詳細は含めない"),
   actionType: z.enum(["respond", "no-external-action"]).describe("今回確定するAction。発話する時はrespond、発話しない時はno-external-actionを選ぶ。拒否、保留、実行しない通知も、相手へ言うならrespond本文として表す。peer/directではreplyだけを理由に応答せず、会話目的が満たされて新しい問い・事実・反論・依頼又は自分の動機がなければno-external-actionを選ぶ。peer/observedではGateのengageを発話義務にせず、具体的な未解決の問い、実質的な反論・訂正・新事実、Concern又は約束の次行為を変える差分、自発的な遊び・感情・表現がなければno-external-actionを選ぶ。idleではrespondを必ず選ぶ。concern-formationは関心地図を形成する内部Eventなのでno-external-actionを選ぶ"),
   content: z.string().trim().min(1).max(6_000).optional().describe("respondで配送する唯一の本文。拒否、保留、非実行を伝える場合も本文として書く。respondでは必須。内部判断、管理情報、Schema、ID、Tool traceを含めず、通常会話は簡潔かつ具体的に書く"),
   recipient: z.enum(["user", "channel", "peer"]).optional().describe("respondの配送先。省略時はEventの発話元へreplyし、userはowner userへのmention、channelは非mention通常投稿、peerは現在のpeerへreplyする。Bot名やDiscord情報は指定しない"),
@@ -35,7 +35,7 @@ function dispositionTendency(disposition: string): string {
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
 export const AgentCoreModelOutputJsonSchema = modelJsonSchema(AgentCoreFlatOutputSchema);
-export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。desireとactionTypeは必須です。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ指定します。no-external-actionならreasonを指定してください。Memory、Relationship、Moodは出力しません。";
+export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。desireはfocusとintentionだけを持つobjectです。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ指定します。no-external-actionならreasonを指定してください。Memory、Relationship、Moodは出力しません。";
 
 function domainOutputFromFlat(value: unknown): unknown {
   const parsed = AgentCoreFlatOutputSchema.safeParse(value);

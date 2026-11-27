@@ -172,13 +172,13 @@ describe("Reflection", () => {
     const committedMemory = { id: "memory-created", summary: "新しく確定した経験", significance: "次の関心の根拠", subjects: ["user"], occurredAt: "2026-01-01T00:02:00Z", createdAt: "2026-01-01T00:02:00Z" };
     const concernInputs: ReflectionInput[] = [];
     const reflection = new TargetedReflection({
-      load: () => Promise.resolve({ ...input, state: { ...input.state, concerns: [{ id: "existing", description: "既存の関心", whyItMatters: "確かめたい", status: "active" }] } }),
+      load: () => Promise.resolve({ ...input, state: { ...input.state, concerns: [{ id: "existing", focus: "既存の関心", motiveKinds: ["verification"], status: "active" }] } }),
       refresh: (value) => Promise.resolve({ ...value, memories: [...value.memories, committedMemory] }),
       beginTarget: () => Promise.resolve("pending"), memoryBatches: (value) => Promise.resolve([{ batchIndex: 0, events: value.events }]), beginMemoryBatch: () => Promise.resolve("pending"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(), commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, {
       reflect: (target, value) => {
         if (target === "memory") return Promise.resolve({ output: { memories: [{ content: committedMemory.summary, reason: committedMemory.significance, target: "episodic", perspective: "user" }] }, toolExecutions: [] });
-        if (target === "concern") { concernInputs.push(value); return Promise.resolve({ output: { concernChanges: [{ operation: "upsert", currentDescription: "既存の関心", description: "経験を踏まえた既存の関心", whyItMatters: "確かめたい", status: "active" }] }, toolExecutions: [] }); }
+        if (target === "concern") { concernInputs.push(value); return Promise.resolve({ output: { concernChanges: [{ operation: "upsert", currentFocus: "既存の関心", focus: "経験を踏まえた既存の関心", motiveKinds: ["verification"], status: "active" }] }, toolExecutions: [] }); }
         if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
         return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
       }
@@ -207,7 +207,7 @@ describe("Reflection", () => {
   });
 
   it("FR-25, FR-41, FR-44: rejects a new Concern during Reflection", async () => {
-    const output: ReflectionOutput = { memories: [], concernChanges: [{ operation: "create", concern: { description: "新しい対象を調べる", whyItMatters: "知りたいため", status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] };
+    const output: ReflectionOutput = { memories: [], concernChanges: [{ operation: "create", concern: { focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] };
     const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve(output) });
     await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow("Reflection cannot create Concerns");
   });
@@ -225,7 +225,7 @@ describe("Reflection", () => {
   });
 
   it("FR-25, FR-44: rejects upsert of an unknown existing Concern", async () => {
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [{ operation: "upsert", concern: { id: "new-concern", description: "新しい対象を調べる", whyItMatters: "知りたいため", status: "active" } }], relationshipChanges: [], evidenceMemoryIds: [] }) });
+    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [{ operation: "upsert", concern: { id: "new-concern", focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: [] }) });
     await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow("unknown Concern");
   });
 });
