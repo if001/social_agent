@@ -27,26 +27,39 @@ export class ConcernRepository {
     const parsed = ConcernSchema.array().parse(values);
     const ids = parsed.map(({ id }) => id);
     if (ids.length > 0) {
-      const owners = await this.client.select({ id: concerns.id, agentId: concerns.agentId }).from(concerns).where(inArray(concerns.id, ids));
+      const owners = await this.client.select({ id: concerns.id, agentId: concerns.agentId, focus: concerns.focus, status: concerns.status }).from(concerns).where(inArray(concerns.id, ids));
       const foreign = owners.find((row) => row.agentId !== agentId);
       if (foreign !== undefined) throw new DomainError("CONFLICT", `Concern belongs to another Agent: ${foreign.id}`);
+      const existing = new Map(owners.map((row) => [row.id, row]));
+      for (const concern of parsed) {
+        const previous = existing.get(concern.id);
+        const invalidateEmbedding = previous !== undefined && (previous.focus !== concern.focus || previous.status !== concern.status);
+        await this.client.insert(concerns).values({
+          id: concern.id,
+          agentId,
+          focus: concern.focus,
+          motiveKinds: concern.motiveKinds,
+          status: concern.status,
+          deletedAt: null,
+          updatedAt: at
+        }).onConflictDoUpdate({ target: concerns.id, set: {
+          focus: concern.focus,
+          motiveKinds: concern.motiveKinds,
+          status: concern.status,
+          version: sql`${concerns.version}+1`,
+          deletedAt: null,
+          updatedAt: at,
+          ...(invalidateEmbedding ? {
+            embedding: null,
+            embeddingModel: null,
+            embeddingDimension: null,
+            embeddingStatus: "pending",
+            embeddingError: null,
+            embeddingLastAttemptAt: null
+          } : {})
+        } });
+      }
     }
-    for (const concern of parsed) await this.client.insert(concerns).values({
-      id: concern.id,
-      agentId,
-      focus: concern.focus,
-      motiveKinds: concern.motiveKinds,
-      status: concern.status,
-      deletedAt: null,
-      updatedAt: at
-    }).onConflictDoUpdate({ target: concerns.id, set: {
-      focus: concern.focus,
-      motiveKinds: concern.motiveKinds,
-      status: concern.status,
-      version: sql`${concerns.version}+1`,
-      deletedAt: null,
-      updatedAt: at
-    } });
     await this.client.update(concerns).set({ deletedAt: at, updatedAt: at, version: sql`${concerns.version}+1` }).where(and(
       eq(concerns.agentId, agentId),
       isNull(concerns.deletedAt),

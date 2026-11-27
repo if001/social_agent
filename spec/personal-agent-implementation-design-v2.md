@@ -343,12 +343,15 @@ Conversation Goalは一つのDiscord reply chainでAgentが得たいものを表
 ```ts
 type Concern = {
   id: string;
-  description: string;
-  whyItMatters: string;
+  focus: string;
+  motiveKinds: MotiveKind[];
   status: "active" | "satisfied" | "abandoned";
-  reconsiderAt?: string;
 };
 ```
+
+`focus`は一つの持続する関心対象であり、Concern retrieval embeddingとkeyword候補取得の唯一の本文である。`motiveKinds`はその対象が残る向きを表す離散属性であり、embeddingやkeyword検索には混ぜない。自律Eventでは`concern_list`がactive Concernの`focus`、`motiveKinds`、活動時刻を候補として返し、Agent CoreがSelf、Mood、Memory、Relationshipを踏まえて現在取り組む一件を選ぶ。これは正解を当てるRAGではない。
+
+Experience Integration後には、同一Agentのactive Concernだけを対象に、experience batch内の全Memoryと`focus`のvector / keyword関連性からRuntimeが最大一件を束縛する。Concernにcanonicalなsubject・時刻の正本はないため、推測した情報を候補除外には使わない。束縛後の意味的impactは軽量LLMが判断し、`motiveKinds`はその判断の入力としてだけ使う。
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
@@ -922,6 +925,7 @@ Agent B:
 - Tool実行
 - DB読み書き
 - Memory検索
+- Concern候補の`focus`検索と最大一件のRuntime束縛
 - State Version管理
 - Concern Proposalの保存・適用
 - ReflectionのTrigger

@@ -5,20 +5,21 @@ import { PostgresConcernEmbeddingLifecycle } from "../src/infrastructure/persist
 import { PostgresMemoryEmbeddingLifecycle } from "../src/infrastructure/persistence/postgres-memory-embedding.js";
 import { createRuntimeDatabase } from "../src/infrastructure/persistence/runtime-database.js";
 
-type Options = { readonly agentId?: string; readonly batchSize: number };
+type Options = { readonly agentId?: string; readonly batchSize: number; readonly refreshActive: boolean };
 
 function options(args: readonly string[]): Options {
-  let agentId: string | undefined; let batchSize = 100;
+  let agentId: string | undefined; let batchSize = 100; let refreshActive = false;
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index];
     if (value === "--") continue;
     if (value === "--agent-id") { agentId = args[index + 1]; index += 1; continue; }
     if (value === "--batch-size") { batchSize = Number.parseInt(args[index + 1] ?? "", 10); index += 1; continue; }
-    throw new Error("Usage: pnpm concern:embed:migrate [--agent-id <id>] [--batch-size <positive-integer>]");
+    if (value === "--refresh-active") { refreshActive = true; continue; }
+    throw new Error("Usage: pnpm concern:embed:migrate [--agent-id <id>] [--batch-size <positive-integer>] [--refresh-active]");
   }
   if (agentId !== undefined && agentId.trim() === "") throw new Error("--agent-id must not be empty");
   if (!Number.isInteger(batchSize) || batchSize <= 0 || batchSize > 1_000) throw new Error("--batch-size must be an integer between 1 and 1000");
-  return { ...(agentId === undefined ? {} : { agentId }), batchSize };
+  return { ...(agentId === undefined ? {} : { agentId }), batchSize, refreshActive };
 }
 
 async function main(): Promise<void> {
@@ -31,12 +32,13 @@ async function main(): Promise<void> {
   try {
     const embedding = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new OllamaEmbeddingProvider({ baseUrl, model, dimension }), model);
     const lifecycle = new PostgresConcernEmbeddingLifecycle(createRuntimeDatabase(pool), embedding);
+    const refreshed = config.refreshActive ? await lifecycle.refreshActive(config.agentId === undefined ? {} : { agentId: config.agentId }) : { reset: 0 };
     let attempted = 0; let ready = 0; let failed = 0; let result;
     do {
       result = await lifecycle.backfill({ ...(config.agentId === undefined ? {} : { agentId: config.agentId }), limit: config.batchSize });
       attempted += result.attempted; ready += result.ready; failed += result.failed;
     } while (result.attempted > 0 && result.failed === 0);
-    process.stdout.write(`${JSON.stringify({ ...(config.agentId === undefined ? {} : { agentId: config.agentId }), attempted, ready, failed })}\n`);
+    process.stdout.write(`${JSON.stringify({ ...(config.agentId === undefined ? {} : { agentId: config.agentId }), refreshed: refreshed.reset, attempted, ready, failed })}\n`);
     if (failed > 0) process.exitCode = 1;
   } finally { await pool.end(); }
 }

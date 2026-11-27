@@ -29,6 +29,7 @@ describeDatabase("Concern normalization persistence", () => {
     const snapshot = await repository.loadActive("aka");
     expect(snapshot.version).toBe(3);
     expect(snapshot.concerns.map(({ id }) => id)).toEqual(["active-change", "active-keep"]);
+    await database.pool.query("UPDATE concerns SET embedding_status='ready' WHERE id IN ('active-change','active-keep')");
     const occurredAt = new Date("2026-11-22T01:02:03.000Z");
 
     await expect(repository.apply({ agentId: "aka", expectedVersion: 3, runId: "normalize-run", occurredAt, changes: [{ concernId: "active-change", focus: "記憶の変質条件", motiveKinds: ["curiosity"] }] })).resolves.toBe(4);
@@ -39,6 +40,10 @@ describeDatabase("Concern normalization persistence", () => {
       { id: "active-change", focus: "記憶の変質条件", motive_kinds: ["curiosity"], status: "active" },
       { id: "active-keep", focus: "短い関心", motive_kinds: ["curiosity"], status: "active" },
       { id: "closed", focus: "終了済み", motive_kinds: ["curiosity"], status: "satisfied" }
+    ]);
+    expect((await database.pool.query("SELECT id,embedding_status FROM concerns WHERE id IN ('active-change','active-keep') ORDER BY id")).rows).toEqual([
+      { id: "active-change", embedding_status: "pending" },
+      { id: "active-keep", embedding_status: "ready" }
     ]);
     expect((await database.pool.query("SELECT ca.id,ca.concern_id,ca.kind,ca.occurred_at FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id='aka'")).rows).toEqual([{ id: "concern-normalization:normalize-run:0:active-change", concern_id: "active-change", kind: "reviewed", occurred_at: occurredAt }]);
   });

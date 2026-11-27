@@ -25,6 +25,7 @@ import { BotHost } from "../../src/bootstrap/bot-host.js";
 import { ProcessLifecycle } from "../../src/bootstrap/lifecycle.js";
 import { PostgresMemoryEmbeddingLifecycle } from "../../src/infrastructure/persistence/postgres-memory-embedding.js";
 import { PostgresConcernEmbeddingLifecycle } from "../../src/infrastructure/persistence/postgres-concern-embedding.js";
+import { PostgresConcernReevaluationBatchRepository } from "../../src/infrastructure/persistence/concern-reevaluation-batch-repository.js";
 import { PostgresWebArchive } from "../../src/infrastructure/persistence/postgres-web-archive.js";
 import { createWebTools } from "../../src/infrastructure/tools/web-tools.js";
 import { createScheduledTaskTools } from "../../src/infrastructure/tools/scheduled-task-tools.js";
@@ -266,14 +267,31 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-69, NFR-1: embeds active Concerns and backfills only the owning Agent's pending retrieval index", async () => {
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('concern-embedding-a','family','Concern embedding A','Calm'),('concern-embedding-b','family','Concern embedding B','Calm')");
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending')");
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending'),('concern-embedding-inactive','concern-embedding-a','過去の関心','[]','satisfied','pending')");
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
-    const memoryEmbedding = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new FakeEmbeddingProvider({ "変質の条件\nverification": vector, "別の関心\ncuriosity": vector }), "fake-embed");
+    const memoryEmbedding = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new FakeEmbeddingProvider({ "変質の条件": vector, "別の関心": vector }), "fake-embed");
     const lifecycle = new PostgresConcernEmbeddingLifecycle(createRuntimeDatabase(pool), memoryEmbedding);
-    await expect(lifecycle.embedConcernIds("concern-embedding-a", ["concern-embedding-a", "concern-embedding-b"])).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
+    await expect(lifecycle.embedConcernIds("concern-embedding-a", ["concern-embedding-a", "concern-embedding-b", "concern-embedding-inactive"])).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
     expect((await pool.query<{ embedding_status: string; embedding_model: string; embedding_dimension: number }>("SELECT embedding_status,embedding_model,embedding_dimension FROM concerns WHERE id='concern-embedding-a'")).rows[0]).toEqual({ embedding_status: "ready", embedding_model: "fake-embed", embedding_dimension: 768 });
     expect((await pool.query<{ embedding_status: string }>("SELECT embedding_status FROM concerns WHERE id='concern-embedding-b'")).rows[0]?.embedding_status).toBe("pending");
+    expect((await pool.query<{ embedding_status: string }>("SELECT embedding_status FROM concerns WHERE id='concern-embedding-inactive'")).rows[0]?.embedding_status).toBe("pending");
     await expect(lifecycle.backfill({ agentId: "concern-embedding-b" })).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
+    await expect(lifecycle.refreshActive({ agentId: "concern-embedding-a" })).resolves.toEqual({ reset: 1 });
+    expect((await pool.query<{ embedding_status: string; embedding: string | null }>("SELECT embedding_status,embedding::text AS embedding FROM concerns WHERE id='concern-embedding-a'")).rows[0]).toEqual({ embedding_status: "pending", embedding: null });
+    expect((await pool.query<{ embedding_status: string }>("SELECT embedding_status FROM concerns WHERE id='concern-embedding-b'")).rows[0]?.embedding_status).toBe("ready");
+    await expect(lifecycle.backfill({ agentId: "concern-embedding-a" })).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
+  });
+
+  it("FR-24, FR-69: binds the one Concern whose focus matches any Memory in an experience batch, not its motive kind", async () => {
+    const unitX = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+    const unitY = Array.from({ length: 768 }, (_, index) => index === 1 ? 1 : 0);
+    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('batch-focus-agent','family','Batch Focus Agent','Calm')");
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding,embedding_status) VALUES ('batch-focus-distractor','batch-focus-agent','別の 楽器','[\"curiosity\"]','active',$1::vector,'ready'),('batch-focus-target','batch-focus-agent','展示 変質','[\"curiosity\"]','active',$2::vector,'ready')", [`[${unitX.join(",")}]`, `[${unitY.join(",")}]`]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,importance,occurred_at,embedding,embedding_status) VALUES ('batch-focus-first','batch-focus-agent','episodic','別の話題','参考',now(),$1::vector,'ready'),('batch-focus-second','batch-focus-agent','episodic','展示 変質 の記録','重要',now(),$2::vector,'ready')", [`[${unitX.join(",")}]`, `[${unitY.join(",")}]`]);
+    const repository = new PostgresConcernReevaluationBatchRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["batch-focus"]), () => new Date("2026-11-27T00:00:00Z"));
+    const source = { agentId: "batch-focus-agent", sourceKind: "test", sourceId: "batch-focus-source", memoryIds: ["batch-focus-first", "batch-focus-second"] };
+    await expect(repository.begin(source)).resolves.toBe("created");
+    await expect(repository.focus(source)).resolves.toMatchObject({ concernId: "batch-focus-target", focus: "展示 変質", motiveKinds: ["curiosity"] });
   });
 
   it("FR-37: archives fetched pages as shared files and supports cross-Bot search and bounded reads", async () => {
@@ -313,7 +331,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('recent-a','a','user-message',$1,'test','completed','2026-01-01'),('recent-b','b','user-message',$2,'test','completed','2026-01-01')", [JSON.stringify({ eventId: "recent-a", summary: "previous exchange", facts: ["prior context"], observedAt: fixtureInstant, actor: { id: "owner", type: "human" } }), JSON.stringify({ eventId: "recent-b", summary: "private exchange", facts: ["other agent"], observedAt: fixtureInstant, actor: { id: "other-owner", type: "human" } })]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('large-tool-result','a','tool-result',$1,'web_page','completed',now())", [JSON.stringify({ eventId: "large-tool-result", summary: "web_page result", facts: ["tool result"], observedAt: fixtureInstant, content: { markdown: "x".repeat(100_000) } })]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('attempt-event-a','a','internal',$1,'scheduler','completed',now()),('attempt-event-b','b','internal',$2,'scheduler','completed',now())", [JSON.stringify({ eventId: "attempt-event-a", summary: "recent attempt", facts: [], observedAt: new Date().toISOString(), actor: { id: "owner", type: "human" } }), JSON.stringify({ eventId: "attempt-event-b", summary: "foreign attempt", facts: [], observedAt: new Date().toISOString(), actor: { id: "other-owner", type: "human" } })]);
-    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ('attempt-run-a','a','attempt-event-a',0,$1,now(),now()),('attempt-run-b','b','attempt-event-b',0,$2,now(),now())", [JSON.stringify({ assessment: { feeling: [{ emotion: "anger", intensity: 2 }] }, output: { desire: "探索方法を変えたい", action: { type: "respond", content: "最近、何に関心がありますか？" } } }), JSON.stringify({ assessment: { feeling: [{ emotion: "joy", intensity: 2 }] }, output: { action: { type: "respond", content: "private" } } })]);
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ('attempt-run-a','a','attempt-event-a',0,$1,now(),now()),('attempt-run-b','b','attempt-event-b',0,$2,now(),now())", [JSON.stringify({ assessment: { feeling: [{ emotion: "anger", intensity: 2 }] }, output: { desire: { focus: "探索方法を変えたい", intention: "explore" }, action: { type: "respond", content: "最近、何に関心がありますか？" } } }), JSON.stringify({ assessment: { feeling: [{ emotion: "joy", intensity: 2 }] }, output: { action: { type: "respond", content: "private" } } })]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('failed-experience-a','a','internal',$1,'scheduler','failed',now())", [JSON.stringify({ eventId: "failed-experience-a", summary: "failed exploration", facts: [], observedAt: new Date().toISOString(), kind: "internal" })]);
     await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,failure_reason,started_at,finished_at) VALUES ('failed-run-a','a','failed-experience-a',0,NULL,'provider timeout',now(),now())");
     await pool.query("INSERT INTO tool_executions(id,run_id,event_id,tool_call_id,tool,input,result,error,started_at,finished_at) VALUES ('failed-tool-a','failed-run-a','failed-experience-a','call-1','web_list',$1,$2,NULL,now(),now())", [JSON.stringify({ q: "agent memory" }), JSON.stringify({ results: [] })]);
@@ -335,7 +353,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.previousAssessment).toMatchObject({ feeling: [{ emotion: "anger", intensity: 2 }] });
     expect(typeof input.previousAssessment?.occurredAt).toBe("string");
-    expect(input.previousDesire).toMatchObject({ desire: "探索方法を変えたい" });
+    expect(input.previousDesire).toMatchObject({ desire: { focus: "探索方法を変えたい", intention: "explore" } });
     expect(typeof input.previousDesire?.occurredAt).toBe("string");
     expect(input.memories).toEqual([]);
     expect(input.memoryRetrievalTrace).toEqual([]);
@@ -681,7 +699,8 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM event_experiences WHERE event_id=$1", [eventId])).rowCount).toBe(1);
     const projection = (await pool.query<{ content_hash: string | null; content: string | null; agent_id: string | null }>("SELECT content_hash,content,agent_id FROM event_projections WHERE event_id=$1", [eventId])).rows[0];
     expect(projection?.content_hash).toMatch(/^[a-f0-9]{64}$/u);
-    expect(projection).toMatchObject({ content: expect.stringContaining("展示の予定を確かめた"), agent_id: agentId });
+    expect(projection?.content).toContain("展示の予定を確かめた");
+    expect(projection?.agent_id).toBe(agentId);
     expect((await pool.query("SELECT 1 FROM concern_reevaluation_signal_sources WHERE agent_id=$1", [agentId])).rowCount).toBe(0);
     await expect((new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"))).load("experience-projection-reflection", agentId)).resolves.toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })] });
   });
