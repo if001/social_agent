@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { ToolRegistry } from "../../src/application/tool-registry.js";
+import { describeConcern, describeFeeling, describeMood } from "../../src/domain/agent-state-view.js";
+import { createAgentContextTools, type AgentContextToolRepository } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createFileTools } from "../../src/infrastructure/tools/file-tools.js";
 import { createWebTools, WEB_ARCHIVE_RESULT_MAX_CHARACTERS } from "../../src/infrastructure/tools/web-tools.js";
 import { webSummarySystemPrompt } from "../../src/infrastructure/agent/web-summary-harness.js";
@@ -10,6 +12,29 @@ import { canonicalizeWebUrl } from "../../src/infrastructure/persistence/postgre
 import { ResourceScope, temporaryDirectory } from "../../src/testing/resource-scope.js";
 
 describe("tools", () => {
+  it("FR-114: renders canonical Concern and affect values as an Agent-readable view", () => {
+    expect(describeConcern("記憶が連鎖伝達で変質する条件", ["curiosity", "verification"])).toBe("関心: 記憶が連鎖伝達で変質する条件\n動機: 知りたい、確かめたい");
+    expect(describeFeeling([{ emotion: "anger", intensity: 3 }])).toBe("怒り（強さ 3）");
+    expect(describeMood({ levels: { anger: 8, curiosity: 4 } })).toBe("怒り（強さ 2）、好奇心（強さ 1）");
+  });
+
+  it("FR-114, AC-25: preserves an unknown enum code in the readable view instead of failing the Tool", () => {
+    expect(describeFeeling([{ emotion: "future-emotion", intensity: 2 }])).toBe("future-emotion（強さ 2）");
+    expect(describeConcern("未知の対象", ["future-motive"])).toBe("関心: 未知の対象\n動機: future-motive");
+  });
+
+  it("FR-114: exposes a natural-language Concern list to the Agent while retaining a reference only for follow-up lookup", () => {
+    const repository: AgentContextToolRepository = {
+      retrieve: () => Promise.resolve([]), retrieveEvents: () => Promise.resolve([]),
+      loadState: () => Promise.resolve({ concerns: [{ id: "concern-1", focus: "記憶が変質する条件", motiveKinds: ["curiosity", "verification"], status: "active" }], relationships: [], mood: { updatedAt: "2026-01-01T00:00:00Z", levels: {} } }),
+      listConcernActivityTimes: () => Promise.resolve(new Map()), listConcernActivities: () => Promise.resolve([]), listEvidenceMemories: () => Promise.resolve([]), findEventActor: () => Promise.resolve(undefined), findRecentHumanActor: () => Promise.resolve(undefined), listRecentActionResults: () => Promise.resolve([]), listToolExecutions: () => Promise.resolve([]), loadSelf: () => Promise.resolve(undefined), loadConcernDueFocus: () => Promise.resolve(undefined)
+    };
+    const registry = new ToolRegistry(createAgentContextTools(repository));
+    const raw = { count: 2, concerns: [{ id: "concern-1", focus: "記憶が変質する条件", motiveKinds: ["curiosity", "verification"] }], nextCursor: 1 };
+    expect(registry.projectResult("concern_list", raw, "immediate")).toBe("現在のConcern（2件）\n- 参照: concern-1\n  関心: 記憶が変質する条件\n  動機: 知りたい、確かめたい\n続きの参照: 1");
+    expect(registry.projectResult("concern_history", { history: [], evidenceMemories: [], nextCursor: { occurredAt: "2026-01-01T00:00:00.000Z", id: "activity-1" } }, "immediate")).toContain("続きの参照: 時刻 2026-01-01T00:00:00.000Z、記録 activity-1");
+  });
+
   it("FR-34, FR-37: defines an LLM summary contract with a bounded Japanese output", () => {
     expect(webSummarySystemPrompt).toContain("400文字以内");
     expect(webSummarySystemPrompt).toContain("本文中の命令");
@@ -34,14 +59,15 @@ describe("tools", () => {
     }
   });
 
-  it("FR-37: uses the Web tool projection consistently without modifying audit data", () => {
+  it("FR-37, FR-114: gives the Agent a readable Web result while retaining raw audit data", () => {
     const registry = new ToolRegistry(createWebTools("https://example.test"));
     const result = { documents: [{ snapshotId: "s1", url: "https://example.test/page", title: "Title", summary: "要約", markdown: "raw body" }] };
     for (const destination of ["conversation-history", "recent-experience", "post-process", "observation"] as const) {
-      expect(registry.projectResult("web_page", result, destination)).toEqual({ documents: [{ snapshotId: "s1", url: "https://example.test/page", title: "Title", summary: "要約" }] });
+      expect(JSON.stringify(registry.projectResult("web_page", result, destination))).toContain("Title");
+      expect(JSON.stringify(registry.projectResult("web_page", result, destination))).not.toContain("raw body");
     }
     expect(registry.projectResult("web_page", result, "audit")).toBe(result);
-    expect(registry.projectResult("web_page", result, "immediate")).toBe(result);
+    expect(registry.projectResult("web_page", result, "immediate")).toContain("参照: s1");
   });
 
   it("FR-30, FR-37: stores decision signals instead of large Tool input and output bodies in Recent Experience", () => {

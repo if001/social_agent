@@ -10,6 +10,7 @@ import { errorLogContext, noopLogger, type Logger } from "../../observability/lo
 import { modelJsonSchema } from "./model-json-schema.js";
 import { ToolRegistry } from "../../application/tool-registry.js";
 import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunContextSchema } from "./deep-agent-tools.js";
+import { projectToolResultForModel } from "./tool-result-model-view.js";
 import { concernLifecyclePrompt } from "./concern-lifecycle-prompt.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
@@ -183,7 +184,8 @@ export function createOllamaReflectionInvoker(config: OllamaChatConfig, logger: 
     return reflectionStructuredOutputRepairMessageFor(reflectorTarget);
   } }) as unknown as ReflectionResponseFormat;
   const selected = allowReadTools ? (toolRegistry?.registered() ?? []).filter(({ name }) => reflectionReadToolNames.has(name)) : [];
-  const tools = createDeepAgentTools(new ToolRegistry(selected), () => new Date(), logger, reflectionToolResultForModel);
+  const reflectionRegistry = new ToolRegistry(selected);
+  const tools = createDeepAgentTools(reflectionRegistry, () => new Date(), logger, (name, value) => reflectionToolResultView(name, value, reflectionRegistry));
   const agent = createDeepAgent({ model, tools, systemPrompt, responseFormat, ...(tools.length === 0 ? {} : { contextSchema: DeepAgentToolRunContextSchema }) });
   return {
     async invoke(messages, options) {
@@ -198,6 +200,12 @@ export function createOllamaReflectionInvoker(config: OllamaChatConfig, logger: 
       }
     }
   };
+}
+
+/** Reflection read Tools use the same result renderer as other Agent loops.
+ * Only fixed input and structured output retain Reflection's stricter ID rule. */
+export function reflectionToolResultView(name: string, value: unknown, registry: ToolRegistry): unknown {
+  return projectToolResultForModel(name, value, registry, "immediate");
 }
 
 export class OllamaReflectionModel extends StructuredReflectionModel {
@@ -221,8 +229,9 @@ export function targetedReflectorRepairInput(input: unknown, schema: z.ZodType, 
 
 /** The repair path is model-facing too.  Do not accidentally reintroduce a
  * Runtime handle through a copied fixed input or invalid output. */
-/** LLM-visible Reflection Tool result. The collector retains the original
- * result for audit; only the model receives this ID-free projection. */
+/** Fixed Reflection inputs and malformed structured outputs can contain
+ * persistent IDs. They are not Tool Results, so keep them ID-free before a
+ * repair prompt. Tool Result rendering uses the shared registry renderer. */
 export function reflectionToolResultForModel(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(reflectionToolResultForModel);
   if (typeof value !== "object" || value === null) return value;

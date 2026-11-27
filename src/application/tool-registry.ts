@@ -15,7 +15,7 @@ export type ToolExecutionContext = {
   readonly concernDue?: { readonly focusConcernId: string; readonly evidenceMemoryIds: readonly string[] };
 };
 export type ToolResultPolicy =
-  | { readonly kind: "standard"; readonly project?: (result: unknown) => unknown }
+  | { readonly kind: "standard"; readonly project?: (result: unknown) => unknown; /** Deterministic Agent-facing view. Raw results remain audit data. */ readonly modelView?: (result: unknown) => unknown }
   | { readonly kind: "content-read"; readonly defaultRequestCharacters: number; readonly runCharacterBudget: number };
 export type ToolResultDestination = "immediate" | "conversation-history" | "recent-experience" | "post-process" | "observation" | "audit";
 export type RegisteredTool<T = unknown> = { readonly name: string; readonly description: string; readonly schema: z.ZodType<T>; readonly resultPolicy: ToolResultPolicy; /** A successful result can establish facts for post-commit Experience Integration. */ readonly experienceEvidence?: boolean; execute(input: T, context: ToolExecutionContext, signal: AbortSignal): Promise<ToolResult> };
@@ -79,12 +79,14 @@ function boundedProjection(value: unknown, maxCharacters = 400): unknown {
 export function projectToolInput(input: unknown): unknown { return boundedProjection(input); }
 
 export function projectToolResult(policy: ToolResultPolicy | undefined, result: unknown, destination: ToolResultDestination): unknown {
-  if (destination === "immediate" || destination === "audit") return result;
-  if (policy?.kind === "content-read") return destination === "recent-experience" ? boundedProjection(metadataOnly(result)) : metadataOnly(result);
-  if (policy?.kind === "standard" && policy.project !== undefined) return destination === "recent-experience" ? boundedProjection(policy.project(result)) : policy.project(result);
-  if (destination === "recent-experience") return boundedProjection(result);
-  const serialized = JSON.stringify(result ?? null);
-  return serialized.length <= 800 ? result : { summary: `${serialized.slice(0, 800)}…`, originalCharacters: serialized.length };
+  if (destination === "audit") return result;
+  const narrowed = policy?.kind === "standard" && policy.project !== undefined ? policy.project(result) : result;
+  const modelValue = policy?.kind === "standard" && policy.modelView !== undefined ? policy.modelView(narrowed) : narrowed;
+  if (destination === "immediate") return modelValue;
+  if (policy?.kind === "content-read") return destination === "recent-experience" ? boundedProjection(metadataOnly(modelValue)) : metadataOnly(modelValue);
+  if (destination === "recent-experience") return boundedProjection(modelValue);
+  const serialized = JSON.stringify(modelValue ?? null);
+  return serialized.length <= 800 ? modelValue : { summary: `${serialized.slice(0, 800)}…`, originalCharacters: serialized.length };
 }
 
 export class ToolRegistry {

@@ -41,7 +41,7 @@ describe("AgentHarness contract", () => {
     const latest = new ToolMessage({ name: "web_page", tool_call_id: "new", content: JSON.stringify({ ok: true, value: { documents: [{ snapshotId: "s2", summary: "summary" }] } }) });
     const compacted = compactPriorToolMessages([prior, { type: "ai" }, latest], registry);
     const content = (compacted[0] as ToolMessage).content; if (typeof content !== "string") throw new Error("Expected compacted string content");
-    expect(content).not.toContain("x".repeat(100)); expect(content).toContain('"textCharacters":2000'); expect(compacted[2]).toBe(latest);
+    expect(content).not.toContain("x".repeat(100)); expect(content).toContain("textCharacters: 2000"); expect(compacted[2]).toBe(latest);
   });
   it("NFR-7: summarizes model output type and provider finish reason for tracing", () => {
     expect(summarizeModelResponse({ content: "done", tool_calls: [{ name: "submit" }], response_metadata: { done_reason: "stop" } })).toEqual({ outputType: "tool-calls", outputCharacters: 4, toolCallCount: 1, toolNames: '["submit"]', finishReason: "stop" });
@@ -144,7 +144,8 @@ describe("AgentHarness contract", () => {
     const input = agentCoreInputFixture(); input.previousAssessment = { occurredAt: "2026-01-02T02:54:05.000Z", feeling: [{ emotion: "anger", intensity: 3 }] };
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
     expect(decisionInput).toContain("previousAssessment");
-    expect(decisionInput).toContain("anger");
+    expect(decisionInput).toContain("怒り（強さ 3）");
+    expect(decisionInput).not.toContain('"emotion":"anger"');
     expect(result.assessment).toEqual({ feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] });
     expect(result.budget?.consumed.modelCalls).toBe(1);
   });

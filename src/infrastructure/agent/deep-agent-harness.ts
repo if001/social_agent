@@ -4,6 +4,9 @@ import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunCo
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { modelJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
+import { projectToolResultForModel } from "./tool-result-model-view.js";
+import { describeFeeling } from "../../domain/agent-state-view.js";
+import { EmotionCodes } from "../../domain/agent-state-metadata.js";
 import { createDeepAgent, FilesystemBackend } from "deepagents";
 import { resolve } from "node:path";
 import { toolStrategy, type TypedToolStrategy } from "langchain";
@@ -18,7 +21,7 @@ import { errorLogContext, noopLogger, type Logger } from "../../observability/lo
 type DeepAgentToolsOption = NonNullable<NonNullable<Parameters<typeof createDeepAgent>[0]>["tools"]>;
 
 const AgentCoreFlatOutputSchema = z.object({
-  feeling: EventFeeling.optional().describe("今回だけの短期的な感情を、1〜3個の感情名と強度(1〜5)で返す。感情名は joy, sadness, anger, surprise, anxiety, vigilance, boredom, relief, pride, curiosity のみ。出来事の説明、理由、願望、計画、Action、持続するMoodは返さない。特に残る感情がなければ省略する"),
+  feeling: EventFeeling.optional().describe(`今回だけの短期的な感情を、1〜3個の感情名と強度(1〜5)で返す。感情名は ${EmotionCodes.join(", ")} のみ。出来事の説明、理由、願望、計画、Action、持続するMoodは返さない。特に残る感情がなければ省略する`),
   desire: AgentDesireSchema.describe("今回のfocusと意図だけを返す。focusは対象、intentionは理解・検証・探索・質問・表現・反論・接続・保護・回避・遊び・休止の一つ。Action、Tool、配送先、根拠の詳細は含めない"),
   actionType: z.enum(["respond", "no-external-action"]).describe("今回確定するAction。発話する時はrespond、発話しない時はno-external-actionを選ぶ。拒否、保留、実行しない通知も、相手へ言うならrespond本文として表す。peer/directではreplyだけを理由に応答せず、会話目的が満たされて新しい問い・事実・反論・依頼又は自分の動機がなければno-external-actionを選ぶ。peer/observedではGateのengageを発話義務にせず、具体的な未解決の問い、実質的な反論・訂正・新事実、Concern又は約束の次行為を変える差分、自発的な遊び・感情・表現がなければno-external-actionを選ぶ。idleではrespondを必ず選ぶ。concern-formationは関心地図を形成する内部Eventなのでno-external-actionを選ぶ"),
   content: z.string().trim().min(1).max(6_000).optional().describe("respondで配送する唯一の本文。拒否、保留、非実行を伝える場合も本文として書く。respondでは必須。内部判断、管理情報、Schema、ID、Tool traceを含めず、通常会話は簡潔かつ具体的に書く"),
@@ -152,8 +155,8 @@ function repairToolEvidence(executions: readonly ToolExecutionRecord[]): readonl
       : { error: execution.error ?? "Tool failed" })
   }));
 }
-/** All Agent Core model-facing values use a natural-language view. Runtime
- * identifiers remain in the collector and persistence layers only. */
+/** Removes Runtime-only record fields from fixed model input. Tool Result
+ * wording is handled by the shared Tool Result renderer. */
 export const agentCoreModelView = toModelRecordView;
 const USER_RESPONSE_FALLBACK = "申し訳ありません。応答の形式を処理できませんでした。もう一度お試しください。";
 function recoverUserStringAction(raw: unknown, input: AgentCoreInput): AgentRunResult["output"] | undefined {
@@ -214,7 +217,7 @@ export class DeepAgentHarness implements AgentHarness {
       ...(input.persona === undefined ? {} : { persona: input.persona }),
       recentExperiences: input.recentExperiences.slice(-2),
       runtimeConstraints: input.runtimeConstraints,
-      ...(input.previousAssessment === undefined ? {} : { previousAssessment: input.previousAssessment }),
+      ...(input.previousAssessment === undefined ? {} : { previousAssessment: `直近のEvent終了時の感情（${input.previousAssessment.occurredAt}）: ${describeFeeling(input.previousAssessment.feeling)}` }),
       ...(input.previousDesire === undefined ? {} : { previousDesire: input.previousDesire }),
       ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
     });
@@ -336,7 +339,7 @@ export function createOllamaDeepAgentInvoker(config: OllamaDeepAgentConfig): Dee
   const model = (config.modelFactory ?? createOllamaChatModel)({ ...config, think: "high" });
   const logger = config.logger ?? noopLogger;
   const now = config.now ?? (() => new Date());
-  const tools = config.toolRegistry === undefined ? [] : createDeepAgentTools(config.toolRegistry, now, logger, toModelRecordView);
+  const tools = config.toolRegistry === undefined ? [] : createDeepAgentTools(config.toolRegistry, now, logger, (name, value) => projectToolResultForModel(name, value, config.toolRegistry, "immediate"));
   const middleware = [createAgentCoreMiddleware(config.toolRegistry, logger, now)];
   const factory: ReusableDeepAgentFactory = config.agentFactory ?? createDefaultDeepAgentFactory(config.skillsRoot ?? resolve(process.cwd(), "skills"));
   const responseFormat = toolStrategy(AgentCoreModelOutputJsonSchema, { handleError: (error) => {
