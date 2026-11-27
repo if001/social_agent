@@ -191,14 +191,14 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
   it("FR-69: binds a concern-due derive to the Runtime focus without exposing a parent ID to the Tool input", async () => {
     const registry = new ToolRegistry([
       { name: "concern_due_focus", description: "focus", schema: z.object({ mode: z.enum(["initial", "another"]).default("initial") }), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: { concernId: "parent", evidenceMemoryIds: ["memory-parent"], concern: { focus: "記憶の変質", motiveKinds: ["curiosity"] } } }) },
-      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()), derivationReason: z.string().optional() }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
+      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
     ]);
     const [focus, propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
     const context = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "due-focus", eventId: "due-event", eventKind: "internal", eventTargetKind: "concern-due", concernDueFocusId: "parent", concernDueEvidenceMemoryIds: ["memory-parent"], maxToolCalls: 4, signal: new AbortController().signal });
     await focus?.invoke({ mode: "initial" }, { context });
-    await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"], derivationReason: "新しい経験が別の比較軸を示した" }, { context });
+    await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"] }, { context });
     expect(context.collector.executions.at(-1)?.input).not.toHaveProperty("sourceConcernId");
-    expect(context.collector.executions.at(-1)?.result).toMatchObject({ proposal: { operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"], derivationReason: "新しい経験が別の比較軸を示した" } });
+    expect(context.collector.executions.at(-1)?.result).toMatchObject({ proposal: { operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"] } });
   });
 
   it("FR-69: rejects a concern-due derive only when the Runtime binding is absent", async () => {
@@ -214,12 +214,12 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
   it("FR-69: carries the Runtime-resolved parent into the committed proposal without requiring concern_due_focus", async () => {
     const registry = new ToolRegistry([
       { name: "concern_due_focus", description: "focus", schema: z.object({}).strict(), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: { concernId: "parent", evidenceMemoryIds: ["memory-parent"], concern: { focus: "記憶の変質", motiveKinds: ["curiosity"] } } }) },
-      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()), derivationReason: z.string().optional() }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
+      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
     ]);
     const invoker: DeepAgentInvoker = { invoke: async (_input, options) => {
       const context = createDeepAgentToolRunContext(options);
       const [, propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
-      await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"], derivationReason: "新しい経験が別の比較軸を示した" }, { context });
+      await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"] }, { context });
       return { structuredResponse: finalOutput, toolExecutions: context.collector.executions };
     } };
     const input = agentCoreInputFixture();
@@ -229,7 +229,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
       { name: "concern_propose", description: "propose", inputSchema: {} }
     ];
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set(["concern_due_focus", "concern_propose"]) }).run(input, new AbortController().signal);
-    expect(result.concernProposals).toEqual([expect.objectContaining({ operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"], derivationReason: "新しい経験が別の比較軸を示した", focus: "別の検証方法" })]);
+    expect(result.concernProposals).toEqual([expect.objectContaining({ operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"], focus: "別の検証方法" })]);
   });
 
   it("FR-4, FR-39: can choose a Tool on autonomy review from Self, Concern, and Memory", async () => {
@@ -242,7 +242,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
       await lookup?.invoke({ query: "HNSW tradeoffs" }, { context: runContext });
       return { structuredResponse: finalOutput, toolExecutions: runContext.collector.executions };
     } };
-    const input = agentCoreInputFixture(); input.observation = { eventId: input.run.eventId, summary: "Autonomy review", facts: ["No user request"], observedAt: fixtureInstant, content: { targetKind: "autonomy-review", schedulerGenerated: true } }; input.state = { ...input.state, concerns: [{ id: "concern-hnsw", focus: "HNSW tradeoffs", motiveKinds: ["curiosity"], status: "active" }] }; input.memories = [{ id: "memory-index", agentId: input.run.agentId, kind: "episodic", content: "Previous index research", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], importance: "Unresolved", retrievalPriority: "normal", evidenceEventIds: [input.run.eventId] }]; input.availableTools = [{ name: "lookup", description: "Search a topic", inputSchema: {} }];
+    const input = agentCoreInputFixture(); input.observation = { eventId: input.run.eventId, summary: "Autonomy review", facts: ["No user request"], observedAt: fixtureInstant, content: { targetKind: "autonomy-review", schedulerGenerated: true } }; input.state = { ...input.state, concerns: [{ id: "concern-hnsw", focus: "HNSW tradeoffs", motiveKinds: ["curiosity"], status: "active" }] }; input.memories = [{ id: "memory-index", agentId: input.run.agentId, kind: "episodic", content: "Previous index research", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [input.run.eventId] }]; input.availableTools = [{ name: "lookup", description: "Search a topic", inputSchema: {} }];
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set(["lookup"]) }).run(input, new AbortController().signal);
     expect(result.toolExecutions).toHaveLength(1);
   });

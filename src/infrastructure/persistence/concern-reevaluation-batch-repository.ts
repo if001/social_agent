@@ -55,7 +55,7 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
       this.#memories(source),
       source.sourceEventId === undefined ? Promise.resolve(undefined) : this.database.db.select({ summary: eventExperiences.summary }).from(eventExperiences).where(eq(eventExperiences.eventId, source.sourceEventId)).limit(1).then((rows) => rows[0])
     ]);
-    return { source, focus: { focus: focus.focus, motiveKinds: focus.motiveKinds }, experienceSummary: eventExperience?.summary ?? written.map(({ content }) => content).join(" / ").slice(0, 800), memories: written.slice(0, 3).map(({ content, importance }) => ({ content: content.slice(0, 400), importance: importance.slice(0, 240) })) };
+    return { source, focus: { focus: focus.focus, motiveKinds: focus.motiveKinds }, experienceSummary: eventExperience?.summary ?? written.map(({ content }) => content).join(" / ").slice(0, 800), memories: written.slice(0, 3).map(({ content }) => ({ content: content.slice(0, 400) })) };
   }
 
   async discard(source: ConcernReevaluationSource, reason: string): Promise<void> { await this.#update(source, { status: "discarded", impactReason: reason, failureReason: null, nextDueAt: null, leaseUntil: null }); }
@@ -65,7 +65,7 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
   async #memories(source: ConcernReevaluationSource) {
     const batch = await this.database.db.select({ id: concernReevaluationBatches.id }).from(concernReevaluationBatches).where(and(eq(concernReevaluationBatches.agentId, source.agentId), eq(concernReevaluationBatches.sourceKind, source.sourceKind), eq(concernReevaluationBatches.sourceId, source.sourceId))).limit(1);
     const id = batch[0]?.id; if (id === undefined) return [];
-    return this.database.db.select({ content: memories.content, importance: memories.importance, embedding: memories.embedding, embeddingStatus: memories.embeddingStatus }).from(concernReevaluationBatchMemories).innerJoin(memories, eq(memories.id, concernReevaluationBatchMemories.memoryId)).where(eq(concernReevaluationBatchMemories.batchId, id)).orderBy(desc(memories.updatedAt), desc(memories.id));
+    return this.database.db.select({ content: memories.content, embedding: memories.embedding, embeddingStatus: memories.embeddingStatus }).from(concernReevaluationBatchMemories).innerJoin(memories, eq(memories.id, concernReevaluationBatchMemories.memoryId)).where(eq(concernReevaluationBatchMemories.batchId, id)).orderBy(desc(memories.updatedAt), desc(memories.id));
   }
 
   async #update(source: ConcernReevaluationSource, values: Partial<typeof concernReevaluationBatches.$inferInsert>): Promise<void> {

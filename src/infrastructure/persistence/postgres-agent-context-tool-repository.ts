@@ -60,7 +60,7 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
     )).orderBy(desc(concernActivities.occurredAt), desc(concernActivities.id)).limit(limit)).map(({ activity: row }) => ({
       id: row.id, kind: row.kind, occurredAt: row.occurredAt,
       eventId: row.eventId, runId: row.runId, reflectionId: row.reflectionId,
-      sourceConcernId: row.sourceConcernId, reason: row.reason,
+      sourceConcernId: row.sourceConcernId,
       evidenceMemoryIds: row.evidenceMemoryIds
     }));
   }
@@ -68,8 +68,7 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
   async listEvidenceMemories(agentId: string, ids: readonly string[], limit: number): Promise<readonly EvidenceMemory[]> {
     if (ids.length === 0) return [];
     return this.database.db.select({
-      id: memories.id, content: memories.content,
-      importance: memories.importance, occurredAt: memories.occurredAt
+      id: memories.id, content: memories.content, occurredAt: memories.occurredAt
     }).from(memories).where(and(
       eq(memories.agentId, agentId), inArray(memories.id, [...ids])
     )).orderBy(desc(memories.occurredAt), asc(memories.id)).limit(limit);
@@ -126,7 +125,7 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
       eq(concerns.agentId, agentId), eq(concerns.id, concernId), eq(concerns.status, "active"), isNull(concerns.deletedAt)
     )).limit(1))[0];
     if (concern === undefined) return undefined;
-    const sourceMemories = evidenceMemoryIds.length === 0 ? [] : await this.database.db.select({ content: memories.content, importance: memories.importance, occurredAt: memories.occurredAt })
+    const sourceMemories = evidenceMemoryIds.length === 0 ? [] : await this.database.db.select({ content: memories.content, occurredAt: memories.occurredAt })
       .from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, [...evidenceMemoryIds]))).orderBy(desc(memories.occurredAt)).limit(8);
     return { focus: concern.focus, motiveKinds: Array.isArray(concern.motiveKinds) ? concern.motiveKinds.filter((value): value is string => typeof value === "string") : [], sourceMemories };
   }

@@ -184,10 +184,9 @@ type Memory = {
   occurredAt: string;
   createdAt: string;
   relatedSubjectIds: string[];
-  importance: string;
-  retrievalPriority: "low" | "normal" | "high" | "critical";
-  sourceAgentId?: string;
   evidenceEventIds: string[];
+  evidenceMemoryIds: string[];
+  version: number;
 };
 ```
 
@@ -393,8 +392,6 @@ type ScheduledTask = {
   agentId: string;
   executeAt: string;
   instruction: string;
-  reason?: string;
-  destination?: MessageDestination;
   status: "scheduled" | "running" | "completed" | "cancelled" | "failed";
   attempt: number;
   sourceEventId: string;
@@ -454,14 +451,13 @@ type Memory = {
   occurredAt: string;
   createdAt: string;
   relatedSubjectIds: string[];
-  importance: string;
-  retrievalPriority: "low" | "normal" | "high" | "critical";
-  sourceAgentId?: string;
   evidenceEventIds: string[];
+  evidenceMemoryIds: string[];
+  version: number;
 };
 ```
 
-`importance` も数値ではなく意味記述でよい。`sourceAgentId` は、他Agentから聞いた情報と自分の直接経験を区別するために使う。
+Memory本文は、出来事・得たこと・今後の意味が読める短い検索可能な経験テキストとする。`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`はMemoryの正本に持たない。伝聞と直接経験の違いはAgent所有の経験本文と根拠Eventで表す。
 
 ```text
 自発的な探索が実際に役立つという自己理解に強く影響した経験。

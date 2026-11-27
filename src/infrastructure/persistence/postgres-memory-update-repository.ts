@@ -14,14 +14,13 @@ export class PostgresMemoryUpdateRepository implements MemoryUpdateRepository {
     try {
       return await this.database.transaction(async (client) => { const service = new MemoryWriteService(client, this.ids, this.now); const results: MemoryUpdateResult[] = [];
       for (const [intentIndex, intent] of payload.intents.entries()) {
-        const candidates = payload.formation === true ? [] : this.retrieval === undefined ? undefined : (await this.retrieval.retrieve({ agentId: event.agentId, query: intent.content, scope: "conversation", limit: 5 })).map((item) => ({ id: item.id, kind: item.kind, content: item.content, importance: item.importance }));
-        const sourceAgentId = payload.sourceAgentIds?.[intentIndex];
-        const options: MemoryWriteOptions = { ...(payload.sourceEventId === undefined ? {} : { sourceEventId: payload.sourceEventId }), ...(payload.sourceRunId === undefined ? {} : { sourceRunId: payload.sourceRunId }), sourceKind: payload.sourceKind ?? "memory-update", sourceId: payload.sourceId ?? event.id, intentIndex, subjectIds: payload.subjectsByIntent?.[intentIndex] ?? [], ...(sourceAgentId === undefined ? {} : { sourceAgentId }), ...(candidates === undefined ? {} : { candidates }), ...(embeddings[intentIndex] === undefined ? {} : { embedding: embeddings[intentIndex] }) };
+        const candidates = payload.formation === true ? [] : this.retrieval === undefined ? undefined : (await this.retrieval.retrieve({ agentId: event.agentId, query: intent.content, scope: "conversation", limit: 5 })).map((item) => ({ id: item.id, kind: item.kind, content: item.content }));
+        const options: MemoryWriteOptions = { ...(payload.sourceEventId === undefined ? {} : { sourceEventId: payload.sourceEventId }), ...(payload.sourceRunId === undefined ? {} : { sourceRunId: payload.sourceRunId }), sourceKind: payload.sourceKind ?? "memory-update", sourceId: payload.sourceId ?? event.id, intentIndex, subjectIds: payload.subjectsByIntent?.[intentIndex] ?? [], ...(candidates === undefined ? {} : { candidates }), ...(embeddings[intentIndex] === undefined ? {} : { embedding: embeddings[intentIndex] }) };
         failedIntent = intent; failedOptions = options;
         const result = await service.apply(event.agentId, intent, options); results.push({ intentIndex, result });
         failedIntent = undefined; failedOptions = undefined;
       }
       return results; });
-    } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, event.agentId, failedIntent, failedOptions, error, this.now()); throw error; }
+    } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, event.agentId, failedOptions, error, this.now()); throw error; }
   }
 }

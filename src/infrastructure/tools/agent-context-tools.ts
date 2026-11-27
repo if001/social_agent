@@ -7,11 +7,11 @@ import { ConcernProposalSchema, ConcernSchema, PersistedSelfSchema, Relationship
 import { MoodSchema } from "../../domain/contracts.js";
 import { describeConcern, describeMood } from "../../domain/agent-state-view.js";
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
-export type ConcernActivity = { readonly id: string; readonly kind: string; readonly occurredAt: Date; readonly eventId: string | null; readonly runId: string | null; readonly reflectionId: string | null; readonly sourceConcernId: string | null; readonly reason: string | null; readonly evidenceMemoryIds: unknown };
-export type EvidenceMemory = { readonly id: string; readonly content: string; readonly importance: string; readonly occurredAt: Date };
+export type ConcernActivity = { readonly id: string; readonly kind: string; readonly occurredAt: Date; readonly eventId: string | null; readonly runId: string | null; readonly reflectionId: string | null; readonly sourceConcernId: string | null; readonly evidenceMemoryIds: unknown };
+export type EvidenceMemory = { readonly id: string; readonly content: string; readonly occurredAt: Date };
 export type ToolExecutionObservation = { readonly tool: string; readonly result: unknown; readonly error: string | null; readonly finishedAt: Date };
 export type AgentSelfState = { readonly identity: string; readonly disposition: string; readonly selfStory: string; readonly commitments: unknown; readonly mood: unknown };
-export type ConcernDueFocus = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly sourceMemories: readonly { readonly content: string; readonly importance: string; readonly occurredAt: Date }[] };
+export type ConcernDueFocus = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly sourceMemories: readonly { readonly content: string; readonly occurredAt: Date }[] };
 
 const compact = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
 const success = (value: unknown) => Promise.resolve({ ok: true as const, value });
@@ -74,13 +74,13 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const items = Array.isArray(item.items) ? item.items : [];
         return items.length === 0 ? "関連するMemoryまたは背景経験は見つからなかった" : `検索結果:\n${items.map((entry) => {
-          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  重要さ: ${text(current.importance) ?? "不明"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
+          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
         }).join("\n")}`;
       } },
       execute: async ({ query, scope, kinds, subject, limit }: { query: string; scope: "conversation" | "background" | "all"; kinds?: ("episodic" | "semantic" | "self-related" | "self-change" | "common-ground" | "background")[]; subject?: "current-user"; limit: number }, context) => {
         const subjectId = subject === undefined ? undefined : userMainSubjectId;
         const items = await repository.retrieve({ agentId: context.agentId, query, scope, ...(kinds === undefined ? {} : { kinds }), ...(subjectId === undefined ? {} : { subjectIds: [subjectId], subjectFilter: true }), limit });
-        return success({ items: items.map((item) => ({ source: item.source, id: item.id, kind: item.kind, summary: compact(item.content, 400), importance: compact(item.importance, 180), occurredAt: item.occurredAt, matchedBy: item.matchedBy })) });
+        return success({ items: items.map((item) => ({ source: item.source, id: item.id, kind: item.kind, summary: compact(item.content, 400), occurredAt: item.occurredAt, matchedBy: item.matchedBy })) });
       }
     },
     {
@@ -128,7 +128,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
         if (!z.array(ConcernSchema).parse(state?.concerns ?? []).some(({ id }) => id === concernId)) return { ok: false, error: "Concern not found" };
         const activities = await repository.listConcernActivities(context.agentId, concernId, cursor, limit);
         const evidenceIds = [...new Set(activities.flatMap(({ evidenceMemoryIds }) => Array.isArray(evidenceMemoryIds) ? evidenceMemoryIds.filter((id): id is string => typeof id === "string") : []))];
-        const memories = (await repository.listEvidenceMemories(context.agentId, evidenceIds, 20)).map((memory) => ({ id: memory.id, summary: compact(memory.content, 320), importance: compact(memory.importance, 180), occurredAt: memory.occurredAt.toISOString() }));
+        const memories = (await repository.listEvidenceMemories(context.agentId, evidenceIds, 20)).map((memory) => ({ id: memory.id, summary: compact(memory.content, 320), occurredAt: memory.occurredAt.toISOString() }));
         const history = activities.map((activity) => ({ kind: activity.kind, occurredAt: activity.occurredAt.toISOString(), ...(activity.eventId === null ? {} : { eventId: activity.eventId }), ...(activity.runId === null ? {} : { runId: activity.runId }), ...(activity.reflectionId === null ? {} : { reflectionId: activity.reflectionId }), evidenceMemoryIds: Array.isArray(activity.evidenceMemoryIds) ? activity.evidenceMemoryIds.filter((id): id is string => typeof id === "string") : [] }));
         const last = activities.at(-1);
         return success({ concernId, history, evidenceMemories: memories, ...(last === undefined ? {} : { nextCursor: { occurredAt: last.occurredAt.toISOString(), id: last.id } }) });
@@ -147,7 +147,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       execute: async (_input, context) => {
         if (context.concernDue === undefined) return { ok: false, error: "concern_due_focus is only available during concern-due" };
         const focus = await repository.loadConcernDueFocus(context.agentId, context.concernDue.focusConcernId, context.concernDue.evidenceMemoryIds);
-        return focus === undefined ? success({ available: false }) : success({ available: true, concern: { focus: compact(focus.focus, 240), motiveKinds: focus.motiveKinds }, triggerExperiences: focus.sourceMemories.map((memory) => ({ summary: compact(memory.content, 320), importance: compact(memory.importance, 180), occurredAt: memory.occurredAt.toISOString() })) });
+        return focus === undefined ? success({ available: false }) : success({ available: true, concern: { focus: compact(focus.focus, 240), motiveKinds: focus.motiveKinds }, triggerExperiences: focus.sourceMemories.map((memory) => ({ summary: compact(memory.content, 320), occurredAt: memory.occurredAt.toISOString() })) });
       }
     },
     {
@@ -191,12 +191,12 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const memories = Array.isArray(item.memories) ? item.memories : [];
         return memories.length === 0 ? "関連するMemoryは見つからなかった" : `Memory検索結果:\n${memories.map((entry) => {
-          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  意味: ${text(current.significance) ?? "不明"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
+          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
         }).join("\n")}`;
       } },
       execute: async ({ query, subject, limit }: { query: string; subject?: "current-user"; limit: number }, context) => {
         const items = await repository.retrieve({ agentId: context.agentId, query, scope: "conversation", ...(subject === undefined ? {} : { subjectIds: [userMainSubjectId], subjectFilter: true }), limit });
-        return success({ memories: items.map((item) => ({ id: item.id, summary: compact(item.content, 320), significance: compact(item.importance, 180), occurredAt: item.occurredAt })) });
+        return success({ memories: items.map((item) => ({ id: item.id, summary: compact(item.content, 320), occurredAt: item.occurredAt })) });
       }
     },
     {

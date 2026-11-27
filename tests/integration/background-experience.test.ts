@@ -41,7 +41,7 @@ describeDatabase("Background Experience persistence and retrieval", () => {
   });
 
   it("FR-53, FR-54, FR-86, NFR-19: replaces only background experiences and preserves conversation memory", async () => {
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,importance,retrieval_priority,occurred_at,created_at,embedding_status) VALUES ('m1','a','episodic','東京で友人と話した','普通','normal',now(),now(),'pending')");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,embedding_status) VALUES ('m1','a','episodic','東京で友人と話した',now(),now(),'pending')");
     await expect(replaceBackgroundExperiences(pool, file([
       experience("e1", "2018-04-01T00:00:00+09:00", "初期", { tags: ["散歩", "発見"], importance: "高い" }),
       experience("e2", "2020-04-01T00:00:00+09:00", "中期", { place: "横浜", tags: ["仕事", "学び"] })
@@ -91,7 +91,7 @@ describeDatabase("Background Experience persistence and retrieval", () => {
   it("FR-55, AC-14: ranks vector, subject and recency for conversation memory", async () => {
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const opposite = Array.from({ length: 768 }, (_, index) => index === 1 ? 1 : 0);
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,importance,retrieval_priority,occurred_at,embedding,embedding_model,embedding_status) VALUES ('vec','a','semantic','vector target','普通','normal','2024-01-01',$1::vector,'fake','ready'),('old','a','episodic','old memory','普通','normal','2020-01-01',$2::vector,'fake','ready'),('subject','a','semantic','subject fact','普通','normal','2022-01-01',NULL,NULL,'pending')", [`[${vector.join(",")}]`, `[${opposite.join(",")}]`]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_status) VALUES ('vec','a','semantic','vector target','2024-01-01',$1::vector,'fake','ready'),('old','a','episodic','old memory','2020-01-01',$2::vector,'fake','ready'),('subject','a','semantic','subject fact','2022-01-01',NULL,NULL,'pending')", [`[${vector.join(",")}]`, `[${opposite.join(",")}]`]);
     await pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('vec','owner'),('subject','owner')");
     const service = new PostgresRetrievalService(pool, new FakeEmbeddingProvider({ "vector query": vector }, 768));
     const vectorRanked = await service.retrieve({ agentId: "a", query: "vector query", scope: "conversation", limit: 5 });

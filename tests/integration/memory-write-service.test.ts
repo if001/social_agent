@@ -8,7 +8,7 @@ import { createIntegrationDatabase, integrationDatabaseConfigured } from "../sup
 
 const describeDatabase = integrationDatabaseConfigured() ? describe : describe.skip;
 
-const intent = (overrides: Partial<MemoryIntent> = {}): MemoryIntent => ({ content: "ユーザーAは技術の話を好む", reason: "次の対話で再利用する", evidenceEventIds: ["event-1"], confidence: "medium", target: "semantic", perspective: "user", purpose: "user-context", ...overrides });
+const intent = (overrides: Partial<MemoryIntent> = {}): MemoryIntent => ({ content: "ユーザーAは技術の話を好む。次の対話で再利用する。", evidenceEventIds: ["event-1"], confidence: "medium", target: "semantic", perspective: "user", ...overrides });
 
 describeDatabase("MemoryWriteService", () => {
   let database: ReturnType<typeof createIntegrationDatabase>;
@@ -25,18 +25,18 @@ describeDatabase("MemoryWriteService", () => {
     await pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('family','Family','Curious','Help')");
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('a','family','Agent A','Calm'),('b','family','Agent B','Bold')");
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ('a','Careful','Growing','[]','[]','Calm'),('b','Bold','Growing','[]','[]','Calm')");
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,importance,retrieval_priority,occurred_at,created_at,evidence_event_ids,version,embedding_status) VALUES ('existing','a','semantic','ユーザーAは技術の話を好む','重要','normal',now(),now(),'[]',0,'pending'),('other','b','semantic','ユーザーBは静かな話を好む','重要','normal',now(),now(),'[]',0,'pending')");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version,embedding_status) VALUES ('existing','a','semantic','ユーザーAは技術の話を好む',now(),now(),'[]',0,'pending'),('other','b','semantic','ユーザーBは静かな話を好む',now(),now(),'[]',0,'pending')");
   });
   afterAll(async () => {
     await database.close();
   });
 
   it("FR-57, NFR-15, AC-12: creates, updates and records mutations", async () => {
-    await service(async (_client, writer) => { await expect(writer.apply("a", intent(), { sourceEventId: "event-1", sourceRunId: "run-1", sourceKind: "experience-integration", sourceId: "integration-1", intentIndex: 0, candidates: [{ id: "existing", kind: "semantic", content: "ユーザーAは技術の話を好む", importance: "重要" }] })).resolves.toMatchObject({ operation: "update", memoryId: "existing", version: 1 }); });
-    expect((await pool.query<{ content: string; version: number; perspective: string; purpose: string }>("SELECT content,version,perspective,purpose FROM memories WHERE id='existing'")).rows[0]).toEqual({ content: "ユーザーAは技術の話を好む", version: 1, perspective: "user", purpose: "user-context" });
+    await service(async (_client, writer) => { await expect(writer.apply("a", intent(), { sourceEventId: "event-1", sourceRunId: "run-1", sourceKind: "experience-integration", sourceId: "integration-1", intentIndex: 0, candidates: [{ id: "existing", kind: "semantic", content: "ユーザーAは技術の話を好む" }] })).resolves.toMatchObject({ operation: "update", memoryId: "existing", version: 1 }); });
+    expect((await pool.query<{ content: string; version: number; perspective: string }>("SELECT content,version,perspective FROM memories WHERE id='existing'")).rows[0]).toEqual({ content: intent().content, version: 1, perspective: "user" });
     await service(async (_client, writer) => { await expect(writer.apply("a", intent({ content: "ユーザーAは静かな環境を好む", target: "semantic" }))).resolves.toMatchObject({ operation: "create", version: 0 }); });
     expect((await pool.query("SELECT operation FROM memory_mutations WHERE agent_id='a' ORDER BY created_at")).rows.map((row: { operation: string }) => row.operation)).toEqual(["update", "create"]);
-    expect((await pool.query<{ source_kind: string; source_id: string; source_run_id: string; before: { content: string; version: number }; after: { content: string; version: number }; reason: string; evidence_event_ids: string[]; status: string; idempotency_key: string; applied_at: Date }>("SELECT source_kind,source_id,source_run_id,before,after,reason,evidence_event_ids,status,idempotency_key,applied_at FROM memory_mutations WHERE source_id='integration-1'")).rows[0]).toMatchObject({ source_kind: "experience-integration", source_id: "integration-1", source_run_id: "run-1", before: { content: "ユーザーAは技術の話を好む", version: 0 }, after: { content: "ユーザーAは技術の話を好む", version: 1 }, reason: "次の対話で再利用する", evidence_event_ids: ["event-1"], status: "applied", idempotency_key: "a:experience-integration:integration-1:0", applied_at: new Date("2026-10-31T00:00:00Z") });
+    expect((await pool.query<{ source_kind: string; source_id: string; source_run_id: string; evidence_event_ids: string[]; status: string; idempotency_key: string; applied_at: Date }>("SELECT source_kind,source_id,source_run_id,evidence_event_ids,status,idempotency_key,applied_at FROM memory_mutations WHERE source_id='integration-1'")).rows[0]).toMatchObject({ source_kind: "experience-integration", source_id: "integration-1", source_run_id: "run-1", evidence_event_ids: ["event-1"], status: "applied", idempotency_key: "a:experience-integration:integration-1:0", applied_at: new Date("2026-10-31T00:00:00Z") });
     expect((await pool.query<{ version: number }>("SELECT version FROM memories WHERE id='other'")).rows[0]?.version).toBe(0);
   });
 
@@ -46,7 +46,7 @@ describeDatabase("MemoryWriteService", () => {
     expect((await pool.query("SELECT operation FROM memory_mutations WHERE agent_id='a' ORDER BY created_at DESC LIMIT 1")).rows[0]).toEqual({ operation: "no-op" });
   });
 
-  it("NFR-15, AC-12: is idempotent for the same sourceEventId and intentIndex", async () => {
+  it("FR-116, NFR-15, AC-12: is idempotent for the same sourceEventId and intentIndex", async () => {
     const idempotent = intent({ content: "冪等性を確認するMemory", target: "semantic" });
     await service(async (_client, writer) => { await expect(writer.apply("a", idempotent, { sourceEventId: "idem-event", intentIndex: 0 })).resolves.toMatchObject({ operation: "create" }); });
     await service(async (_client, writer) => { await expect(writer.apply("a", idempotent, { sourceEventId: "idem-event", intentIndex: 0 })).resolves.toMatchObject({ operation: "create" }); });
@@ -56,7 +56,7 @@ describeDatabase("MemoryWriteService", () => {
 
   it("NFR-15: does not reapply a successful reconciliation retry", async () => {
     const options = { sourceKind: "reflection-reconciliation" as const, sourceId: "reflection-retry", intentIndex: 0 };
-    const change = { memoryId: "existing", operation: "update" as const, content: "訂正後の技術嗜好", reason: "後続Eventで確認した", evidenceEventIds: ["later-event"] };
+    const change = { memoryId: "existing", operation: "update" as const, content: "訂正後の技術嗜好", evidenceEventIds: ["later-event"] };
     await service(async (_client, writer) => { await writer.reconcile("a", change, options); });
     const once = (await pool.query<{ version: number }>("SELECT version FROM memories WHERE id='existing'")).rows[0]?.version;
     await service(async (_client, writer) => { await writer.reconcile("a", change, options); });
@@ -68,8 +68,8 @@ describeDatabase("MemoryWriteService", () => {
     const failedIntent = intent({ content: "失敗後に再試行するMemory" });
     const options = { sourceKind: "memory-update" as const, sourceId: "retry-after-failure", intentIndex: 0 };
     await Promise.all([
-      recordMemoryMutationFailure(pool, "a", failedIntent, options, new Error("temporary failure 1"), new Date("2026-10-31T00:00:00Z")),
-      recordMemoryMutationFailure(pool, "a", failedIntent, options, new Error("temporary failure 2"), new Date("2026-10-31T00:00:01Z"))
+      recordMemoryMutationFailure(pool, "a", options, new Error("temporary failure 1"), new Date("2026-10-31T00:00:00Z")),
+      recordMemoryMutationFailure(pool, "a", options, new Error("temporary failure 2"), new Date("2026-10-31T00:00:01Z"))
     ]);
     await service(async (_client, writer) => { await expect(writer.apply("a", failedIntent, options)).resolves.toMatchObject({ operation: "create" }); });
     expect((await pool.query<{ operation: string; status: string; attempt: number }>("SELECT operation,status,attempt FROM memory_mutations WHERE source_id='retry-after-failure' ORDER BY attempt")).rows).toEqual([{ operation: "unknown", status: "failed", attempt: 1 }, { operation: "unknown", status: "failed", attempt: 2 }, { operation: "create", status: "applied", attempt: 3 }]);
@@ -79,7 +79,7 @@ describeDatabase("MemoryWriteService", () => {
     const concurrentIntent = intent({ content: "並行再試行するMemory" });
     const options = { sourceKind: "memory-update" as const, sourceId: "concurrent-failure-success", intentIndex: 0 };
     await Promise.all([
-      recordMemoryMutationFailure(pool, "a", concurrentIntent, options, new Error("concurrent failure"), new Date("2026-10-31T00:00:00Z")),
+      recordMemoryMutationFailure(pool, "a", options, new Error("concurrent failure"), new Date("2026-10-31T00:00:00Z")),
       service(async (_client, writer) => { await writer.apply("a", concurrentIntent, options); })
     ]);
     const rows = (await pool.query<{ status: string; attempt: number }>("SELECT status,attempt FROM memory_mutations WHERE source_id='concurrent-failure-success' ORDER BY attempt")).rows;
@@ -89,9 +89,9 @@ describeDatabase("MemoryWriteService", () => {
 
   it("stores an Agent experience as self-guidance without a user subject", async () => {
     let memoryId: string | undefined;
-    await service(async (_client, writer) => { memoryId = (await writer.apply("a", intent({ content: "公式ページの404が続いたため検索語を変える", reason: "次の探索方法を選び直す", target: "episodic", perspective: "self", purpose: "self-guidance" }))).memoryId; });
+    await service(async (_client, writer) => { memoryId = (await writer.apply("a", intent({ content: "公式ページの404が続いたため検索語を変える。次の探索方法を選び直す。", target: "episodic", perspective: "self" }))).memoryId; });
     if (memoryId === undefined) throw new Error("self-guidance memory was not created");
-    expect((await pool.query<{ perspective: string; purpose: string }>("SELECT perspective,purpose FROM memories WHERE id=$1", [memoryId])).rows[0]).toEqual({ perspective: "self", purpose: "self-guidance" });
+    expect((await pool.query<{ perspective: string }>("SELECT perspective FROM memories WHERE id=$1", [memoryId])).rows[0]).toEqual({ perspective: "self" });
     expect((await pool.query("SELECT subject_id FROM memory_subjects WHERE memory_id=$1", [memoryId])).rowCount).toBe(0);
   });
 

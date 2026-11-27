@@ -216,8 +216,8 @@ export class DebugUiRepository {
 
   async listMemories(agentId: string, limit = 50): Promise<readonly Record<string, unknown>[]> {
     const bounded = Math.min(Math.max(limit, 1), 100);
-    return this.query<QueryResultRow>(`SELECT id,kind,content,importance,retrieval_priority AS "retrievalPriority",embedding_status AS "embeddingStatus",
-      embedding_error AS "embeddingError",source_agent_id AS "sourceAgentId",evidence_event_ids AS "evidenceEventIds",occurred_at AS "occurredAt",created_at AS "createdAt"
+    return this.query<QueryResultRow>(`SELECT id,kind,content,perspective,embedding_status AS "embeddingStatus",
+      embedding_error AS "embeddingError",evidence_event_ids AS "evidenceEventIds",occurred_at AS "occurredAt",created_at AS "createdAt"
       FROM memories WHERE agent_id=$1 ORDER BY occurred_at DESC,id LIMIT $2`, [agentId, bounded]);
   }
 
@@ -228,7 +228,7 @@ export class DebugUiRepository {
 
   async listMemoryUpdates(agentId: string, limit = 50): Promise<readonly Record<string, unknown>[]> {
     const bounded = Math.min(Math.max(limit, 1), 100);
-    return this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",candidate_memory_ids AS "candidateMemoryIds",source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",source_kind AS "sourceKind",source_id AS "sourceId",intent_index AS "intentIndex",attempt,source_agent_id AS "sourceAgentId",intent,before,after,reason,evidence_event_ids AS "evidenceEventIds",evidence_memory_ids AS "evidenceMemoryIds",status,failure_reason AS "failureReason",idempotency_key AS "idempotencyKey",applied_at AS "appliedAt",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 ORDER BY created_at DESC,id LIMIT $2`, [agentId, bounded]);
+    return this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",candidate_memory_ids AS "candidateMemoryIds",source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",source_kind AS "sourceKind",source_id AS "sourceId",intent_index AS "intentIndex",attempt,evidence_event_ids AS "evidenceEventIds",evidence_memory_ids AS "evidenceMemoryIds",status,failure_reason AS "failureReason",idempotency_key AS "idempotencyKey",applied_at AS "appliedAt",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 ORDER BY created_at DESC,id LIMIT $2`, [agentId, bounded]);
   }
 
   /** Operations whose source Event is not present in the Event ledger. */

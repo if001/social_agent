@@ -3,7 +3,7 @@ import type { AgentAction, DomainEvent } from "../domain/contracts.js";
 import type { ProcessLifecycle } from "../bootstrap/lifecycle.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 
-type ScheduleTargetBase = { readonly id: string; readonly agentId: string; readonly reason: string; readonly instruction?: string; readonly destination?: string };
+type ScheduleTargetBase = { readonly id: string; readonly agentId: string; readonly reason: string; readonly instruction?: string };
 export type ScheduledTarget = ScheduleTargetBase & (
   | { readonly kind: "idle" }
   | { readonly kind: "concern-due"; readonly batchIds: readonly string[]; readonly focusConcernId: string; readonly focusConcern: { readonly focus: string; readonly motiveKinds: readonly string[] }; readonly evidenceMemoryIds: readonly string[]; readonly experienceSummaries: readonly string[] }
@@ -70,7 +70,7 @@ export class Scheduler {
           completed += 1;
           continue;
         }
-        const destination = target.destination ?? (target.kind === "scheduled-task" ? undefined : this.options.defaultDestination(target.agentId));
+        const destination = this.options.defaultDestination(target.agentId);
         const replyContext = destination === this.options.defaultDestination(target.agentId) ? this.options.defaultReplyContext?.(target.agentId) : undefined;
         const neutralReason = target.kind === "concern-formation" ? "定期的なConcern形成が起動した" : target.kind === "idle" ? "定期的な自律行動が起動した" : target.kind === "concern-due" ? "新しい経験によりConcernの派生検討が起動した" : target.kind === "reflection" ? "定期的なReflectionが起動した" : "Scheduled Taskの実行時刻が到来した";
         const event: DomainEvent = { id: this.options.ids.next(), agentId: target.agentId, kind: target.kind === "scheduled-task" ? "system" : "internal", occurredAt: occurredAt.toISOString(), payload: { targetId: target.id, targetKind: target.kind, reason: neutralReason, triggerReason: target.reason, schedulerGenerated: true, ...(target.kind === "concern-due" ? { experienceSummaries: target.experienceSummaries, focusConcern: target.focusConcern, focusConcernId: target.focusConcernId, evidenceMemoryIds: target.evidenceMemoryIds, batchIds: target.batchIds } : {}), ...(target.kind === "concern-formation" ? { explorationCandidates: randomExplorationCandidates(this.options.explorationDomains ?? [], this.options.random) } : {}), ...(target.instruction === undefined ? {} : { instruction: target.instruction }), ...(destination === undefined || destination.trim() === "" ? {} : { destination }), ...(replyContext === undefined ? {} : { replyContext }) } };

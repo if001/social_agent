@@ -124,11 +124,11 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 ## R2. Self、State、Memory
 
-- FR-6：Current Selfはidentity、disposition、selfStory、commitmentsを持つ。selfStoryは現在の自己理解・継続する役割・現在の変化だけを600文字以内で表す。commitmentsは守るもの・続ける関係・譲らないことを各400文字以内、最大12件で表す。出来事の時系列と調査結果はMemory、実行時刻と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは各Self fieldへ残さない。（C-01, C-02, C-05, C-21）
+- FR-6：Current Selfはidentity、disposition、selfStory、commitmentsを持つ。identityは600文字、dispositionは800文字、selfStoryは現在の自己理解・継続する役割・現在の変化だけを600文字以内で表す。commitmentsは守るもの・続ける関係・譲らないことを各400文字以内、最大12件で表す。出来事の時系列と調査結果はMemory、実行時刻と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは各Self fieldへ残さない。（C-01, C-02, C-05, C-21）
 - FR-7：Current Stateは任意のmood、concerns、relationshipsを持つ。（C-06, C-07, C-09, C-12, C-21）
 - FR-8：Concernは感情、価値、関係、約束、未完了課題、感情的なしこりから生じ、複数Eventにわたって現在も「気に掛けている」関心・動機である。未解決課題や疑問文だけに限らない。一件には一つの関心・動機の核だけを保持する。`focus`は意味・keyword検索の対象、`motiveKinds`はその対象が残る向きを表す離散属性とする。出来事・発見・根拠・会話経緯はMemory / Event Experience、今回だけの行為はDesire、実行日時・詳細手順はScheduled Task、長期に守る原則・役割・約束はCommitment、相手との安定した前提はRelationshipを正本とし、Concern本文へ履歴として複製しない。旧契約で保存されたactive Concernは、IDをLLMへ渡さず一件ずつ`keep | normalize`し、同じ関心の核を現行writer契約へ収束させられる。分割・作成・終了は行わない。（C-06）
 - FR-9：FeelingはEvent内の短期反応とし、`joy`、`sadness`、`anger`、`surprise`、`anxiety`、`vigilance`、`boredom`、`relief`、`pride`、`curiosity`から異なる1〜3件を選び、各々を強度1〜5で返す。MoodはRuntimeだけが現在のMoodと今回のFeelingから減衰・累積して算出する構造化ベクトルであり、LLMは直接更新・提案・記述しない。Agentごと・感情ごとの半減期、加算係数、上限値は初期Self設定で定め、変更は以後の更新だけへ反映する。Feeling履歴の再計算や自由文Moodは持たない。（C-07, C-15）
-- FR-10：Memoryはepisodic / semantic / self-related / self-change / common-ground、内容、重要度、時刻、subject、根拠Event / Memoryを保持する。（C-10, C-49）
+- FR-10：Memoryはepisodic / semantic / self-related / self-change / common-ground、出来事・得たこと・今後の意味が読める短い検索可能な内容、perspective、時刻、subject、根拠Event / Memoryを保持する。importance、retrievalPriority、purpose、sourceAgentIdは持たない。（C-10, C-49）
 - FR-46：共通の社会基盤として、応答優先、相手の開示より1段だけ深い話題、現在の話題・共有文脈・Memoryからの共通点、質問最大1件/0件、機微話題の関係根拠、低圧な非同期、Memoryにない共有体験の不在を守る。個体差はDispositionで表現し、数値パラメータを持たない。（C-01, C-02, C-11, C-12）
 - FR-47：単一のAgent Coreで、Event種別ごとのruntime skill（`skills/*/SKILL.md`）を選んで読み、Tool利用、Flow、出力方針を切り替える。system promptは共通規則とskillルーティングだけを持ち、skillの本文を常時埋め込まない。（C-02, C-17）
 - FR-43：直前の成功runのDesireを`occurredAt`付きで`previousDesire`として1件受け、経過時間、前回Actionの結果、現在Eventとの関連から、現在のDesireとして使うか判断する。新しい永続fieldやtableを持たない。（C-06）
@@ -184,13 +184,15 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-35：RuntimeはTool入力、権限、最大call数、冪等性、結果サイズ、実行記録を管理する。（C-16, C-27, C-28）
 - FR-36：Tool Resultは同じAgent loopへ返すが、別Interactionとして自動再投入して二重実行しない。（C-16）
 - FR-114：RuntimeはAgent向けTool Resultを、canonicalな構造値から決定論的に生成した短い自然言語viewとして返す。Tool入力、Runtime内部値、Agent Coreの構造化最終出力は従来どおり検証可能な構造を保つ。Concern、Feeling、Mood、Memory、Relationship、検索結果など、Agentが意味として読む値はfield名・enum code・JSON objectだけを返さず、用途に応じた自然言語へ整形する。後続Toolの対象指定、ページング、ファイル探索・操作に必要な安定参照だけは明示的に併記できる。viewは保存の正本でもLLM出力でもなく、監査の生値は保持する。enum表示名はDomain metadataの一か所で管理し、未知値・表示名欠落時は元codeを表示してTool失敗にしない。Skill / system promptは個別fieldやenum意味を複写せず、Tool Resultを判断材料として読む規則だけを持つ。（C-16, C-21）
+- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近のFeeling・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessment、previousDesire、RecentExperience完全Recordを重複して複写しない。（C-20, C-21, C-22, C-23）
+- FR-116：因果・所有権・状態遷移・version・idempotency・retryを辿るIDと状態は監査に残す。一方、更新理由だけの自由文、更新前後JSON、LLM intentの複写はMemory Mutation、Concern Activity、State Changeの正本に保存しない。（C-25）
 - FR-37：完全なTool入出力は監査用に保持し、Recent ExperienceにはTool固有の要約、または識別子・状態・件数と本文のpreview/hashだけを保存する。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（C-10, C-16、追加：保存形式は実装判断）
 - FR-38：Tool成否と通知判断の整合性をRuntimeで結合しない。（C-17）
 
 ## R7. Event-driven autonomyとReflection
 
 - FR-39：自律性は`idle`、`concern-due`等のEvent sourceで起動し、常時polling型の認知loopに依存しない。`idle`の再開間隔はActionに依存しない。（C-06, C-17）
-- FR-40：明示的Scheduled Taskは主として利用者から明示された将来・定期実行依頼としてConcern、Conversation Goal、Memoryと分離する。Agent自身の予約は、特定時刻の観測、時間差比較、又は明示的に引き受けた将来履行など時刻が本質的な例外に限り、会話の次の一手、実験手順、文言調整、単なる再検討には使わない。`executeAt`は実行日時、`instruction`は期限到来時に実行する1,000文字以内の仕事、`reason`は予約理由、`destination`は明示的な配送先だけを保持する。`instruction`には日時、予約理由、配送先、Toolの使い方、共通動作規則を重複させない。（C-08）
+- FR-40：明示的Scheduled Taskは主として利用者から明示された将来・定期実行依頼としてConcern、Conversation Goal、Memoryと分離する。Agent自身の予約は、特定時刻の観測、時間差比較、又は明示的に引き受けた将来履行など時刻が本質的な例外に限り、会話の次の一手、実験手順、文言調整、単なる再検討には使わない。`executeAt`は実行日時、`instruction`は期限到来時に実行する1,000文字以内の仕事である。予約理由・配送先はTask正本に重複保存せず、source Event・会話文脈・Runtime routingから解決する。（C-08）
 - NFR-6：Schedulerはclaim / lease / retryを持ち、同一Agentの重複実行を防ぐ。experience batchはsource単位で冪等に作成し、pending batchは同一Agent・Focus Concernの集約窓内で一Eventだけにclaimする。失敗時は元のExperience Integration又はMemory writeを再実行しない。（C-08, C-27）
 - FR-41：Reflectionは通常Action・外部探索・日常的Concern消化を行わず、Memory、Concern、Relationship、Selfを長期統合するmaintenance処理とする。Session開始時に対象Event範囲を固定し、Memory Formation、Memory Reconciliation、Concern / Relationship、Selfの順で対象別Reflectorを実行する。Concernでは複数経験を横断した統合・具体化・遅延した満足・放棄・stale closeを担い、FR-95のEvent直後のFocus Concern判断を置き換えない。Self Reflectorは、複数経験に基づく現在の自己理解の変化だけを扱い、今回のEvent、探索、対人状況、待機、計画を要約しない。MoodはReflectionの対象外であり、FR-9のRuntimeが各EventのFeelingから更新する。（C-03, C-25）
 - FR-44：Reflectionは既存Concernの整理・統合・具体化・終了だけを行う。新規Concernの作成又は派生は行わない。各変更にはReflection Sessionと根拠MemoryをConcern Activityとして対応付ける。（C-25）

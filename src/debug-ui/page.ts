@@ -2,7 +2,7 @@ import { concernDueOutcome, concernLineage } from "./concern-reevaluation-view.j
 
 const concernReevaluationViewScript = `${concernLineage.toString()}\n${concernDueOutcome.toString()}`;
 
-export const debugPage = `<!doctype html>
+const debugPageTemplate = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent Event Trace</title><style>
 :root{color-scheme:dark;--bg:#0b1020;--panel:#151c30;--line:#2a3554;--muted:#9daccc;--accent:#6dd4ff;--ok:#68d391;--bad:#ff7b86;--warn:#f6c85f}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef3ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;z-index:2;display:flex;gap:16px;align-items:center;padding:14px 20px;background:#10172a;border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}select,button{color:inherit;background:#202a45;border:1px solid var(--line);border-radius:6px;padding:7px 10px}main{padding:16px;max-width:1600px;margin:auto}.status,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin:12px 0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px;min-width:0}.wide{grid-column:1/-1}h2{font-size:15px;margin:0 0 10px;color:var(--accent)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1222;padding:10px;border-radius:6px;max-height:430px;overflow:auto;margin:0}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:8px}th{color:var(--muted)}tr[data-event]{cursor:pointer}tr[data-event]:hover,tr.selected{background:#202a45}.failed{color:var(--bad)}.success{color:var(--ok)}.pending{color:var(--warn)}details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;color:#dce7ff}.note{border-left:3px solid var(--accent);padding-left:10px;color:var(--muted)}.flow{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:6px;margin:12px 0}.flow div{background:#0c1222;border:1px solid var(--line);border-radius:6px;padding:8px}.flow b{display:block;color:var(--accent);font-size:12px;margin-bottom:4px}@media(max-width:800px){.flow{grid-template-columns:1fr}.timeline th:nth-child(4),.timeline td:nth-child(4){display:none}}
@@ -31,3 +31,10 @@ const timelineLoad=load;load=async function(){await timelineLoad();const agentId
 const originalLoadEvent=loadEvent;loadEvent=async function(agentId,eventId,row){await originalLoadEvent(agentId,eventId,row);const detail=await api('/api/agents/'+encodeURIComponent(agentId)+'/events/'+encodeURIComponent(eventId));const outcome=concernDueOutcome(detail);if(outcome!==undefined)el('event-detail')?.querySelector('.grid')?.insertAdjacentHTML('afterbegin',panel('Concern再評価の結果',outcome,{outcome,derivedConcerns:concernLineage(detail.concernActivities||[])},true));};
 el('agent').addEventListener('change',load);el('refresh').addEventListener('click',load);loadAgents();
 </script></body></html>`;
+
+/** Retired fields are hidden at the presentation boundary; persistence does
+ * not retain compatibility columns just for historical debug rendering. */
+export const debugPage = debugPageTemplate
+  .replaceAll("+' · '+m.importance", "")
+  .replaceAll(",derivationReason:input.derivationReason||'—'", "")
+  .replaceAll(",derivationReason:item.derivationReason||'—'", "");

@@ -16,10 +16,8 @@ import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from ".
 
 const ReflectionMemorySchema = z.object({
   summary: z.string().trim().min(1).max(800).describe("後の判断や検索で再利用する経験の要点。会話やTool結果を転載せず、何が起き、どうなったかを具体的に1〜2文で書く"),
-  significance: z.string().trim().min(1).max(400).describe("この経験を今後も覚える具体的理由。説明を繰り返さず、Self、Concern、関係、判断のどれに影響するかを1文で書く"),
   subjects: z.array(z.string().min(1)).max(12).describe("このMemoryを人物・対象から検索するためのID。入力にあるIDだけを使い、対象がなければ空配列"),
   occurredAt: z.iso.datetime({ offset: true }).describe("Memoryの時系列順と根拠追跡に使うISO 8601日時。根拠EventのoccurredAtをそのまま使う"),
-  source: z.string().trim().min(1).max(16_000).optional().describe("伝聞と直接経験を区別する情報源ID。入力に情報源が明記された伝聞だけに指定する")
 }).strict().describe("今後の判断に再利用する価値がある経験。入力Eventの単なる要約は保存しない");
 
 const ReflectionConcernChangeSchema = z.object({
@@ -51,15 +49,12 @@ export const ReflectionModelOutputSchema = z.object({
   selfDisposition: CurrentDispositionSchema.optional().describe("全Eventで使う、価値を感じやすい対象と意味づけの傾向。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfStory: CurrentSelfStorySchema.optional().describe("全Eventで使う、経験から形成された現在の自己理解。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfCommitments: CurrentCommitmentsSchema.optional().describe("全Eventで守るもの、続ける関係、譲らないこと。十分なMemory根拠で変化した場合だけ、完全な配列を指定する"),
-  selfChangeReason: z.string().trim().min(1).max(16_000).optional().describe("どの反復経験または強い経験によりSelfがどう変わったか。Selfの全fieldと一緒にだけ指定する"),
   evidenceMemoryIds: z.array(z.string().min(1)).max(16).describe("Self変更をRuntimeが検証するための根拠Memory ID。Selfを変更しない場合は空配列")
 }).strict().superRefine((value, context) => {
   const selfFields = [value.selfIdentity, value.selfDisposition, value.selfStory, value.selfCommitments];
   const hasSelf = selfFields.some((field) => field !== undefined);
   const hasCompleteSelf = selfFields.every((field) => field !== undefined);
   if (hasSelf && !hasCompleteSelf) context.addIssue({ code: "custom", path: ["selfIdentity"], message: "Self changes require all Self fields together" });
-  if (hasSelf && value.selfChangeReason === undefined) context.addIssue({ code: "custom", path: ["selfChangeReason"], message: "Self changes require an explicit reason" });
-  if (!hasSelf && value.selfChangeReason !== undefined) context.addIssue({ code: "custom", path: ["selfChangeReason"], message: "selfChangeReason requires all Self fields" });
   if (hasSelf && value.evidenceMemoryIds.length === 0) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "Self changes require Memory evidence" });
 }).describe("永続状態へ実際に適用する最小限の変更。入力の説明や変更のない値は出力しない");
 
@@ -77,7 +72,7 @@ export const reflectionSystemPrompt = `あなたはAgentの経験を、次回以
 - Memory: 何が起き、どうなり、なぜ今後の判断に重要かを具体的に書く
 - Concern: 入力にある既存Concernの重複整理、具体化、終了判定だけを行う。一件には一つの持続する関心または動機の核だけを残す。未返信や件数を理由に終了しない。既存Concernが長大でも関心が続くなら、その核を短くupsertする。新規Concernの作成はconcern-formation、派生はconcern-dueの責務であり、Reflectionではcreateしない
 - Relationship: 特定の相手との関係が実際に変化した場合だけ書く
-- Self: 全EventのContextを変える長期変化。変更する場合は全field、理由、入力Memory IDを揃える
+- Self: 全EventのContextを変える長期変化。変更する場合は全fieldと入力Memory IDを揃える
 
 制約:
 - 入力にない事実、ID、日時、関係を作らない
@@ -108,7 +103,6 @@ function domainOutputFromModel(raw: unknown, input: ReflectionInput): unknown {
     concernChanges,
     relationshipChanges,
     ...(hasSelf ? { self: { identity: value.selfIdentity, disposition: value.selfDisposition, selfStory: value.selfStory, commitments: value.selfCommitments } } : {}),
-    ...(value.selfChangeReason === undefined ? {} : { selfChangeReason: value.selfChangeReason }),
     evidenceMemoryIds: value.evidenceMemoryIds
   };
 }
@@ -173,7 +167,7 @@ export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTa
   if (target === "reconciliation") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は changes 配列だけです。変更根拠Eventはanchorより後のものだけを指定し、変更不要なら keep を返してください。";
   if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChanges と evidenceMemoryIds だけです。変更不要なら両方を空配列にしてください。";
   if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は relationshipChanges 配列だけです。変更不要なら空配列にしてください。";
-  if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、selfChangeReason、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
+  if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
   return reflectionStructuredOutputRepairMessage;
 }
 
@@ -303,7 +297,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
     )])) as Record<ReflectionTarget, TargetStructuredReflectionModel>;
   }
   async reflect(target: ReflectionTarget, input: ReflectionInput, signal: AbortSignal): Promise<ReflectorResult> {
-    const memories = input.memories.map(({ kind, summary, significance, occurredAt }) => ({ kind, summary, significance, occurredAt }));
+    const memories = input.memories.map(({ kind, summary, occurredAt }) => ({ kind, summary, occurredAt }));
     const scoped = target === "memory"
       ? { events: input.events.map(({ occurredAt, summary }) => ({ occurredAt, summary })) }
       : target === "reconciliation"

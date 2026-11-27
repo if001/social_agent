@@ -42,10 +42,8 @@ export const ReflectionOutputSchema = z.object({
   concernChanges: z.array(ConcernChangeSchema),
   relationshipChanges: z.array(RelationshipChangeSchema),
   self: SelfSchema.optional(),
-  selfChangeReason: Text.optional(),
   evidenceMemoryIds: z.array(Id).default([])
 }).superRefine((value, context) => {
-  if ((value.self === undefined) !== (value.selfChangeReason === undefined)) context.addIssue({ code: "custom", path: ["selfChangeReason"], message: "Self changes require an explicit reason" });
   if (value.self !== undefined && value.evidenceMemoryIds.length === 0) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "Self changes require Memory evidence" });
   if (value.concernChanges.some((change) => change.operation === "create")) context.addIssue({ code: "custom", path: ["concernChanges"], message: "Reflection cannot create Concerns" });
 });
@@ -108,7 +106,6 @@ const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "c
  */
 export const ReflectionMemoryIntentSchema = z.object({
   content: MemoryIntentSchema.shape.content.describe("今後の検索と判断に再利用する、固定Event窓から分かる具体的で短い経験の要点"),
-  reason: MemoryIntentSchema.shape.reason.describe("この経験を残すことで次回以降に変わる判断・問いかけ・探索を具体的に書く"),
   target: MemoryIntentTargetSchema.describe("この経験を保存するMemory kind。必ず episodic / semantic / self-related / self-change / common-ground のいずれかを正確に指定する。perspective の self / user や Relationship / Concern は指定しない"),
   perspective: MemoryPerspectiveSchema.describe("userは対話相手について確認できた事実、selfはAgent自身の探索・行動・判断から得た経験として保存する。根拠EventとsubjectはRuntimeが固定Event窓から解決する")
 }).strict();
@@ -123,16 +120,15 @@ export type ReflectionMemoryIntent = z.infer<typeof ReflectionMemoryIntentSchema
  * fixed Event window.  A candidate with no lexical support is an ordinary
  * no-op, never a model retry.
  */
-export function resolveFormationEvidence(candidate: Pick<ReflectionMemoryIntent, "content" | "reason">, events: readonly Pick<ReflectionInput["events"][number], "id" | "summary">[]): readonly string[] {
-  const terms = new Set(`${candidate.content} ${candidate.reason}`.split(/[\s、。,.!?！？「」()（）]+/).filter((term) => term.length >= 2));
+export function resolveFormationEvidence(candidate: Pick<ReflectionMemoryIntent, "content">, events: readonly Pick<ReflectionInput["events"][number], "id" | "summary">[]): readonly string[] {
+  const terms = new Set(candidate.content.split(/[\s、。,.!?！？「」()（）]+/).filter((term) => term.length >= 2));
   const scored = events.map((event) => ({ id: event.id, score: [...terms].filter((term) => event.summary.includes(term)).length }));
   return scored.filter(({ score }) => score > 0).sort((left, right) => right.score - left.score || left.id.localeCompare(right.id)).slice(0, 16).map(({ id }) => id);
 }
 export const MemoryReconciliationChangeSchema = z.object({
   operation: z.enum(["keep", "update", "split"]).describe("keepは維持、updateは確認・訂正・弱化、splitは混在した長期Memoryを二つの独立Memoryに分ける。episodicは必ずkeep"),
   content: MemoryIntentSchema.shape.content.optional().describe("updateまたはsplit後に残す、将来の検索に使う短いMemory本文。keepでは省略"),
-  reason: MemoryIntentSchema.shape.reason.describe("今回の再検討の理由。どの根拠が確認・訂正・反復を示すかを書く"),
-  split: z.array(z.object({ content: MemoryIntentSchema.shape.content, reason: MemoryIntentSchema.shape.reason }).strict()).min(2).max(2).optional().describe("operation=splitのときだけ、元Memoryから分けて新規作成する二つの本文と意義")
+  split: z.array(z.object({ content: MemoryIntentSchema.shape.content }).strict()).min(2).max(2).optional().describe("operation=splitのときだけ、元Memoryから分けて新規作成する二つの本文")
 }).strict().superRefine((value, context) => {
   if (value.operation === "update" && value.content === undefined) context.addIssue({ code: "custom", path: ["content"], message: "update requires content" });
   if (value.operation === "split" && value.split === undefined) context.addIssue({ code: "custom", path: ["split"], message: "split requires two memories" });
@@ -153,11 +149,8 @@ export const RelationshipReflectorOutputSchema = z.object({
   ])).max(4).describe("持続的なRelationship差分。Runtimeが本文から対象を解決する。新規の対象IDは作らない")
 }).strict();
 export const SelfMoodReflectorOutputSchema = z.object({
-  self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf"),
-  selfChangeReason: Text.optional().describe("Selfを変える複数経験の内容と理由。Memory IDや局所参照は出力しない")
-}).strict().superRefine((value, context) => {
-  if ((value.self === undefined) !== (value.selfChangeReason === undefined)) context.addIssue({ code: "custom", path: ["selfChangeReason"], message: "Self changes require an explicit reason" });
-});
+  self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf")
+}).strict();
 export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema]);
 
 export interface TargetedReflectionModel {

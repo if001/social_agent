@@ -171,7 +171,7 @@ describe("Agent prompts", () => {
   });
 
   it("FR-3, FR-43: carries previous Desire as a non-binding prior with elapsed time", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("previousDesire");
+    expect(completeAgentCoreSystemPrompt).toContain("recent view");
     expect(completeAgentCoreSystemPrompt).toContain("前回の意図");
     expect(completeAgentCoreSystemPrompt).toContain("義務ではありません");
     expect(completeAgentCoreSystemPrompt).toContain("古い、満たされた、無関係なDesire");

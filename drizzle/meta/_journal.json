@@ -407,6 +407,20 @@
       "when": 1795751337710,
       "tag": "0057_known_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795777418036,
+      "tag": "0058_handy_orphan",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795778728227,
+      "tag": "0059_flawless_white_tiger",
+      "breakpoints": true
     }
   ]
 }

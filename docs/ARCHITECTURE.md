@@ -187,6 +187,8 @@ Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の
 
 ## Domain Modelと変更権限
 
+> 現行の正本：以下の旧説明例に `importance`、`priority`、`purpose`、`sourceAgentId` が残っていても、Conversation Memory の正本ではない。Memoryは`kind`、短い検索可能な`content`、`perspective`、時刻、subject、Event / Memory evidence、versionだけを保持する。Agent Coreの完全Runtime入力もモデルpromptへ複写せず、直近Feeling・Desire・最大2 Eventの事実と結果からなる`recentView`だけを渡す。
+
 Selfは`identity`、`disposition`、`selfStory`、`commitments`を持つ。Stateは任意の`mood`、`concerns`、`relationships`を持つ。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
 
 変更権限は次の通り。

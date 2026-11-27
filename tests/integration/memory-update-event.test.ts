@@ -20,8 +20,8 @@ const event = (ids: string[]): DomainEvent => ({
     sourceKind: "memory-update",
     sourceId: "memory-update-event",
     intents: [
-      { content: "ユーザーAは技術の話を好む", reason: "次の対話で使う", evidenceEventIds: [ids[0] ?? "event-1"], confidence: "medium", target: "semantic" },
-      { content: "低確度の推測", reason: "推測", evidenceEventIds: [ids[0] ?? "event-1"], confidence: "low", target: "episodic" }
+      { content: "ユーザーAは技術の話を好む", evidenceEventIds: [ids[0] ?? "event-1"], confidence: "medium", target: "semantic" },
+      { content: "低確度の推測", evidenceEventIds: [ids[0] ?? "event-1"], confidence: "low", target: "episodic" }
     ]
   }
 });

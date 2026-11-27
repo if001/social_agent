@@ -7,7 +7,7 @@ import { scheduledTasks } from "./schema.js";
 type Row = typeof scheduledTasks.$inferSelect;
 const record = (row: Row): ScheduledTaskRecord => ({
   id: row.id, executeAt: row.executeAt, instruction: row.instruction,
-  reason: row.reason, destination: row.destination, status: row.status, attempt: row.attempt
+  status: row.status, attempt: row.attempt
 });
 
 /** PostgreSQL adapter; Tool definitions only depend on ScheduledTaskToolRepository. */
@@ -17,8 +17,7 @@ export class PostgresScheduledTaskToolRepository implements ScheduledTaskToolRep
   async create(input: Parameters<ScheduledTaskToolRepository["create"]>[0]): Promise<ScheduledTaskRecord | undefined> {
     const rows = await this.database.db.insert(scheduledTasks).values({
       id: input.id, agentId: input.agentId, executeAt: input.executeAt,
-      instruction: input.instruction, reason: input.reason,
-      destination: input.destination ?? null, idempotencyKey: input.idempotencyKey,
+      instruction: input.instruction, idempotencyKey: input.idempotencyKey,
       sourceEventId: input.eventId, sourceRunId: input.runId
     }).onConflictDoNothing({
       target: [scheduledTasks.agentId, scheduledTasks.idempotencyKey]
@@ -53,8 +52,6 @@ export class PostgresScheduledTaskToolRepository implements ScheduledTaskToolRep
     const values: Partial<typeof scheduledTasks.$inferInsert> = { updatedAt: new Date() };
     if (input.executeAt !== undefined) values.executeAt = input.executeAt;
     if (input.instruction !== undefined) values.instruction = input.instruction;
-    if (input.reason !== undefined) values.reason = input.reason;
-    if (input.destination !== undefined) values.destination = input.destination;
     const rows = await this.database.db.update(scheduledTasks).set(values).where(and(
       eq(scheduledTasks.id, taskId), eq(scheduledTasks.agentId, agentId),
       eq(scheduledTasks.status, "scheduled")

@@ -19,7 +19,7 @@ import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.
 type ConcernChange = z.infer<typeof ConcernChangeSchema>;
 type RelationshipChange = z.infer<typeof RelationshipChangeSchema>;
 type EventProjectionRow = QueryResultRow & { id: string; content: string; subjects: unknown; occurred_at: Date; vector_score: number | null };
-type MemoryRow = QueryResultRow & { id: string; kind: "episodic" | "semantic" | "self-related" | "self-change" | "common-ground"; content: string; importance: string; occurred_at: Date; created_at: Date; source_agent_id: string | null; evidence_event_ids: unknown; subjects: unknown };
+type MemoryRow = QueryResultRow & { id: string; kind: "episodic" | "semantic" | "self-related" | "self-change" | "common-ground"; content: string; occurred_at: Date; created_at: Date; evidence_event_ids: unknown; subjects: unknown };
 type ReflectionTransaction = Parameters<Parameters<RuntimeDatabase["transaction"]>[0]>[0];
 
 export type ConcernLifecycleSettings = {
@@ -89,7 +89,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const subjects = ids.length === 0 ? [] : await this.database.db.select().from(memorySubjects).where(inArray(memorySubjects.memoryId, ids)).orderBy(memorySubjects.subjectId);
     const byMemory = new Map<string, string[]>();
     for (const subject of subjects) byMemory.set(subject.memoryId, [...(byMemory.get(subject.memoryId) ?? []), subject.subjectId]);
-    return rows.map((memory) => EpisodicMemorySchema.parse({ id: memory.id, summary: memory.content, significance: memory.importance, subjects: byMemory.get(memory.id) ?? [], occurredAt: memory.occurredAt.toISOString(), createdAt: memory.createdAt.toISOString(), kind: memory.kind, evidenceEventIds: Array.isArray(memory.evidenceEventIds) ? memory.evidenceEventIds : [], ...(memory.sourceAgentId === null ? {} : { source: memory.sourceAgentId }) }));
+    return rows.map((memory) => EpisodicMemorySchema.parse({ id: memory.id, summary: memory.content, subjects: byMemory.get(memory.id) ?? [], occurredAt: memory.occurredAt.toISOString(), createdAt: memory.createdAt.toISOString(), kind: memory.kind, evidenceEventIds: Array.isArray(memory.evidenceEventIds) ? memory.evidenceEventIds : [] }));
   }
 
   async #storedInputOrSkip(reflectionId: string, input: unknown): Promise<ReflectionInput | undefined> {
@@ -211,16 +211,16 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       UNION ALL
       SELECT m.*, 'distant'::text AS reason FROM memory_pool m
     ), ranked AS (SELECT candidates.*, row_number() OVER (PARTITION BY reason ORDER BY CASE WHEN reason='distant' THEN occurred_at END ASC NULLS LAST, CASE WHEN reason<>'distant' THEN occurred_at END DESC NULLS LAST,id) AS row_number FROM candidates)
-      SELECT r.id,r.kind,r.content,r.importance,r.occurred_at,r.created_at,r.source_agent_id,r.evidence_event_ids,
+      SELECT r.id,r.kind,r.content,r.occurred_at,r.created_at,r.evidence_event_ids,
         COALESCE(jsonb_agg(ms.subject_id ORDER BY ms.subject_id) FILTER (WHERE ms.subject_id IS NOT NULL),'[]'::jsonb) AS subjects,r.reason
       FROM ranked r LEFT JOIN memory_subjects ms ON ms.memory_id=r.id WHERE r.row_number=1
-      GROUP BY r.id,r.kind,r.content,r.importance,r.occurred_at,r.created_at,r.source_agent_id,r.evidence_event_ids,r.reason`, [input.agentId, `${input.reflectionId}:memory:%`, input.eventWindowEnd ?? null, input.reflectionId]);
+      GROUP BY r.id,r.kind,r.content,r.occurred_at,r.created_at,r.evidence_event_ids,r.reason`, [input.agentId, `${input.reflectionId}:memory:%`, input.eventWindowEnd ?? null, input.reflectionId]);
     const candidates = rows.rows.map((row) => ({ memoryId: row.id, reason: row.reason, occurredAt: row.occurred_at.toISOString() }));
     const chosen = new Set(selectReactivationAnchors(candidates).map(({ memoryId }) => memoryId));
     const byId = new Map(rows.rows.map((row) => [row.id, row]));
     const memories = [...chosen].flatMap((id) => {
       const memory = byId.get(id); if (memory === undefined) return [];
-      return [EpisodicMemorySchema.parse({ id: memory.id, summary: memory.content, significance: memory.importance, subjects: memory.subjects, occurredAt: memory.occurred_at.toISOString(), createdAt: memory.created_at.toISOString(), kind: memory.kind, evidenceEventIds: Array.isArray(memory.evidence_event_ids) ? memory.evidence_event_ids : [], ...(memory.source_agent_id === null ? {} : { source: memory.source_agent_id }) })];
+      return [EpisodicMemorySchema.parse({ id: memory.id, summary: memory.content, subjects: memory.subjects, occurredAt: memory.occurred_at.toISOString(), createdAt: memory.created_at.toISOString(), kind: memory.kind, evidenceEventIds: Array.isArray(memory.evidence_event_ids) ? memory.evidence_event_ids : [] })];
     });
     const session = ReflectionInputSchema.parse({ ...input, reconciliationAnchors: memories });
     const run = await this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1);
@@ -231,9 +231,9 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
 
   async commit(input: ReflectionInput, rawOutput: ReflectionOutput): Promise<"committed" | "duplicate"> {
     const output = ReflectionOutputSchema.parse(rawOutput);
-    const reflectionIntents = output.memories.map((memory) => ({ content: memory.summary, reason: memory.significance, evidenceEventIds: input.events.map(({ id: eventId }) => eventId), confidence: "medium" as const, target: "episodic" as const, perspective: memory.subjects.length > 0 ? "user" as const : "self" as const, purpose: memory.subjects.length > 0 ? "user-context" as const : "self-guidance" as const }));
+    const reflectionIntents = output.memories.map((memory) => ({ content: memory.summary, evidenceEventIds: input.events.map(({ id: eventId }) => eventId), confidence: "medium" as const, target: "episodic" as const, perspective: memory.subjects.length > 0 ? "user" as const : "self" as const }));
     if (this.memoryUpdateSink !== undefined && reflectionIntents.length > 0) {
-      const sinkInput = { agentId: input.agentId, eventId: `${input.reflectionId}:memory-update`, sourceKind: "reflection-formation" as const, sourceId: input.reflectionId, intents: reflectionIntents, subjectsByIntent: output.memories.map((memory) => memory.subjects), sourceAgentIds: output.memories.map((memory) => memory.source) };
+      const sinkInput = { agentId: input.agentId, eventId: `${input.reflectionId}:memory-update`, sourceKind: "reflection-formation" as const, sourceId: input.reflectionId, intents: reflectionIntents, subjectsByIntent: output.memories.map((memory) => memory.subjects) };
       try {
         if (this.memoryUpdateSink.enqueueAndWait !== undefined) await this.memoryUpdateSink.enqueueAndWait(sinkInput);
         else await this.memoryUpdateSink.enqueue(sinkInput);
@@ -262,10 +262,10 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       await new ConcernRepository(client).replace(input.agentId, state.concerns, occurredAt);
       for (const [index, activity] of appliedConcerns.activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:change:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: output.evidenceMemoryIds, occurredAt }).onConflictDoNothing({ target: concernActivities.id });
       if (self.identity !== input.self.identity) await client.update(agents).set({ identity: self.identity, updatedAt: occurredAt }).where(eq(agents.id, input.agentId));
-      const reflectionCandidates = input.memories.map((memory) => ({ id: memory.id, kind: "episodic", content: memory.summary, importance: memory.significance }));
+      const reflectionCandidates = input.memories.map((memory) => ({ id: memory.id, kind: "episodic", content: memory.summary }));
       if (this.memoryUpdateSink === undefined) {
         for (const [memoryIndex, memory] of output.memories.entries()) {
-          await new MemoryWriteService(client, this.ids, this.now).apply(input.agentId, reflectionIntents[memoryIndex] ?? { content: memory.summary, reason: memory.significance, evidenceEventIds: [], confidence: "low", target: "episodic", perspective: memory.subjects.length > 0 ? "user" : "self", purpose: memory.subjects.length > 0 ? "user-context" : "self-guidance" }, { subjectIds: memory.subjects, sourceKind: "reflection-formation", sourceId: input.reflectionId, intentIndex: memoryIndex, candidates: reflectionCandidates, ...(memory.source === undefined ? {} : { sourceAgentId: memory.source }), ...(memoryEmbeddings[memoryIndex] === undefined ? {} : { embedding: memoryEmbeddings[memoryIndex] }) });
+          await new MemoryWriteService(client, this.ids, this.now).apply(input.agentId, reflectionIntents[memoryIndex] ?? { content: memory.summary, evidenceEventIds: [], confidence: "low", target: "episodic", perspective: memory.subjects.length > 0 ? "user" : "self" }, { subjectIds: memory.subjects, sourceKind: "reflection-formation", sourceId: input.reflectionId, intentIndex: memoryIndex, candidates: reflectionCandidates, ...(memoryEmbeddings[memoryIndex] === undefined ? {} : { embedding: memoryEmbeddings[memoryIndex] }) });
         }
       }
       const plan = ReflectionPlanSchema.parse({ memory: "completed", reconciliation: "completed", self: "completed", relationship: "completed", concern: "completed", errors: [] });
@@ -444,7 +444,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
    * ownership boundary which prevents model-emitted IDs from becoming writes.
    */
   async #resolveFormationEvidence(input: ReflectionInput, memory: z.infer<typeof MemoryReflectorOutputSchema>["memories"][number]): Promise<{ readonly evidenceEventIds: readonly string[]; readonly subjectIds: readonly string[]; readonly score: Readonly<Record<string, { readonly score: number; readonly keyword: number; readonly semantic: number }>> }> {
-    const query = `${memory.content} ${memory.reason}`;
+    const query = memory.content;
     const embedding = this.memoryEmbedding === undefined ? undefined : await this.memoryEmbedding.prepareMemory(query);
     const vector = embedding?.status === "ready" && embedding.vector !== undefined ? `[${embedding.vector.join(",")}]` : null;
     const projections = await this.pool.query<EventProjectionRow>(`SELECT ep.event_id AS id,x.summary || ' ' || x.facts::text AS content,
@@ -480,7 +480,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const rejected = candidates.filter(({ evidenceEventIds }) => evidenceEventIds.length === 0).map(({ memory }) => ({ reason: "unsupported-by-fixed-event-window", content: memory.content.slice(0, 240) }));
     const batchIndex = /^.+:memory:(\d+)$/.exec(sourceEventId)?.[1];
     await this.database.db.insert(reflectionResolutions).values({ id: this.ids.next(), reflectionId: input.reflectionId, target: "formation", batchIndex: batchIndex === undefined ? null : Number(batchIndex), resolverVersion: formationResolverVersion, querySummary: output.memories.map(({ content }) => content.slice(0, 120)).join(" / "), candidateCount: output.memories.length, selectedEventIds: [...new Set(resolved.flatMap(({ evidenceEventIds }) => evidenceEventIds))], rejected, score: resolved.map(({ memory, score }) => ({ content: memory.content.slice(0, 120), score })), temporalDecision: "fixed-window-hybrid", outcome: resolved.length === 0 ? "no-op" : "committed" });
-    const intents = resolved.map(({ memory, evidenceEventIds }) => ({ content: memory.content, reason: memory.reason, evidenceEventIds: [...evidenceEventIds], confidence: "medium" as const, target: memory.target, perspective: memory.perspective, purpose: memory.perspective === "user" ? "user-context" as const : "self-guidance" as const }));
+    const intents = resolved.map(({ memory, evidenceEventIds }) => ({ content: memory.content, evidenceEventIds: [...evidenceEventIds], confidence: "medium" as const, target: memory.target, perspective: memory.perspective }));
     if (this.memoryUpdateSink !== undefined && intents.length > 0) {
       const sinkInput = { agentId: input.agentId, eventId: `${sourceEventId}:update`, sourceKind: "reflection-formation" as const, sourceId: sourceEventId, intents, subjectsByIntent: resolved.map(({ subjectIds }) => subjectIds), formation: true };
       if (this.memoryUpdateSink.enqueueAndWait !== undefined) await this.memoryUpdateSink.enqueueAndWait(sinkInput); else await this.memoryUpdateSink.enqueue(sinkInput);
@@ -501,7 +501,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
         }
       });
     } catch (error) {
-      if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, failedIntent, failedOptions, error, this.now());
+      if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, failedOptions, error, this.now());
       throw error;
     }
   }
@@ -522,7 +522,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
           failedChange = undefined; failedIndex = undefined;
         }
       });
-    } catch (error) { if (failedChange !== undefined && failedIndex !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, failedChange, { sourceKind: "reflection-reconciliation", sourceId: input.reflectionId, intentIndex: failedIndex }, error, this.now()); throw error; }
+    } catch (error) { if (failedChange !== undefined && failedIndex !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, { sourceKind: "reflection-reconciliation", sourceId: input.reflectionId, intentIndex: failedIndex }, error, this.now()); throw error; }
   }
 
   async #commitRelationshipTarget(input: ReflectionInput, output: z.infer<typeof RelationshipReflectorOutputSchema>): Promise<void> {

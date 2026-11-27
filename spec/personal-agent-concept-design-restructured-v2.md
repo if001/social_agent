@@ -350,7 +350,7 @@ Memoryは、会話とTool結果から形成する会話由来Memoryと、起動�
 - `self-change`: Self変更の監査記録
 - `common-ground`: 両者が共有しているとAgentが考える知識
 
-会話由来Memoryの種類ごとに保存経路を分けない。Memoryは `summary`、`significance`、`subjects`、`occurredAt`、`createdAt`、`source`、`importance`、`retrievalPriority`、`evidenceEventIds` などを持つ。Semantic、Self-related、Self-change、Common Groundは、必要に応じてtagまたはReflection結果として扱う。
+会話由来Memoryの種類ごとに保存経路を分けない。Memoryの正本は、短い検索可能な経験本文、`kind`、`perspective`、subject、Event / Memory evidence、時刻、versionである。本文は出来事・得たこと・今後の意味が読める形にし、`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`のような重複した説明fieldは持たない。Semantic、Self-related、Self-change、Common Groundは、必要に応じてkindまたはReflection結果として扱う。
 
 背景経験は、Agentの過去として生成した経験を別Storeに保持する。背景経験は起動後に変更せず、初期化時に定義ファイルから置換する。会話で得た経験は背景経験へ書き戻さず、会話由来Memoryとして保持する。
 

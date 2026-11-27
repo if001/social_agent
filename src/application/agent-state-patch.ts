@@ -29,7 +29,7 @@ export class AgentStatePatchService {
     const applied = this.#lifecycle.applyProposals(before, proposals, nextId);
     const concerns = applied.concerns;
     const activities: ConcernActivityIntent[] = applied.activities.map((activity) => activity.kind === "derived"
-      ? { concernId: activity.concernId, kind: "derived", eventId, sourceConcernId: activity.sourceConcernId, reason: activity.derivationReason, evidenceMemoryIds: activity.evidenceMemoryIds }
+      ? { concernId: activity.concernId, kind: "derived", eventId, sourceConcernId: activity.sourceConcernId, evidenceMemoryIds: activity.evidenceMemoryIds }
       : { concernId: activity.concernId, kind: "created", eventId });
     if (concerns.length === before.length && concerns.every((value, index) => value === before[index])) return result;
     return {

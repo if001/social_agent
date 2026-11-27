@@ -26,7 +26,7 @@ export type ConcernImpactInput = {
   readonly source: ConcernReevaluationSource;
   readonly focus: { readonly focus: string; readonly motiveKinds: readonly string[] };
   readonly experienceSummary: string;
-  readonly memories: readonly { readonly content: string; readonly importance: string }[];
+  readonly memories: readonly { readonly content: string }[];
 };
 
 export interface ConcernImpactModel {
