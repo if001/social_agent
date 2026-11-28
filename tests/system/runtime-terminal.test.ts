@@ -1,4 +1,5 @@
 import { AgentRuntime, OutboxDispatcher } from "../../src/application/agent-runtime.js";
+import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
 import { RuntimeEventPublisher } from "../../src/application/runtime-event-publisher.js";
 import { ScriptedAgentHarness } from "../../src/application/scripted-agent-harness.js";
 import { FixedClock, SequenceIdGenerator } from "../../src/infrastructure/system.js";
@@ -11,6 +12,7 @@ import { messageFixture } from "../../src/testing/contract-fixtures.js";
 import { createStdoutLogger } from "../../src/observability/logger.js";
 
 const eventually = async (assertion: () => void): Promise<void> => { for (let attempt = 0; attempt < 200; attempt += 1) { try { assertion(); return; } catch (error) { if (attempt === 199) throw error; await new Promise((resolve) => setTimeout(resolve, 10)); } } };
+const conversationGoalComposer = () => new ConversationGoalComposer({ load: () => Promise.resolve({ text: "投稿", peerName: "user", self: { disposition: "気まま", story: "寄り道する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "投稿の意味を確かめる", mode: "inquiry" as const }) });
 
 describe("ST-01 Terminal round trip", () => {
   it("FR-17, FR-39: routes time and memory review through the normal autonomous decision", async () => {
@@ -54,7 +56,7 @@ describe("ST-01 Terminal round trip", () => {
       { desire: { focus: "this event", intention: "express" }, action: { type: "respond", content: "Second" } }
     ]);
     const logLines: string[] = []; const logger = createStdoutLogger({ botId: "agent-a" }, (line) => { logLines.push(line); }, () => clock.now());
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), logger, now: () => clock.now() });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), logger, now: () => clock.now() });
     const controller = new AbortController(); const responses: string[] = [];
     const running = runtime.start(controller.signal); const receiving = terminal.receive((message) => { responses.push(message.text); return Promise.resolve(); }, controller.signal);
     const dispatcher = new OutboxDispatcher(persistence, queue, logger);

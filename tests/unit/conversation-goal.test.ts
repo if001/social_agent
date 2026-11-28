@@ -21,6 +21,19 @@ describe("ConversationGoalComposer", () => {
     expect(conversationGoalSystemPrompt).toContain("返信すること、礼儀");
   });
 
+  it("FR-13, FR-94: repairs one failed structured Goal with the same input before giving up", async () => {
+    let calls = 0;
+    const composer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, {
+      compose: () => { calls += 1; return Promise.reject(new Error("goal must have mode")); },
+      repair: (_input, _reason, issue) => { calls += 1; expect(issue).toContain("mode"); return Promise.resolve({ mode: "inquiry" as const, goal: "資料の結論を分けた根拠を確かめる" }); }
+    });
+
+    const composed = await composer.composeAudited(event, "direct", "相手から直接話しかけられたため、自分がこの会話で得たいことを定める", new AbortController().signal);
+    expect(composed.goal).toEqual({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
+    expect(composed.audit.modelCalls).toBe(2);
+    expect(calls).toBe(2);
+  });
+
   it("FR-94: gives the Composer retrieved Conversation Memory without rejecting a similar Goal", async () => {
     let generatedQuery = "";
     const memoryContext = new ConversationMemoryContext({
