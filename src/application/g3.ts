@@ -13,6 +13,8 @@ export type G3Input = {
   readonly sourceRunId: string;
   readonly sourcePredictionId: string;
   readonly observation: Observation;
+  /** Runtime-selected sole active Concern, rendered without an ID. */
+  readonly currentConcern?: string;
   /** The explicit uncertainty selected by G1/G2; it is G3's only objective. */
   readonly investigationReason: string;
   /** Minimal context for that uncertainty, not a second copy of prediction candidates. */

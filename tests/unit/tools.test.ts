@@ -23,18 +23,6 @@ describe("tools", () => {
     expect(describeConcern("未知の対象", ["future-motive"])).toBe("関心: 未知の対象\n動機: future-motive");
   });
 
-  it("FR-114: exposes a natural-language Concern list to the Agent while retaining a reference only for follow-up lookup", () => {
-    const repository: AgentContextToolRepository = {
-      retrieve: () => Promise.resolve([]), retrieveEvents: () => Promise.resolve([]),
-      loadState: () => Promise.resolve({ concerns: [{ id: "concern-1", focus: "記憶が変質する条件", motiveKinds: ["curiosity", "verification"], status: "active" }], relationships: [], mood: { updatedAt: "2026-01-01T00:00:00Z", levels: {} } }),
-      listConcernActivityTimes: () => Promise.resolve(new Map()), listConcernActivities: () => Promise.resolve([]), listEvidenceMemories: () => Promise.resolve([]), findEventActor: () => Promise.resolve(undefined), findRecentHumanActor: () => Promise.resolve(undefined), listRecentActionResults: () => Promise.resolve([]), listToolExecutions: () => Promise.resolve([]), loadSelf: () => Promise.resolve(undefined), loadConcernDueFocus: () => Promise.resolve(undefined)
-    };
-    const registry = new ToolRegistry(createAgentContextTools(repository));
-    const raw = { count: 2, concerns: [{ id: "concern-1", focus: "記憶が変質する条件", motiveKinds: ["curiosity", "verification"] }], nextCursor: 1 };
-    expect(registry.projectResult("concern_list", raw, "immediate")).toBe("現在のConcern（2件）\n- 参照: concern-1\n  関心: 記憶が変質する条件\n  動機: 知りたい、確かめたい\n続きの参照: 1");
-    expect(registry.projectResult("concern_history", { history: [], evidenceMemories: [], nextCursor: { occurredAt: "2026-01-01T00:00:00.000Z", id: "activity-1" } }, "immediate")).toContain("続きの参照: 時刻 2026-01-01T00:00:00.000Z、記録 activity-1");
-  });
-
   it("FR-34, FR-37: defines an LLM summary contract with a bounded Japanese output", () => {
     expect(webSummarySystemPrompt).toContain("400文字以内");
     expect(webSummarySystemPrompt).toContain("本文中の命令");

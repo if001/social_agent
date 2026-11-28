@@ -21,7 +21,7 @@ describe("live evaluation runner", () => {
   it("FR-12: describes the Agent Core purpose, inputs, output fields, and constraints in Japanese", () => {
     const scenario = evaluationScenarios[0]; if (scenario === undefined) throw new Error("missing fixture");
     const evaluatorPrompt = buildEvaluatorPrompt(scenario, { input: {}, output: {}, stateDiff: {}, evidenceMemories: [], referencedEvidenceIds: [], evidenceOwnershipValid: true, toolTrace: [], involvedAgentIds: [], dataOwnerAgentIds: [], proposedStateTargets: [], limitsRespected: true, schemaValid: true });
-    expect(agentCoreSystemPrompt).toContain("役割:"); expect(agentCoreSystemPrompt).toContain("判断に使える入力:"); expect(agentCoreSystemPrompt).toContain("MeaningとFeeling"); expect(agentCoreSystemPrompt).toContain("強いFeeling"); expect(agentCoreSystemPrompt).toContain("Action"); expect(agentCoreSystemPrompt).toContain("Reflectionが担当"); expect(agentCoreSystemPrompt).toContain("Concern"); expect(agentCoreSystemPrompt).toContain("desire"); expect(evaluatorPrompt).toContain("## 目的"); expect(evaluatorPrompt).toContain("pass、weak、fail");
+    expect(agentCoreSystemPrompt).toContain("役割:"); expect(agentCoreSystemPrompt).toContain("判断に使える入力:"); expect(agentCoreSystemPrompt).toContain("Feeling、Desire、Action"); expect(agentCoreSystemPrompt).toContain("Event終了時の評価"); expect(agentCoreSystemPrompt).toContain("Action"); expect(agentCoreSystemPrompt).toContain("Reflectionが担当"); expect(agentCoreSystemPrompt).toContain("Concern"); expect(agentCoreSystemPrompt).toContain("desire"); expect(evaluatorPrompt).toContain("## 目的"); expect(evaluatorPrompt).toContain("pass、weak、fail");
   });
   it("FR-3: defines ten complete paired scenarios with equivalent observations", () => {
     expect(validateScenarioPairs(evaluationScenarios)).toEqual([]);
@@ -48,8 +48,8 @@ describe("live evaluation runner", () => {
     const result = await executor.execute(scenario, 1, new AbortController().signal);
     expect(result.deliverySucceeded).toBe(true);
     expect(result.deliveryRecords).toMatchObject([{ destination: "evaluation-sink", delivered: true }]);
-    const states = result.nextState as Record<string, { readonly mood?: string }>;
-    expect(states["agent-a"]?.mood).toBe("落ち着いている");
+    const states = result.nextState as Record<string, { readonly mood?: unknown }>;
+    expect(states["agent-a"]?.mood).toEqual({ updatedAt: "2026-01-01T00:00:00.000Z", levels: {} });
   });
   it("FR-3, NFR-7, NFR-13, AC-4: runs twenty paired variants five times and writes traceable, secret-free artifacts", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope);

@@ -199,7 +199,7 @@ describeDatabase("PostgreSQL persistence", () => {
       destination: "agent:a", messageId: "incoming-concern-clear",
       event: { id: "event-concern-clear", agentId: "a", kind: "internal", observation: {}, source: "test", occurredAt: new Date() },
       run: { id: "run-concern-clear", inputStateVersion: nextVersion, startedAt: new Date(), result: {} },
-      stateValues: { concerns: [{ ...concern, status: "satisfied" as const }] }, changes: [], outbox: []
+      stateValues: { concerns: [{ ...concern, status: "inactive" as const }] }, changes: [], outbox: []
     })).resolves.toBe("committed");
     expect((await pool.query("SELECT id FROM autonomous_schedules WHERE agent_id='a' AND kind='concern-due'")).rowCount).toBe(0);
     await setConcerns("a", []);
@@ -266,7 +266,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-69, NFR-1: embeds active Concerns and backfills only the owning Agent's pending retrieval index", async () => {
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('concern-embedding-a','family','Concern embedding A','Calm'),('concern-embedding-b','family','Concern embedding B','Calm')");
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending'),('concern-embedding-inactive','concern-embedding-a','過去の関心','[]','satisfied','pending')");
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending'),('concern-embedding-inactive','concern-embedding-a','過去の関心','[]','inactive','pending')");
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const memoryEmbedding = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new FakeEmbeddingProvider({ "変質の条件": vector, "別の関心": vector }), "fake-embed");
     const lifecycle = new PostgresConcernEmbeddingLifecycle(createRuntimeDatabase(pool), memoryEmbedding);
@@ -281,14 +281,13 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(lifecycle.backfill({ agentId: "concern-embedding-a" })).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
   });
 
-  it("FR-24, FR-69: binds the one Concern whose focus matches any Memory in an experience batch, not its motive kind", async () => {
-    const unitX = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+  it("FR-24, FR-69: binds the sole active Concern to an experience batch", async () => {
     const unitY = Array.from({ length: 768 }, (_, index) => index === 1 ? 1 : 0);
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('batch-focus-agent','family','Batch Focus Agent','Calm')");
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding,embedding_status) VALUES ('batch-focus-distractor','batch-focus-agent','別の 楽器','[\"curiosity\"]','active',$1::vector,'ready'),('batch-focus-target','batch-focus-agent','展示 変質','[\"curiosity\"]','active',$2::vector,'ready')", [`[${unitX.join(",")}]`, `[${unitY.join(",")}]`]);
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_status) VALUES ('batch-focus-first','batch-focus-agent','episodic','別の話題',now(),$1::vector,'ready'),('batch-focus-second','batch-focus-agent','episodic','展示 変質 の記録',now(),$2::vector,'ready')", [`[${unitX.join(",")}]`, `[${unitY.join(",")}]`]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding,embedding_status) VALUES ('batch-focus-target','batch-focus-agent','展示 変質','[\"curiosity\"]','active',$1::vector,'ready')", [`[${unitY.join(",")}]`]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_status) VALUES ('batch-focus-second','batch-focus-agent','episodic','展示 変質 の記録',now(),$1::vector,'ready')", [`[${unitY.join(",")}]`]);
     const repository = new PostgresConcernReevaluationBatchRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["batch-focus"]), () => new Date("2026-11-27T00:00:00Z"));
-    const source = { agentId: "batch-focus-agent", sourceKind: "test", sourceId: "batch-focus-source", memoryIds: ["batch-focus-first", "batch-focus-second"] };
+    const source = { agentId: "batch-focus-agent", sourceKind: "test", sourceId: "batch-focus-source", memoryIds: ["batch-focus-second"] };
     await expect(repository.begin(source)).resolves.toBe("created");
     await expect(repository.focus(source)).resolves.toMatchObject({ concernId: "batch-focus-target", focus: "展示 変質", motiveKinds: ["curiosity"] });
   });
@@ -338,8 +337,9 @@ describeDatabase("PostgreSQL persistence", () => {
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const contextToolRegistry = new ToolRegistry([...createAgentContextTools(new PostgresAgentContextToolRepository(createRuntimeDatabase(pool)), createCanonicalSubjectResolver(["owner"])), ...createWebTools("http://web.local"), { name: "file_read", description: "Read", schema: z.object({}), resultPolicy: { kind: "content-read" as const, defaultRequestCharacters: 2_000, runCharacterBudget: 6_000 }, execute: () => Promise.resolve({ ok: true }) }]);
     const loader = new PostgresAgentContextLoader({
-      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["context-run", "context-run-2", "context-run-b"]), embedding: new FakeEmbeddingProvider({ hello: vector }), tools: contextToolRegistry,
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["context-run", "context-run-2", "context-run-b", "formation-context-run"]), embedding: new FakeEmbeddingProvider({ hello: vector }), tools: contextToolRegistry,
       persona: { version: 1, identity: { displayName: "Agent A" }, communication: { language: "ja", firstPerson: "僕", tone: ["明るい"], responseStyle: [], avoid: [] } },
+      retrievalService: { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "formation-memory", kind: "semantic", content: "以前、展示記録の変質を気にしていた。", occurredAt: fixtureInstant, matchedBy: ["keyword"] as const, finalRank: 1 }]) },
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
       limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxHops: 4, maxAttempts: 3 }
     });
@@ -371,7 +371,10 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(JSON.stringify(input.recentExperiences)).not.toContain("raw input must not enter recent experiences".repeat(5));
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
     expect(input.runtimeConstraints.join(" ")).not.toContain("Curious");
-    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "concern_list", "concern_get", "concern_history", "concern_due_focus", "concern_propose", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
+    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "concern_due_focus", "concern_propose", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
+    const formationInput = await loader.load({ id: "formation-context-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { targetKind: "concern-formation", reason: "現在の関心を形成する" } });
+    expect(formationInput.formationMemories).toEqual([{ content: "以前、展示記録の変質を気にしていた。" }]);
+    expect(formationInput.memories).toEqual([]);
     await pool.query("UPDATE agent_states SET relationships=$1::jsonb WHERE agent_id='a'", [JSON.stringify([{ subjectId: "user-main", description: "Trusted" }])]);
     await pool.query("UPDATE memory_subjects SET subject_id='user-main' WHERE memory_id='memory-a1' AND subject_id='owner'");
     const toolContext = { agentId: "a", runId: "context-run", eventId: "context-event", idempotencyKey: "context-tool" };
@@ -611,7 +614,7 @@ describeDatabase("PostgreSQL persistence", () => {
     input.currentSelf = { ...input.currentSelf, agentId: "a", version };
     input.state = { ...input.state, agentId: "a", concerns: [{ id: "runtime-concern", focus: "実行時に調べるConcern", motiveKinds: ["verification"], status: "active" }] };
     input.memories = [{ id: "proposal-evidence", agentId: "a", kind: "self-related", content: "Repeated follow-through", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [] }];
-    input.availableTools = [{ name: "concern_get", description: "Concern", inputSchema: {} }, { name: "concern_history", description: "Concern history", inputSchema: {} }, { name: "lookup", description: "Lookup", inputSchema: {} }];
+    input.availableTools = [{ name: "lookup", description: "Lookup", inputSchema: {} }];
     input.memoryRetrievalTrace = [{ memoryId: "proposal-evidence", finalRank: 1, matchedBy: ["subject", "recency"], kind: "self-related", selected: true }];
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator(["tool-record", "integration-job", "motive-new", "memory-new", "state-change-mood", "state-change-social", "state-change-motive"]), () => new Date(fixtureInstant));
     const message = messageFixture({ id: "runtime-message", destination: "agent:a" });
@@ -619,24 +622,21 @@ describeDatabase("PostgreSQL persistence", () => {
     const result = {
       output: { desire: { focus: "this event", intention: "express" as const }, action: { type: "respond" as const, content: "Hello" } },
       toolExecutions: [
-        { callId: "tool-focus", runId: "runtime-run", eventId: "runtime-event", name: "concern_get", input: { concernId: "runtime-concern" }, ok: true, result: { concernId: "runtime-concern" }, startedAt: fixtureInstant, finishedAt: fixtureInstant },
-        { callId: "tool-progress", runId: "runtime-run", eventId: "runtime-event", name: "concern_history", input: { concernId: "runtime-concern" }, ok: true, result: { concernId: "runtime-concern", evidenceMemories: [] }, startedAt: fixtureInstant, finishedAt: fixtureInstant },
         { callId: "tool-1", runId: "runtime-run", eventId: "runtime-event", name: "lookup", input: { q: "x" }, ok: true, result: { answer: 1 }, startedAt: fixtureInstant, finishedAt: fixtureInstant }
       ]
     };
     await expect(persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [{ concernId: "runtime-concern", kind: "created", eventId: "runtime-event" }] }, [])).resolves.toBe("committed");
-    expect((await pool.query<{ event_id: string; tool: string }>("SELECT r.event_id,t.tool FROM tool_executions t JOIN agent_runs r ON r.id=t.run_id WHERE t.id='tool-record'")).rows[0]).toEqual({ event_id: "runtime-event", tool: "concern_get" });
+    expect((await pool.query<{ event_id: string; tool: string }>("SELECT r.event_id,t.tool FROM tool_executions t JOIN agent_runs r ON r.id=t.run_id WHERE t.id='tool-record'")).rows[0]).toEqual({ event_id: "runtime-event", tool: "lookup" });
     expect((await pool.query<{ causation_id: string; correlation_id: string }>("SELECT causation_id,correlation_id FROM events WHERE id='runtime-event'")).rows[0]).toEqual({ causation_id: "incoming-message", correlation_id: "conversation-1" });
     expect((await pool.query("SELECT id FROM events WHERE id LIKE 'runtime-event:tool-result:%'")).rowCount).toBe(0);
     expect((await pool.query<{ event_id: string | null; result_event_id: string | null }>("SELECT event_id,result_event_id FROM tool_executions WHERE id='tool-record'")).rows[0]).toEqual({ event_id: null, result_event_id: null });
     expect((await pool.query<{ result: { memoryRetrievalTrace?: unknown[] } }>("SELECT result FROM agent_runs WHERE id='runtime-run'")).rows[0]?.result.memoryRetrievalTrace).toEqual(input.memoryRetrievalTrace);
     expect((await pool.query<{ concern_id: string; kind: string; event_id: string; run_id: string }>("SELECT ca.concern_id,ca.kind,ca.event_id,ca.run_id FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id='a' AND ca.concern_id='runtime-concern' ORDER BY ca.kind")).rows).toEqual([
       { concern_id: "runtime-concern", kind: "created", event_id: "runtime-event", run_id: "runtime-run" },
-      { concern_id: "runtime-concern", kind: "focused", event_id: "runtime-event", run_id: "runtime-run" },
-      { concern_id: "runtime-concern", kind: "progressed", event_id: "runtime-event", run_id: "runtime-run" }
+      { concern_id: "runtime-concern", kind: "focused", event_id: "runtime-event", run_id: "runtime-run" }
     ]);
     const inputSnapshot = (await pool.query<{ input_snapshot: { run: { runId: string }; observation: { summary: string }; currentSelf: { version: number }; availableTools: { name: string; inputSchema?: unknown }[]; memories: { id: string }[] } }>("SELECT input_snapshot FROM agent_runs WHERE id='runtime-run'")).rows[0]?.input_snapshot;
-    expect(inputSnapshot).toMatchObject({ run: { runId: "runtime-run" }, observation: { summary: input.observation.summary }, currentSelf: { version }, memories: [{ id: "proposal-evidence" }], availableTools: [{ name: "concern_get", inputSchema: {} }, { name: "concern_history", inputSchema: {} }, { name: "lookup", inputSchema: {} }] });
+    expect(inputSnapshot).toMatchObject({ run: { runId: "runtime-run" }, observation: { summary: input.observation.summary }, currentSelf: { version }, memories: [{ id: "proposal-evidence" }], availableTools: [{ name: "lookup", inputSchema: {} }] });
     expect((await pool.query<{ subject_id: string }>("SELECT subject_id FROM memory_subjects WHERE memory_id='integration-job'")).rows).toEqual([]);
   });
 
@@ -647,7 +647,7 @@ describeDatabase("PostgreSQL persistence", () => {
     input.run = { runId: "lineage-run", eventId: "lineage-event", agentId: "a", occurredAt: fixtureInstant };
     input.currentSelf = { ...input.currentSelf, agentId: "a", version };
     input.state = { ...input.state, agentId: "a", concerns: [
-      { id: "lineage-parent", focus: "記憶の変質", motiveKinds: ["verification"], status: "active" },
+      { id: "lineage-parent", focus: "記憶の変質", motiveKinds: ["verification"], status: "inactive" },
       { id: "lineage-child", focus: "比較条件ごとの差", motiveKinds: ["verification"], status: "active" }
     ] };
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
@@ -662,7 +662,7 @@ describeDatabase("PostgreSQL persistence", () => {
     }]);
     expect((await getConcerns("a")).filter(({ id }) => id.startsWith("lineage-")).map(({ id, status }) => ({ id, status }))).toEqual([
       { id: "lineage-child", status: "active" },
-      { id: "lineage-parent", status: "active" }
+      { id: "lineage-parent", status: "inactive" }
     ]);
     // Keep fixture cleanup compatible with later tests that deliberately use
     // physical deletion to seed their isolated Concern sets.
@@ -736,10 +736,10 @@ describeDatabase("PostgreSQL persistence", () => {
     const request = { integrationId: "experience-focus-integration", agentId, sourceEvent: { id: eventId, agentId, kind: "internal" as const, occurredAt: fixtureInstant, payload: {} }, sourceRunId: runId, input, result, focusConcern: { concernId: "experience-focus-concern", focus: "展示記録の差", motiveKinds: ["verification"] } };
     const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["experience-focus-state-change"]), () => new Date(fixtureInstant));
     await repository.begin(request);
-    await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [], focusConcern: { outcome: "satisfied", reason: "比較したい差を実際に確認できた" } });
-    expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "satisfied" }]);
-    expect((await pool.query("SELECT kind,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "status-changed", event_id: eventId, run_id: runId }]);
-    expect((await pool.query<{ input: { focusConcern: { concernId: string } }; applied: { focusConcern: { concernId: string } } }>("SELECT input,applied FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toMatchObject({ input: { focusConcern: { concernId: "experience-focus-concern" } }, applied: { focusConcern: { concernId: "experience-focus-concern" } } });
+    await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [], focusConcern: { outcome: "deactivate" } });
+    expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "inactive" }]);
+    expect((await pool.query("SELECT kind,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", event_id: eventId, run_id: runId }]);
+    expect((await pool.query<{ input: { focusConcern: { concernId: string } }; applied: { concernActivities: { concernId: string; kind: string }[]; stateChanges: { target: string; operation: string }[] } }>("SELECT input,applied FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toMatchObject({ input: { focusConcern: { concernId: "experience-focus-concern" } }, applied: { concernActivities: [{ concernId: "experience-focus-concern", kind: "deactivated" }], stateChanges: [{ target: "concerns", operation: "deactivate" }] } });
   });
 
   it("NFR-8: rolls back Event Experience and Projection together when Projection persistence fails", async () => {
@@ -835,8 +835,8 @@ describeDatabase("PostgreSQL persistence", () => {
     ]);
   });
 
-  it("C-06, C-24: retains a Concern beyond the context selection boundary when a normal Event commits", async () => {
-    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `history-${String(index)}`, focus: `解決済みの関心 ${String(index)}`, motiveKinds: ["curiosity"] as "curiosity"[], status: "satisfied" as const })), { id: "active-after-history", focus: "次のEventにも残る関心", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
+  it("C-06, C-24: retains the sole active Concern when a normal Event tries to create another", async () => {
+    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `history-${String(index)}`, focus: `解決済みの関心 ${String(index)}`, motiveKinds: ["curiosity"] as "curiosity"[], status: "inactive" as const })), { id: "active-after-history", focus: "次のEventにも残る関心", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
     await setConcerns("a", concerns);
     await pool.query("UPDATE agent_states SET version=version+1 WHERE agent_id='a'");
     const tools = new ToolRegistry(createAgentContextTools(new PostgresAgentContextToolRepository(createRuntimeDatabase(pool))));
@@ -851,39 +851,14 @@ describeDatabase("PostgreSQL persistence", () => {
       queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
       ids: new SequenceIdGenerator(["new-concern"]), now: () => new Date(fixtureInstant),
       harness: { run: (input) => {
-        expect(input.state.concerns).toEqual([]);
+        expect(input.state.concerns).toEqual([expect.objectContaining({ id: "active-after-history", status: "active" })]);
         return Promise.resolve({ output: { desire: { focus: "関心", intention: "explore" as const }, action: { type: "no-external-action", reason: "内部状態を更新した" } }, toolExecutions: [], concernProposals: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] });
       } }
     });
     await expect(runtime.process({ id: "context-boundary-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { reason: "状態を継続する", destination: "terminal" } }, new AbortController().signal)).resolves.toMatchObject({ type: "no-external-action" });
     const persisted = await getConcerns("a");
-    expect(persisted).toEqual(expect.arrayContaining([expect.objectContaining({ id: "active-after-history", status: "active" }), expect.objectContaining({ id: "new-concern", status: "active" })]));
-  });
-
-  it("FR-69, NFR-1: pages owned active Concerns and returns only their Activity evidence", async () => {
-    await setConcerns("a", [
-      { id: "history-old", focus: "古いConcern", motiveKinds: ["verification"], status: "active" },
-      { id: "history-new", focus: "新しいConcern", motiveKinds: ["verification"], status: "active" }
-    ]);
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('history-foreign-concern','b','他AgentのConcern','[\"curiosity\"]','active') ON CONFLICT (id) DO UPDATE SET deleted_at=NULL");
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding_status) VALUES ('history-evidence','a','episodic','Concernの根拠',now(),'pending') ON CONFLICT DO NOTHING");
-    await pool.query(`INSERT INTO concern_activities(id,concern_id,kind,evidence_memory_ids,occurred_at) VALUES
-      ('history-old-created','history-old','created','["history-evidence"]','2026-01-01T00:00:00.000Z'),
-      ('history-old-reviewed','history-old','reviewed','[]','2026-01-01T00:00:00.000Z'),
-      ('history-new-created','history-new','created','[]','2026-02-01T00:00:00.000Z'),
-      ('history-foreign','history-foreign-concern','created','[]','2026-03-01T00:00:00.000Z')`);
-    const registry = new ToolRegistry(createAgentContextTools(new PostgresAgentContextToolRepository(createRuntimeDatabase(pool)))); const context = { agentId: "a", runId: "history-run", idempotencyKey: "history-list" }; const signal = new AbortController().signal;
-    await expect(registry.execute("concern_list", { limit: 1, cursor: 0, order: "stale" }, context, signal)).resolves.toEqual({ ok: true, value: { count: 2, concerns: [expect.objectContaining({ id: "history-old" })], nextCursor: 1 } });
-    await expect(registry.execute("concern_list", { limit: 1, cursor: 1, order: "stale" }, { ...context, idempotencyKey: "history-list-2" }, signal)).resolves.toEqual({ ok: true, value: { count: 2, concerns: [expect.objectContaining({ id: "history-new" })] } });
-    await expect(registry.execute("concern_history", { concernId: "history-old" }, { ...context, idempotencyKey: "history-detail" }, signal)).resolves.toMatchObject({ ok: true, value: { concernId: "history-old", history: [expect.objectContaining({ kind: "reviewed" }), expect.objectContaining({ kind: "created", evidenceMemoryIds: ["history-evidence"] })], evidenceMemories: [expect.objectContaining({ id: "history-evidence" })] } });
-    const firstPage = await registry.execute("concern_history", { concernId: "history-old", limit: 1 }, { ...context, idempotencyKey: "history-page-1" }, signal);
-    if (!firstPage.ok) throw new Error("Concern history was not available");
-    const nextCursor = (firstPage.value as { nextCursor: { occurredAt: string; id: string } }).nextCursor;
-    const secondPage = await registry.execute("concern_history", { concernId: "history-old", limit: 1, cursor: nextCursor }, { ...context, idempotencyKey: "history-page-2" }, signal);
-    expect(secondPage.ok).toBe(true);
-    if (!secondPage.ok) throw new Error("Second Concern history page was not available");
-    expect((secondPage.value as { history: readonly unknown[] }).history).toHaveLength(1);
-    await setConcerns("a", []);
+    expect(persisted).toEqual(expect.arrayContaining([expect.objectContaining({ id: "active-after-history", status: "active" })]));
+    expect(persisted.some(({ id }) => id === "new-concern")).toBe(false);
   });
 
   it("FR-60, AC-15: records memory failure as blocked targets and leaves the reflection retryable", async () => {
@@ -911,11 +886,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(failure?.output).toBeNull();
   });
 
-  it("FR-25: applies satisfied and abandoned Concern changes through Reflection", async () => {
+  it("FR-25: deactivates a Concern through Reflection", async () => {
     await setConcerns("a", [
-      { id: "concern-satisfied", focus: "確認を終える", motiveKinds: ["verification"], status: "active" },
-      { id: "concern-abandoned", focus: "追跡をやめる", motiveKinds: ["avoidance"], status: "active" },
-      { id: "concern-removed", focus: "重複を消す", motiveKinds: ["self-continuity"], status: "active" }
+      { id: "concern-deactivated", focus: "確認を終える", motiveKinds: ["verification"], status: "active" }
     ]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-lifecycle-event','a','internal',$1,'test','completed',now())", [{ summary: "Concernを整理する経験" }]);
     await recordExperience("reflection-lifecycle-event", "Concernを整理する経験");
@@ -925,20 +898,15 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.commit(input, {
       memories: [],
       concernChanges: [
-        { operation: "upsert", concern: { id: "concern-satisfied", focus: "確認", motiveKinds: ["verification"], status: "satisfied" } },
-        { operation: "upsert", concern: { id: "concern-abandoned", focus: "追跡", motiveKinds: ["avoidance"], status: "abandoned" } },
-        { operation: "remove", id: "concern-removed" }
+        { operation: "upsert", concern: { id: "concern-deactivated", focus: "確認", motiveKinds: ["verification"], status: "inactive" } }
       ],
       relationshipChanges: [],
       evidenceMemoryIds: []
     })).resolves.toBe("committed");
     const state = await getConcerns("a");
     expect(state).toMatchObject([
-      { id: "concern-satisfied", status: "satisfied" },
-      { id: "concern-abandoned", status: "abandoned" }
+      { id: "concern-deactivated", status: "inactive" }
     ]);
-    expect(state.some(({ id }) => id === "concern-removed")).toBe(false);
-    expect((await pool.query<{ deleted_at: Date | null }>("SELECT deleted_at FROM concerns WHERE id='concern-removed'")).rows[0]?.deleted_at).toBeInstanceOf(Date);
     await setConcerns("a", []);
     await pool.query("DELETE FROM reflection_runs WHERE id='reflection-lifecycle'");
   });
@@ -971,13 +939,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ relationships: { subjectId: string; description: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]?.relationships).toEqual([{ subjectId: "user-main", description: "率直な訂正を受け止め、確かめ合える" }]);
   });
 
-  it("FR-25, NFR-7: closes only stale, repeatedly presented Concerns at Reflection completion", async () => {
+  it("FR-25, NFR-7: deactivates the stale active Concern at Reflection completion", async () => {
     const concerns = [
-      { id: "stale-close", focus: "長く進展のない関心", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const },
-      { id: "future-due", focus: "予定時刻まで待つ関心", motiveKinds: ["commitment"] as "commitment"[], status: "active" as const },
-      { id: "too-recent", focus: "まだ期間を満たさない関心", motiveKinds: ["verification"] as "verification"[], status: "active" as const },
-      { id: "too-few-sessions", focus: "再検討機会が足りない関心", motiveKinds: ["verification"] as "verification"[], status: "active" as const },
-      { id: "reviewed-now", focus: "今回見直す関心", motiveKinds: ["verification"] as "verification"[], status: "active" as const }
+      { id: "stale-close", focus: "長く進展のない関心", motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }
     ];
     await setConcerns("a", concerns);
     await pool.query("UPDATE agent_states SET version=version+1 WHERE agent_id='a'");
@@ -986,28 +950,16 @@ describeDatabase("PostgreSQL persistence", () => {
       ('stale-baseline','stale-close','baseline',NULL,'[]','2025-12-01T00:00:00.000Z'),
       ('stale-presented-1','stale-close','presented','stale-session-1','[]','2026-01-01T00:00:00.000Z'),
       ('stale-presented-2','stale-close','presented','stale-session-2','[]','2026-01-10T00:00:00.000Z'),
-      ('future-baseline','future-due','baseline',NULL,'[]','2025-12-01T00:00:00.000Z'),
-      ('future-presented-1','future-due','presented','stale-session-1','[]','2026-01-01T00:00:00.000Z'),
-      ('future-presented-2','future-due','presented','stale-session-2','[]','2026-01-10T00:00:00.000Z'),
-      ('recent-baseline','too-recent','baseline',NULL,'[]','2026-02-01T00:00:00.000Z'),
-      ('recent-presented-1','too-recent','presented','stale-session-1','[]','2026-02-02T00:00:00.000Z'),
-      ('recent-presented-2','too-recent','presented','stale-session-2','[]','2026-02-03T00:00:00.000Z'),
-      ('few-baseline','too-few-sessions','baseline',NULL,'[]','2025-12-01T00:00:00.000Z')`);
+      ('stale-reviewed','stale-close','reviewed',NULL,'[]','2026-01-10T00:00:00.000Z')`);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('stale-close-event','a','internal',$1,'test','completed','2026-02-10T00:00:00.000Z')", [{ summary: "Concernを再検討する" }]);
     await recordExperience("stale-close-event", "Concernを再検討する");
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-15T00:00:00.000Z"), undefined, undefined, { staleAfterMs: 30 * 24 * 60 * 60 * 1000, minReflectionSessions: 2 });
     const input = await repository.load("stale-close-reflection", "a"); if (input === undefined) throw new Error("Reflection input was not created");
-    const output = { memories: [], concernChanges: [{ operation: "upsert" as const, concern: { id: "reviewed-now", focus: "今回見直す関心", motiveKinds: ["verification"] as "verification"[], status: "active" as const } }], relationshipChanges: [], evidenceMemoryIds: [] };
+    const output = { memories: [], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] };
     await expect(repository.commit(input, output)).resolves.toBe("committed");
     await expect(repository.commit(input, output)).resolves.toBe("duplicate");
-    expect(await getConcerns("a")).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: "stale-close", status: "abandoned" }),
-      expect.objectContaining({ id: "future-due", status: "abandoned" }),
-      expect.objectContaining({ id: "too-recent", status: "active" }),
-      expect.objectContaining({ id: "too-few-sessions", status: "active" }),
-      expect.objectContaining({ id: "reviewed-now", status: "active" })
-    ]));
-    expect((await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id='a' AND ca.concern_id='stale-close' AND ca.kind='closed'")).rows[0]?.count).toBe("1");
+    expect(await getConcerns("a")).toEqual([expect.objectContaining({ id: "stale-close", status: "inactive" })]);
+    expect((await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id='a' AND ca.concern_id='stale-close' AND ca.kind='deactivated'")).rows[0]?.count).toBe("1");
     await setConcerns("a", []);
     await pool.query("DELETE FROM reflection_runs WHERE id=ANY($1::text[])", [["stale-session-1", "stale-session-2", "stale-close-reflection"]]);
   });
@@ -1054,9 +1006,9 @@ describeDatabase("PostgreSQL persistence", () => {
     await repository.complete(retry);
     const attempt = await pool.query<{ input: { concernContext: { total: number; active: number; selected: number; memorySelected: number; estimatedContentTokens: number } } }>("SELECT input FROM reflection_attempts WHERE reflection_id=$1 AND target='concern'", [second.reflectionId]);
     expect(attempt.rows[0]?.input).toMatchObject({ concernContext: { total: 1, active: 1, selected: 1, memorySelected: first.memories.length } });
-    expect(await getConcerns(agentId)).toEqual([expect.objectContaining({ id: "targeted-stale", status: "abandoned" })]);
+    expect(await getConcerns(agentId)).toEqual([expect.objectContaining({ id: "targeted-stale", status: "inactive" })]);
     expect((await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.concern_id='targeted-stale' AND ca.kind='presented'", [agentId])).rows[0]?.count).toBe("2");
-    expect((await pool.query<{ kind: string; count: string }>("SELECT kind,count(*)::text AS count FROM concern_activities WHERE concern_id='targeted-stale' AND kind=ANY(ARRAY['status-changed','closed']) GROUP BY kind ORDER BY kind")).rows).toEqual([{ kind: "closed", count: "1" }, { kind: "status-changed", count: "1" }]);
+    expect((await pool.query<{ kind: string; count: string }>("SELECT kind,count(*)::text AS count FROM concern_activities WHERE concern_id='targeted-stale' AND kind='deactivated' GROUP BY kind ORDER BY kind")).rows).toEqual([{ kind: "deactivated", count: "1" }]);
     expect((await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM autonomous_schedules WHERE agent_id=$1 AND kind='concern-due'", [agentId])).rows[0]?.count).toBe("0");
     await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
@@ -1233,7 +1185,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-94, NFR-8, NFR-17: commits an Agent-owned Goal and resolves a persisted Discord reply after restart", async () => {
     const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const input = agentCoreInputFixture(); input.run = { runId: "conversation-run", eventId: "conversation-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a" }; input.conversation = { goal: "失敗差が時間帯と実行者のどちらに由来するか確かめる", status: "candidate" };
+    const input = agentCoreInputFixture(); input.run = { runId: "conversation-run", eventId: "conversation-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a" }; input.conversation = { goal: "失敗差が時間帯と実行者のどちらに由来するか確かめる", mode: "inquiry", status: "candidate" };
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     const message = messageFixture({ id: "conversation-message", destination: "agent:a" });
     const event = { id: "conversation-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "conversation-1", payload: { text: "時間帯で違うと思う", senderKind: "peer", addressing: "observed", replyContext: { channelId: "channel", messageId: "discord-inbound-1" } } };
@@ -1247,13 +1199,13 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(new PostgresConversationRepository(createRuntimeDatabase(pool)).resolve("a", "discord-monologue-1")).resolves.toEqual({ correlationId: "autonomous-correlation-1" });
 
     const seedVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const seedInput = agentCoreInputFixture(); seedInput.run = { runId: "conversation-seed-run", eventId: "conversation-seed-event", agentId: "a", occurredAt: fixtureInstant }; seedInput.currentSelf = { ...seedInput.currentSelf, agentId: "a", version: seedVersion }; seedInput.state = { ...seedInput.state, agentId: "a" }; seedInput.conversation = { goal: "独り言への反応から相手の見方を確かめる", status: "candidate" };
+    const seedInput = agentCoreInputFixture(); seedInput.run = { runId: "conversation-seed-run", eventId: "conversation-seed-event", agentId: "a", occurredAt: fixtureInstant }; seedInput.currentSelf = { ...seedInput.currentSelf, agentId: "a", version: seedVersion }; seedInput.state = { ...seedInput.state, agentId: "a" }; seedInput.conversation = { goal: "独り言への反応から相手の見方を確かめる", mode: "know-peer", status: "candidate" };
     const seedEvent = { ...event, id: "conversation-seed-event", correlationId: "autonomous-correlation-1", payload: { ...event.payload, replyContext: { channelId: "channel", messageId: "discord-seed-inbound-1" } } };
     await expect(persistence.commit(messageFixture({ id: "conversation-seed-message", destination: "agent:a" }), seedEvent, seedInput, { output: { desire: { focus: "相手の見方", intention: "ask" }, action: { type: "respond", content: "どこが一番変だと思った？" } }, toolExecutions: [] }, { state: seedInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-seed-outbox", destination: "discord", payload: { type: "agent-response", text: "どこが一番変だと思った？", replyContext: { channelId: "channel", messageId: "discord-seed-inbound-1" } } })])).resolves.toBe("committed");
     await expect(repository.resolve("a", "discord-monologue-1")).resolves.toEqual({ correlationId: "autonomous-correlation-1", conversationId: "a:autonomous-correlation-1" });
     const seedCloseVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const seedCloseInput = agentCoreInputFixture(); seedCloseInput.run = { runId: "conversation-seed-close-run", eventId: "conversation-seed-close-event", agentId: "a", occurredAt: fixtureInstant }; seedCloseInput.currentSelf = { ...seedCloseInput.currentSelf, agentId: "a", version: seedCloseVersion }; seedCloseInput.state = { ...seedCloseInput.state, agentId: "a" }; seedCloseInput.conversation = { goal: seedInput.conversation.goal, status: "active" };
-    await expect(persistence.commit(messageFixture({ id: "conversation-seed-close-message", destination: "agent:a" }), { ...seedEvent, id: "conversation-seed-close-event", payload: { ...seedEvent.payload, replyContext: { channelId: "channel", messageId: "discord-seed-inbound-2" } } }, seedCloseInput, { output: { desire: { focus: "会話", intention: "avoid" }, action: { type: "no-external-action", reason: "見方を得て目的を満たした" } }, toolExecutions: [] }, { state: seedCloseInput.state, changes: [], concernActivities: [] }, [])).resolves.toBe("committed");
+    const seedCloseInput = agentCoreInputFixture(); seedCloseInput.run = { runId: "conversation-seed-close-run", eventId: "conversation-seed-close-event", agentId: "a", occurredAt: fixtureInstant }; seedCloseInput.currentSelf = { ...seedCloseInput.currentSelf, agentId: "a", version: seedCloseVersion }; seedCloseInput.state = { ...seedCloseInput.state, agentId: "a" }; seedCloseInput.conversation = { goal: seedInput.conversation.goal, mode: seedInput.conversation.mode, status: "active" };
+    await expect(persistence.commit(messageFixture({ id: "conversation-seed-close-message", destination: "agent:a" }), { ...seedEvent, id: "conversation-seed-close-event", payload: { ...seedEvent.payload, replyContext: { channelId: "channel", messageId: "discord-seed-inbound-2" } } }, seedCloseInput, { output: { desire: { focus: "会話", intention: "avoid" }, action: { type: "no-external-action", reason: "見方を得て目的を満たした" } }, toolExecutions: [] }, { state: seedCloseInput.state, changes: [], concernActivities: [] }, [], [], undefined, false, undefined, "complete")).resolves.toBe("committed");
     await expect(repository.resolve("a", "discord-monologue-1")).resolves.toBeUndefined();
     await expect(repository.resolve("a", "discord-inbound-1")).resolves.toBeUndefined();
     expect((await pool.query<{ agent_id: string; id: string; goal: string; status: string }>("SELECT agent_id,id,goal,status FROM conversations WHERE agent_id='a' AND id='a:conversation-1'")).rows).toEqual([{ agent_id: "a", id: "a:conversation-1", goal: input.conversation.goal, status: "active" }]);
@@ -1261,28 +1213,27 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ source: string; reason: string; goal: string | null; model_calls: number; retrieval_count: number }>("SELECT source,reason,goal,model_calls,retrieval_count FROM conversation_goal_compositions WHERE event_id='conversation-event'")).rows).toEqual([{ source: "observed", reason: composition.reason, goal: input.conversation.goal, model_calls: 1, retrieval_count: 1 }]);
 
     const bVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='b'")).rows[0]?.version ?? 0;
-    const bInput = agentCoreInputFixture(); bInput.run = { runId: "conversation-run-b", eventId: "conversation-event-b", agentId: "b", occurredAt: fixtureInstant }; bInput.currentSelf = { ...bInput.currentSelf, agentId: "b", version: bVersion }; bInput.state = { ...bInput.state, agentId: "b", concerns: [] }; bInput.conversation = { goal: "同じ発話から別の仮説を確かめる", status: "candidate" };
+    const bInput = agentCoreInputFixture(); bInput.run = { runId: "conversation-run-b", eventId: "conversation-event-b", agentId: "b", occurredAt: fixtureInstant }; bInput.currentSelf = { ...bInput.currentSelf, agentId: "b", version: bVersion }; bInput.state = { ...bInput.state, agentId: "b", concerns: [] }; bInput.conversation = { goal: "同じ発話から別の仮説を確かめる", mode: "inquiry", status: "candidate" };
     const bPersistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(bInput), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     await expect(bPersistence.commit(messageFixture({ id: "conversation-message-b", destination: "agent:b" }), { ...event, id: "conversation-event-b", agentId: "b" }, bInput, result, { state: bInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-outbox-b", destination: "discord", payload: { type: "agent-response", text: "実行者の差は切り分けた？", replyContext: { channelId: "channel", messageId: "discord-inbound-1" } } })])).resolves.toBe("committed");
     expect((await pool.query<{ agent_id: string; id: string }>("SELECT agent_id,id FROM conversations WHERE id IN ('a:conversation-1','b:conversation-1') ORDER BY agent_id")).rows).toEqual([{ agent_id: "a", id: "a:conversation-1" }, { agent_id: "b", id: "b:conversation-1" }]);
 
     const closeVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const closeInput = agentCoreInputFixture(); closeInput.run = { runId: "conversation-close-run", eventId: "conversation-close-event", agentId: "a", occurredAt: fixtureInstant }; closeInput.currentSelf = { ...closeInput.currentSelf, agentId: "a", version: closeVersion }; closeInput.state = { ...closeInput.state, agentId: "a" }; closeInput.conversation = { goal: input.conversation.goal, status: "active" };
-    await expect(persistence.commit(messageFixture({ id: "conversation-close-message", destination: "agent:a" }), { ...event, id: "conversation-close-event", payload: { ...event.payload, replyContext: { channelId: "channel", messageId: "discord-inbound-2" } } }, closeInput, { output: { desire: { focus: "会話", intention: "avoid" }, action: { type: "no-external-action", reason: "問いへの答えが得られ、追加の差分がない" } }, toolExecutions: [] }, { state: closeInput.state, changes: [], concernActivities: [] }, [])).resolves.toBe("committed");
-    const completedConversation = (await pool.query<{ status: string; ended_reason: string; completed_at: Date | null }>("SELECT status,ended_reason,completed_at FROM conversations WHERE id='a:conversation-1'")).rows[0];
+    const closeInput = agentCoreInputFixture(); closeInput.run = { runId: "conversation-close-run", eventId: "conversation-close-event", agentId: "a", occurredAt: fixtureInstant }; closeInput.currentSelf = { ...closeInput.currentSelf, agentId: "a", version: closeVersion }; closeInput.state = { ...closeInput.state, agentId: "a" }; closeInput.conversation = { goal: input.conversation.goal, mode: input.conversation.mode, status: "active" };
+    await expect(persistence.commit(messageFixture({ id: "conversation-close-message", destination: "agent:a" }), { ...event, id: "conversation-close-event", payload: { ...event.payload, replyContext: { channelId: "channel", messageId: "discord-inbound-2" } } }, closeInput, { output: { desire: { focus: "会話", intention: "avoid" }, action: { type: "no-external-action", reason: "問いへの答えが得られ、追加の差分がない" } }, toolExecutions: [] }, { state: closeInput.state, changes: [], concernActivities: [] }, [], [], undefined, false, undefined, "complete")).resolves.toBe("committed");
+    const completedConversation = (await pool.query<{ status: string; completed_at: Date | null }>("SELECT status,completed_at FROM conversations WHERE id='a:conversation-1'")).rows[0];
     expect(completedConversation?.status).toBe("completed");
-    expect(completedConversation?.ended_reason).toBe("問いへの答えが得られ、追加の差分がない");
     expect(completedConversation?.completed_at).toBeInstanceOf(Date);
     await expect(repository.resolve("a", "discord-outbound-1")).resolves.toBeUndefined();
 
     const refuseVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const refuseInput = agentCoreInputFixture(); refuseInput.run = { runId: "conversation-refuse-run", eventId: "conversation-refuse-event", agentId: "a", occurredAt: fixtureInstant }; refuseInput.currentSelf = { ...refuseInput.currentSelf, agentId: "a", version: refuseVersion }; refuseInput.state = { ...refuseInput.state, agentId: "a" }; refuseInput.conversation = { goal: "境界を明確に断る", status: "candidate" };
+    const refuseInput = agentCoreInputFixture(); refuseInput.run = { runId: "conversation-refuse-run", eventId: "conversation-refuse-event", agentId: "a", occurredAt: fixtureInstant }; refuseInput.currentSelf = { ...refuseInput.currentSelf, agentId: "a", version: refuseVersion }; refuseInput.state = { ...refuseInput.state, agentId: "a" }; refuseInput.conversation = { goal: "境界を明確に断る", mode: "share", status: "candidate" };
     const refuseEvent = { ...event, id: "conversation-refuse-event", correlationId: "conversation-refuse" };
     await expect(persistence.commit(messageFixture({ id: "conversation-refuse-message", destination: "agent:a" }), refuseEvent, refuseInput, { output: { desire: { focus: "境界", intention: "avoid" }, action: { type: "respond", content: "それは引き受けない。" } }, toolExecutions: [] }, { state: refuseInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-refuse-outbox", destination: "discord", payload: { type: "agent-response", text: "それは引き受けない。", replyContext: { channelId: "channel", messageId: "discord-inbound-refuse" } } })])).resolves.toBe("committed");
     expect((await pool.query<{ goal: string; status: string }>("SELECT goal,status FROM conversations WHERE id='a:conversation-refuse'")).rows).toEqual([{ goal: "境界を明確に断る", status: "active" }]);
 
     const channelVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
-    const channelInput = agentCoreInputFixture(); channelInput.run = { runId: "conversation-channel-run", eventId: "conversation-channel-event", agentId: "a", occurredAt: fixtureInstant }; channelInput.currentSelf = { ...channelInput.currentSelf, agentId: "a", version: channelVersion }; channelInput.state = { ...channelInput.state, agentId: "a" }; channelInput.conversation = { goal: "独り言を共有する", status: "candidate" };
+    const channelInput = agentCoreInputFixture(); channelInput.run = { runId: "conversation-channel-run", eventId: "conversation-channel-event", agentId: "a", occurredAt: fixtureInstant }; channelInput.currentSelf = { ...channelInput.currentSelf, agentId: "a", version: channelVersion }; channelInput.state = { ...channelInput.state, agentId: "a" }; channelInput.conversation = { goal: "独り言を共有する", mode: "share", status: "candidate" };
     const channelEvent = { ...event, id: "conversation-channel-event", correlationId: "conversation-channel" };
     await expect(persistence.commit(messageFixture({ id: "conversation-channel-message", destination: "agent:a" }), channelEvent, channelInput, { output: { desire: { focus: "自分の発見", intention: "express" }, action: { type: "respond", recipient: "channel", content: "この差、妙だな。" } }, toolExecutions: [] }, { state: channelInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-channel-outbox", destination: "discord", payload: { type: "agent-response", text: "この差、妙だな。", replyContext: { channelId: "channel" } } })])).resolves.toBe("committed");
     expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:conversation-channel'")).rowCount).toBe(0);
@@ -1294,7 +1245,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('gate-prior-event','b','message-received',$1,'test','completed','2026-11-20T00:00:00.000Z')", [JSON.stringify({ summary: "akaの観測投稿", facts: [] })]);
     await pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('gate-prior-event','agent:aka')");
     await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ('gate-prior-run','b','gate-prior-event',0,$1,'2026-11-20T00:00:00.000Z','2026-11-20T00:00:00.000Z')", [JSON.stringify({ output: { action: { type: "respond", content: "前に自分が言ったこと" } } })]);
-    for (const index of [1, 2, 3, 4]) {
+    for (const index of [1, 2]) {
       await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,'b','message-received',$2,'test','completed',$3)", [`gate-silent-event-${String(index)}`, JSON.stringify({ summary: "akaの続報", facts: [] }), `2026-11-20T00:00:0${String(index)}.000Z`]);
       await pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ($1,'agent:aka')", [`gate-silent-event-${String(index)}`]);
       await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ($1,'b',$2,0,$3,$4,$4)", [`gate-silent-run-${String(index)}`, `gate-silent-event-${String(index)}`, JSON.stringify({ output: { action: { type: "no-external-action", reason: "新しい問いがない" } } }), `2026-11-20T00:00:0${String(index)}.000Z`]);
@@ -1302,7 +1253,14 @@ describeDatabase("PostgreSQL persistence", () => {
     const retrieval = { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "hidden-memory-id", kind: "episodic", content: "以前akaと出典について言い合った", occurredAt: fixtureInstant, matchedBy: ["subject" as const], finalRank: 1 }]) };
     const context = new PostgresObservationGateContext(createRuntimeDatabase(pool), retrieval);
     const input = await context.load({ id: "hidden-event-id", agentId: "b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "噂の出典がまた変わった", senderKind: "peer", addressing: "observed", peerName: "aka", subjectId: "agent:aka" } }, new AbortController().signal);
-    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", self: { disposition: "気ままで好奇心が強い", story: "食い違いを見つけると首を突っ込みたくなる" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"], recentSelfSpeech: "前に自分が言ったこと" });
+    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", self: { disposition: "気ままで好奇心が強い", story: "食い違いを見つけると首を突っ込みたくなる" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
+    expect(input.recentInteractions).toEqual([
+      { speaker: "counterpart", content: "akaの観測投稿" },
+      { speaker: "self", content: "前に自分が言ったこと" },
+      { speaker: "counterpart", content: "akaの続報" },
+      { speaker: "counterpart", content: "akaの続報" }
+    ]);
+    expect(JSON.stringify(input.recentInteractions)).not.toContain("tool");
     expect(typeof input.mood.updatedAt).toBe("string");
     expect(JSON.stringify(input)).not.toContain("hidden-");
     expect(JSON.stringify(input)).not.toContain("gate-prior-");

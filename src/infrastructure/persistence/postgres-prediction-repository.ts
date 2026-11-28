@@ -92,7 +92,6 @@ export class PostgresPredictionRepository implements PredictionRepository {
     const latestRow = rows[0];
     if (latestRow === undefined) return undefined;
     const latest = toRecord(latestRow);
-    const evaluatedRow = rows[1];
     return PredictionContextSchema.parse({
       agentId,
       previousPrediction: { id: latest.id, createdAt: latest.createdAt, output: latest.output },

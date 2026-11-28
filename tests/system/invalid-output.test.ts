@@ -15,7 +15,7 @@ describe("ST-07 abnormal output", () => {
           prompts.push(messages[0]?.content ?? ""); calls += 1;
           return Promise.resolve({ structuredResponse: calls === 1
             ? { desire: "答えたい", action: "respond", patch: { relationship: { operation: "update" } } }
-            : { desire: "ユーザーへ回答する", action: { type: "respond", content: "修正後の回答です" } }, modelCalls: 1 });
+            : { desire: { focus: "ユーザーへの回答", intention: "express" }, action: { type: "respond", content: "修正後の回答です" } }, modelCalls: 1 });
         }
       },
       registeredToolNames: new Set(), maxRepairs: 1
@@ -63,7 +63,7 @@ describe("ST-07 abnormal output", () => {
 
   it("FR-16: delivers a non-empty fallback when every model attempt returns a string action for user input", async () => {
     const input = agentCoreInputFixture(); input.observation = { ...input.observation, kind: "user-message" }; let calls = 0;
-    const harness = new DeepAgentHarness({ invoker: { invoke: () => { calls += 1; return Promise.resolve({ structuredResponse: { desire: "答えたい", action: "respond" }, modelCalls: 1 }); } }, registeredToolNames: new Set(), maxRepairs: 2 });
+    const harness = new DeepAgentHarness({ invoker: { invoke: () => { calls += 1; return Promise.resolve({ structuredResponse: { desire: { focus: "ユーザーへの回答", intention: "express" }, action: "respond" }, modelCalls: 1 }); } }, registeredToolNames: new Set(), maxRepairs: 2 });
     const persistence = new InMemoryRuntimePersistence(() => input); let handler: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, received: (message: MessageEnvelope) => Promise<void>) => { handler = received; return Promise.resolve(); } };
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["fallback-event", "fallback-response"]), now: () => new Date(input.run.occurredAt) });

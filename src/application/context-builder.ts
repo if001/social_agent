@@ -31,9 +31,10 @@ export class ContextBuilder {
     if (source.currentSelf.agentId !== source.run.agentId || source.state.agentId !== source.run.agentId) throw new Error("Context owner mismatch");
     if (source.predictionContext !== undefined && source.predictionContext.agentId !== source.run.agentId) throw new Error("Prediction context owner mismatch");
     const currentSelf = { ...source.currentSelf, identity: text(source.currentSelf.identity, 300), disposition: text(source.currentSelf.disposition, 1_200), selfStory: text(source.currentSelf.selfStory, 1_000), commitments: texts(source.currentSelf.commitments, 12, 400) };
-    // Persistent State is carried separately by the Runtime. Concerns remain
-    // available through concern_list / concern_get, not initial model Context.
-    const state = { ...source.state, concerns: [], relationships: source.state.relationships.slice(0, 12).map((relationship) => ({ ...relationship, description: text(relationship.description, 600) })) };
+    // A single active Concern is a compact, always-present action orientation.
+    // Historical concerns remain Runtime state and never enter an Agent Core turn.
+    const activeConcern = source.state.concerns.find(({ status }) => status === "active");
+    const state = { ...source.state, concerns: activeConcern === undefined ? [] : [{ ...activeConcern, focus: text(activeConcern.focus, 240) }], relationships: source.state.relationships.slice(0, 12).map((relationship) => ({ ...relationship, description: text(relationship.description, 600) })) };
     const boundedPersona = persona(source.persona);
     const predictionContext: PredictionContext | undefined = source.predictionContext === undefined ? undefined : {
       ...source.predictionContext,

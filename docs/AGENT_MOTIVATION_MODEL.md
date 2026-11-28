@@ -42,7 +42,7 @@ flowchart LR
     RF --> ST
 ```
 
-通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の成功Event終了時の`previousAssessment`と`previousDesire`を時刻付きで受け、経過時間、重要性、未解決性、前回Actionの結果、現在Eventとの関連から残っている影響だけを用いる。今回のEventを処理し、必要なTool結果も見た後で、`desire`、最終`action`、今回終了時の構造化`feeling`を同じ構造化出力で確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience Integrationは同じContextと確定結果からMemory、Relationshipと、RuntimeがFocusした最大1件のConcernの候補を判断する。Concernは共通lifecycle commitを通じてだけ適用し、`progress`、実質的な`satisfied`、明確な価値喪失による`abandoned`以外を即時に変更しない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものをRetrieval Toolで得る。Recent Experiencesは新しい永続概念ではなく、直近2 Eventから次の判断に必要なObservation要点、Tool signal、Actionまたはfailure、進展有無を組み立てた入力である。監査用metadataと元のTool本文はEvent logとTool executionに残し、Recent Experiencesへ複製しない。`message-received`のdirectはhuman / peerを問わずself_getを公開し、concern_list、concern_get、concern_proposeを公開しない。相手文脈はRuntimeが解決済みsubjectへ束縛し、Concernの生成・派生・消化は共通の自律Eventへ分け、許可する操作はRuntimeでも強制する。
+通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の成功Event終了時の`previousAssessment`と`previousDesire`、唯一のactive Concernを受ける。今回のEventを処理し、必要なTool結果も見た後で、`desire`、最終`action`、今回終了時の構造化`feeling`を同じ構造化出力で確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次ConcernはConcernFormationModelがSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから形成し、共通lifecycle commitで確定する。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
 
 予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、MoodはRuntimeがFeelingから更新する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
 
@@ -66,12 +66,12 @@ flowchart LR
 | Previous Desire | 直近Eventから一時的に継続 | 直前に成功したEventのDesireと時刻を1件だけ渡し、まだ現在の意図か判断する |
 | Action | 今回のEvent | 応答、または配送不要な完了を表す |
 | Experience Integration | 応答commit後 | Memory、Relationshipと、RuntimeがFocusした最大1件のConcernの即時候補を判断・適用する。MoodはRuntimeが確定Feelingから更新する。Concernは共通lifecycle commitを通し、失敗は応答へ伝播しない |
-| Concern proposal | Eventをまたぐ気に掛けていることが生じた場合のみ | `concern_propose`でrun-localに提案し、成功commit時だけ作成・派生する |
+| Concern formation | 現在のConcernを非active化した後、又は`concern-formation` Event | ConcernFormationModelがSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成し、lifecycle commitで確定する |
 | Reflection | Event駆動の保守処理 | 複数の経験を圧縮し、Conversation Memory、Self、Concern、Relationshipへ長期反映する。Conversation Memory、Self、Relationship、Concernごとに部分成功を持つ |
 | Scheduled Task | Runtime上の責務 | 指定時刻に新しいEventを発生させる。心理状態ではない |
-| Conversation Goal | reply chain内の持続目的 | 話しかけて何を得たいかをAgentごとに保持し、今回のDesireと会話外のConcernを分ける |
+| Conversation Goal | reply chain内の持続目的 | 話しかけて何を得たいかをAgentごとに保持する。開始時mode（確かめる・共有する・遊ぶ・相手を知る）は固定し、今回のDesireと会話外のConcernを分ける |
 
-Conversation Goalは実際のreply commitで開始し、同じreply chainでは再生成しない。別Conversationの内容はMemory化され検索できた場合だけ使う。Scheduled Taskは主として人から明示された将来・定期依頼に使い、Agent自身の予約は時刻が本質的な例外に限る。
+Conversation Goalは実際のreply commitで開始し、同じreply chainでは再生成しない。継続・完了・放棄は即時commit層のConversationLifecycleServiceが判断し、無発話だけでは終了しない。新しいrootのComposerは、軽量Modelが作る短いqueryで検索できたConversation Memoryを入力に使う。通常受信では、同じ相手との直近最大4発話の短期対話viewも使える。これは受信本文とcommit済み自Bot本文だけを時系列で示す短期文脈であり、Tool・結果・内部判断・Goal・全履歴は含めない。別Conversationの持続的な意味はMemory経由に限り、Conversation表やGoal表、既存Goalとの類似度比較を直接渡さず、重複禁止判定も持たない。同じGoalのrootが頻発した時は、Memory保存・query・RAG・Composer入力を調査する。Scheduled Taskは主として人から明示された将来・定期依頼に使い、Agent自身の予約は時刻が本質的な例外に限る。
 
 Commitmentは長期的に大切にする原則・役割・約束、Concernは現在気に掛けていて次のEventにも残る一つの関心・動機の核である。疑問文や未解決課題だけに限らない。根拠と経緯はMemory / Event Experience、今回の行為はDesire、日時と手順はScheduled Task、関係の安定した前提はRelationshipへ置き、Concernを研究ログにしない。直前のDesireは`previousDesire`として時刻付きで1件だけ渡す。Initial Dispositionに書かれた具体的な好みは探索の初期の種であり、経験後の現在の重心はConversation Memory、Concern、Self Story、現在のDispositionの組合せで決まる。
 
@@ -176,10 +176,10 @@ flowchart TD
 
 変更境界は次のとおりである。
 
-- MainAgent（Agent Core）は今回のFeeling、Desire、Actionを決める。Concernは`concern_propose`で提案する。
+- MainAgent（Agent Core）は今回のFeeling、Desire、Actionを決める。Concernの形成・切替はConcernFormationModelとlifecycle commitが担い、通常CoreはConcernを提案・選択しない。
 - G1/G2の`predictionEvaluation`は予測シグナルであり、Feelingではない。Feelingを確定するのはMainAgentだけである。
 - RuntimeはEvent、Action、Concern変更、Outboxを初回transactionで確定する。
-- Experience Integrationは初回commit後、同じ入力Contextと確定結果からMemoryIntent、Relationship、RuntimeがFocusした最大1件のConcernの即時候補を判断する。MoodはRuntimeが今回の構造化Feelingを減衰・累積して更新する。MemoryIntentはMemoryWriteServiceが適用し、Relationshipは楽観ロックで更新する。ConcernはConcern lifecycle commitだけが更新し、即時更新は`progress`、実質的な`satisfied`、明確な価値喪失による`abandoned`に限る。
+- Experience Integrationは初回commit後、同じ入力Contextと確定結果からMemoryIntent、Relationship、唯一のactive Concernの即時候補を判断する。MoodはRuntimeが今回の構造化Feelingを減衰・累積して更新する。MemoryIntentはMemoryWriteServiceが適用し、Relationshipは楽観ロックで更新する。ConcernはConcern lifecycle commitだけが更新し、即時更新は`progress`又は明確な価値喪失・満足による`deactivate`に限る。deactivate後の次ConcernはConcernFormationModelが形成する。
 - MemoryWriteServiceは会話由来Memoryの唯一の書込み経路であり、RAG候補からcreate / update / no-opを決め、Memory versionを照合する。旧直接INSERTを残さない。
 - `memory-update` Eventは専用のMemoryUpdateHandlerが処理し、LLMを呼ばない。directな`message-received`を優先し、強制中断はしない。
 - G3はMainAgentとは別のDeepAgentであり、仮説評価とMemoryIntentをMainAgentへ渡す。
@@ -312,10 +312,10 @@ Concernを作る経路と、既存Concernを進める経路を混同しない。
 
 | Event | Concern操作 | 役割 |
 |---|---|---|
-| `concern-formation` | `create` | Self、Memory、Relationship、Background Experienceから独立Concernを作る。探索領域カタログも、関心の幅を作る独立した生成根拠として使える。 |
-| `idle` | 既存Concernの消化、例外的な`create` | active Concernを自分の興味・感情で進め、独り言・仮説・問いなどとして発話する。行動中に強く残った独立Concernだけをcreateできる。探索領域カタログは受け取らない。 |
-| `concern-due` | `derive` | Runtimeが束縛した一件のFocus Concernとexperience batchから、別の問い・対象・方法という持続的関心が分かれた場合だけ派生Concernをforkする。親は置換・終了しない。任意Toolを呼ばなくても判断できる。 |
-| `reflection` | 整理 | 複数経験を統合し、既存Concernを統合・具体化・満足・放棄する。新規Concernは作成しない。 |
+| `concern-formation` | `create` | ConcernFormationModelがSelf、Memory、Relationship、Background Experienceから独立Concernを一件作る。探索領域カタログも生成根拠として使える。 |
+| `idle` | 現在Concernの消化 | 唯一のactive Concernを自分の興味・感情で進め、独り言・仮説・問いなどとして発話する。Concernを作成・派生しない。 |
+| `concern-due` | `derive` | Runtimeが束縛した現在Concernとexperience batchから、別の問い・対象・方法という持続的関心が分かれた場合だけ派生Concernをforkする。親はinactiveになり、子がactiveになる。 |
+| `reflection` | 整理・切替 | 複数経験を統合し、現在Concernを更新又はinactive化する。inactive化後の次ConcernはConcernFormationModelが作る。 |
 
 `create`と`derive`の許可はpromptだけに委ねず、Eventの`targetKind`ごとにRuntimeが検証する。Concern数や一律の経過時間だけで、作成・終了・置換はしない。
 
@@ -323,19 +323,15 @@ Concernを作る経路と、既存Concernを進める経路を混同しない。
 stateDiagram-v2
     [*] --> active: 気に掛かり次の判断にも影響する
     active --> active: 進展し、問い・対象・方法を具体化
-    active --> satisfied: 当面の満足点へ到達
-    active --> abandoned: 価値または進展可能性を失う
-    active --> [*]: remove
-    satisfied --> [*]: ReflectionまたはPatchで整理
-    abandoned --> [*]: ReflectionまたはPatchで整理
+    active --> inactive: 満足、価値喪失、又は派生
+    inactive --> [*]: 過去の関心として保持
 ```
 
 Concernの寿命と飽和は、新しい数値counterをモデルへ出力させず、既存の`status`、Concern Activity、Recent Experiencesの`progressChanged`から判断する。
 
 - `active`: 次のEventでも判断に影響し、まだ具体的に進められる。
-- `satisfied`: 現在の知識に応じた当面の満足点へ到達した。
-- `abandoned`: 現在のSelfにとっての価値、または進展可能性を失った。
-- 同じConcernへの進展のない試行が反復した場合、同じ内容のまま更新しない。問い・対象・方法を変えるか、満足・放棄・削除で閉じる。
+- `inactive`: 満足、価値喪失、又は派生により、現在の行動を向けるConcernではなくなった過去の関心。
+- 同じConcernへの進展のない試行が反復した場合、同じ内容のまま更新しない。問い・対象・方法を変えるか、inactive化する。
 
 ```mermaid
 flowchart LR
@@ -348,7 +344,7 @@ flowchart LR
     ACT --> STALE
     REVIEW[同一Sessionのreview / focus / progress / derive / status change] -. 除外 .-> STALE
     STALE -->|対象だけ| CLOSE[Runtime deterministic close]
-    CLOSE --> ABANDONED[status: abandoned]
+    CLOSE --> INACTIVE[status: inactive]
     CLOSE --> ACT
 ```
 

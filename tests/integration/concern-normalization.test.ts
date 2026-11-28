@@ -19,8 +19,8 @@ describeDatabase("Concern normalization persistence", () => {
     await database.pool.query("DELETE FROM concerns WHERE agent_id='aka'");
     await database.pool.query(`INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES
       ('active-change','aka','長い経緯','["curiosity"]','active'),
-      ('active-keep','aka','短い関心','["curiosity"]','active'),
-      ('closed','aka','終了済み','["curiosity"]','satisfied')`);
+      ('active-keep','aka','短い関心','["curiosity"]','inactive'),
+      ('inactive-history','aka','過去の関心','["curiosity"]','inactive')`);
   });
 
   afterAll(async () => { await database.close(); });
@@ -28,8 +28,8 @@ describeDatabase("Concern normalization persistence", () => {
   it("FR-8, NFR-7, NFR-8: atomically normalizes active Concern text and audits only changed records", async () => {
     const snapshot = await repository.loadActive("aka");
     expect(snapshot.version).toBe(3);
-    expect(snapshot.concerns.map(({ id }) => id)).toEqual(["active-change", "active-keep"]);
-    await database.pool.query("UPDATE concerns SET embedding_status='ready' WHERE id IN ('active-change','active-keep')");
+    expect(snapshot.concerns.map(({ id }) => id)).toEqual(["active-change"]);
+    await database.pool.query("UPDATE concerns SET embedding_status='ready' WHERE id='active-change'");
     const occurredAt = new Date("2026-11-22T01:02:03.000Z");
 
     await expect(repository.apply({ agentId: "aka", expectedVersion: 3, runId: "normalize-run", occurredAt, changes: [{ concernId: "active-change", focus: "記憶の変質条件", motiveKinds: ["curiosity"] }] })).resolves.toBe(4);
@@ -38,18 +38,18 @@ describeDatabase("Concern normalization persistence", () => {
     expect(row?.version).toBe(4);
     expect((await database.pool.query("SELECT id,focus,motive_kinds,status FROM concerns WHERE agent_id='aka' AND deleted_at IS NULL ORDER BY created_at,id")).rows).toEqual([
       { id: "active-change", focus: "記憶の変質条件", motive_kinds: ["curiosity"], status: "active" },
-      { id: "active-keep", focus: "短い関心", motive_kinds: ["curiosity"], status: "active" },
-      { id: "closed", focus: "終了済み", motive_kinds: ["curiosity"], status: "satisfied" }
+      { id: "active-keep", focus: "短い関心", motive_kinds: ["curiosity"], status: "inactive" },
+      { id: "inactive-history", focus: "過去の関心", motive_kinds: ["curiosity"], status: "inactive" }
     ]);
     expect((await database.pool.query("SELECT id,embedding_status FROM concerns WHERE id IN ('active-change','active-keep') ORDER BY id")).rows).toEqual([
       { id: "active-change", embedding_status: "pending" },
-      { id: "active-keep", embedding_status: "ready" }
+      { id: "active-keep", embedding_status: "pending" }
     ]);
     expect((await database.pool.query("SELECT ca.id,ca.concern_id,ca.kind,ca.occurred_at FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id='aka'")).rows).toEqual([{ id: "concern-normalization:normalize-run:0:active-change", concern_id: "active-change", kind: "reviewed", occurred_at: occurredAt }]);
   });
 
   it("NFR-8: rejects a stale version without updating state or audit records", async () => {
-    await expect(repository.apply({ agentId: "aka", expectedVersion: 3, runId: "stale-run", occurredAt: new Date(), changes: [{ concernId: "active-keep", focus: "変更不可", motiveKinds: ["curiosity"] }] })).rejects.toEqual(expect.objectContaining<Partial<DomainError>>({ code: "CONFLICT" }));
+    await expect(repository.apply({ agentId: "aka", expectedVersion: 3, runId: "stale-run", occurredAt: new Date(), changes: [{ concernId: "active-change", focus: "変更不可", motiveKinds: ["curiosity"] }] })).rejects.toEqual(expect.objectContaining<Partial<DomainError>>({ code: "CONFLICT" }));
     expect((await database.pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='aka'")).rows[0]?.version).toBe(4);
     expect((await database.pool.query<{ count: string }>("SELECT count(*)::text AS count FROM concern_activities WHERE id LIKE 'concern-normalization:stale-run:%'")).rows[0]?.count).toBe("0");
   });

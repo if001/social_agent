@@ -77,7 +77,7 @@ flowchart TD
 
 ### 社会的入力と配送
 
-`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作る。peer/observedだけは、本文、短いSelf view、現在Mood、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。既存reply chainでは永続化したGoalを復元してGate・Composerを迂回する。これは返信義務でなく、具体的な問い、判断を変える差分、次行為、自発表現が現在のAgentを動かしたかの判定である。合意・礼儀・言い換えだけ、又はGate失敗は`ignore`として監査する。`engage`も発話義務ではなく、具体的な発話動機が尽きれば`no-external-action`で通常Eventを監査完了する。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
+`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作り、開始時mode（確かめる・共有する・遊ぶ・相手を知る）を固定する。peer/observedだけは、本文、短いSelf view、現在Mood、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。既存reply chainでは永続化したGoalとmodeを復元してGate・Composerを迂回する。即時commit層のLifecycle Modelが継続・完了・放棄を判断し、無発話だけで終了しない。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
 
 | interaction | 受理 | 通常の`respond.content` | source返信 | 応答義務 |
 |---|---|---|---|---|
@@ -103,7 +103,7 @@ flowchart LR
 - Session開始時に根拠となるEvent範囲を固定する。Memory Formationは最大16件のEvent Experienceから、今後も再利用すべき経験を形成する。
 - Reconciliationは形成結果・利用履歴・未再検討のMemoryなどから候補を取得し、関連するMemoryを補強・更新・分割・維持する。全Memoryを一括で書き換えない。
 - Memoryの整理後に、根拠Memoryを用いてConcern、Relationship、Selfを順に見直す。MoodはReflectionでは更新せず、各EventのFeelingをRuntimeが減衰・累積する。Selfは通常Eventでは変更せず、Reflectionだけが更新できる。
-- Concernは既存Concernの横断的な統合・具体化・遅延した満足・放棄を扱う。新規作成・派生は行わない。Event直後にFocus Concernが実質的に満足したかを判断するのはExperience Integrationであり、長く扱われず、Reflectionでも進展しないConcernはRuntimeが決定論的に`abandoned`へ移す。
+- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、ConcernFormationModelがSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じ形成経路で次の関心へ移る。
 - 各対象は独立したstatusと監査を持つ。失敗した対象だけを次回Sessionで再試行し、完了済みのbatchや対象は重複実行しない。Memoryが失敗した場合は後続の長期状態更新を`blocked`にする。
 
 ## 通常会話のフロー

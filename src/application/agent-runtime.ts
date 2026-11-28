@@ -13,7 +13,9 @@ import type { ConversationGoalComposer } from "./conversation-goal.js";
 import type { ConversationGoalCompositionAudit } from "./conversation-goal.js";
 import type { ObservationGateInput } from "./observation-gate.js";
 import type { PeerCandidate, PeerInitiationGate } from "./peer-initiation-gate.js";
-import { describeMood } from "./affect-dynamics.js";
+import type { ConcernFormationModel } from "./concern-formation.js";
+import type { ConversationLifecycleService, ConversationTransition } from "./conversation-lifecycle.js";
+import type { ConversationMemoryContext } from "./conversation-memory-context.js";
 
 const IncomingPayload = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message-received"), text: z.string().min(1), senderKind: z.enum(["human", "peer"]), addressing: z.enum(["direct", "observed"]), actorId: z.string().min(1).optional(), peerName: z.string().min(1).max(120).optional(), sourceType: z.enum(["terminal", "discord"]).optional(), sourceId: z.string().min(1).optional(), replyContext: z.record(z.string(), z.unknown()).optional() }),
@@ -26,13 +28,13 @@ const IncomingPayload = z.discriminatedUnion("type", [
 ]);
 
 export type PendingOutput = { readonly envelope: MessageEnvelope };
-export type RuntimeExecutionInput = AgentCoreInput & { readonly persistentState: CurrentAgentState };
+export type RuntimeExecutionInput = AgentCoreInput & { readonly persistentState: CurrentAgentState; readonly formationMemories?: readonly { readonly content: string }[] };
 export interface RuntimePersistence {
   hasReceipt(destination: string, messageId: string): Promise<boolean>;
   loadInput(event: DomainEvent): Promise<AgentCoreInput | RuntimeExecutionInput>;
   claimObservationGate(destination: string, messageId: string): Promise<boolean>;
   releaseObservationGate(destination: string, messageId: string): Promise<void>;
-  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationGoal?: ConversationGoalCompositionAudit): Promise<"committed" | "duplicate">;
+  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationGoal?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition): Promise<"committed" | "duplicate">;
   recordIgnoredObservation(message: MessageEnvelope, event: DomainEvent, gate: ObservationGateAudit, subjectIds?: readonly string[], receiptPreclaimed?: boolean): Promise<"committed" | "duplicate">;
   recordFailure(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, error: unknown, toolExecutions: readonly ToolExecutionRecord[], observationGate?: ObservationGateAudit): Promise<void>;
   pendingOutbox(limit: number): Promise<readonly PendingOutput[]>;
@@ -40,7 +42,7 @@ export interface RuntimePersistence {
   authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void>;
 }
 
-export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
+export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernFormation?: ConcernFormationModel; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
 
 const externalSpeech = (action: AgentAction): string | undefined => action.type === "respond" ? action.content : undefined;
 const channelContext = (value: unknown): { readonly channelId: string } | undefined => {
@@ -177,7 +179,7 @@ export class AgentRuntime {
       try {
         const composed = await this.options.conversationGoalComposer.composeAudited(event, observationGate?.decision === "engage" ? "observed" : "direct", reason, signal);
         conversationGoalAudit = composed.audit;
-        if (composed.goal !== undefined) input = { ...input, conversation: { goal: composed.goal.goal, status: "candidate" } };
+        if (composed.goal !== undefined) input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate" } };
         else throw new Error(composed.audit.failureReason ?? "Conversation Goal was not composed");
         eventLogger.log("info", "conversation_goal.composed", { eventId: event.id, source: observationGate?.decision === "engage" ? "observation-gate" : "direct" });
       } catch (error) {
@@ -189,10 +191,13 @@ export class AgentRuntime {
       try {
         const initiated = await this.options.peerInitiationGate.decide(input, this.options.peers ?? [], signal);
         if (initiated.peer !== undefined) {
-          const composerInput = goalInputFromCore(input, initiated.peer.displayName);
+          const baseComposerInput = goalInputFromCore(input, initiated.peer.displayName);
+          const composerInput = this.options.conversationMemoryContext === undefined
+            ? baseComposerInput
+            : await this.options.conversationMemoryContext.enrich(event.agentId, baseComposerInput, initiated.decision.reason, signal);
           const conversation = await this.options.conversationGoalComposer.composeInput(composerInput, initiated.decision.reason, signal);
-          conversationGoalAudit = { source: "peer-initiation", input: composerInput, reason: initiated.decision.reason, goal: conversation.goal, modelCalls: 1, retrievalCount: 0 };
-          input = { ...input, conversation: { goal: conversation.goal, status: "candidate", counterpart: initiated.peer.displayName } };
+          conversationGoalAudit = { source: "peer-initiation", input: composerInput, reason: initiated.decision.reason, goal: conversation.goal, mode: conversation.mode, modelCalls: 2, retrievalCount: composerInput.memories.length };
+          input = { ...input, conversation: { goal: conversation.goal, mode: conversation.mode, status: "candidate", counterpart: initiated.peer.displayName } };
           peerTarget = initiated.peer;
           eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: initiated.peer.displayName });
         }
@@ -206,8 +211,23 @@ export class AgentRuntime {
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
     try {
-      logger.log("info", "agent_core.started");
-      result = await this.options.harness.run(input, signal);
+      if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernFormation !== undefined) {
+        const formed = await this.options.concernFormation.form({
+          agentId: event.agentId,
+          self: input.currentSelf,
+          mood: input.state.mood,
+          experience: { summary: input.observation.summary, facts: input.observation.facts },
+          memories: ("formationMemories" in loaded ? loaded.formationMemories : undefined) ?? input.memories.slice(0, 4).map(({ content }) => ({ content }))
+        }, signal);
+        result = {
+          output: { desire: { focus: formed.focus, intention: "rest" }, action: { type: "no-external-action", reason: "ConcernFormationModelが現在の関心を形成した" } },
+          toolExecutions: [],
+          concernProposals: [{ operation: "create", focus: formed.focus, motiveKinds: formed.motiveKinds }]
+        };
+      } else {
+        logger.log("info", "agent_core.started");
+        result = await this.options.harness.run(input, signal);
+      }
     }
     catch (error) {
       const toolExecutions = error instanceof DomainError && typeof error.cause === "object" && error.cause !== null && "toolExecutions" in error.cause && Array.isArray(error.cause.toolExecutions) ? error.cause.toolExecutions as ToolExecutionRecord[] : [];
@@ -221,8 +241,11 @@ export class AgentRuntime {
     const proposed = this.#updates.applyConcernProposals(patched, result.concernProposals ?? [], event.id, () => this.options.ids.next());
     const update = this.#updates.applyFeeling(proposed, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
+    const conversationTransition = input.conversation?.status === "active" && this.options.conversationLifecycle !== undefined
+      ? await this.options.conversationLifecycle.transition({ goal: input.conversation.goal, mode: input.conversation.mode, observation: input.observation.summary, action: output.action }, signal)
+      : undefined;
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit);
+    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit, conversationTransition);
     logger.log("info", "event.committed", { commitResult: committed, stateChangeCount: update.changes.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && this.options.experienceIntegration !== undefined) {
       const focus = focusedConcernForIntegration(result, persistentState.concerns);

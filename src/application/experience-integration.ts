@@ -5,6 +5,7 @@ import type { CanonicalSubjectResolver } from "./canonical-subject.js";
 import type { AgentCoreInput, AgentRunResult, DomainEvent, MemoryIntent } from "../domain/contracts.js";
 import { CurrentRelationshipDescriptionSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema } from "../domain/contracts.js";
 import type { ConcernReevaluation, ConcernReevaluationSource } from "./concern-reevaluation.js";
+import type { ConcernFormationCandidate, ConcernFormationModel } from "./concern-formation.js";
 
 export const EventExperienceSchema = z.object({
   summary: z.string().trim().min(1).max(800).describe("確定した今回のEventで起きたこと・選択・結果を1〜2文で要約する。起動理由、Feeling、Desire、未確認の推測は書かない"),
@@ -27,9 +28,8 @@ export const ExperienceIntegrationMemoryCandidateSchema = z.object({
 
 /** The Runtime binds the target; the model never receives or returns its ID. */
 export const FocusConcernOutcomeSchema = z.object({
-  outcome: z.enum(["unchanged", "progress", "satisfied", "abandoned"]).describe("今回の確定経験によるFocus Concernの変化。核となる関心が実質的に満たされた時だけsatisfied、現在のSelfにとって価値を失ったことが明確な時だけabandonedを選ぶ。検索失敗・情報不足・一時的なFeelingだけではabandonedにしない"),
-  reason: z.string().trim().min(1).max(800).describe("今回のEvent、Tool結果、作成Memoryから判断できる短い理由。Concern ID、Event ID、実行手順、次の行動計画は書かない")
-}).strict().describe("Runtimeが束縛した一件のFocus ConcernへのIDなしの判断");
+  outcome: z.enum(["unchanged", "progress", "deactivate"]).describe("今回の確定経験による現在active Concernの変化。進展ならprogress、現在の自分をもう動かさないと明確な時だけdeactivateを選ぶ。検索失敗・情報不足・一時的なFeelingだけではdeactivateにしない")
+}).strict().describe("Runtimeが束縛した現在active ConcernへのIDなしの判断");
 
 export const ExperienceIntegrationOutputSchema = z.object({
   experience: EventExperienceSchema.describe("今回のEventで確定した出来事・選択・結果。長期Memoryを作らない場合でも必ず形成する"),
@@ -57,7 +57,7 @@ export interface ExperienceIntegrationModel {
 
 export interface ExperienceIntegrationRepository {
   begin(input: ExperienceIntegrationInput): Promise<"created" | "duplicate">;
-  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void>;
+  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput, nextConcern?: ConcernFormationCandidate): Promise<void>;
   fail(input: ExperienceIntegrationInput, error: unknown): Promise<void>;
   pending?(agentId?: string): Promise<readonly ExperienceIntegrationInput[]>;
   claim?(integrationId: string): Promise<boolean>;
@@ -67,7 +67,7 @@ export interface ExperienceIntegrationRepository {
 const noSubjects: CanonicalSubjectResolver = { resolve: () => undefined, actorIdsFor: () => [] };
 
 export class ExperienceIntegration {
-  constructor(private readonly repository: ExperienceIntegrationRepository, private readonly model: ExperienceIntegrationModel, private readonly subjects: CanonicalSubjectResolver = noSubjects, private readonly reevaluation?: ConcernReevaluation) {}
+  constructor(private readonly repository: ExperienceIntegrationRepository, private readonly model: ExperienceIntegrationModel, private readonly subjects: CanonicalSubjectResolver = noSubjects, private readonly reevaluation?: ConcernReevaluation, private readonly concernFormation?: ConcernFormationModel) {}
 
   async reserve(input: ExperienceIntegrationInput): Promise<boolean> { return (await this.repository.begin(input)) === "created"; }
 
@@ -95,7 +95,17 @@ export class ExperienceIntegration {
       }
       if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
       if (input.focusConcern === undefined && output.focusConcern !== undefined) output = { ...output, focusConcern: undefined };
-      await this.repository.apply(input, output);
+      const nextConcern = input.focusConcern === undefined || output.focusConcern?.outcome !== "deactivate" || this.concernFormation === undefined
+        ? undefined
+        : await this.concernFormation.form({
+          agentId: input.agentId,
+          self: input.input.currentSelf,
+          mood: input.input.state.mood,
+          experience: output.experience,
+          memories: output.memories.map(({ content }) => ({ content })),
+          previousConcern: { focus: input.focusConcern.focus, motiveKinds: input.focusConcern.motiveKinds }
+        }, signal);
+      await this.repository.apply(input, output, nextConcern);
       const source = this.repository.reevaluationSource === undefined ? undefined : await this.repository.reevaluationSource(input);
       if (source !== undefined && this.reevaluation !== undefined) await this.reevaluation.consider(source, signal);
     } catch (error) {

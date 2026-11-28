@@ -17,7 +17,7 @@ describe("AgentStatePatchService", () => {
   });
 
   it("FR-23, NFR-1: removes owned relationships and rejects another agent", () => {
-    const populated: CurrentAgentState = { ...state, concerns: [{ id: "done", focus: "done", motiveKinds: ["commitment"], status: "satisfied" }], relationships: [{ subjectId: "old", description: "old context" }] };
+    const populated: CurrentAgentState = { ...state, concerns: [{ id: "done", focus: "done", motiveKinds: ["commitment"], status: "inactive" }], relationships: [{ subjectId: "old", description: "old context" }] };
     const initial = new AgentStatePatchService().initial("a", populated);
     expect(initial.state.relationships).toEqual([{ subjectId: "old", description: "old context" }]);
     expect(() => new AgentStatePatchService().initial("b", state)).toThrow("another agent");
@@ -28,21 +28,25 @@ describe("AgentStatePatchService", () => {
     const populated: CurrentAgentState = { ...state, concerns: [{ id: "focus", focus: "調査対象", motiveKinds: ["verification"], status: "active" }] };
     const patched = service.initial("a", populated);
     const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-5"], explorationMode: "deepen", transition: "fork", focus: "検証方法", motiveKinds: ["verification"] }], "event-5", () => "successor");
-    expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "active" }, { id: "successor", status: "active", focus: "検証方法", motiveKinds: ["verification"] }]);
+    expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "inactive" }, { id: "successor", status: "active", focus: "検証方法", motiveKinds: ["verification"] }]);
     expect(committed.changes.at(-1)).toMatchObject({ target: "concerns", before: [{ id: "focus", status: "active" }] });
     expect(committed.concernActivities).toEqual([
+      { concernId: "focus", kind: "deactivated", eventId: "event-5" },
       { concernId: "successor", kind: "derived", eventId: "event-5", sourceConcernId: "focus", evidenceMemoryIds: ["memory-5"] }
     ]);
     expect(patched.state.concerns).toMatchObject([{ id: "focus", status: "active" }]);
   });
 
-  it("FR-67: keeps the source active when a derived Concern omits transition", () => {
+  it("FR-67: makes the derived Concern current even when transition is omitted", () => {
     const service = new AgentStatePatchService();
     const populated: CurrentAgentState = { ...state, concerns: [{ id: "focus", focus: "調査対象", motiveKinds: ["verification"], status: "active" }] };
     const patched = service.initial("a", populated);
     const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-6"], explorationMode: "bridge", focus: "別領域の比較対象", motiveKinds: ["curiosity", "verification"] }], "event-6", () => "parallel");
-    expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "active" }, { id: "parallel", status: "active" }]);
-    expect(committed.concernActivities).toEqual([{ concernId: "parallel", kind: "derived", eventId: "event-6", sourceConcernId: "focus", evidenceMemoryIds: ["memory-6"] }]);
+    expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "inactive" }, { id: "parallel", status: "active" }]);
+    expect(committed.concernActivities).toEqual([
+      { concernId: "focus", kind: "deactivated", eventId: "event-6" },
+      { concernId: "parallel", kind: "derived", eventId: "event-6", sourceConcernId: "focus", evidenceMemoryIds: ["memory-6"] }
+    ]);
   });
 
   it("FR-25: records a creation as Concern Activity without asking the model for timestamps", () => {

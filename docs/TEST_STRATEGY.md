@@ -32,7 +32,7 @@
 - G3の別DeepAgent出力とMainAgentへのmemoryIntents受け渡し
 - 通常OllamaとDeepAgentへ渡すJSON Schemaのfield description保持
 - Observation GateのSelf・Mood・直近自己発話を含むID-freeな小入力、返信義務でなくAgent自身の具体的動機に基づく`ignore | engage` schema、provider失敗時のfail-closed
-- peer/directとengage後のpeer/observedがDesireで会話目的又は具体的発話動機を再評価し、終話を`no-external-action`で監査完了して配送しないこと
+- peer/directとengage後のpeer/observedが、開始時に固定されたConversation Goal / modeを自然言語viewとして受け、具体的発話動機を再評価すること。ConversationLifecycleServiceだけが`continue | complete | abandon`を決め、`no-external-action`だけでは終話しないこと
 
 ### System
 
@@ -139,8 +139,8 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-18 | System, Unit | `tests/system/runtime-terminal.test.ts`, `tests/unit/domain-contracts.test.ts` | 拒否内容も respond として配送する |
 | FR-19 | Unit, Contract | `tests/unit/domain-contracts.test.ts`, `tests/contract/agent-harness.contract.test.ts` | Action 集合を二種に限定し、旧Action専用fieldを受理しない |
 | FR-20 | Contract, System | `tests/contract/agent-harness.contract.test.ts`, `tests/system/runtime-terminal.test.ts` | Tool 利用と発話判断の独立 |
-| FR-21 | Contract, System, Unit | `tests/contract/agent-harness.contract.test.ts`, `tests/system/runtime-terminal.test.ts`, `tests/system/observation-gate.test.ts`, `tests/unit/domain-contracts.test.ts` | no-external-action の理由とpeer会話終了 |
-| FR-76, FR-90 | Unit, System | `tests/unit/agent-prompts.test.ts`, `tests/system/observation-gate.test.ts` | peer/directとpeer/observedが具体的動機を再評価し、終話を無応答で監査すること |
+| FR-21 | Contract, System, Unit | `tests/contract/agent-harness.contract.test.ts`, `tests/system/runtime-terminal.test.ts`, `tests/system/observation-gate.test.ts`, `tests/unit/domain-contracts.test.ts`, `tests/unit/conversation-lifecycle.test.ts` | no-external-action の理由と、発話しないことだけではpeer会話を終了しないこと |
+| FR-76, FR-90 | Unit, System | `tests/unit/agent-prompts.test.ts`, `tests/system/observation-gate.test.ts`, `tests/unit/conversation-lifecycle.test.ts` | peer/directとpeer/observedが具体的動機を再評価し、Lifecycle判断でのみ終話すること |
 | FR-22 | Unit | `tests/unit/scheduler.test.ts`, `tests/unit/config-lifecycle.test.ts` | 夜間quiet hoursのidle抑制と再スケジュール |
 | FR-23 | Unit, System, Evaluation | `tests/unit/agent-state-patch.test.ts`, `tests/unit/domain-contracts.test.ts`, `tests/system/invalid-output.test.ts` | Patch 対象の限定 |
 | FR-24 | Unit, Integration, System | `tests/unit/concern-reevaluation.test.ts`, `tests/integration/persistence.test.ts`, `tests/unit/scheduler.test.ts`, `tests/system/tool-loop.test.ts` | Concern lifecycle commit、experience batch、集約claim |
@@ -166,10 +166,10 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-41 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/unit/scheduler.test.ts`, `tests/integration/persistence.test.ts` | Reflection の maintenance 処理と固定Session内根拠の検証 |
 | FR-42 | Unit, Integration, Live | `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts`, `tests/live/ollama-reflection.test.ts` | Reflection の構造化出力、backoff、24時間上限 |
 | FR-77 | Unit, Contract, Integration | `tests/unit/reflection-harness.test.ts`, `tests/contract/prediction-contracts.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts`, `tests/unit/tools.test.ts` | 表示目的のID・局所参照を非露出とし、後続Toolに必要なRuntime発行済み参照だけを限定公開すること |
-| FR-114 | Unit, Contract | `tests/unit/tools.test.ts`, `tests/contract/agent-harness.contract.test.ts` | canonical stateを自然言語Tool Result viewへ決定論的に投影し、未知enumを元codeへフォールバックすること |
+| FR-114 | Unit, Contract | `tests/unit/tools.test.ts`, `tests/unit/tool-failure-view.test.ts`, `tests/contract/agent-harness.contract.test.ts` | canonical stateとTool失敗分類を自然言語Tool Result viewへ決定論的に投影し、未知enumを元codeへフォールバックすること |
 | FR-88, FR-92 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/discord.test.ts`, `tests/system/observation-gate.test.ts` | Bot間応答はsource投稿へのreply、channelは非mention通常投稿、Bot表示名recipientとBot mention生成は拒否 |
 | FR-91 | Unit, System, Integration, Live | `tests/unit/observation-gate.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts`, `tests/live/ollama-observation-gate.test.ts` | GateのSelf・Mood・直近自己発話を含む小さいID-free入力、具体的動機、同意だけのignoreと新しい具体質問のengage、ignoreの監査のみ保存、direct bypass、fail-closed |
-| FR-94 | Unit, Contract, System, Integration | `tests/unit/observation-gate.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts` | GateのGoal候補、reply commit時だけのConversation開始、永続message対応による再起動後のdirect解決、Agent所有Goal、会話間の局所履歴分離 |
+| FR-94 | Unit, Contract, System, Integration | `tests/unit/observation-gate.test.ts`, `tests/unit/conversation-lifecycle.test.ts`, `tests/unit/conversation-memory-context.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts` | GateのGoal候補と開始時固定mode、reply commit時だけのConversation開始、永続message対応による再起動後のdirect解決、Agent所有Goal、Conversation MemoryのRAGと同じ相手の直近最大4発話だけの短期対話view、Lifecycleの原子的保存 |
 | FR-78 | Unit, Integration, System | `tests/unit/reflection-evidence-resolver.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/reflection-partial.test.ts` | Formationの固定batch制約、Hybrid Retrieval根拠、未支持no-op、技術失敗だけのbatch再試行 |
 | FR-82 | Unit, Live | `tests/unit/experience-integration.test.ts`, `tests/live/ollama-experience-integration-replay.test.ts` | Event Experience必須、Memory no-op、対象別の最小viewとJSON schema、shiro保存Runのread-only replay |
 | FR-79 | Unit, Integration, System | `tests/unit/memory-reconciliation.test.ts`, `tests/unit/reflection-evidence-resolver.test.ts`, `tests/system/reflection-partial.test.ts` | cluster化されたanchor単位の更新、後続Event制約、種別別の変更制限、split |
@@ -280,7 +280,7 @@ pnpm test:live
 
 ## Release conditions
 
-Conversation Goal変更では、Observation GateがGoalを出力しないこと、開始AgentごとのComposer監査が成功・失敗ともEventに保存されること、継続replyでComposerを再実行せず保存済みGoalを渡すこと、`user` / `channel`配送がConversationを置換しないことをunit / integrationで確認する。
+Conversation Goal変更では、Observation GateがGoalを出力しないこと、開始AgentごとのComposer監査が成功・失敗ともEventに保存されること、継続replyでComposerを再実行せず保存済みGoal / modeを渡すこと、Conversation表・Goal表・全履歴をComposerへ渡さず、通常受信だけは同じ相手との直近最大4発話の短期対話viewを許すこと、Lifecycleの失敗が`continue`になること、`user` / `channel`配送と`no-external-action`がConversationを機械的に置換・closeしないことをunit / integrationで確認する。
 
 - 変更範囲に対応する自動suiteがすべて成功する。
 - schema、migration、repository、prompt、文書の用語と不変条件が一致する。

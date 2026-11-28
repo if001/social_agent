@@ -246,7 +246,7 @@ type Concern = {
   id: string;
   focus: string;
   motiveKinds: MotiveKind[];
-  status: "active" | "satisfied" | "abandoned";
+  status: "active" | "inactive";
 };
 
 type Desire = {
@@ -257,15 +257,15 @@ type Desire = {
 
 - `focus`: 一つの持続する関心の対象。根拠の経緯、会話ログ、日時、手順、配送先は含めない
 - `motiveKinds`: その対象が残る動機の限定集合（好奇心、検証、関係、約束、表現、遊び、自己連続性、回避）
-- `status`: 継続、満足、放棄
+- `status`: 現在の行動を向ける関心は`active`、過去の関心は`inactive`。Agentごとに`active`は一件だけとする。
 
-Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性であり、Agentが現在どのConcernに取り組むかを選ぶ際の主観的な材料として使う。新しい経験が既存Concernへ影響したかを調べる時は、同一Agentのactive Concernから`focus`の関連候補をRuntimeが取得して最大一件を束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
+Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreには唯一のactive Concernを「現在の関心」として直接渡す。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
 
 Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・質問・表現・反論・接続・保護・回避・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から、今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させず、`concern_propose` Toolによるrun-localな提案とし、成功したcommit時だけ作成・派生する。user-messageでは`concern_propose`を使用しない。独立Concernの主な作成はconcern-formationであり、idleでは行動中に強く残った独立Concernだけを例外的にcreateできる。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが最大一件の既存Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、既存Concernから別の持続的な関心が分かれた場合だけderive + forkする。Event後のExperience Integrationは、RuntimeがそのEventでFocusした最大1件について、得られた経験から進展・実質的な満足・明確な価値喪失だけを更新できる。検索失敗、情報不足、一時的なFeelingだけで放棄しない。Reflectionは既存Concernを横断的に統合・具体化し、遅延した満足・放棄を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残し、各deriveは親Concernを置換・終了しない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent CoreはConcernを作成・選択しない。独立Concernの`focus` / `motiveKinds`はConcernFormationModelがSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから生成し、concern-formation Event、Experience Integration、Reflectionが同じModelを利用する。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが唯一のactive Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、既存Concernから別の持続的な関心が分かれた場合だけ`concern_propose`によるderive + forkを許す。派生時は親をinactive化し、子を唯一のactive Concernにする。Event後のExperience Integrationは、RuntimeがそのEventでFocusした現在Concernについて、得られた経験から進展・実質的な満足・明確な価値喪失だけを更新できる。検索失敗、情報不足、一時的なFeelingだけでinactive化しない。Reflectionは既存Concernを横断的に整理し、遅延した満足・価値喪失を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残す。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -515,7 +515,7 @@ Situation
 
 ## 19. 感情と状態の時間変化
 
-- C-15：Feeling、Mood、Desire、Concern、Selfは時間経過、新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・派生・明示的reviewに至らない場合は、Runtimeが決定論的に`abandoned`へ移してよい。
+- C-15：Feeling、Mood、Desire、Concern、Selfは時間経過、新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・派生・明示的reviewに至らない場合は、Runtimeが決定論的に`inactive`へ移してよい。
 
 Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されない。
 
@@ -629,7 +629,7 @@ Agentはユーザー入力がなくても、Event sourceを契機にDesireを活
 
 自律EventではTool利用と発話判断を独立させる。自律探索の主目的は、Agent自身の知りたい欲、考えたい欲、不満、驚き、遊びを満たすことであり、ユーザーへの報告や有用性を目的にしない。外部発話は、その探索が近くにいる相手へ漏れる独り言、仮説、反論、途中経過、または自分の不確かさを埋める問いになり得る。ユーザーの予定・状態・好みを尋ねるのは、Agent自身が知りたい具体的な不確かさがあり、Memory・Relationship・現在Eventに根拠がある場合だけにする。ユーザーからの返信待ちは沈黙理由にしない。夜間はRuntimeによる禁止ではなく、緊急性と合わせてAgentが発話を控える判断材料にできる。
 
-`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した問い、反論、共有、依頼、約束、遊び又は協力の目的が満たされ、新しい対象がなければこれで会話を終える。peer/observedのGate `engage`は認知価値であり発話義務ではない。具体的な未解決の問い、判断を変える反論・訂正・新事実、Concern又は約束の次行為への影響、又は今言いたい自発表現がなければこれで終える。長期的な協力関係、礼儀、採用、感謝、同意、言い換えだけを発話理由にしない。外部へ観測可能な結果を残す必要がある自律Eventでは、具体的なToolまたは`respond`を選ぶ。
+`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した問い、反論、共有、依頼、約束、遊び又は協力の目的が満たされ、新しい対象がなければこれを選べる。peer/observedのGate `engage`は認知価値であり発話義務ではない。具体的な未解決の問い、判断を変える反論・訂正・新事実、Concern又は約束の次行為への影響、又は今言いたい自発表現がなければこれを選べる。active Conversationの終了は、このActionだけで機械的に決めず、Goal・今回の観測・Actionを受けたLifecycle Modelが`complete`又は`abandon`と判定した場合だけ行う。長期的な協力関係、礼儀、採用、感謝、同意、言い換えだけを発話理由にしない。外部へ観測可能な結果を残す必要がある自律Eventでは、具体的なToolまたは`respond`を選ぶ。
 
 ### 23.1 自由な探索と役割の区別
 

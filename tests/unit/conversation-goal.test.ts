@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
+import { ConversationMemoryContext } from "../../src/application/conversation-memory-context.js";
 import { conversationGoalSystemPrompt } from "../../src/infrastructure/agent/conversation-goal-model.js";
 import type { DomainEvent } from "../../src/domain/contracts.js";
 
@@ -8,15 +9,39 @@ const event: DomainEvent = { id: "message-1", agentId: "shiro", kind: "message-r
 
 describe("ConversationGoalComposer", () => {
   it("creates a goal before Agent Core from an agent-owned reason, not an answer", async () => {
-    const composer = new ConversationGoalComposer({ load: async () => ({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: async (_input, reason) => {
+    const composer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: (_input, reason) => {
       expect(reason).toContain("直接話しかけられた");
-      return { goal: "資料の結論を分けた根拠を確かめる" };
+      return Promise.resolve({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
     } });
-    await expect(composer.compose(event, "相手から直接話しかけられたため、自分がこの会話で得たいことを定める", new AbortController().signal)).resolves.toEqual({ goal: "資料の結論を分けた根拠を確かめる" });
+    await expect(composer.compose(event, "相手から直接話しかけられたため、自分がこの会話で得たいことを定める", new AbortController().signal)).resolves.toEqual({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
   });
 
   it("does not let the goal model choose delivery or an answer", () => {
     expect(conversationGoalSystemPrompt).toContain("応答本文や配送先は作らない");
     expect(conversationGoalSystemPrompt).toContain("返信すること、礼儀");
+  });
+
+  it("FR-94: gives the Composer retrieved Conversation Memory without rejecting a similar Goal", async () => {
+    let generatedQuery = "";
+    const memoryContext = new ConversationMemoryContext({
+      retrieve: (request) => {
+        expect(request).toMatchObject({ agentId: "shiro", query: "aka 資料 結論 根拠", scope: "conversation", limit: 3 });
+        return Promise.resolve([{ id: "memory-1", source: "conversation", kind: "episodic", content: "akaとは資料の結論と根拠の食い違いを以前も話した", occurredAt: "2026-11-26T00:00:00.000Z", matchedBy: ["vector"], finalRank: 1 }]);
+      }
+    }, {
+      query: () => { generatedQuery = "aka 資料 結論 根拠"; return Promise.resolve({ query: generatedQuery }); }
+    });
+    const composer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [], recentInteractions: [{ speaker: "counterpart", content: "表2の条件を見比べたい" }, { speaker: "self", content: "ぼくもその差を気にしていた" }] }) }, {
+      compose: (input) => {
+        expect(input.memories).toEqual(["akaとは資料の結論と根拠の食い違いを以前も話した"]);
+        expect(input.recentInteractions).toEqual([{ speaker: "counterpart", content: "表2の条件を見比べたい" }, { speaker: "self", content: "ぼくもその差を気にしていた" }]);
+        // The Composer, not a Runtime similarity guard, remains free to form
+        // the same concrete goal when the recalled experience warrants it.
+        return Promise.resolve({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
+      }
+    }, memoryContext);
+
+    await expect(composer.compose(event, "相手から直接話しかけられたため、自分がこの会話で得たいことを定める", new AbortController().signal)).resolves.toEqual({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
+    expect(generatedQuery).toBe("aka 資料 結論 根拠");
   });
 });

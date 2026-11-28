@@ -29,6 +29,7 @@ import { PostgresWebArchive } from "../infrastructure/persistence/postgres-web-a
 import { PostgresRuntimePersistence } from "../infrastructure/persistence/postgres-runtime-persistence.js";
 import { PostgresExperienceIntegrationRepository } from "../infrastructure/persistence/postgres-experience-integration.js";
 import { createOllamaExperienceIntegrationModel } from "../infrastructure/agent/experience-integration-harness.js";
+import { createOllamaConcernFormationModel } from "../infrastructure/agent/concern-formation-model.js";
 import { createOllamaConcernImpactModel } from "../infrastructure/agent/concern-impact-harness.js";
 import { PostgresConcernReevaluationBatchRepository } from "../infrastructure/persistence/concern-reevaluation-batch-repository.js";
 import { PostgresReflectionRepository } from "../infrastructure/persistence/postgres-reflection.js";
@@ -40,6 +41,10 @@ import { createOllamaObservationGateModel } from "../infrastructure/agent/observ
 import { PostgresObservationGateContext } from "../infrastructure/persistence/postgres-observation-gate-context.js";
 import { ConversationGoalComposer } from "../application/conversation-goal.js";
 import { createOllamaConversationGoalModel } from "../infrastructure/agent/conversation-goal-model.js";
+import { ConversationLifecycleService } from "../application/conversation-lifecycle.js";
+import { createOllamaConversationLifecycleModel } from "../infrastructure/agent/conversation-lifecycle-model.js";
+import { ConversationMemoryContext } from "../application/conversation-memory-context.js";
+import { createOllamaConversationMemoryQueryModel } from "../infrastructure/agent/conversation-memory-query-model.js";
 import { PeerInitiationGate } from "../application/peer-initiation-gate.js";
 import { createOllamaPeerInitiationGateModel } from "../infrastructure/agent/peer-initiation-gate-model.js";
 import { PostgresConversationRepository } from "../infrastructure/persistence/postgres-conversation-repository.js";
@@ -93,7 +98,8 @@ export function createBotComposition(options: BotCompositionOptions) {
     ...createScheduledTaskTools(new PostgresScheduledTaskToolRepository(database), ids, () => clock.now())
   ];
   const toolRegistry = new ToolRegistry(configuredTools);
-  const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation), ids);
+  const concernFormation = createOllamaConcernFormationModel(config.chat, logger);
+  const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation, concernFormation), ids);
   const g3Service = new G3Service(new PostgresG3TaskRepository(database, config.botId), createOllamaG3Model({ ...config.chat, toolRegistry }), g3ResultSink, ids, () => clock.now(), config.runDeadlineMs, config.runDeadlineMs, 3);
   const g3Sink = new DirectG3Sink(g3Service, config.runDeadlineMs);
   const prediction = new PredictionLoop({ repository: predictionRepository, model: createOllamaPredictionModel(config.chat, logger), ids, now: () => clock.now(), retrieval: retrievalService, g3Sink, limits: { deadlineMs: 180_000, maxAttempts: 1 }, logger });
@@ -109,7 +115,9 @@ export function createBotComposition(options: BotCompositionOptions) {
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding);
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
   const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger));
-  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger));
+  const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat));
+  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger), conversationMemoryContext);
+  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.chat));
   const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.chat, logger));
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
@@ -117,9 +125,9 @@ export function createBotComposition(options: BotCompositionOptions) {
     registeredToolNames: new Set(toolRegistry.definitions().map(({ name }) => name)),
     maxRepairs: 2, graphRecursionLimit: config.agentGraphRecursionLimit
   });
-  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxHops: limits.maxHops, maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, observationGate, conversationGoalComposer, peerInitiationGate, peers: config.peers.peers, subjects });
+  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxHops: limits.maxHops, maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernFormation, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, peers: config.peers.peers, subjects });
   runtimeRef.current = runtime;
-  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
+  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernFormation), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
   const router = new AgentEventRouter(runtime);
   const outbox = new OutboxDispatcher(persistence, queue, logger);
   return { queue, clock, ids, limits, toolRegistry, contextLoader, persistence, harness, runtime, reflection, router, outbox, experienceIntegration, conversationRepository, g3: g3Service };

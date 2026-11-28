@@ -21,13 +21,12 @@ const ReflectionMemorySchema = z.object({
 }).strict().describe("今後の判断に再利用する価値がある経験。入力Eventの単なる要約は保存しない");
 
 const ReflectionConcernChangeSchema = z.object({
-  operation: z.enum(["upsert", "remove"]).describe("既存Concernを更新するならupsert、重複や不要な既存Concernを消すならremove。新規作成・派生はconcern-formation / concern-dueの責務でありReflectionでは行わない"),
-  id: z.string().min(1).optional().describe("入力state.concernsに存在するConcern ID。upsertとremoveでは必須"),
+  operation: z.enum(["upsert", "deactivate"]).describe("既存Concernを更新するならupsert、現在の動機ではなくなったConcernを非active化するならdeactivate。新規作成・派生はConcernFormationModelの責務でありReflectionでは行わない"),
+  currentFocus: CurrentConcernFocusSchema.describe("更新または非active化する現在Concernのfocus。IDや局所参照は書かない"),
   focus: CurrentConcernFocusSchema.optional(),
   motiveKinds: ConcernMotiveKindsSchema.optional(),
-  status: z.enum(["active", "satisfied", "abandoned"]).optional().describe("activeは継続、satisfiedは満足して完了、abandonedは取り下げ。upsertでは必須"),
+  status: z.enum(["active", "inactive"]).optional().describe("activeは現在の唯一の動機、inactiveは以前の関心。upsertでは必須"),
 }).strict().superRefine((value, context) => {
-  if (value.id === undefined) context.addIssue({ code: "custom", path: ["id"], message: "upsert and remove require id" });
   if (value.operation === "upsert") {
     if (value.focus === undefined) context.addIssue({ code: "custom", path: ["focus"], message: "upsert requires focus" });
     if (value.motiveKinds === undefined) context.addIssue({ code: "custom", path: ["motiveKinds"], message: "upsert requires motiveKinds" });
@@ -43,7 +42,7 @@ const ReflectionRelationshipChangeSchema = z.object({
 
 export const ReflectionModelOutputSchema = z.object({
   memories: z.array(ReflectionMemorySchema).max(4).describe("Memory DBへ新規保存し、今後のContext検索に使う経験。保存価値がなければ空配列"),
-  concernChanges: z.array(ReflectionConcernChangeSchema).max(4).describe("既存Concernだけを整理する変更。新規作成・派生はconcern-formation / concern-dueの責務であり、このReflectionでは出力しない。気に掛けていることが変わらなければ空配列"),
+  concernChanges: z.array(ReflectionConcernChangeSchema).max(1).describe("唯一のactive Concernだけを整理する変更。新規作成・派生はConcernFormationModel / concern-dueの責務であり、このReflectionでは出力しない。気に掛けていることが変わらなければ空配列"),
   relationshipChanges: z.array(ReflectionRelationshipChangeSchema).max(4).describe("現在Stateのrelationshipsへ適用する変更。関係が変わらなければ空配列"),
   selfIdentity: CurrentSelfIdentitySchema.optional().describe("全Eventで使う『自分は誰か』の現在表現。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfDisposition: CurrentDispositionSchema.optional().describe("全Eventで使う、価値を感じやすい対象と意味づけの傾向。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
@@ -86,9 +85,11 @@ function domainOutputFromModel(raw: unknown, input: ReflectionInput): unknown {
   if (!parsed.success) return raw;
   const value = parsed.data;
   const concernChanges = value.concernChanges.map((change) => {
-    if (change.operation === "remove") return { operation: change.operation, id: change.id };
-    return { operation: change.operation, concern: { id: change.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } };
-  });
+    const current = input.state.concerns.find((concern) => concern.focus === change.currentFocus);
+    if (current === undefined) return undefined;
+    if (change.operation === "deactivate") return { operation: "deactivate" as const, id: current.id };
+    return { operation: "upsert" as const, concern: { id: current.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } };
+  }).filter((change): change is NonNullable<typeof change> => change !== undefined);
   const relationshipChanges: ReflectionOutput["relationshipChanges"] = value.relationshipChanges.flatMap<ReflectionOutput["relationshipChanges"][number]>((change) => {
     const current = input.state.relationships.find((relationship) => relationship.description === change.currentDescription);
     if (current === undefined) return [];
@@ -160,7 +161,7 @@ export class StructuredReflectionModel implements ReflectionModel {
   }
 }
 
-const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_search", "retrieval_search", "concern_list", "concern_get", "concern_history", "relationship_search", "self_get", "interaction_context_get"]);
+const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_search", "retrieval_search", "relationship_search", "self_get", "interaction_context_get"]);
 
 export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTarget): string {
   if (target === "memory") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は memories 配列だけで、最大4件です。5件以上の候補がある場合は重要度と根拠の強さで4件に選別してください。各 target は episodic / semantic / self-related / self-change / common-ground のいずれか一つを正確に指定し、self / user は perspective にだけ使います。保存不要なら {\"memories\":[]} を返してください。";

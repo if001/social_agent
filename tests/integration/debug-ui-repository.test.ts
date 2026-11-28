@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { QueryResultRow } from "pg";
 
-import { DebugUiRepository } from "../../src/debug-ui/repository.js";
+import { DebugUiRepository, type SqlQuery } from "../../src/debug-ui/repository.js";
 import { createIntegrationDatabase, integrationDatabaseConfigured } from "../support/integration-database.js";
 
 const describeDatabase = integrationDatabaseConfigured() ? describe : describe.skip;
 
 describeDatabase("Debug UI repository", () => {
   const database = createIntegrationDatabase();
-  const repository = new DebugUiRepository(async (sql, values = []) => (await database.pool.query(sql, [...values])).rows);
+  const query: SqlQuery = async <T extends QueryResultRow>(sql: string, values: readonly unknown[] = []) => {
+    const rows: unknown[] = (await database.pool.query(sql, [...values])).rows;
+    return rows.map((row) => row as T);
+  };
+  const repository = new DebugUiRepository(query);
 
   beforeAll(async () => {
     await database.prepare();
@@ -22,7 +27,10 @@ describeDatabase("Debug UI repository", () => {
   afterAll(async () => { await database.close(); });
 
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
-    await expect(repository.getOverview("debug-agent")).resolves.toEqual(expect.objectContaining({ agent: expect.objectContaining({ id: "debug-agent" }) }));
-    await expect(repository.getEventTrace("debug-agent", "debug-event")).resolves.toEqual(expect.objectContaining({ event: expect.objectContaining({ id: "debug-event" }), run: expect.objectContaining({ id: "debug-run" }) }));
+    const overview = await repository.getOverview("debug-agent");
+    const trace = await repository.getEventTrace("debug-agent", "debug-event");
+    expect(overview?.agent.id).toBe("debug-agent");
+    expect(trace?.event.id).toBe("debug-event");
+    expect(trace?.run?.id).toBe("debug-run");
   });
 });

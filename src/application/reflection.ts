@@ -45,7 +45,6 @@ export const ReflectionOutputSchema = z.object({
   evidenceMemoryIds: z.array(Id).default([])
 }).superRefine((value, context) => {
   if (value.self !== undefined && value.evidenceMemoryIds.length === 0) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "Self changes require Memory evidence" });
-  if (value.concernChanges.some((change) => change.operation === "create")) context.addIssue({ code: "custom", path: ["concernChanges"], message: "Reflection cannot create Concerns" });
 });
 export type ReflectionOutput = z.infer<typeof ReflectionOutputSchema>;
 
@@ -80,8 +79,7 @@ export class Reflection {
       if (output.evidenceMemoryIds.some((id) => !knownMemories.has(id))) throw new DomainError("VALIDATION", "Reflection referenced Memory outside its input");
       const knownConcerns = new Set(input.state.concerns.map(({ id }) => id));
       for (const change of output.concernChanges) {
-        if (change.operation === "create") continue;
-        const id = change.operation === "remove" ? change.id : change.concern.id;
+        const id = change.operation === "deactivate" ? change.id : change.concern.id;
         if (!knownConcerns.has(id)) throw new DomainError("VALIDATION", `Reflection referenced an unknown Concern: ${id}`);
       }
       await this.repository.commit(input, output);
@@ -138,9 +136,9 @@ export const MemoryReconciliationOutputSchema = z.object({
 }).strict();
 export const ConcernReflectorOutputSchema = z.object({
   concernChanges: z.array(z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "satisfied", "abandoned"]) }).strict(),
-    z.object({ operation: z.literal("remove"), currentDescription: Text.describe("削除対象を示す現在のConcern本文。IDや局所参照ではない") }).strict()
-  ])).max(4).describe("既存Concernだけを整理する差分。ID・根拠Memory IDは出力しない。新規Concernの作成・派生はconcern-formation / concern-dueの責務であり、Reflectionでは出力しない。変更不要なら空配列")
+    z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "inactive"]) }).strict(),
+    z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない") }).strict()
+  ])).max(1).describe("現在のConcernだけを整理する差分。ID・根拠Memory IDは出力しない。非active化の後の新規形成はConcernFormationModelが担う。変更不要なら空配列")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
   relationshipChanges: z.array(z.discriminatedUnion("operation", [

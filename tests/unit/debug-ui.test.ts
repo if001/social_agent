@@ -32,8 +32,8 @@ describe("Agent Debug UI", () => {
     expect(pageSource).not.toContain("derivationReason");
   });
 
-  it("FR-25: summarizes lifecycle activity and current satisfied/abandoned counts without a threshold", () => {
-    expect(concernLifecycleHealth([{ id: "active", status: "active" }, { id: "satisfied", status: "satisfied" }, { id: "abandoned", status: "abandoned" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }])).toEqual({ current: { total: 3, active: 1, satisfied: 1, abandoned: 1 }, activities: { created: 2, derived: 1, focused: 1, progressed: 0, reviewed: 1 } });
+  it("FR-25: summarizes lifecycle activity and active/inactive counts without a threshold", () => {
+    expect(concernLifecycleHealth([{ id: "active", status: "active" }, { id: "past-a", status: "inactive" }, { id: "past-b", status: "inactive" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }, { kind: "deactivated" }])).toEqual({ current: { total: 3, active: 1, inactive: 2 }, activities: { created: 2, derived: 1, focused: 1, progressed: 0, reviewed: 1, deactivated: 1 } });
   });
 
   it("NFR-12: renders Concern derivation and concern-due outcomes from durable Event and Activity fixtures", () => {
@@ -44,7 +44,11 @@ describe("Agent Debug UI", () => {
     expect(concernLineage(activities)).toEqual([expect.objectContaining({ parent: "親の関心", child: "子の関心", evidenceMemoryIds: ["memory-1"] })]);
     expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: activities })).toMatchObject({ result: "派生を確定", derivedCount: 1 });
     expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: [] })).toMatchObject({ result: "派生なし（no-op）" });
-    expect(concernDueOutcome({ event: { internalKind: "concern-due" }, run: { failureReason: "model timeout" } })).toMatchObject({ result: "再試行待ち", delivery: expect.stringContaining("配送失敗ではなく") });
+    const failedOutcome = concernDueOutcome({ event: { internalKind: "concern-due" }, run: { failureReason: "model timeout" } });
+    expect(failedOutcome).toBeDefined();
+    if (failedOutcome === undefined) throw new Error("expected concern-due failure outcome");
+    expect(failedOutcome.result).toBe("再試行待ち");
+    expect(failedOutcome.delivery).toContain("配送失敗ではなく");
   });
 
   it("NFR-12: uses only bounded SELECT queries and keeps Agent ownership filters", async () => {
@@ -77,7 +81,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("dormant active Concerns"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("embedding-neighbor Concern candidates"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.values).toEqual(["ao"]);
-    expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.sql).toContain('ended_reason AS "endedReason"');
+    expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.sql).not.toContain("ended_reason");
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.sql).toContain('source_event_id AS "sourceEventId"');
     expect(calls.filter(({ sql }) => sql.includes("FROM scheduled_tasks")).every(({ sql }) => !/\breason\b|\bdestination\b/u.test(sql))).toBe(true);

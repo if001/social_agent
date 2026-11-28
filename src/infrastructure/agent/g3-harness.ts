@@ -16,6 +16,7 @@ export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相
 
 入力:
 - observation: 今回のdirect入力
+- currentConcern: 現在の関心。存在する場合だけ、今回の不確かさとの関係を判断する補助にする
 - investigationReason: 今回調べる唯一の理由
 - predictionEvaluations: この理由に至った最小の予測誤差評価
 
@@ -28,11 +29,11 @@ export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相
 - Memoryを直接書き換えない
 - 現在のユーザーとの共有経験をBackground Experienceとして作らない
 - 入力にないIDや事実を作らない
-- 必要ならretrieval_search、memory_search、event_search、self_get、concern_list、concern_getで確認する
+- 必要ならretrieval_search、memory_search、event_search、self_getで確認する
 - 予測候補全体や別の話題を調査対象へ広げない
 - 構造化出力だけを返す`;
 
-const g3ToolNames = new Set(["retrieval_search", "memory_search", "event_search", "self_get", "concern_list", "concern_get"]);
+const g3ToolNames = new Set(["retrieval_search", "memory_search", "event_search", "self_get"]);
 // G3 may inspect a few records before submitting its structured result. Reserve
 // two calls for Tool-free finalization/repair, leaving four bounded calls for
 // that investigation rather than the previous two.

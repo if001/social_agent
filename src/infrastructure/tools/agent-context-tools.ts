@@ -3,12 +3,10 @@ import { z } from "zod";
 import type { EventRetrievalInput, RetrievedEvent, RetrievalInput } from "../../application/ports.js";
 import { userMainSubjectId, type CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
-import { ConcernProposalSchema, ConcernSchema, PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
+import { ConcernProposalSchema, PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
 import { MoodSchema } from "../../domain/contracts.js";
 import { describeConcern, describeMood } from "../../domain/agent-state-view.js";
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
-export type ConcernActivity = { readonly id: string; readonly kind: string; readonly occurredAt: Date; readonly eventId: string | null; readonly runId: string | null; readonly reflectionId: string | null; readonly sourceConcernId: string | null; readonly evidenceMemoryIds: unknown };
-export type EvidenceMemory = { readonly id: string; readonly content: string; readonly occurredAt: Date };
 export type ToolExecutionObservation = { readonly tool: string; readonly result: unknown; readonly error: string | null; readonly finishedAt: Date };
 export type AgentSelfState = { readonly identity: string; readonly disposition: string; readonly selfStory: string; readonly commitments: unknown; readonly mood: unknown };
 export type ConcernDueFocus = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly sourceMemories: readonly { readonly content: string; readonly occurredAt: Date }[] };
@@ -18,20 +16,6 @@ const success = (value: unknown) => Promise.resolve({ ok: true as const, value }
 const record = (value: unknown): Record<string, unknown> => typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
 const text = (value: unknown): string | undefined => typeof value === "string" && value.trim() !== "" ? value : undefined;
 const strings = (value: unknown): readonly string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-const concernText = (value: unknown): string => {
-  const item = record(value);
-  return describeConcern(text(item.focus) ?? "不明", strings(item.motiveKinds));
-};
-const concernListText = (value: unknown): string => {
-  const item = record(value); const concerns = Array.isArray(item.concerns) ? item.concerns : [];
-  if (concerns.length === 0) return "現在のConcernはない";
-  const nextCursor = typeof item.nextCursor === "number" ? `\n続きの参照: ${String(item.nextCursor)}` : "";
-  return `現在のConcern（${String(typeof item.count === "number" ? item.count : concerns.length)}件）\n${concerns.map((concern) => {
-    const current = record(concern); const reference = text(current.id);
-    return `- ${reference === undefined ? "Concern" : `参照: ${reference}`}\n  ${concernText(current).replace(/\n/g, "\n  ")}`;
-  }).join("\n")}${nextCursor}`;
-};
-
 function responseQuestion(result: unknown): string | undefined {
   if (typeof result !== "object" || result === null || !("output" in result)) return undefined;
   const output = result.output;
@@ -46,9 +30,6 @@ export interface AgentContextToolRepository {
   retrieve(input: RetrievalInput): Promise<readonly RetrievedItem[]>;
   retrieveEvents(input: EventRetrievalInput): Promise<readonly RetrievedEvent[]>;
   loadState(agentId: string): Promise<AgentContextState | undefined>;
-  listConcernActivityTimes(agentId: string, concernIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
-  listConcernActivities(agentId: string, concernId: string, cursor: { readonly occurredAt: string; readonly id: string } | undefined, limit: number): Promise<readonly ConcernActivity[]>;
-  listEvidenceMemories(agentId: string, ids: readonly string[], limit: number): Promise<readonly EvidenceMemory[]>;
   findEventActor(agentId: string, eventId: string): Promise<Observation["actor"] | undefined>;
   findRecentHumanActor(agentId: string, limit: number): Promise<Observation["actor"] | undefined>;
   listRecentActionResults(agentId: string, actorIds: readonly string[], limit: number): Promise<readonly unknown[]>;
@@ -84,57 +65,6 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       }
     },
     {
-      name: "concern_list",
-      description: "自分のactive ConcernをFocus選択用の短い一覧で取得する。focusは関心対象、motiveKindsはそれが自分に残る向きであり、現在のSelf・Mood・経験と照らして今取り組む1件を選ぶ材料になる。必要ならcursorで次ページを読む。stale順は長く進展していないもの、recent-progress順は最近動いたものを優先する。自律Eventではまずこれで1件を選ぶ。",
-      schema: z.object({ limit: z.number().int().min(1).max(12).default(8).describe("返す最大件数"), cursor: z.number().int().min(0).default(0).describe("前回のnextCursor。最初は0"), order: z.enum(["stale", "recent-progress"]).default("stale").describe("一覧の並び順") }).strict(),
-      resultPolicy: { kind: "standard", modelView: concernListText },
-      execute: async ({ limit, cursor, order }: { limit: number; cursor: number; order: "stale" | "recent-progress" }, context) => {
-        const row = await repository.loadState(context.agentId);
-        const active = z.array(ConcernSchema).parse(row?.concerns ?? []).filter(({ status }) => status === "active");
-        const activity = active.length === 0 ? new Map<string, Date>() : await repository.listConcernActivityTimes(context.agentId, active.map(({ id }) => id));
-        const lastMeaningful = new Map([...activity].map(([id, value]) => [id, value.toISOString()]));
-        const concerns = active.sort((a, b) => {
-          const aAt = lastMeaningful.get(a.id) ?? ""; const bAt = lastMeaningful.get(b.id) ?? "";
-          return order === "stale" ? aAt.localeCompare(bAt) || a.id.localeCompare(b.id) : bAt.localeCompare(aAt) || a.id.localeCompare(b.id);
-        });
-        const values = concerns.slice(cursor, cursor + limit).map(({ id, focus, motiveKinds }) => ({ id, focus: compact(focus, 240), motiveKinds, ...(lastMeaningful.get(id) === undefined ? {} : { lastMeaningfulAt: lastMeaningful.get(id) }) }));
-        return success({ count: active.length, concerns: values, ...(cursor + values.length < active.length ? { nextCursor: cursor + values.length } : {}) });
-      }
-    },
-    {
-      name: "concern_get",
-      description: "選んだFocus Concern 1件の内容を取得する。1 EventではFocusを1件だけにする。",
-      schema: z.object({ concernId: z.string().min(1).describe("concern_listで得たConcern ID") }).strict(),
-      resultPolicy: { kind: "standard", modelView: (value) => concernText(value) },
-      execute: async ({ concernId }: { concernId: string }, context) => {
-        const row = await repository.loadState(context.agentId);
-        const concern = z.array(ConcernSchema).parse(row?.concerns ?? []).find(({ id }) => id === concernId);
-        return concern === undefined ? { ok: false, error: "Concern not found" } : { ok: true, value: { ...concern, focus: compact(concern.focus, 240) } };
-      }
-    },
-    {
-      name: "concern_history",
-      description: "Focus候補のConcernについて、作成・派生・レビュー・進展・status変更・Reflectionでの提示という監査履歴と、その根拠Memoryを取得する。短い一覧で足りないときだけ使う。",
-      schema: z.object({ concernId: z.string().min(1).describe("concern_listまたはconcern_getで得たConcern ID"), limit: z.number().int().min(1).max(20).default(12).describe("返す履歴の最大件数"), cursor: z.object({ occurredAt: z.iso.datetime({ offset: true }), id: z.string().min(1) }).strict().optional().describe("前回のnextCursor。同じ時刻のActivityも取りこぼさないため、そのまま渡す") }).strict(),
-      resultPolicy: { kind: "standard", modelView: (value) => {
-        const item = record(value); const history = Array.isArray(item.history) ? item.history : [];
-        const memories = Array.isArray(item.evidenceMemories) ? item.evidenceMemories : [];
-        const cursor = record(item.nextCursor); const occurredAt = text(cursor.occurredAt); const id = text(cursor.id);
-        const continuation = occurredAt === undefined || id === undefined ? "" : `\n続きの参照: 時刻 ${occurredAt}、記録 ${id}`;
-        return `Concernの履歴:\n${history.length === 0 ? "- 記録なし" : history.map((entry) => `- ${text(record(entry).kind) ?? "記録"}（${text(record(entry).occurredAt) ?? "時刻不明"}）`).join("\n")}\n根拠Memory:\n${memories.length === 0 ? "- なし" : memories.map((entry) => `- ${text(record(entry).summary) ?? "要点なし"}`).join("\n")}${continuation}`;
-      } },
-      execute: async ({ concernId, limit, cursor }: { concernId: string; limit: number; cursor?: { occurredAt: string; id: string } }, context) => {
-        const state = await repository.loadState(context.agentId);
-        if (!z.array(ConcernSchema).parse(state?.concerns ?? []).some(({ id }) => id === concernId)) return { ok: false, error: "Concern not found" };
-        const activities = await repository.listConcernActivities(context.agentId, concernId, cursor, limit);
-        const evidenceIds = [...new Set(activities.flatMap(({ evidenceMemoryIds }) => Array.isArray(evidenceMemoryIds) ? evidenceMemoryIds.filter((id): id is string => typeof id === "string") : []))];
-        const memories = (await repository.listEvidenceMemories(context.agentId, evidenceIds, 20)).map((memory) => ({ id: memory.id, summary: compact(memory.content, 320), occurredAt: memory.occurredAt.toISOString() }));
-        const history = activities.map((activity) => ({ kind: activity.kind, occurredAt: activity.occurredAt.toISOString(), ...(activity.eventId === null ? {} : { eventId: activity.eventId }), ...(activity.runId === null ? {} : { runId: activity.runId }), ...(activity.reflectionId === null ? {} : { reflectionId: activity.reflectionId }), evidenceMemoryIds: Array.isArray(activity.evidenceMemoryIds) ? activity.evidenceMemoryIds.filter((id): id is string => typeof id === "string") : [] }));
-        const last = activities.at(-1);
-        return success({ concernId, history, evidenceMemories: memories, ...(last === undefined ? {} : { nextCursor: { occurredAt: last.occurredAt.toISOString(), id: last.id } }) });
-      }
-    },
-    {
       name: "concern_due_focus",
       description: "concern-due専用。Runtimeが既に束縛したFocus Concernと今回の経験を、派生判断の補助として読み直す。呼ばなくても派生できる。ID・候補番号は扱わない。",
       schema: z.object({}).strict(),
@@ -142,7 +72,8 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
         const item = record(value);
         if (item.available !== true) return "今回、Runtimeが束縛したConcernはない";
         const experiences = Array.isArray(item.triggerExperiences) ? item.triggerExperiences : [];
-        return `再検討するConcern:\n${concernText(item.concern)}\n今回の経験:\n${experiences.length === 0 ? "- 新しい経験はない" : experiences.map((entry) => `- ${text(record(entry).summary) ?? "要点なし"}`).join("\n")}`;
+        const concern = record(item.concern);
+        return `再検討するConcern:\n${describeConcern(text(concern.focus) ?? "不明", strings(concern.motiveKinds))}\n今回の経験:\n${experiences.length === 0 ? "- 新しい経験はない" : experiences.map((entry) => `- ${text(record(entry).summary) ?? "要点なし"}`).join("\n")}`;
       } },
       execute: async (_input, context) => {
         if (context.concernDue === undefined) return { ok: false, error: "concern_due_focus is only available during concern-due" };
@@ -152,7 +83,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
     },
     {
       name: "concern_propose",
-      description: "複数Eventにわたり残る一つの関心または動機の核を提案する。出来事の経緯、発見の列挙、今回だけの行為、実行日時、詳細手順は含めない。concern-formationはSelf・Memory・Background Experience・Relationshipまたは探索候補から独立Concernをcreateし、idleは行動中に強く残った独立Concernだけをcreateできる。concern-dueは既存Concernから別の関心が残る場合だけderive + forkする。実行中は保存せず、Event成功時だけ確定する。通常1件、明確に独立する場合でも合計3件程度まで。",
+      description: "concern-due専用。現在のConcernから別の関心が残る場合だけderive + forkを提案する。Runtimeが親をinactive化して子をactive化する。出来事の経緯、発見の列挙、今回だけの行為、実行日時、詳細手順は含めない。独立Concernの形成はConcernFormationModelが担う。実行中は保存せず、Event成功時だけ確定する。",
       schema: ConcernProposalSchema,
       resultPolicy: { kind: "standard", project: (value) => value },
       execute: (proposal) => success({ queued: true, proposal })
@@ -163,7 +94,8 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       schema: z.object({}).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const facts = strings(item.knownFacts); const asked = strings(item.recentlyAskedTopics);
-        return `相手について知っていること:\n${facts.length === 0 ? "- 特にない" : facts.map((fact) => `- ${fact}`).join("\n")}${text(item.relationshipSummary) === undefined ? "" : `\n関係: ${text(item.relationshipSummary)}`}\n直近に尋ねたこと:\n${asked.length === 0 ? "- なし" : asked.map((question) => `- ${question}`).join("\n")}`;
+        const relationshipSummary = text(item.relationshipSummary);
+        return `相手について知っていること:\n${facts.length === 0 ? "- 特にない" : facts.map((fact) => `- ${fact}`).join("\n")}${relationshipSummary === undefined ? "" : `\n関係: ${relationshipSummary}`}\n直近に尋ねたこと:\n${asked.length === 0 ? "- なし" : asked.map((question) => `- ${question}`).join("\n")}`;
       } },
       execute: async (_input: Record<string, never>, context) => {
         const eventActor = context.eventId === undefined ? undefined : await repository.findEventActor(context.agentId, context.eventId);
@@ -247,8 +179,10 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       schema: z.object({ fields: z.array(z.enum(["disposition", "selfStory", "commitments", "mood"])).min(1).max(4).describe("必要なSelf項目") }).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const lines: string[] = [];
-        if (text(item.disposition) !== undefined) lines.push(`傾向: ${text(item.disposition)}`);
-        if (text(item.selfStory) !== undefined) lines.push(`自己理解: ${text(item.selfStory)}`);
+        const disposition = text(item.disposition);
+        const selfStory = text(item.selfStory);
+        if (disposition !== undefined) lines.push(`傾向: ${disposition}`);
+        if (selfStory !== undefined) lines.push(`自己理解: ${selfStory}`);
         if (Array.isArray(item.commitments)) lines.push(`守りたいこと:\n${strings(item.commitments).map((commitment) => `- ${commitment}`).join("\n") || "- なし"}`);
         if (item.mood !== undefined) lines.push(`気分: ${describeMood(MoodSchema.parse(item.mood))}`);
         return lines.join("\n") || "現在のSelf情報はない";

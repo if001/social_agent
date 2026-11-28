@@ -27,8 +27,8 @@ export async function migrateConcernReevaluationSignals(pool: Pool, options: Opt
     try {
       for (const signal of signals.rows) {
         const id = randomUUID();
-        const inserted = await pool.query("INSERT INTO app.concern_reevaluation_batches(id,agent_id,source_kind,source_id,status,impact_reason,created_at,updated_at) VALUES ($1,$2,'legacy-signal',$2,'discarded',$3,now(),now()) ON CONFLICT (agent_id,source_kind,source_id) DO NOTHING RETURNING id", [id, signal.agent_id, `旧signalをexperience batchへ移行。意味的Focus未解決のため再検討は起動しない: ${signal.reason}`]);
-        const batchId = inserted.rows[0]?.id as string | undefined;
+        const inserted = await pool.query<{ id: string }>("INSERT INTO app.concern_reevaluation_batches(id,agent_id,source_kind,source_id,status,impact_reason,created_at,updated_at) VALUES ($1,$2,'legacy-signal',$2,'discarded',$3,now(),now()) ON CONFLICT (agent_id,source_kind,source_id) DO NOTHING RETURNING id", [id, signal.agent_id, `旧signalをexperience batchへ移行。意味的Focus未解決のため再検討は起動しない: ${signal.reason}`]);
+        const batchId = inserted.rows[0]?.id;
         if (batchId !== undefined) {
           legacyBatchesCreated += 1;
           for (const source of sources.rows.filter((item) => item.agent_id === signal.agent_id)) {

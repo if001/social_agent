@@ -14,7 +14,7 @@ export function renderToolResultForModel(value: unknown, depth = 0): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (Array.isArray(value)) return value.length === 0 ? "なし" : value.map((item) => `- ${renderToolResultForModel(item, depth + 1)}`).join("\n");
-  if (typeof value !== "object") return String(value);
+  if (typeof value !== "object") return typeof value === "symbol" ? value.description ?? "symbol" : "値";
   const entries = Object.entries(value as Record<string, unknown>);
   if (entries.length === 0) return "なし";
   return entries.map(([key, item]) => {

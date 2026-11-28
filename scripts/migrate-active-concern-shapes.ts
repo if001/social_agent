@@ -42,12 +42,14 @@ async function ensureStaging(pool: Pool): Promise<void> {
 }
 
 async function mapConcurrent<T, R>(values: readonly T[], limit: number, work: (value: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(values.length); let next = 0;
+  const results = new Array<R>(values.length); let next = 0;
   const worker = async (): Promise<void> => {
-    while (true) {
+    for (;;) {
       const index = next; next += 1;
       if (index >= values.length) return;
-      results[index] = await work(values[index]!);
+      const value = values[index];
+      if (value === undefined) return;
+      results[index] = await work(value);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, values.length) }, () => worker()));

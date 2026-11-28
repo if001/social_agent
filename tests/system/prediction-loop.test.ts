@@ -56,6 +56,18 @@ describe("FR-48, FR-49, FR-63, NFR-16, AC-11, AC-18: G1/G2 prediction loop", () 
     expect(received?.previousAction).toEqual({ type: "respond", content: "前回の返答" });
   });
 
+  it("FR-33, FR-51: passes the Runtime-selected active Concern to G3 without exposing a Concern Tool", async () => {
+    const { repo } = repository();
+    const enqueued: unknown[] = [];
+    const inputWithConcern = {
+      ...input,
+      state: { concerns: [{ id: "concern-1", focus: "展示記録の変質", motiveKinds: ["curiosity"], status: "active" }] }
+    } as unknown as AgentCoreInput;
+    const loop = new PredictionLoop({ repository: repo, model: model({ ...output, investigation: { reason: "意図の不確かさを確かめる" } }), ids: { next: () => "new-prediction" }, now: () => new Date("2026-10-31T01:00:00+00:00"), g3Sink: { enqueue: (value) => { enqueued.push(value); return Promise.resolve(); } }, limits: { deadlineMs: 1_000, maxAttempts: 1 } });
+    await loop.afterResponse({ event, input: inputWithConcern }, new AbortController().signal);
+    expect(enqueued).toEqual([expect.objectContaining({ currentConcern: "関心: 展示記録の変質\n動機: 知りたい" })]);
+  });
+
   it("FR-63, AC-11: skips non-user events and does not throw when the model fails", async () => {
     const { repo, saved } = repository();
     const loop = new PredictionLoop({ repository: repo, model: { predict: () => Promise.reject(new Error("provider")) }, ids: { next: () => "new" }, now: () => new Date(), limits: { deadlineMs: 1_000, maxAttempts: 1 } });

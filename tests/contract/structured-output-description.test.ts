@@ -53,7 +53,7 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
       expect(serialized).toContain("一つの関心対象");
       expect(serialized).toContain("会話ログ");
       expect(serialized).toContain("手順");
-      if (schema === ConcernProposalSchema) expect(serialized).toContain("派生元を残して並行追跡するfork");
+      if (schema === ConcernProposalSchema) expect(serialized).toContain("親をinactive化してから子をactive化する");
     }
   });
 

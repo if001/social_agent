@@ -29,7 +29,8 @@ function migrateG3Task(value: unknown): MigratedG3Task {
   if (typeof task.input !== "object" || task.input === null || Array.isArray(task.input)) throw new Error("G3 task input is not an object");
   const input = task.input as Record<string, unknown>;
   const prediction = migratePredictionOutput(input.prediction);
-  const { prediction: _legacyPrediction, ...withoutLegacyPrediction } = input;
+  const withoutLegacyPrediction = { ...input };
+  delete withoutLegacyPrediction.prediction;
   return {
     input: { ...withoutLegacyPrediction, investigationReason: prediction.investigation?.reason ?? "旧G3 taskの調査理由は記録されていない", predictionEvaluations: prediction.predictionEvaluations },
     output: task.output === null ? null : migrateG3Output(task.output)
@@ -48,7 +49,7 @@ async function main(): Promise<void> {
     const predictionMigration = migration(predictions.rows, migratePredictionOutput);
     const g3Migration = migration(g3Tasks.rows, migrateG3Task);
     const failures = [...predictionMigration.failures, ...g3Migration.failures];
-    process.stdout.write(`Prediction records: ${predictionMigration.updates.length}; G3 outputs: ${g3Migration.updates.length}; invalid: ${failures.length}.\n`);
+    process.stdout.write(`Prediction records: ${String(predictionMigration.updates.length)}; G3 outputs: ${String(g3Migration.updates.length)}; invalid: ${String(failures.length)}.\n`);
     for (const failure of failures) process.stdout.write(`${failure}\n`);
     if (!input.apply) { process.stdout.write("Dry run only. Re-run with --apply after invalid is 0.\n"); return; }
     if (failures.length > 0) throw new Error("Refusing to apply while invalid legacy prediction data remains");
