@@ -7,7 +7,8 @@ import { reflectionConcernContext } from "../../application/reflection-concern-c
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionModel, type ReflectionOutput, type ReflectionTarget, type TargetedReflectionModel, type ReflectorResult } from "../../application/reflection.js";
 import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, CurrentRelationshipDescriptionSchema, CurrentSelfIdentitySchema, CurrentSelfStorySchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelJsonSchema, modelOutputJsonSchema } from "./model-json-schema.js";
+import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 import { ToolRegistry } from "../../application/tool-registry.js";
 import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunContextSchema } from "./deep-agent-tools.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
@@ -57,7 +58,7 @@ export const ReflectionModelOutputSchema = z.object({
   if (hasSelf && value.evidenceMemoryIds.length === 0) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "Self changes require Memory evidence" });
 }).describe("永続状態へ実際に適用する最小限の変更。入力の説明や変更のない値は出力しない");
 
-export const ReflectionModelOutputJsonSchema = modelJsonSchema(ReflectionModelOutputSchema);
+export const ReflectionModelOutputJsonSchema = modelOutputJsonSchema(ReflectionModelOutputSchema);
 export const reflectionStructuredOutputRepairMessage = "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。memories、concernChanges、relationshipChanges、evidenceMemoryIdsは必須の配列で、変更がなければ空配列にしてください。任意fieldは変更がある場合だけ指定してください。";
 type ReflectionResponseFormat = TypedToolStrategy<z.infer<typeof ReflectionModelOutputSchema>>;
 
@@ -148,11 +149,15 @@ export class StructuredReflectionModel implements ReflectionModel {
       if (inputTokens > MAX_REFLECTION_MODEL_INPUT_TOKENS) throw new DomainError("LIMIT_EXCEEDED", `Reflection model input exceeds estimated ${String(MAX_REFLECTION_MODEL_INPUT_TOKENS)} token budget: ${String(inputTokens)}`);
       try {
         const result = await this.invoker.invoke([{ role: "user", content }], { signal, recursionLimit: REFLECTION_RECURSION_LIMIT, agentId: input.agentId, reflectionId: input.reflectionId });
-        raw = domainOutputFromModel(result.structuredResponse, input);
+        const normalized = normalizeModelOutput(ReflectionModelOutputSchema, result.structuredResponse);
+        logDiscardedModelFields(this.logger, "reflection.unknown_fields_discarded", normalized, { attempt: attempt + 1 });
+        raw = domainOutputFromModel(normalized.value, input);
       } catch (error) {
         throw providerFailure("Reflection", error, signal);
       }
-      const parsed = ReflectionOutputSchema.safeParse(raw);
+      const normalized = normalizeModelOutput(ReflectionOutputSchema, raw);
+      logDiscardedModelFields(this.logger, "reflection.unknown_fields_discarded", normalized, { attempt: attempt + 1 });
+      const parsed = ReflectionOutputSchema.safeParse(normalized.value);
       if (parsed.success) return parsed.data;
       validationIssues = parsed.error.issues.map(({ code, message, path }) => ({ code, message, path }));
       this.logger.log("warn", "reflection.output_invalid", { attempt: attempt + 1, issueCount: parsed.error.issues.length, validationIssues: JSON.stringify(validationIssues) });
@@ -174,7 +179,7 @@ export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTa
 
 export function createOllamaReflectionInvoker(config: OllamaChatConfig, logger: Logger = noopLogger, systemPrompt: string = reflectionSystemPrompt, toolRegistry?: ToolRegistry, outputSchema: z.ZodType = ReflectionModelOutputSchema, allowReadTools = true, reflectorTarget?: ReflectionTarget): ReflectionInvoker {
   const model = createOllamaChatModel({ ...config, think: "high" });
-  const responseFormat = toolStrategy(modelJsonSchema(outputSchema), { handleError: (error) => {
+  const responseFormat = toolStrategy(modelOutputJsonSchema(outputSchema), { handleError: (error) => {
     logger.log("warn", "reflection.structured_output_invalid", { ...errorLogContext(error), ...(reflectorTarget === undefined ? {} : { reflectorTarget }) });
     return reflectionStructuredOutputRepairMessageFor(reflectorTarget);
   } }) as unknown as ReflectionResponseFormat;
@@ -258,7 +263,9 @@ export class TargetStructuredReflectionModel {
         this.logger.log("warn", "reflector.output_missing", { attempt: attempt + 1, toolExecutionCount: toolExecutions.length });
         continue;
       }
-      const parsed = this.schema.safeParse(raw);
+      const normalized = normalizeModelOutput(this.schema, raw);
+      logDiscardedModelFields(this.logger, "reflector.unknown_fields_discarded", normalized, { attempt: attempt + 1 });
+      const parsed = this.schema.safeParse(normalized.value);
       if (parsed.success) return { output: parsed.data, toolExecutions };
       issues = parsed.error.issues.map(({ code, message, path }) => ({ code, message, path }));
       this.logger.log("warn", "reflector.output_invalid", { attempt: attempt + 1, issueCount: parsed.error.issues.length });

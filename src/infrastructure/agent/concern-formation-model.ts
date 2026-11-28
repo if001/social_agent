@@ -1,9 +1,10 @@
 import type { ConcernFormationCandidate, ConcernFormationInput, ConcernFormationModel } from "../../application/concern-formation.js";
 import { ConcernFormationCandidateSchema } from "../../application/concern-formation.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { parseModelJson } from "./model-json-parser.js";
+import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { toModelRecordView } from "./model-record-view.js";
 
 export const concernFormationSystemPrompt = "現在のAgentが次の複数Eventにわたり自分から扱いたい、一つだけのConcernをJSON objectで返す。許可fieldはfocusとmotiveKindsだけ。focusは関心対象、motiveKindsは関心の向きである。出来事の経緯、根拠、会話ログ、実行手順、日時、相手への配慮、ID、status、理由、計画は書かない。現在の関心が終わった後に、自分のSelf、Mood、今回の経験、Memoryから自然に残る対象を選ぶ。";
@@ -44,7 +45,9 @@ export async function formConcernWithRepair(
     let issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[];
     try {
       raw = parseModelJson(content);
-      const parsed = ConcernFormationCandidateSchema.safeParse(raw);
+      const normalized = normalizeModelOutput(ConcernFormationCandidateSchema, raw);
+      if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_formation.unknown_fields_discarded", { agentId: input.agentId, attempt, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+      const parsed = ConcernFormationCandidateSchema.safeParse(normalized.value);
       if (parsed.success) {
         logger.log("info", "concern_formation.model_completed", { agentId: input.agentId, attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(view).length, outputChars: content.length });
         return parsed.data;
@@ -63,7 +66,7 @@ export async function formConcernWithRepair(
 }
 
 export function createOllamaConcernFormationModel(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernFormationModel {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelJsonSchema(ConcernFormationCandidateSchema) });
+  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(ConcernFormationCandidateSchema) });
   return {
     async form(input, signal) {
       try {

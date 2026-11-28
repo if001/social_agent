@@ -139,7 +139,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - FR-11：Deep Agentsの`createDeepAgent`と`toolStrategy`による`responseFormat`を本番経路で使用する。（C-16, C-23）
 - FR-12：モデル向け出力は説明付きflat schemaとし、`desire`、`actionType`、Action固有field、任意のPatch fieldを返す。（C-23）
-- FR-13：モデル向けJSON Schemaはproviderに不要なmetadataと文字列正規表現を持たず、Domain検証は厳密なZod schemaで別途行う。（C-23, C-24）
+- FR-13：モデル向けJSON Schemaはproviderに不要なmetadataと文字列正規表現を持たず、Domain検証は厳密なZod schemaで別途行う。構造化LLM出力の未知fieldは、既知fieldの検証前に用途別schemaの許可fieldへ射影して破棄する。既知fieldの欠落、型・enum・件数・長さ・相互制約の不正は従来どおりrepair又は失敗とし、未知fieldの破棄だけを理由にrepair・失敗・commit中止にはしない。Runtimeは破棄したfield名・件数を本文を含めず監査できる。（C-23, C-24）
 - FR-14：初回の不正出力にはvalidation issueを与えて設定回数までrepairし、repair中は通常Toolを呼ばせない。（C-23, C-24）
 - FR-15：repair後も不正な出力は成功commit、Receipt、Outboxを作らず、Run failureと観測済みTool実績を記録する。（C-24）
 - FR-16：`message-received`のhuman/directで既知の`action: string`誤出力だけは空でない応答へ復旧し、自律Event、peer入力、観測へ同じfallbackを適用しない。（C-23）
@@ -252,7 +252,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-62：predictionContextはAgentとsubjectに所有され、同subjectの前回Prediction、前回Action、誤差評価、G3要約、限定memoryCandidatesを持つ。G1/G2 model inputは今回のdirect入力、前回Prediction、前回Action、限定Memoryだけに縮小する。subjectを解決できないEventはPrediction Contextを持たない。（C-51, C-62, C-66）
 - FR-63：G1/G2の追加LLM callはNFRの例外とし、deadlineとcall予算を持つ。（C-70）
 - FR-64：予測Loopは旧continuity / memory分割後処理ではなく、Memory書込みはMemoryWriteServiceに集約する。（C-70）
-- FR-65：通常Ollamaの構造化出力はJSON Schemaのfield descriptionを`format`または`withStructuredOutput`で渡し、DeepAgentは`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。構造化出力のpayloadはJSONだけを返す契約とし、通常OllamaのpromptはJSON object又はJSON arrayだけを返すことを明示する。JSON code fenceで包まれたpayloadは共通parserが外してから読む。DeepAgentは構造化出力ToolのJSON argumentsだけを最終出力として扱う。descriptionはRuntime検証を置き換えない。（C-71、更新）
+- FR-65：通常Ollamaの構造化出力はJSON Schemaのfield descriptionを`format`または`withStructuredOutput`で渡し、DeepAgentは`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。構造化出力のpayloadはJSONだけを返す契約とし、通常OllamaのpromptはJSON object又はJSON arrayだけを返すことを明示する。JSON code fenceで包まれたpayloadは共通parserが外してから読む。DeepAgentは構造化出力ToolのJSON argumentsだけを最終出力として扱う。共通の出力正規化は未知fieldを破棄してから対象schemaを検証し、descriptionはRuntime検証を置き換えない。（C-71、更新）
 - NFR-14：predictionContextと背景経験はAgent所有権とContext budgetの対象にする。（C-51）
 - NFR-15：MemoryWriteServiceはAgent単位で直列化し、Memory versionの楽観ロックと冪等性を保証する。（C-67）
 - NFR-16：G1/G2の追加callはdeadline、最大試行回数、call予算を持ち、失敗しても通常会話を継続する。（C-52, C-70）
@@ -262,12 +262,13 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-86：Background Experience YAMLは`background:load <path>`で対象AgentのBackground Experience Storeへ単独で置換投入できる。YAMLのagentIdと対象を一致させ、会話Memory、Self、Stateを変更しない。Embedding設定が有効なら投入後にBackground ExperienceのEmbeddingを作成する。（C-45, C-46）
 - FR-87：予測誤差に加え、自律EventのTool成功・失敗、探索で得た事実、進展のなさを、Self、Commitment、Concern、Relationship、Background Experienceに照らしてappraisalする。喜びだけでなく、驚き、失望、苛立ち、怒り、警戒などを正当なFeelingとして扱い、相手へ共有しやすい前向きな結論へ丸めない。持続する影響はMood、Concern、Relationship、次のActionへ反映する。（C-03, C-07, C-09, C-14, C-17, C-48）
 - NFR-20：G1/G2、G3、MainAgentの構造化出力Schemaは主要fieldのdescriptionを保持し、通常OllamaとDeepAgentの両経路でdescription付きJSON Schemaをモデルへ渡す。descriptionの有無をtestで検証する。（C-71）
-- NFR-23：LLMがobject又はarrayの構造を返す全経路は、JSON payloadだけを出力・受理する。JSON code fenceは共通parserが一律に外してからJSONとして検証してよいが、YAML、`key: value`形式、自由文、独自の構造復元を構造化出力として解釈しない。通常Ollamaはprompt・JSON Schema・repairでJSON object又はJSON arrayだけを要求し、RuntimeはJSON構文不正を別形式へ変換又は推測補完せずrepair又は失敗として扱う。DeepAgentは構造化出力ToolのJSON argumentsを同じ契約として扱う。単なる外部発話、Web本文、要約本文など、構造を要求しないテキスト出力には適用しない。（追加：構造化出力の形式を一貫させ、YAML等の曖昧な復元を防ぐため）
+- NFR-23：LLMがobject又はarrayの構造を返す全経路は、JSON payloadだけを出力・受理する。JSON code fenceは共通parserが一律に外してからJSONとして検証してよいが、YAML、`key: value`形式、自由文、独自の構造復元を構造化出力として解釈しない。JSON構文として読めたpayloadは、共通の用途別field射影で未知fieldを破棄してからschema検証する。必須fieldの欠落、既知fieldの型・enum・範囲・相互制約の不正は破棄で補完せずrepair又は失敗とする。通常Ollamaはprompt・JSON Schema・repairでJSON object又はJSON arrayだけを要求し、RuntimeはJSON構文不正を別形式へ変換又は推測補完せずrepair又は失敗として扱う。DeepAgentは構造化出力ToolのJSON argumentsを同じ契約として扱う。単なる外部発話、Web本文、要約本文など、構造を要求しないテキスト出力には適用しない。（追加：構造化出力の形式を一貫させ、YAML等の曖昧な復元を防ぐため）
 
 ## 完了判定
 
 - AC-1：自動testはschema、境界、失敗時の非commit、運用不変条件を判定する。（FR-13, FR-15, NFR-8, NFR-10）
 - AC-2：実Ollama試験はモデルが応答・repairできることを確認する。（FR-14, FR-16）
+- AC-26：構造化LLM出力の全共通正規化経路は、未知fieldだけを含む余分なJSON keyを破棄して既知fieldをcommitできること、既知必須fieldの欠落・型・enum・範囲・相互制約の不正は引き続きrepair又は失敗になることをContract testで確認する。（FR-13, FR-65, NFR-23）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、Mood、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴ToolがRegistryに存在せず、concern_due_focusとconcern_proposeはconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）

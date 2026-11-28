@@ -2,9 +2,10 @@ import type { PredictionModel, PredictionModelInput } from "../../application/pr
 import { PredictionOutputSchema, type PredictionOutput } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { parseModelJson } from "./model-json-parser.js";
+import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
 export const predictionSystemPrompt = `あなたはAgentのG1/G2予測担当です。同じ相手との今回のdirect発話を観測し、次の発話を予測し、前回の予測と前回のAgent応答を評価します。
 
@@ -29,42 +30,12 @@ export const predictionSystemPrompt = `あなたはAgentのG1/G2予測担当で�
 - 入力にないID、事実、予測を作らない
 - JSON objectだけを返す`;
 
-const expectation = (value: unknown): "very_high" | "high" | "medium" | "low" | "very_low" => {
-  if (typeof value !== "string") return "medium";
-  const normalized = value.trim().toLowerCase();
-  if (["very_high", "very high", "veryhigh"].includes(normalized)) return "very_high";
-  if (["very_low", "very low", "verylow"].includes(normalized)) return "very_low";
-  if (["high", "高い"].includes(normalized)) return "high";
-  if (["low", "低い"].includes(normalized)) return "low";
-  if (["medium", "中程度", "普通"].includes(normalized)) return "medium";
-  if (normalized.includes("very") && normalized.includes("high")) return "very_high";
-  if (normalized.includes("very") && normalized.includes("low")) return "very_low";
-  if (normalized.includes("high") || normalized.includes("高")) return "high";
-  if (normalized.includes("low") || normalized.includes("低")) return "low";
-  return "medium";
-};
-const text = (value: unknown, fallback: string): string => typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
 const objectOf = (value: unknown): Record<string, unknown> => typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
-const candidateArray = (value: unknown): unknown[] => Array.isArray(value) ? value : Array.isArray(objectOf(value).candidates) ? objectOf(value).candidates as unknown[] : [];
 
-function normalizePrediction(raw: unknown): PredictionOutput {
-  const root = objectOf(raw);
-  const predictions = objectOf(root.predictions);
-  const g1 = candidateArray(predictions.g1).slice(0, 1).map((item) => {
-    const value = objectOf(item);
-    return { feature: text(value.feature ?? value.aspect, "語彙・言い回し"), content: text(value.content ?? value.description, "次の発話を予測できなかった"), expectation: expectation(value.expectation), contextSummary: text(value.contextSummary ?? value.context, "現在の話題"), rationale: text(value.rationale ?? value.description, "入力から判断した") };
-  });
-  const g2 = candidateArray(predictions.g2).slice(0, 1).map((item) => {
-    const value = objectOf(item);
-    return { speechAct: text(value.speechAct ?? value.speech_act ?? value.aspect, "不明"), content: text(value.content ?? value.proposition ?? value.description, "次の発話を予測できなかった"), expectation: expectation(value.expectation), contextSummary: text(value.contextSummary ?? value.context, "現在の話題"), rationale: text(value.rationale ?? value.description, "入力から判断した") };
-  });
-  const predictionEvaluations = (Array.isArray(root.predictionEvaluations) ? root.predictionEvaluations : []).slice(0, 2).flatMap((item) => {
-    const value = objectOf(item);
-    if (value.group !== "g1" && value.group !== "g2") return [];
-    return [{ group: value.group, match: ["primary", "alternative", "unexpected", "undecidable"].includes(String(value.match)) ? value.match as "primary" | "alternative" | "unexpected" | "undecidable" : "undecidable", surprise: ["none", "low", "medium", "high", "unknown"].includes(String(value.surprise)) ? value.surprise as "none" | "low" | "medium" | "high" | "unknown" : "unknown", interpretation: text(value.interpretation, "解釈を保留した") }];
-  });
-  const investigation = objectOf(root.investigation);
-  return PredictionOutputSchema.parse({ predictions: { g1: { candidates: g1 }, g2: { candidates: g2 } }, predictionEvaluations, ...(typeof investigation.reason === "string" && investigation.reason.trim().length > 0 ? { investigation: { reason: investigation.reason.trim() } } : {}) });
+function normalizePrediction(raw: unknown, logger: Logger): PredictionOutput {
+  const normalized = normalizeModelOutput(PredictionOutputSchema, raw);
+  logDiscardedModelFields(logger, "prediction.unknown_fields_discarded", normalized);
+  return PredictionOutputSchema.parse(normalized.value);
 }
 
 const contentOf = (value: unknown): string => {
@@ -75,7 +46,7 @@ const contentOf = (value: unknown): string => {
 
 export function createOllamaPredictionModel(config: OllamaChatConfig, logger: Logger = noopLogger): PredictionModel {
   const model = createOllamaChatModel({ ...config, think: "low" });
-  const jsonSchema = modelJsonSchema(PredictionOutputSchema);
+  const jsonSchema = modelOutputJsonSchema(PredictionOutputSchema);
   const structured = model.withConfig({ format: jsonSchema });
   return {
     async predict(input: PredictionModelInput, signal: AbortSignal): Promise<PredictionOutput> {
@@ -90,7 +61,7 @@ export function createOllamaPredictionModel(config: OllamaChatConfig, logger: Lo
         const usage = objectOf(result.usage_metadata); const responseMeta = objectOf(result.response_metadata);
         logger.log("info", "prediction.model_completed", { elapsedMs: Date.now() - startedAt, systemPromptChars: predictionSystemPrompt.length, inputChars: inputJson.length, outputChars: content.length, ...(typeof usage.input_tokens === "number" ? { inputTokens: usage.input_tokens } : {}), ...(typeof usage.output_tokens === "number" ? { outputTokens: usage.output_tokens } : {}), ...(typeof responseMeta.finish_reason === "string" ? { finishReason: responseMeta.finish_reason } : {}) });
         if (content.trim().length === 0) throw providerFailure("G1/G2 prediction", new Error("Prediction returned empty content"), signal);
-        return normalizePrediction(parseModelJson(content));
+        return normalizePrediction(parseModelJson(content), logger);
       } catch (error) {
         const failure = providerFailure("G1/G2 prediction", error, signal);
         logger.log("warn", "prediction.failed", { ...errorLogContext(failure), aborted: signal.aborted });

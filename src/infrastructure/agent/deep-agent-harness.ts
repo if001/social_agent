@@ -2,7 +2,7 @@ import { agentCoreSystemPrompt } from "./deep-agent-prompt.js";
 import { createAgentCoreMiddleware } from "./deep-agent-middleware.js";
 import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunContextSchema, type DeepAgentToolRunContext } from "./deep-agent-tools.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
 import { describeConcern, describeConversation, describeFeeling } from "../../domain/agent-state-view.js";
@@ -17,6 +17,7 @@ import { estimateTokens } from "../../application/context-builder.js";
 import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
 import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, ResolvedConcernProposalSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ResolvedConcernProposal, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
+import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
 type DeepAgentToolsOption = NonNullable<NonNullable<Parameters<typeof createDeepAgent>[0]>["tools"]>;
 
@@ -53,7 +54,7 @@ function recentView(input: AgentCoreInput): Record<string, unknown> | undefined 
 }
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
-export const AgentCoreModelOutputJsonSchema = modelJsonSchema(AgentCoreFlatOutputSchema);
+export const AgentCoreModelOutputJsonSchema = modelOutputJsonSchema(AgentCoreFlatOutputSchema);
 export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。desireはfocusとintentionだけを持つobjectです。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ指定します。no-external-actionならreasonを指定してください。Memory、Relationship、Moodは出力しません。";
 
 function domainOutputFromFlat(value: unknown): unknown {
@@ -263,7 +264,9 @@ export class DeepAgentHarness implements AgentHarness {
         consumedModelCalls += invokedModelCalls;
         observedToolExecutions.push(...(result.toolExecutions ?? []));
         raw = result.structuredResponse;
-        const parsed = AgentCoreDecisionSchema.safeParse(raw);
+        const normalized = normalizeModelOutput(AgentCoreDecisionSchema, raw);
+        logDiscardedModelFields(logger, "agent_core.unknown_fields_discarded", normalized, { attempt: attempt + 1 });
+        const parsed = AgentCoreDecisionSchema.safeParse(normalized.value);
         if (parsed.success) {
           const decision = decisionResult(parsed.data);
           if (isIdleEvent(input) && decision.output.action.type === "no-external-action") {
@@ -296,7 +299,9 @@ export class DeepAgentHarness implements AgentHarness {
             consumedModelCalls += recoveryModelCalls;
             observedToolExecutions.push(...(recovery.toolExecutions ?? []));
             raw = recovery.structuredResponse;
-            const parsed = AgentCoreDecisionSchema.safeParse(raw);
+            const normalized = normalizeModelOutput(AgentCoreDecisionSchema, raw);
+            logDiscardedModelFields(logger, "agent_core.unknown_fields_discarded", normalized, { attempt: attempt + 1 });
+            const parsed = AgentCoreDecisionSchema.safeParse(normalized.value);
             if (parsed.success) {
               const decision = decisionResult(parsed.data);
               if (!(isIdleEvent(input) && decision.output.action.type === "no-external-action")) {
@@ -385,7 +390,16 @@ export function createOllamaDeepAgentInvoker(config: OllamaDeepAgentConfig): Dee
       try {
         const result = await agent.invoke({ messages: [...input.messages] }, { signal: options.signal, recursionLimit: options.recursionLimit, context, callbacks: [graphSteps] });
         logger.child({ agentId: options.agentId, eventId: options.eventId, runId: options.runId }).log("info", "agent_core.graph_steps", { graphSteps: graphSteps.count, highestGraphStep: graphSteps.highest, recursionLimit: options.recursionLimit });
-        return { structuredResponse: domainOutputFromFlat(result.structuredResponse), messages: result.messages, toolExecutions: context.collector.executions, modelCalls: Math.max(1, context.collector.modelCallCount), graphSteps: graphSteps.count };
+        const normalized = normalizeModelOutput(AgentCoreFlatOutputSchema, result.structuredResponse);
+        const flat = AgentCoreFlatOutputSchema.safeParse(normalized.value);
+        // Test adapters and an internal compatibility boundary may already
+        // return the Domain action shape. Only project actual flat model output.
+        let structuredResponse = result.structuredResponse;
+        if (flat.success) {
+          logDiscardedModelFields(logger.child({ agentId: options.agentId, eventId: options.eventId, runId: options.runId }), "agent_core.unknown_fields_discarded", normalized);
+          structuredResponse = domainOutputFromFlat(flat.data);
+        }
+        return { structuredResponse, messages: result.messages, toolExecutions: context.collector.executions, modelCalls: Math.max(1, context.collector.modelCallCount), graphSteps: graphSteps.count };
       } catch (error) {
         logger.child({ agentId: options.agentId, eventId: options.eventId, runId: options.runId }).log("warn", "agent_core.graph_steps", { graphSteps: graphSteps.count, highestGraphStep: graphSteps.highest, recursionLimit: options.recursionLimit, reachedLimit: hasGraphRecursionError(error) });
         throw new DomainError("EXTERNAL", "Deep Agent invocation failed", { cause: { providerError: error, toolExecutions: context.collector.executions, modelCalls: Math.max(1, context.collector.modelCallCount), graphSteps: graphSteps.count } });

@@ -18,7 +18,7 @@ describe("ObservationGate", () => {
   it("FR-91, NFR-21: retains an ignore decision when only its audit reason is omitted", () => {
     expect(normalizeObservationGateDecision({ decision: "ignore" })).toEqual({ decision: "ignore", reason: "具体的な発話動機を見出さないと判断した" });
     expect(normalizeObservationGateDecision({ decision: "engage", reason: "気になる" })).toEqual({ decision: "engage", reason: "気になる" });
-    expect(() => normalizeObservationGateDecision({ decision: "ignore", arbitrary: true })).toThrow("arbitrary");
+    expect(normalizeObservationGateDecision({ decision: "ignore", arbitrary: true })).toEqual({ decision: "ignore", reason: "具体的な発話動機を見出さないと判断した" });
   });
 
   it("FR-91, NFR-21: passes only bounded ID-free social context to the one-shot model", async () => {
