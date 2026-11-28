@@ -96,13 +96,14 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const conversationGoal = input.conversation?.goal;
     const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
     const externalMessageId = typeof replyContext?.messageId === "string" ? replyContext.messageId : undefined;
+    const parentExternalMessageId = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
     // A recipient change (for example a peer conversation that also mentions
     // the owner) never replaces its existing goal. Only a pre-composed
     // candidate or active Conversation can be persisted.
     const existingConversation = input.conversation?.status === "active";
     const terminal = conversationTransition === "complete" ? "completed" as const : conversationTransition === "abandon" ? "abandoned" as const : "active" as const;
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(externalMessageId === undefined ? {} : { externalMessageId }) }
+      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,

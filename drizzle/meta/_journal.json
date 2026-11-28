@@ -449,6 +449,20 @@
       "when": 1795867219224,
       "tag": "0063_closed_hawkeye",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795891704226,
+      "tag": "0064_bumpy_the_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795892338089,
+      "tag": "0065_loud_taskmaster",
+      "breakpoints": true
     }
   ]
 }

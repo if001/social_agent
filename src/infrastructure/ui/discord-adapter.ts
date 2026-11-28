@@ -4,7 +4,7 @@ import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { AgentPeer } from "../../config/agent-peers.js";
 
 export type DiscordInboundMessage = { readonly id: string; readonly authorId: string; readonly isBot: boolean; readonly guildId?: string; readonly channelId: string; readonly threadId?: string; readonly referencedMessageId?: string; readonly content: string; readonly createdAt: Date };
-export type DiscordReplyContext = { readonly channelId: string; readonly threadId?: string; readonly messageId?: string };
+export type DiscordReplyContext = { readonly channelId: string; readonly threadId?: string; readonly messageId?: string; /** Parent Discord message for an inbound reply. It is transport audit metadata, never model context. */ readonly referencedMessageId?: string };
 export interface DiscordGateway {
   start(handler: (message: DiscordInboundMessage) => Promise<void>, signal: AbortSignal): Promise<void>;
   startTyping(context: DiscordReplyContext, signal: AbortSignal): Promise<() => void>;
@@ -12,7 +12,7 @@ export interface DiscordGateway {
 }
 export interface ConversationTransportRepository {
   resolve(agentId: string, externalMessageId: string): Promise<{ readonly correlationId: string; readonly conversationId?: string } | undefined>;
-  registerOutbound(agentId: string, externalMessageId: string, correlationId: string): Promise<void>;
+  registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void>;
 }
 export type DiscordAdapterOptions = { readonly gateway: DiscordGateway; readonly queue: MessageQueue; readonly clock: Clock; readonly ids: IdGenerator; readonly agentId: string; readonly botUserId: string; readonly ownerIds: ReadonlySet<string>; readonly peers?: readonly AgentPeer[]; readonly peerDiscordUserIds?: ReadonlySet<string>; readonly guildIds: ReadonlySet<string>; readonly channelIds: ReadonlySet<string>; readonly conversationRepository?: ConversationTransportRepository; readonly queueDestination?: string; readonly logger?: Logger };
 type OutboundDiscordTrace = { readonly actionId?: string; readonly correlationId?: string; readonly hop: number; readonly expiresAt: Date };
@@ -56,7 +56,7 @@ export class DiscordAdapter {
       const continuationTrace = persistedConversation !== undefined || this.options.conversationRepository === undefined ? trace : undefined;
       const causationId = continuationTrace?.actionId;
       const replyToOwnPost = continuationTrace !== undefined || continuation;
-      const replyContext = { channelId: message.channelId, ...(message.threadId === undefined ? {} : { threadId: message.threadId }), messageId: message.id };
+      const replyContext = { channelId: message.channelId, ...(message.threadId === undefined ? {} : { threadId: message.threadId }), messageId: message.id, ...(message.referencedMessageId === undefined ? {} : { referencedMessageId: message.referencedMessageId }) };
       try {
         if (addressing !== "direct") throw new Error("typing-not-required");
         const stopTyping = await this.options.gateway.startTyping(replyContext, signal);
@@ -89,7 +89,7 @@ export class DiscordAdapter {
       this.#pruneOutboundTraces(this.options.clock.now());
       const action = typeof payload.action === "object" && payload.action !== null ? payload.action as Record<string, unknown> : undefined;
       this.#outboundTraceByDiscordMessage.set(discordMessageId, { ...(typeof action?.id === "string" ? { actionId: action.id } : {}), ...(envelope.correlationId === undefined ? {} : { correlationId: envelope.correlationId }), hop: envelope.hop, expiresAt: new Date(envelope.expiresAt) });
-      if (envelope.correlationId !== undefined) await this.options.conversationRepository?.registerOutbound(this.options.agentId, discordMessageId, envelope.correlationId);
+      if (envelope.correlationId !== undefined) await this.options.conversationRepository?.registerOutbound(this.options.agentId, discordMessageId, envelope.correlationId, typeof record.messageId === "string" ? record.messageId : undefined, typeof action?.id === "string" ? action.id : undefined);
       if (typeof record.messageId === "string") this.#stopTyping(record.messageId);
       (this.options.logger ?? noopLogger).log("info", "discord.message_delivered", { agentId: this.options.agentId, messageId: envelope.id, discordMessageId, channelId: context.channelId });
     }, signal);
