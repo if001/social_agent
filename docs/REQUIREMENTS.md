@@ -225,7 +225,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - NFR-9：Queue、Outbox、Tool実行はretryと重複実行に耐える。（C-20, C-27）
 - NFR-10：Agent単位advisory lock、state version、Tool権限、TTL、hop、rate limitを通常コードで保証する。Discord reply chainのhop復元は各Bot process内の短期Mapだけを用い、永続化又はBot間共有を要求しない。（C-27, C-28、更新）
 - NFR-11：PostgreSQL schemaは現行Domain契約だけを保持し、削除した旧互換tableや列を戻さない。通常CRUD、transaction、schema DDLはDrizzle ORMを標準とし、pgvector / hybrid ranking、lease claim、advisory lock、rate-window原子更新だけをrepository内に閉じたPostgreSQL固有SQLとして許容する。Drizzle管理下のschema objectはproduction DB、test DBを問わず直接DDLでcreate / alter / dropせず、`db:generate`で生成し`db:migrate`又は`db:migrate:test`だけで適用する。test DBのfixture・不要recordのDMLは許可する。新規test DBの作成、Drizzle外部のDB基盤である`ext` schema / pgvector extensionの準備、runtime roleへのDCL権限付与は、対象を`*_test`へ限定したprovisioningとして許可する。migration途中失敗・ledger不整合は対象DBを限定した復旧手順をIssue化して扱う。生成済みmigrationは通常変更しないが、空DBへのclean replayが不可能なことを再現・検証した場合に限り、最小の冪等修正を明示承認とIssue記録のもとで行い、fresh test DBで全migrationを再検証する。application service、Tool adapter、Debug UIは`Pool` / `PoolClient`を直接操作しない。（C-18、更新）
-- NFR-12：Debug UIは観測用途に限定し、独自の書込み経路やAgent Loopを持たない。Eventごとに発火入力、Run開始時の判断入力断面、Tool実行、外部化済みの評価・Action、State / Memory更新、後続処理を追跡し、Event台帳に起点のない更新とReflectionを通常Event traceと区別して表示する。モデルの内部思考過程やprompt全文は保存・表示しない。（C-20, C-54）
+- NFR-12：Debug UIは観測用途に限定し、独自の書込み経路やAgent Loopを持たない。Eventごとに発火入力、Run開始時の判断入力断面、Tool実行、外部化済みの評価・Action、State / Memory更新、後続処理を追跡し、Event台帳に起点のない更新とReflectionを通常Event traceと区別して表示する。Conversation Messageは返信先external message IDを正本として保存し、Debug UIはこれを親辺としてConversation Goal、mode、lifecycle、各messageのEvent traceをreply treeで観測表示できる。親が保存前・取得範囲外・削除済みのmessageは親不明rootとして扱う。モデルの内部思考過程やprompt全文は保存・表示しない。（C-20, C-54）
 - NFR-13：`.env`は実行時だけ読み込み、値をlog、test artifact、文書へ表示しない。（C-28）
 
 ## R9. 予測・予測誤差・背景経験
@@ -269,6 +269,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-1：自動testはschema、境界、失敗時の非commit、運用不変条件を判定する。（FR-13, FR-15, NFR-8, NFR-10）
 - AC-2：実Ollama試験はモデルが応答・repairできることを確認する。（FR-14, FR-16）
 - AC-26：構造化LLM出力の全共通正規化経路は、未知fieldだけを含む余分なJSON keyを破棄して既知fieldをcommitできること、既知必須fieldの欠落・型・enum・範囲・相互制約の不正は引き続きrepair又は失敗になることをContract testで確認する。（FR-13, FR-65, NFR-23）
+- AC-27：Debug UIのConversation Treeは、返信先message IDを親としてrootとreplyを構成し、Goal、mode、lifecycle、Event traceへの導線を表示する。親が存在しない既存又は取得範囲外messageは親不明rootとして表示する。（NFR-12）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、Mood、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴ToolがRegistryに存在せず、concern_due_focusとconcern_proposeはconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）

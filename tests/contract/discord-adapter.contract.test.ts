@@ -35,7 +35,16 @@ describe("Discord UI adapter contract", () => {
       { correlationId: "conversation-1", senderKind: "peer", addressing: "direct" },
       { correlationId: "monologue-correlation", senderKind: "human", addressing: "direct" }
     ]));
+    const continued = received.find(({ correlationId }) => correlationId === "conversation-1");
+    expect(continued?.payload).toMatchObject({ replyContext: { messageId: "human-reply", referencedMessageId: "own-output" } });
     controller.abort(); await inbound; await scope.close();
+  });
+  it("NFR-12, AC-27: records an outbound reply's Discord parent and source Run for the Conversation audit", async () => {
+    const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway();
+    const calls: unknown[][] = []; const repository = { resolve: () => Promise.resolve(undefined), registerOutbound: (...args: unknown[]) => { calls.push(args); return Promise.resolve(); } };
+    const adapter = new DiscordAdapter({ gateway, queue, clock: new FixedClock(new Date("2026-01-01T00:00:00Z")), ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]), conversationRepository: repository });
+    await queue.publish({ id: "outbound", destination: "discord", source: "agent-a", correlationId: "conversation-1", sentAt: "2026-01-01T00:00:00Z", availableAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-02T00:00:00Z", attempt: 0, hop: 0, payload: { type: "agent-response", text: "reply", action: { id: "run-1", type: "respond" }, replyContext: { channelId: "channel", messageId: "parent-1" } } });
+    const controller = new AbortController(); const outbound = adapter.startOutbound(controller.signal); await eventually(() => { expect(calls).toEqual([["agent-a", "discord-output-1", "conversation-1", "parent-1", "run-1"]]); }); controller.abort(); await outbound; await scope.close();
   });
   it("NFR-9: retries outbound failures without ack and preserves thread reply", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { retryDelayMs: () => 0, now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway(); gateway.failures = 1; const adapter = new DiscordAdapter({ gateway, queue, clock: new FixedClock(new Date("2026-01-01T00:00:00Z")), ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]) });

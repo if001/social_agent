@@ -1,4 +1,5 @@
 type ConversationRow = Readonly<Record<string, unknown>>;
+type ConversationTreeNode = ConversationRow & { readonly records: readonly ConversationRow[]; readonly children: readonly ConversationTreeNode[]; readonly parentKnown: boolean };
 
 /** A compact, human-readable audit view; it does not decide lifecycle state. */
 export function conversationSummary(conversations: readonly ConversationRow[]) {
@@ -38,4 +39,36 @@ export function conversationCompositionSummary(composition: ConversationRow | un
     failureReason,
     createdAt: optionalText(composition.createdAt)
   };
+}
+
+/** Builds an audit-only reply forest from persisted Discord message parents. */
+export function conversationTree(messages: readonly ConversationRow[]): readonly ConversationTreeNode[] {
+  const text = (value: unknown, fallback = ""): string => typeof value === "string" ? value : fallback;
+  const known = (value: unknown): boolean => value === true;
+  const nodes = new Map<string, { row: ConversationRow; records: ConversationRow[]; children: ConversationTreeNode[] }>();
+  for (const row of messages) {
+    const id = text(row.messageId);
+    if (id === "") continue;
+    const existing = nodes.get(id);
+    if (existing === undefined) nodes.set(id, { row, records: [row], children: [] });
+    else nodes.set(id, { row: existing.row, records: [...existing.records, row], children: existing.children });
+  }
+  const roots: ConversationTreeNode[] = [];
+  for (const [id, node] of nodes) {
+    const parentId = text(node.row.parentMessageId);
+    const parent = parentId === "" || parentId === id ? undefined : nodes.get(parentId);
+    const hasCycle = parent !== undefined && (() => { const visited = new Set<string>([id]); let cursor = parentId; while (cursor !== "") { if (visited.has(cursor)) return true; visited.add(cursor); cursor = text(nodes.get(cursor)?.row.parentMessageId); } return false; })();
+    const parentKnown = !hasCycle && (parent !== undefined || (parentId === "" && node.records.every((record) => known(record.parentKnown))));
+    const projected: ConversationTreeNode = { ...node.row, records: node.records, children: node.children, parentKnown };
+    if (parent === undefined || hasCycle) roots.push(projected);
+    else parent.children.push(projected);
+  }
+  const sort = (items: ConversationTreeNode[]): ConversationTreeNode[] => items.sort((left, right) => text(left.createdAt).localeCompare(text(right.createdAt)) || text(left.messageId).localeCompare(text(right.messageId))).map((item) => ({ ...item, children: sort([...item.children]) }));
+  return sort(roots);
+}
+
+export function conversationTreeSummary(messages: readonly ConversationRow[]) {
+  const forest = conversationTree(messages);
+  const count = (nodes: readonly ConversationTreeNode[]): number => nodes.reduce((total, node) => total + 1 + count(node.children), 0);
+  return { roots: forest.length, messages: count(forest), parentUnknownRoots: forest.filter((node) => !node.parentKnown).length };
 }

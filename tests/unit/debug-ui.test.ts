@@ -6,7 +6,7 @@ import { DebugUiRepository, type SqlQuery } from "../../src/debug-ui/repository.
 import { createDebugUiServer } from "../../src/debug-ui/server.js";
 import { concernDueOutcome, concernLineage } from "../../src/debug-ui/concern-reevaluation-view.js";
 import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-health.js";
-import { conversationCompositionSummary, conversationSummary } from "../../src/debug-ui/conversation-view.js";
+import { conversationCompositionSummary, conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 import { debugPage } from "../../src/debug-ui/page.js";
 
 async function request(server: Server, url: string): Promise<{ readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }> {
@@ -36,6 +36,28 @@ describe("Agent Debug UI", () => {
     expect(conversationCompositionSummary({ source: "peer-observed", goal: "相手の見方を少し知る", mode: "know-peer", modelCalls: 1, retrievalCount: 2, createdAt: "2026-11-28T00:00:00.000Z" })).toEqual({
       status: "作成", source: "peer-observed", goal: "相手の見方を少し知る", mode: "相手の見方や好みを少し知る", modelCalls: 1, retrievalCount: 2, failureReason: undefined, createdAt: "2026-11-28T00:00:00.000Z"
     });
+  });
+
+  it("NFR-12, AC-27: renders the persisted reply parent as a Conversation Tree and keeps unknown parents as roots", () => {
+    const forest = conversationTree([
+      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "agent:aka", processingAgent: "shiro", goal: "相手の見方を少し知る", mode: "know-peer", conversationStatus: "active", startedEventId: "event-root", composerReason: "相手の話をもう少し知りたい" },
+      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", runId: "run-a", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "shiro", text: "それ、どこが気になった？" },
+      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", sourceEventId: "event-a-peer", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "aka", text: "それ、どこが気になった？" },
+      { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", direction: "inbound", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "agent:aka", processingAgent: "shiro", text: "結論の飛び方。" },
+      { messageId: "older", parentKnown: false, parentMessageId: "deleted-parent", direction: "inbound", eventId: "event-old", createdAt: "2026-11-29T00:03:00.000Z", processingAgent: "shiro" },
+      { messageId: "legacy", direction: "inbound", eventId: "event-legacy", createdAt: "2026-11-29T00:04:00.000Z", processingAgent: "shiro" },
+      { messageId: "cycle-a", parentKnown: true, parentMessageId: "cycle-b", createdAt: "2026-11-29T00:05:00.000Z" },
+      { messageId: "cycle-b", parentKnown: true, parentMessageId: "cycle-a", createdAt: "2026-11-29T00:06:00.000Z" }
+    ]);
+    expect(forest).toHaveLength(5);
+    expect(forest[0]).toMatchObject({ messageId: "root", parentKnown: true, goal: "相手の見方を少し知る", composerReason: "相手の話をもう少し知りたい" });
+    expect(forest[0]?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
+    expect(forest[0]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
+    expect(forest[1]).toMatchObject({ messageId: "older", parentKnown: false });
+    expect(forest[2]).toMatchObject({ messageId: "legacy", parentKnown: false });
+    expect(forest.slice(3)).toEqual(expect.arrayContaining([expect.objectContaining({ messageId: "cycle-a", parentKnown: false }), expect.objectContaining({ messageId: "cycle-b", parentKnown: false })]));
+    expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 2, messages: 2, parentUnknownRoots: 1 });
+    expect(debugPage).toContain("record.goal&&record.eventId===record.startedEventId");
   });
 
   it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
@@ -86,7 +108,7 @@ describe("Agent Debug UI", () => {
     await repository.listRuns("ao", 999);
     await repository.listMemories("ao", 0);
     expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
-    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(18);
+    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(19);
     expect(calls.find(({ sql }) => sql.includes("FROM concerns"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_attempts a"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_memory_batches b"))?.values).toEqual(["ao"]);
@@ -100,6 +122,8 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("embedding-neighbor Concern candidates"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.sql).not.toContain("ended_reason");
+    expect(calls.find(({ sql }) => sql.includes("FROM conversation_messages cm\n        LEFT JOIN events"))?.values).toEqual(["ao"]);
+    expect(calls.find(({ sql }) => sql.includes("parent_external_message_id"))?.sql).toContain('AS "parentMessageId"');
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.sql).toContain('source_event_id AS "sourceEventId"');
     expect(calls.filter(({ sql }) => sql.includes("FROM scheduled_tasks")).every(({ sql }) => !/\breason\b|\bdestination\b/u.test(sql))).toBe(true);
@@ -160,7 +184,7 @@ describe("Agent Debug UI", () => {
   it("NFR-12: ships browser-side HTML escaping before rendering database values", async () => {
     const repository = { listAgents: () => Promise.resolve([]), getOverview: () => Promise.resolve(undefined), listRuns: () => Promise.resolve([]), getRun: () => Promise.resolve(undefined), listMemories: () => Promise.resolve([]) } as unknown as DebugUiRepository;
     const server = createDebugUiServer(repository); const page = (await request(server, "/")).body;
-    expect(page).toContain("overview.conversations"); expect(page).toContain("Conversations"); expect(page).toContain("function conversationSummary"); expect(page).toContain("Conversation Goal Composer"); expect(page).toContain("現在の Concern"); expect(page).not.toContain("Active Concerns"); expect(page).toContain("function decisionSummary(item)"); expect(page).toContain("cell.textContent=decisionSummary(event)");
+    expect(page).toContain("overview.conversations"); expect(page).toContain("overview.conversationMessages"); expect(page).toContain("Conversations"); expect(page).toContain("Conversation Tree"); expect(page).toContain("function conversationTree"); expect(page).toContain("parentMessageId"); expect(page).toContain("親不明root"); expect(page).toContain("function conversationSummary"); expect(page).toContain("Conversation Goal Composer"); expect(page).toContain("現在の Concern"); expect(page).not.toContain("Active Concerns"); expect(page).toContain("function decisionSummary(item)"); expect(page).toContain("cell.textContent=decisionSummary(event)");
     expect(page).toContain("function escapeHtml"); expect(page).toContain("function eventOf(item)"); expect(page).toContain("関心形成（concern-formation）"); expect(page).toContain("Eventの役割・Concern経路"); expect(page).toContain("explorationCandidates"); expect(page).toContain("sourceConcernId"); expect(page).toContain("item.kind==='internal'&&item.internalKind"); expect(page).toContain("判断入力（Run開始時の保存断面）"); expect(page).toContain("function inputSummary(snapshot)"); expect(page).toContain("function toolActivity(item)"); expect(page).toContain("explorationMode"); expect(page).toContain("function followingSummary(detail)"); expect(page).toContain("predictionEvaluations"); expect(page).toContain("experienceIntegrations"); expect(page).toContain("Core後の処理（Integration・配送・予測・派生Event）"); expect(page).toContain("詳細を表示"); expect(page).toContain("State・Concern・Memory の変更"); expect(page).toContain("モデルの内部思考過程"); expect(page).toContain("overview.state"); expect(page).toContain("overview.reflections"); expect(page).toContain("現在の Self / State"); expect(page).toContain("function selfStateSummary(state,agent)"); expect(page).toContain("function concernActivitySummary(activity,concerns)"); expect(page).toContain("function concernLineage"); expect(page).toContain("Concernの派生系譜"); expect(page).toContain("function concernDueOutcome"); expect(page).toContain("派生なし（no-op）"); expect(page).toContain("再試行待ち"); expect(page).toContain("予約されたタスク"); expect(page).toContain("全取得件数"); expect(page).toContain("実行日時順の直近8件"); expect(page).toContain("function scheduledTaskSummary(task)"); expect(page).toContain("function scheduledTaskCounts(tasks)"); expect(page).toContain("overview.scheduledTasks"); expect(page).toContain("function reflectionView(item)"); expect(page).toContain("function reflectionAttemptView(item)"); expect(page).toContain("function reflectionMemoryBatchView(item)"); expect(page).toContain("Memory batch"); expect(page).toContain("memoryEvidence"); expect(page).toContain("executedAt:item.createdAt"); expect(page).toContain("detail.derivedEvents"); expect(page).toContain("timeZone:'Asia/Tokyo'"); expect(page).toContain("const jst=value=>"); expect(page).toContain("String(value??'—').replace"); expect(page).toContain("JSON.stringify(display(value),null,2)??'—'"); expect(page).toContain("function eventParticipants(item)"); expect(page).toContain("発話者 / 処理担当"); expect(page).toContain("function participantHtml(item)"); expect(page).toContain("'&lt;'"); expect(page).not.toContain("MutationObserver"); expect(page).not.toContain("setInterval"); server.close();
   });
 

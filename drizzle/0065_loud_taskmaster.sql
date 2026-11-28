@@ -1,0 +1,1 @@
+ALTER TABLE "app"."conversation_messages" ADD COLUMN "parent_known" boolean DEFAULT false NOT NULL;

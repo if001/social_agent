@@ -20,9 +20,9 @@ export class PostgresConversationRepository implements ConversationTransportRepo
     return { correlationId, ...(row.conversationId === null ? {} : { conversationId: row.conversationId }) };
   }
 
-  async registerOutbound(agentId: string, externalMessageId: string, correlationId: string): Promise<void> {
+  async registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void> {
     const existing = (await this.database.db.select({ id: conversations.id }).from(conversations)
       .where(and(eq(conversations.id, conversationKey(agentId, correlationId)), eq(conversations.agentId, agentId))).limit(1))[0];
-    await this.database.db.insert(conversationMessages).values({ agentId, externalMessageId, conversationId: existing?.id, correlationId, direction: "outbound" }).onConflictDoNothing();
+    await this.database.db.insert(conversationMessages).values({ agentId, externalMessageId, parentExternalMessageId: parentExternalMessageId ?? null, parentKnown: true, conversationId: existing?.id, correlationId, direction: "outbound", runId: runId ?? null }).onConflictDoNothing();
   }
 }
