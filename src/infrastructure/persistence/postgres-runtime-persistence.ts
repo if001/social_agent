@@ -14,8 +14,9 @@ import type { ConversationGoalCompositionAudit } from "../../application/convers
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
-import { focusConcernId, focusProgressedByHistory, derivedConcernSourceIds } from "../../application/focus-concern.js";
+import { derivedConcernSourceIds } from "../../application/focus-concern.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
+import type { ConversationTransition } from "../../application/conversation-lifecycle.js";
 
 type RuntimeInputLoader = (event: DomainEvent) => Promise<AgentCoreInput | RuntimeExecutionInput>;
 const concernLifecycle = new ConcernLifecycleService();
@@ -75,13 +76,13 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { correlations: correlations.length, rateWindows: rateWindows.length };
     });
   }
-  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit): Promise<"committed" | "duplicate"> {
+  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition): Promise<"committed" | "duplicate"> {
     const validatedTools = this.#validateTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const validatedResult = { ...result, toolExecutions: validatedTools };
-    const selectedFocusId = focusConcernId(validatedResult);
-    const focusId = selectedFocusId === undefined || derivedConcernSourceIds(validatedResult).has(selectedFocusId) ? undefined : selectedFocusId;
+    const currentConcern = input.state.concerns.find(({ status }) => status === "active");
+    const focusId = currentConcern === undefined || derivedConcernSourceIds(validatedResult).has(currentConcern.id) ? undefined : currentConcern.id;
     const focusedConcerns = focusId === undefined ? [] : [{ ...concernLifecycle.focus(focusId), eventId: event.id }];
-    const progressedConcerns = focusId === undefined || !focusProgressedByHistory(validatedResult, focusId) ? [] : [{ ...concernLifecycle.progress(focusId), eventId: event.id }];
+    const progressedConcerns: readonly { readonly concernId: string; readonly kind: "progressed"; readonly eventId: string }[] = [];
     const correlationId = event.correlationId ?? event.id;
     const conversationId = conversationKey(event.agentId, correlationId);
     const isSocial = event.kind === "message-received";
@@ -92,15 +93,17 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     });
     const peerInitiatedCandidate = event.kind !== "message-received" && input.conversation?.status === "candidate";
     const peerDelivery = outgoing.some(({ payload }) => typeof payload.peer === "object" && payload.peer !== null);
-    const close = result.output.action.type === "no-external-action";
     const conversationGoal = input.conversation?.goal;
     const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
     const externalMessageId = typeof replyContext?.messageId === "string" ? replyContext.messageId : undefined;
-    const endedReason = result.output.action.type === "no-external-action" ? result.output.action.reason : undefined;
     // A recipient change (for example a peer conversation that also mentions
     // the owner) never replaces its existing goal. Only a pre-composed
     // candidate or active Conversation can be persisted.
-    const conversation = conversationGoal !== undefined && (isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && (response || (close && input.conversation?.status === "active")) ? { id: conversationId, correlationId, goal: conversationGoal, status: response ? "active" as const : "completed" as const, ...(endedReason === undefined ? {} : { endedReason }), ...(externalMessageId === undefined ? {} : { externalMessageId }) } : undefined;
+    const existingConversation = input.conversation?.status === "active";
+    const terminal = conversationTransition === "complete" ? "completed" as const : conversationTransition === "abandon" ? "abandoned" as const : "active" as const;
+    const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
+      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(externalMessageId === undefined ? {} : { externalMessageId }) }
+      : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,
       event: { id: event.id, agentId: event.agentId, kind: event.kind, observation: auditObservation(input, event), source: message.source, occurredAt: new Date(event.occurredAt), ...(event.causationId === undefined ? {} : { causationId: event.causationId }), ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }) }, eventSubjectIds,

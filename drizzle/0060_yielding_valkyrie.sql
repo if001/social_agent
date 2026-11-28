@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "concerns_one_active_per_agent_uidx" ON "app"."concerns" USING btree ("agent_id") WHERE "app"."concerns"."status" = 'active' AND "app"."concerns"."deleted_at" IS NULL;

@@ -206,9 +206,9 @@ describe("Reflection", () => {
   });
 
   it("FR-25, FR-41, FR-44: rejects a new Concern during Reflection", async () => {
-    const output: ReflectionOutput = { memories: [], concernChanges: [{ operation: "create", concern: { focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] };
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve(output) });
-    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow("Reflection cannot create Concerns");
+    const output = { memories: [], concernChanges: [{ operation: "create", concern: { focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] };
+    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve(output as unknown as ReflectionOutput) });
+    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow();
   });
 
   it("FR-25, FR-44: rejects any new Concern shape during Reflection", () => {

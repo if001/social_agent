@@ -1,0 +1,2 @@
+ALTER TABLE "app"."conversations" ADD COLUMN "mode" text DEFAULT 'inquiry' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_mode_check" CHECK ("app"."conversations"."mode" IN ('inquiry','share','play','know-peer'));

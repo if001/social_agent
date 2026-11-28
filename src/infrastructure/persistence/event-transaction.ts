@@ -13,7 +13,7 @@ export type CommitEventInput = {
   readonly eventSubjectIds?: readonly string[];
   readonly receiptPreclaimed?: boolean;
   readonly observationGate?: { readonly decision: "ignore" | "engage"; readonly reason: string; readonly input?: unknown; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
-  readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
+  readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly mode?: "inquiry" | "share" | "play" | "know-peer"; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly startedAt: Date; readonly result: unknown };
   readonly stateValues: Readonly<Record<string, unknown>>;
   readonly changes: readonly { readonly id: string; readonly target: string; readonly operation: string; readonly before: unknown; readonly after: unknown; readonly evidenceIds: readonly string[] }[];
@@ -25,7 +25,7 @@ export type CommitEventInput = {
   readonly memoryWebEvidence?: readonly { readonly memoryId: string; readonly snapshotIds: readonly string[] }[];
   readonly toolExecutions?: readonly (ToolExecutionRecord & { readonly id: string })[];
   readonly outbox: readonly MessageEnvelope[];
-  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly status: "active" | "completed"; readonly endedReason?: string; readonly externalMessageId?: string };
+  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned"; readonly externalMessageId?: string };
 };
 
 export type FailedEventInput = Omit<CommitEventInput, "stateValues" | "changes" | "memoryIntents" | "memoryWebEvidence" | "outbox"> & { readonly failureReason: string };
@@ -46,9 +46,9 @@ export class PostgresEventTransaction {
       if (input.conversationGoal !== undefined) await client.insert(conversationGoalCompositions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationGoal }).onConflictDoNothing();
       await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
       if (input.conversation !== undefined) {
-        const completedAt = input.conversation.status === "completed" ? new Date() : null;
-        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, status: input.conversation.status, startedEventId: input.event.id, lastEventId: input.event.id, endedReason: input.conversation.endedReason ?? null, completedAt })
-          .onConflictDoUpdate({ target: conversations.id, set: { status: input.conversation.status, lastEventId: input.event.id, endedReason: input.conversation.endedReason ?? null, completedAt, updatedAt: new Date() } });
+        const completedAt = input.conversation.status === "active" ? null : new Date();
+        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status, startedEventId: input.event.id, lastEventId: input.event.id, completedAt })
+          .onConflictDoUpdate({ target: conversations.id, set: { status: input.conversation.status, lastEventId: input.event.id, completedAt, updatedAt: new Date() } });
         await client.update(conversationMessages).set({ conversationId: input.conversation.id }).where(and(eq(conversationMessages.agentId, input.event.agentId), eq(conversationMessages.correlationId, input.conversation.correlationId), isNull(conversationMessages.conversationId)));
         if (input.conversation.externalMessageId !== undefined) await client.insert(conversationMessages).values({ agentId: input.event.agentId, externalMessageId: input.conversation.externalMessageId, conversationId: input.conversation.id, correlationId: input.conversation.correlationId, direction: "inbound", eventId: input.event.id }).onConflictDoNothing();
       }

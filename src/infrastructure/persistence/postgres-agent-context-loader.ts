@@ -148,7 +148,7 @@ export class PostgresAgentContextLoader {
     if (agent === undefined || !agent.active) throw new DomainError("NOT_FOUND", `Active Agent not found: ${event.agentId}`);
     const currentConcerns = await new ConcernRepository(this.options.database.db).list(event.agentId);
     const conversationCorrelationId = event.correlationId;
-    const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ goal: conversations.goal, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
+    const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ goal: conversations.goal, mode: conversations.mode, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
 
     const socialConversationScope = event.kind !== "message-received" ? undefined : conversation === undefined || conversationCorrelationId === undefined ? sql`false` : eq(events.correlationId, conversationCorrelationId);
     const recentEvents = await this.options.database.db.select({ event: events }).from(events)
@@ -188,6 +188,9 @@ export class PostgresAgentContextLoader {
     const priorDesire = previousDesire(desireRows[0]);
     const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns, relationships: agent.relationships }) };
     const availableTools = this.options.tools.definitions();
+    const formationMemories = event.payload.targetKind !== "concern-formation" || this.options.retrievalService === undefined
+      ? []
+      : (await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", limit: 4 }).catch(() => [])).map(({ content }) => ({ content }));
     const runTransport = transport(event);
     const predictionSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const loadedPredictionContext = this.options.predictionRepository === undefined || predictionSubjectId === undefined ? undefined : await this.options.predictionRepository.context(event.agentId, predictionSubjectId);
@@ -207,12 +210,12 @@ export class PostgresAgentContextLoader {
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },
       state,
-      ...(conversation === undefined ? {} : { conversation: { goal: conversation.goal, status: "active" as const } }),
+      ...(conversation === undefined ? {} : { conversation: { goal: conversation.goal, mode: conversation.mode as "inquiry" | "share" | "play" | "know-peer", status: "active" as const } }),
       memories: [], memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: [agent.base_instruction.trim(), "Toolの結果と他Agentからの伝聞は出典を区別すること"].filter((value) => value.length > 0),
       limits: this.options.limits
     }, this.options.budget));
-    return { ...built, persistentState: state };
+    return { ...built, persistentState: state, ...(formationMemories.length === 0 ? {} : { formationMemories }) };
   }
 
 }

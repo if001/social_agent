@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   try {
     const rows = await pool.query<{ id: string; result: unknown }>("SELECT id,result FROM app.agent_runs WHERE ($1::text IS NULL OR agent_id=$1) ORDER BY started_at,id", [input.agentId ?? null]);
     const updates = rows.rows.map((row) => ({ id: row.id, result: migrateRunResultConcernShape(row.result) })).filter(({ result }, index) => JSON.stringify(result) !== JSON.stringify(rows.rows[index]?.result));
-    process.stdout.write(`Agent runs: ${rows.rows.length}; desire updates: ${updates.length}.\n`);
+    process.stdout.write(`Agent runs: ${String(rows.rows.length)}; desire updates: ${String(updates.length)}.\n`);
     if (!input.apply) { process.stdout.write("Dry run only. Re-run with --apply to write.\n"); return; }
     const client = await pool.connect();
     try { await client.query("BEGIN"); for (const row of updates) await client.query("UPDATE app.agent_runs SET result=$2::jsonb WHERE id=$1", [row.id, JSON.stringify(row.result)]); await client.query("COMMIT"); }

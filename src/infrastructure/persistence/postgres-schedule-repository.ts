@@ -33,7 +33,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         if (claimed !== undefined) taskRows.push(candidate);
       }
       const remaining = Math.max(0, limit - taskRows.length);
-      let autonomousRows: DueAutonomousRow[] = [];
+      const autonomousRows: DueAutonomousRow[] = [];
       if (remaining > 0) {
         const candidates = await tx.select({ id: autonomousSchedules.id, agentId: autonomousSchedules.agentId, kind: autonomousSchedules.kind, reason: autonomousSchedules.reason })
           .from(autonomousSchedules).where(and(
@@ -50,7 +50,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         }
       }
       const signalRemaining = Math.max(0, remaining - autonomousRows.length);
-      let signalRows: DueConcernBatchRow[] = [];
+      const signalRows: DueConcernBatchRow[] = [];
       if (signalRemaining > 0) {
         const candidates = await tx.select({
           id: concernReevaluationBatches.id, agentId: concernReevaluationBatches.agentId, focusConcernId: concernReevaluationBatches.focusConcernId,

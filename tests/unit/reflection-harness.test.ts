@@ -38,40 +38,16 @@ const input: ReflectionInput = {
 };
 
 describe("structured Reflection model", () => {
-  it("FR-41, FR-60: bounds Concern Reflector input to active lifecycle candidates", () => {
-    const concerns = Array.from({ length: 100 }, (_, index) => ({
-      id: `concern-${String(index)}`,
-      focus: `継続中のConcern ${String(index)} ${"本文".repeat(60)}`,
-      motiveKinds: ["curiosity"] as "curiosity"[],
-      status: "active" as const,
-    }));
-    const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns: [...concerns, { id: "satisfied", focus: "完了", motiveKinds: ["curiosity"], status: "satisfied" }] } }, new Date("2026-01-01T00:00:00.000Z"));
-
-    expect(context.stats).toMatchObject({ total: 101, active: 100, selected: 16, memorySelected: 1 });
-    expect(context.concerns).toHaveLength(16);
-    expect(context.concerns[0]?.focus).toContain("Concern 0");
-    expect(JSON.stringify(context.concerns)).not.toContain("satisfied");
-  });
-
-  it("FR-41, FR-60: selects whole records within the fixed Concern input budget", () => {
-    const long = "本文".repeat(120);
-    const concerns = Array.from({ length: 16 }, (_, index) => ({ id: `long-${String(index)}`, focus: long, motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }));
-    const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns } });
-    expect(context.stats.estimatedContentTokens).toBeLessThanOrEqual(5_000);
-    expect(context.concerns).toHaveLength(16);
-    expect(context.stats).toMatchObject({ active: 16, selected: 16 });
-    expect(context.concerns.every(({ focus }) => focus === long)).toBe(true);
+  it("FR-41, FR-60: supplies only the sole active Concern and excludes inactive history", () => {
+    const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns: [
+      { id: "active", focus: "継続中のConcern", motiveKinds: ["curiosity"], status: "active" },
+      { id: "inactive", focus: "過去のConcern", motiveKinds: ["verification"], status: "inactive" }
+    ] } });
+    expect(context.stats).toMatchObject({ total: 2, active: 1, selected: 1, memorySelected: 1 });
+    expect(context.concerns).toEqual([{ focus: "継続中のConcern", motiveKinds: ["curiosity"], status: "active" }]);
   });
   it("FR-80: hides persistent IDs from fixed Reflection inputs and repair payloads", () => {
     expect(reflectionToolResultForModel({ id: "event-1", content: "根拠", reconciliationAnchors: [{ id: "memory-1", summary: "監査専用" }], targetSnapshots: { concern: { state: "監査専用" } }, nested: { memoryId: "memory-1", cursor: "next", summary: "残す" } })).toEqual({ content: "根拠", nested: { summary: "残す" } });
-  });
-  it("FR-80, FR-114: uses the shared natural-language Tool renderer while preserving a required continuation reference", () => {
-    const repository: AgentContextToolRepository = {
-      retrieve: () => Promise.resolve([]), retrieveEvents: () => Promise.resolve([]), loadState: () => Promise.resolve({ concerns: [], relationships: [], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }),
-      listConcernActivityTimes: () => Promise.resolve(new Map()), listConcernActivities: () => Promise.resolve([]), listEvidenceMemories: () => Promise.resolve([]), findEventActor: () => Promise.resolve(undefined), findRecentHumanActor: () => Promise.resolve(undefined), listRecentActionResults: () => Promise.resolve([]), listToolExecutions: () => Promise.resolve([]), loadSelf: () => Promise.resolve(undefined), loadConcernDueFocus: () => Promise.resolve(undefined)
-    };
-    const registry = new ToolRegistry(createAgentContextTools(repository));
-    expect(reflectionToolResultView("concern_list", { count: 2, concerns: [{ id: "concern-1", focus: "記憶の変質", motiveKinds: ["curiosity"] }], nextCursor: 1 }, registry)).toBe("現在のConcern（2件）\n- 参照: concern-1\n  関心: 記憶の変質\n  動機: 知りたい\n続きの参照: 1");
   });
   it("FR-60: repairs a target Reflector against its own schema rather than the legacy combined Reflection schema", () => {
     const message = reflectionStructuredOutputRepairMessageFor("memory");
@@ -195,7 +171,7 @@ describe("structured Reflection model", () => {
       { reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2 },
       {
         memories: [],
-        concernChanges: [{ operation: "upsert", id: "concern-1", focus: "約束", motiveKinds: ["commitment"], status: "active" }],
+        concernChanges: [{ operation: "upsert", currentFocus: "設計意図", focus: "約束", motiveKinds: ["commitment"], status: "active" }],
         relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "約束を守り合う関係" }],
         evidenceMemoryIds: []
       }
@@ -206,7 +182,7 @@ describe("structured Reflection model", () => {
       return Promise.resolve({ structuredResponse: outputs.shift() });
     } };
 
-    const result = await new StructuredReflectionModel(invoker).reflect(input, new AbortController().signal);
+    const result = await new StructuredReflectionModel(invoker).reflect({ ...input, state: { ...input.state, concerns: [{ id: "concern-1", focus: "設計意図", motiveKinds: ["curiosity"], status: "active" }] } }, new AbortController().signal);
 
     expect(prompts).toHaveLength(2);
     expect(recursionLimits).toEqual([REFLECTION_RECURSION_LIMIT, REFLECTION_RECURSION_LIMIT]);

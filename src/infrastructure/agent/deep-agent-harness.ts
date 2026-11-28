@@ -5,7 +5,7 @@ import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from ".
 import { modelJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
-import { describeFeeling } from "../../domain/agent-state-view.js";
+import { describeConcern, describeConversation, describeFeeling } from "../../domain/agent-state-view.js";
 import { EmotionCodes } from "../../domain/agent-state-metadata.js";
 import { createDeepAgent, FilesystemBackend } from "deepagents";
 import { resolve } from "node:path";
@@ -208,7 +208,10 @@ function concernDueRuntimeBinding(input: AgentCoreInput): { readonly focusId: st
 
 function observationForModel(input: AgentCoreInput): AgentCoreInput["observation"] {
   if (eventTargetKind(input) !== "concern-due" || typeof input.observation.content !== "object" || input.observation.content === null) return input.observation;
-  const { focusConcernId: _focusConcernId, evidenceMemoryIds: _evidenceMemoryIds, batchIds: _batchIds, ...content } = input.observation.content as Record<string, unknown>;
+  const content = { ...(input.observation.content as Record<string, unknown>) };
+  delete content.focusConcernId;
+  delete content.evidenceMemoryIds;
+  delete content.batchIds;
   return { ...input.observation, content };
 }
 
@@ -230,6 +233,8 @@ export class DeepAgentHarness implements AgentHarness {
       event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
       identity: input.currentSelf.identity,
       disposition: input.currentSelf.disposition,
+      ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
+      ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
       ...(input.persona === undefined ? {} : { persona: input.persona }),
       ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
       runtimeConstraints: input.runtimeConstraints,

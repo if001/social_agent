@@ -28,7 +28,7 @@ export class MemoryUpdateHandler {
   constructor(private readonly repository: MemoryUpdateRepository, private readonly reevaluation?: ConcernReevaluation) {}
   async handle(event: DomainEvent): Promise<readonly MemoryUpdateResult[]> {
     const results = await this.repository.apply(event);
-    const payload = event.payload as Record<string, unknown>;
+    const payload = event.payload;
     const sourceKind = typeof payload.sourceKind === "string" ? payload.sourceKind : "memory-update";
     const sourceId = typeof payload.sourceId === "string" ? payload.sourceId : event.id;
     const memoryIds = results.flatMap(({ result }) => result.operation === "no-op" || result.memoryId === undefined ? [] : [result.memoryId]);

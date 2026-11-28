@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import type { EventRetrievalInput, RetrievedEvent, RetrievalInput, RetrievalService } from "../../application/ports.js";
 import type { Observation, RetrievedItem } from "../../domain/contracts.js";
-import type { AgentContextState, AgentContextToolRepository, AgentSelfState, ConcernActivity, ConcernDueFocus, EvidenceMemory, ToolExecutionObservation } from "../tools/agent-context-tools.js";
+import type { AgentContextState, AgentContextToolRepository, AgentSelfState, ConcernDueFocus, ToolExecutionObservation } from "../tools/agent-context-tools.js";
 import { PostgresRetrievalService } from "./postgres-retrieval-service.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agents, agentRuns, agentStates, concernActivities, concerns, events, memories, toolExecutions } from "./schema.js";
+import { agents, agentRuns, agentStates, concerns, events, memories, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 function actor(observation: unknown): Observation["actor"] | undefined {
@@ -33,45 +33,6 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
       mood: agentStates.moodVector
     }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     return state === undefined ? undefined : { ...state, concerns: await new ConcernRepository(this.database.db).list(agentId) };
-  }
-
-  async listConcernActivityTimes(agentId: string, concernIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
-    if (concernIds.length === 0) return new Map();
-    const meaningfulKinds = ["created", "derived", "reviewed", "focused", "progressed", "status-changed", "baseline"];
-    const rows = await this.database.db.select({
-      concernId: concernActivities.concernId,
-      lastMeaningfulAt: sql<Date | null>`max(${concernActivities.occurredAt}) filter (where ${inArray(concernActivities.kind, meaningfulKinds)})`
-    }).from(concernActivities).innerJoin(concerns, eq(concerns.id, concernActivities.concernId)).where(and(
-      eq(concerns.agentId, agentId),
-      inArray(concernActivities.concernId, [...concernIds])
-    )).groupBy(concernActivities.concernId);
-    return new Map(rows.flatMap((row) => row.lastMeaningfulAt === null ? [] : [[row.concernId, new Date(row.lastMeaningfulAt)] as const]));
-  }
-
-  async listConcernActivities(agentId: string, concernId: string, cursor: { readonly occurredAt: string; readonly id: string } | undefined, limit: number): Promise<readonly ConcernActivity[]> {
-    const cursorCondition = cursor === undefined ? undefined : or(
-      lt(concernActivities.occurredAt, new Date(cursor.occurredAt)),
-      and(eq(concernActivities.occurredAt, new Date(cursor.occurredAt)), lt(concernActivities.id, cursor.id))
-    );
-    return (await this.database.db.select({ activity: concernActivities }).from(concernActivities).innerJoin(concerns, eq(concerns.id, concernActivities.concernId)).where(and(
-      eq(concerns.agentId, agentId),
-      eq(concernActivities.concernId, concernId),
-      cursorCondition
-    )).orderBy(desc(concernActivities.occurredAt), desc(concernActivities.id)).limit(limit)).map(({ activity: row }) => ({
-      id: row.id, kind: row.kind, occurredAt: row.occurredAt,
-      eventId: row.eventId, runId: row.runId, reflectionId: row.reflectionId,
-      sourceConcernId: row.sourceConcernId,
-      evidenceMemoryIds: row.evidenceMemoryIds
-    }));
-  }
-
-  async listEvidenceMemories(agentId: string, ids: readonly string[], limit: number): Promise<readonly EvidenceMemory[]> {
-    if (ids.length === 0) return [];
-    return this.database.db.select({
-      id: memories.id, content: memories.content, occurredAt: memories.occurredAt
-    }).from(memories).where(and(
-      eq(memories.agentId, agentId), inArray(memories.id, [...ids])
-    )).orderBy(desc(memories.occurredAt), asc(memories.id)).limit(limit);
   }
 
   async findEventActor(agentId: string, eventId: string): Promise<Observation["actor"] | undefined> {

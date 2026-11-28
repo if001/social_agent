@@ -2,13 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { G3Service, MemoryG3ResultSink, type G3Input, type G3ModelResult, type G3Output, type G3ResultSink, type G3Task, type G3TaskRepository } from "../../src/application/g3.js";
 import { DomainError } from "../../src/domain/contracts.js";
-import type { PredictionOutput } from "../../src/domain/contracts.js";
-
-const prediction: PredictionOutput = {
-  predictions: { g1: { candidates: [] }, g2: { candidates: [] } },
-  predictionEvaluations: [],
-  investigation: { reason: "意図の不確かさを確認する" }
-};
 const input: G3Input = { agentId: "a", sourceEventId: "event-1", sourceRunId: "run-1", sourcePredictionId: "prediction-1", observation: { eventId: "event-1", summary: "技術の話", facts: [] } as never, investigationReason: "意図の不確かさを確認する", predictionEvaluations: [] };
 const output: G3Output = { findings: ["関心が継続"], hypotheses: ["次は実装の話を聞く"] };
 const modelResult: G3ModelResult = { output, toolEvidence: [{ name: "retrieval_search", ok: true, result: { items: [{ id: "memory-1", summary: "技術の話" }] } }] };

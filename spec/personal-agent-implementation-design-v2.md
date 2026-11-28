@@ -155,7 +155,7 @@ type Concern = {
   id: string;
   focus: string;
   motiveKinds: MotiveKind[];
-  status: "active" | "satisfied" | "abandoned";
+  status: "active" | "inactive";
 };
 
 type Desire = {
@@ -344,24 +344,24 @@ Desireは、今回のEventを受けて「今、何をしたいか」を表す今
 
 Concernは、現在気に掛けていて、次のEventにも残る事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を含む。
 
-Conversation Goalは一つのDiscord reply chainでAgentが得たいものを表す。`conversations`をAgent所有のGoal・状態・開始／最終Event・終了理由の正本、`conversation_messages`を外部messageとの対応とする。進捗・未解決点はEvent、Desire、Memoryから導出し重複保存しない。Observation Gateは通常peer投稿を扱うかと理由だけを決め、専用Goal Composerが開始AgentごとのGoalを短いJSONで作る。未対応directもComposerから開始し、継続replyでは既存GoalをContext Builder経由でAgent Coreへ渡して再生成しない。recipientは配送先だけであり、会話中の`user`又は`channel`配送は既存Goalを置換・closeしない。別Conversationの内容はMemoryとして取得できた場合だけ使う。
+Conversation Goalは一つのDiscord reply chainでAgentが得たいものを表す。`conversations`をAgent所有のGoal・状態・開始／最終Event・終了時刻の正本、`conversation_messages`を外部messageとの対応とする。進捗・未解決点はEvent、Desire、Memoryから導出し重複保存しない。Observation Gateは通常peer投稿を扱うかと理由だけを決め、専用Goal Composerが開始AgentごとのGoalを短いJSONで作る。新しいrootのComposerは、今回の受信投稿又は自律開始根拠から軽量Modelが作るqueryでConversation Memoryを取得して入力に使う。通常受信には同じ相手との直近最大4発話の短期対話viewも渡す。これは受信本文とcommit済み自Bot本文だけを時系列で示し、Tool・結果・内部判断・Goal・全履歴を含めない。Conversation表・他Conversation履歴・既存Goalとの類似度比較を直接使わず、重複禁止判定も持たない。未対応directもComposerから開始し、継続replyでは既存GoalをContext Builder経由でAgent Coreへ渡して再生成しない。recipientは配送先だけであり、会話中の`user`又は`channel`配送は既存Goalを置換・closeしない。別Conversationの持続的な内容はMemoryとして取得できた場合だけ使う。
 
 ```ts
 type Concern = {
   id: string;
   focus: string;
   motiveKinds: MotiveKind[];
-  status: "active" | "satisfied" | "abandoned";
+  status: "active" | "inactive";
 };
 ```
 
-`focus`は一つの持続する関心対象であり、Concern retrieval embeddingとkeyword候補取得の唯一の本文である。`motiveKinds`はその対象が残る向きを表す離散属性であり、embeddingやkeyword検索には混ぜない。自律Eventでは`concern_list`がactive Concernの`focus`、`motiveKinds`、活動時刻を候補として返し、Agent CoreがSelf、Mood、Memory、Relationshipを踏まえて現在取り組む一件を選ぶ。これは正解を当てるRAGではない。
+`focus`は一つの持続する関心対象であり、Concern retrieval embeddingとkeyword候補取得の唯一の本文である。`motiveKinds`はその対象が残る向きを表す離散属性であり、embeddingやkeyword検索には混ぜない。Agentごとにactive Concernは一件だけであり、Context Builderはそれを短い自然言語の「現在の関心」としてAgent Coreへ渡す。これは正解を当てるRAGではない。
 
 Experience Integration後には、同一Agentのactive Concernだけを対象に、experience batch内の全Memoryと`focus`のvector / keyword関連性からRuntimeが最大一件を束縛する。Concernにcanonicalなsubject・時刻の正本はないため、推測した情報を候補除外には使わない。束縛後の意味的impactは軽量LLMが判断し、`motiveKinds`はその判断の入力としてだけ使う。
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させず、`concern_propose` Toolによるrun-localな提案とし、成功したcommit時だけ作成・派生する。user-messageでは`concern_propose`を使用しない。独立Concernの主な作成はconcern-formation、idleでは行動中に強く残った独立Concernだけを例外的にcreateできる。既存Concernからの派生はconcern-dueだけがderiveで行い、Reflectionは既存Concernを整理する。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させない。独立Concernのfocus / motiveKindsは`ConcernFormationModel`が、Self、Mood、今回の経験、関連Memory、必要なら直前Concernから生成する。concern-formation Event、Experience Integration、Reflectionは同じModelを利用し、Runtimeが既存lifecycle commitで作成する。concern-dueだけは既存Concernからのderive + forkを`concern_propose`で提案できる。親はinactive化され、子がactiveになる。Experience IntegrationとReflectionはactive Concernの継続・進展・inactive化を判断し、inactive化の後にModelで次の一件を形成する。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -380,7 +380,7 @@ type Desire = string;
 - `respond`: 相手へ応答する。拒否、保留、非実行を相手へ伝える場合も、この一つの配送Actionで本文として表す。
 - `no-external-action`: Eventごとの発話契約が許す場合に、Actionを配送せず完了するために使う。内部Event、会話目的が満たされたpeer/direct、認知後も具体的な発話動機がないpeer/observed Eventで明示的に使え、idleでは選択しない。Tool利用の有無とは独立する。
 
-`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した会話目的が満たされ、新しい対象がなければこれで会話を終える。peer/observedの`engage`は発話義務ではなく、具体的な問い、判断を変える差分、次行為への影響、自発表現がなければこれで終える。Bot間応答はsource投稿へのDiscord replyとし、Bot宛mentionを生成しない。長期協力、礼儀、採用、感謝、同意、言い換えは単独の発話理由にしない。ユーザーからの返信待ちは沈黙理由にしない。夜間は設定された時間帯にidle Eventを発生させない。
+`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した会話目的が満たされ、新しい対象がなければこれを選べる。peer/observedの`engage`は発話義務ではなく、具体的な問い、判断を変える差分、次行為への影響、自発表現がなければこれを選べる。active Conversationの終了は、このActionだけで機械的に決めず、Goal・今回の観測・Actionを受けたLifecycle Modelが`complete`又は`abandon`と判定した場合だけ行う。Bot間応答はsource投稿へのDiscord replyとし、Bot宛mentionを生成しない。長期協力、礼儀、採用、感謝、同意、言い換えは単独の発話理由にしない。ユーザーからの返信待ちは沈黙理由にしない。夜間は設定された時間帯にidle Eventを発生させない。
 
 ## 14. Scheduled Task
 
@@ -564,7 +564,7 @@ type AgentCoreInput = {
 
 `AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern proposalの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
 
-Self、Concern、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`concern_list`、`concern_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。ただしuser-messageでは`concern_list`、`concern_get`、`concern_propose`を公開せず、`self_get`、`memory_search`、`relationship_search`、`user_context_get`などを使う。
+Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はMemoryを主根拠とする。`concern_due_focus`と`concern_propose`はconcern-due専用Toolである。
 
 ## 19. Agent Core Output
 
@@ -627,7 +627,7 @@ type StatePatch = {
 
 MoodはState Patchではなく、Runtimeが確定したFeelingから決定論的に減衰・加算する。
 
-Concernは最終出力のPatchに含めず、`concern_propose` Toolでrun-localに提案する。提案は成功したcommit時だけ作成・派生し、失敗したrunでは永続化しない。
+Concernは最終出力のPatchに含めず、通常のAgent Coreは作成・選択しない。独立ConcernはConcernFormationModelが作り、concern-dueだけが既存Concernからのderive + forkを`concern_propose`で提案できる。いずれも共通lifecycle commitが成功した時だけ永続化する。
 
 Runtimeは所有Agent、version、更新範囲、evidence、ID、時刻を検証する。これにより、LLMの過剰な自己書き換え、Shared Dispositionの変更、Identityの不用意な変更、システム制約の変更を防ぐ。
 
@@ -771,7 +771,7 @@ ReflectionはState追加だけでなく、再整理も行う。似たMemory、Co
 
 Concern本体は現在値のままとし、作成、focus、progress、derive、review、status変更、決定論的closeをcommit層がConcern ID単位のActivityとして保存する。ActivityはConcern ID、種類、時刻、因果となるEvent / Run / Reflection Session ID、任意の根拠Memory IDだけを持つ。LLMはActivityのID・時刻を生成しない。
 
-Concern Reflectorは全active Concernをページングで一覧し、stale候補と必要なConcernだけを詳細・Activity・関連Memory・Eventへ掘り下げる。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / derive / status変更のいずれも記録されなかったConcernだけをRuntimeが`abandoned`へ移す。今回明示的に継続reviewされたConcernはcloseしない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。後の経験で必要になれば、過去Concernを暗黙に復活させず新しいConcernとして形成する。
+Concern Reflectorは唯一のactive Concernと必要なActivity・関連Memory・Eventを扱う。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / derive / status変更のいずれも記録されなかったConcernだけをRuntimeが`inactive`へ移す。今回明示的に継続reviewされたConcernはinactive化しない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。inactive化後はConcernFormationModelが新しいConcernを形成する。
 
 Activity導入前からあるConcernは、過去のsnapshotを推測して履歴化しない。migration時点のbaseline Activityを記録し、stale期間はその時点から開始する。
 
@@ -787,7 +787,7 @@ Internal Eventは自律性の入口として採用するが、Agent Coreが直�
 - `reflection`: 通常のAgent Coreではなく専用Reflection処理へ渡す。
 - `scheduled-task`: System Eventとして通常のAgent Loopへ渡す。
 
-`idle` はEvent種類を細分化せず、Agent Coreが `concern_propose` の `explorationMode` として `deepen`、`bridge`、`distant` を必要に応じて選ぶ。永続的な探索modeとcursorは持たない。
+`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`bridge`、`distant`は探索の向きであり、Concern create / deriveの出力ではない。永続的な探索modeとcursorは持たない。
 
 基本フローは、
 

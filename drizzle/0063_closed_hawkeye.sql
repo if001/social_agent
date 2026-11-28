@@ -1,0 +1,1 @@
+ALTER TABLE "app"."conversations" DROP COLUMN "ended_reason";

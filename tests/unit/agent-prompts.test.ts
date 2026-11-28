@@ -37,7 +37,7 @@ describe("Agent prompts", () => {
     expect(completeAgentCoreSystemPrompt).toContain("自分の新たな発見、感情、Concern、関心から続けて話しかけてよく");
     expect(idleSkill).toContain("idleごとに自分で選んだ行為または考えを必ず発話します");
     expect(idleSkill + lifecycleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
-    expect(lifecycleSkill).toContain("独立したConcernは並行して保持する");
+    expect(lifecycleSkill).toContain("active Concernは一件だけ");
     expect(reflectionSystemPrompt).toContain("未返信や件数を理由に終了しない");
   });
 
@@ -167,7 +167,7 @@ describe("Agent prompts", () => {
   it("FR-33, AC-5: limits direct social messages and keeps Concern Tools for autonomous Events", () => {
     expect(socialMessageSkill).toContain("human` / `direct");
     expect(socialMessageSkill).toContain("Concernの取得・作成はしない");
-    expect(idleSkill).toContain("自律Eventでは最初にconcern_listを使います");
+    expect(idleSkill).toContain("現在のConcernは入力の「現在の関心」として一件だけ渡されます");
   });
 
   it("FR-3, FR-43: carries previous Desire as a non-binding prior with elapsed time", () => {
@@ -183,21 +183,20 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("concern-dueは具体的な現在のDesireがなければno-external-actionを選べます");
   });
 
-  it("FR-25, FR-44, FR-67: keeps multiple grounded concerns without a mechanical count threshold", () => {
+  it("FR-25, FR-44, FR-67: keeps one grounded current Concern without a mechanical threshold", () => {
     expect(lifecycleSkill).toContain("相手を知るConcernは同時に1件");
     expect(lifecycleSkill).toContain("答えがなくても、それを拒絶、待機、Concernの減衰・終了の根拠にしない");
     expect(lifecycleSkill).toContain("機微情報");
     expect(lifecycleSkill).toContain("未解決課題だけに限らず");
-    expect(idleSkill).toContain("複数のConcernを並行して持つのが自然");
-    expect(idleSkill).toContain("件数だけを根拠に機械的に作らず");
+    expect(idleSkill).toContain("現在一つのConcernを行動の向きとして持ちます");
     expect(idleSkill + lifecycleSkill).not.toContain("3件未満");
   });
 
-  it.each([lifecycleSkill, reflectionSystemPrompt])("FR-25: closes or changes saturated concerns", (prompt) => {
+  it.each([lifecycleSkill, reflectionSystemPrompt])("FR-25: deactivates or changes saturated concerns", (prompt) => {
     expect(prompt).toContain("Concernライフサイクル");
     expect(prompt).toContain("進展なしで反復");
-    expect(prompt).toContain("satisfied / abandoned / remove");
-    expect(prompt).toContain("一律の経過時間だけでは終了させず");
+    expect(prompt).toContain("inactive");
+    expect(prompt).toContain("一律の経過時間だけではinactive化せず");
   });
 
   it("FR-25, NFR-22: leaves semantic closure to the Reflector without keyword rules", () => {
@@ -214,7 +213,7 @@ describe("Agent prompts", () => {
     const names = skills.map(({ name }) => name);
     expect(names).toEqual(expect.arrayContaining(["social-message", "idle", "concern-formation", "concern-due", "scheduled-task", "concern-lifecycle"]));
     expect(socialMessageSkill).toContain("interaction_context_get");
-    expect(idleSkill).toContain("使うToolの目安: concern_list");
+    expect(idleSkill).toContain("使うToolの目安: self_get");
   });
 
   it("FR-47, AC-10: routes Event kinds to separate skills", () => {

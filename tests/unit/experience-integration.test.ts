@@ -21,6 +21,13 @@ describe("ExperienceIntegration", () => {
     expect(parseDecisionInput(legacy).recentExperiences[0]?.steps[0]).toEqual({ type: "action", action: { type: "respond", content: "旧形式の返答" } });
   });
 
+  it("FR-82: ignores an obsolete archived Conversation mode while restoring an Experience Integration input", () => {
+    const legacy = structuredClone(agentCoreInputFixture()) as unknown as Record<string, unknown>;
+    legacy.conversation = { goal: "旧形式の会話", mode: "peer", status: "active" };
+
+    expect(parseDecisionInput(legacy).conversation).toBeUndefined();
+  });
+
   it("NFR-8: keeps rejecting an unrelated unknown Action field in a persisted snapshot", () => {
     const core = agentCoreInputFixture();
     const invalid = structuredClone(core) as unknown as Record<string, unknown>;
@@ -93,7 +100,7 @@ describe("ExperienceIntegration", () => {
   it("NFR-21: bounds Integration evidence to six shared compact Tool projections", () => {
     const tools = new ToolRegistry([{ name: "reader", description: "read", schema: z.object({ path: z.string() }), resultPolicy: { kind: "standard" as const }, experienceEvidence: true, execute: () => Promise.resolve({ ok: true }) }]);
     const request = input();
-    const executions = Array.from({ length: 7 }, (_, index) => ({ callId: `tool-${index}`, runId: request.sourceRunId, eventId: request.sourceEvent.id, name: "reader", input: { path: `notes/${index}.md` }, ok: true as const, result: { fact: index }, startedAt: request.sourceEvent.occurredAt, finishedAt: request.sourceEvent.occurredAt }));
+    const executions = Array.from({ length: 7 }, (_, index) => ({ callId: `tool-${String(index)}`, runId: request.sourceRunId, eventId: request.sourceEvent.id, name: "reader", input: { path: `notes/${String(index)}.md` }, ok: true as const, result: { fact: index }, startedAt: request.sourceEvent.occurredAt, finishedAt: request.sourceEvent.occurredAt }));
     expect(projectExperienceEvidenceForModel(executions, tools)).toHaveLength(6);
   });
 
@@ -104,18 +111,46 @@ describe("ExperienceIntegration", () => {
     expect(memoryIntegrationSystemPrompt).not.toContain("省略");
   });
 
+  it("FR-82, FR-94: gives only Memory integration the current Conversation's goal and mode", () => {
+    const request = input();
+    request.input = { ...request.input, conversation: { goal: "資料の結論を分けた根拠を確かめる", mode: "inquiry", status: "active" } };
+    const view = experienceIntegrationModelInput(request);
+    expect(view.memory).toMatchObject({ conversation: { goal: "資料の結論を分けた根拠を確かめる", mode: "inquiry" } });
+    expect(view.eventExperience).not.toHaveProperty("conversation");
+    expect(view.relationship).not.toHaveProperty("conversation");
+    expect(memoryIntegrationSystemPrompt).toContain("Goalやmodeをそのまま複写せず");
+  });
+
   it("FR-95: permits only an ID-free Focus Concern outcome when Runtime supplied a Focus", () => {
-    const output = ExperienceIntegrationOutputSchema.parse({ experience: { summary: "展示の記録を比較した", facts: ["二つの記録方式を確認した"] }, memories: [], focusConcern: { outcome: "progress", reason: "比較できる観察が増えた" } });
-    expect(output.focusConcern).toEqual({ outcome: "progress", reason: "比較できる観察が増えた" });
-    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の記録を比較した", facts: [] }, memories: [], focusConcern: { outcome: "satisfied", reason: "満たされた", concernId: "foreign-id" } }).success).toBe(false);
+    const output = ExperienceIntegrationOutputSchema.parse({ experience: { summary: "展示の記録を比較した", facts: ["二つの記録方式を確認した"] }, memories: [], focusConcern: { outcome: "progress" } });
+    expect(output.focusConcern).toEqual({ outcome: "progress" });
+    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の記録を比較した", facts: [] }, memories: [], focusConcern: { outcome: "deactivate", concernId: "foreign-id" } }).success).toBe(false);
     for (const phrase of ["focusConcern", "ID", "検索失敗", "unchanged"]) expect(focusConcernIntegrationSystemPrompt).toContain(phrase);
   });
 
   it("FR-95: discards a Focus Concern judgement when Runtime did not bind a Focus", async () => {
     const request = input(); const applied: unknown[] = [];
-    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, { integrate: () => Promise.resolve({ experience: { summary: "展示を確認した", facts: [] }, memories: [], focusConcern: { outcome: "satisfied", reason: "対象が満たされた" } }) });
+    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, { integrate: () => Promise.resolve({ experience: { summary: "展示を確認した", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } }) });
     await integration.process(request, new AbortController().signal);
     expect(applied).toMatchObject([{ focusConcern: undefined }]);
+  });
+
+  it("C-06, FR-25: asks ConcernFormationModel for a successor only after deactivation", async () => {
+    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const applied: unknown[][] = [];
+    const formed: unknown[] = [];
+    const integration = new ExperienceIntegration({
+      begin: () => Promise.resolve("created" as const),
+      apply: (_input, _output, next) => { applied.push(next === undefined ? [] : [next]); return Promise.resolve(); },
+      fail: () => Promise.resolve()
+    }, {
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [], focusConcern: { outcome: "deactivate" } })
+    }, undefined, undefined, {
+      form: (value) => { formed.push(value); return Promise.resolve({ focus: "展示の記録を共有する条件", motiveKinds: ["curiosity"] }); }
+    });
+    await integration.process(request, new AbortController().signal);
+    expect(formed).toEqual([expect.objectContaining({ previousConcern: { focus: "展示記録の差", motiveKinds: ["verification"] } })]);
+    expect(applied).toEqual([[{ focus: "展示の記録を共有する条件", motiveKinds: ["curiosity"] }]]);
   });
 
   it("FR-82: describes every Relationship candidate field as durable current state", () => {

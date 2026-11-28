@@ -48,13 +48,13 @@ export const EventFeeling = z.array(AffectSchema).min(1).max(3).superRefine((aff
 }).describe("今回のEventで今生じた短期Feeling。1〜3件の感情カテゴリと強度だけを返す。出来事、理由、願望、計画、Action、Moodは含めない");
 export type Feeling = z.infer<typeof EventFeeling>;
 
-export const AffectLevelSchema = z.number().finite().min(0).max(100);
+export const AffectLevelSchema = z.number().min(0).max(100);
 export const MoodSchema = z.object({
   updatedAt: Instant.describe("Moodを最後に減衰・加算した時刻"),
   levels: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}).describe("感情カテゴリごとの減衰累積値。LLMは更新しない")
 }).strict().describe("RuntimeがFeelingの減衰累積から決定論的に保つ持続的Mood");
 export type Mood = z.infer<typeof MoodSchema>;
-export const AffectDynamicsEntrySchema = z.object({ halfLifeMs: z.number().finite().positive(), gain: z.number().finite().nonnegative(), maxLevel: z.number().finite().positive().max(100) }).strict();
+export const AffectDynamicsEntrySchema = z.object({ halfLifeMs: z.number().positive(), gain: z.number().nonnegative(), maxLevel: z.number().positive().max(100) }).strict();
 export type AffectDynamicsEntry = z.infer<typeof AffectDynamicsEntrySchema>;
 export const AffectDynamicsSchema = z.object({
   default: AffectDynamicsEntrySchema,
@@ -84,7 +84,7 @@ export const ConcernSchema = z.object({
   id: Id.describe("Concernを同一Agent内で識別する安定したID"),
   focus: PersistedConcernFocusSchema.describe("永続化済みConcernの関心対象。inactiveの監査行は空でよい"),
   motiveKinds: PersistedConcernMotiveKindsSchema,
-  status: z.enum(["active", "satisfied", "abandoned"]).describe("activeは継続中、satisfiedは満足して完了、abandonedは取り下げ")
+  status: z.enum(["active", "inactive"]).describe("activeは現在の唯一の動機、inactiveは以前の関心の履歴")
 }).superRefine((value, context) => {
   if (value.status !== "active") return;
   if (value.focus.trim() === "") context.addIssue({ code: "custom", path: ["focus"], message: "active Concern requires a non-empty focus" });
@@ -98,7 +98,7 @@ export type Concern = z.infer<typeof ConcernSchema>;
  * remain readable through ConcernSchema and are compacted when rewritten. */
 export const CurrentConcernFocusSchema = ConcernFocusSchema;
 
-export const ConcernActivityKindSchema = z.enum(["baseline", "created", "derived", "reviewed", "focused", "progressed", "status-changed", "presented", "removed", "closed"]);
+export const ConcernActivityKindSchema = z.enum(["baseline", "created", "derived", "reviewed", "focused", "progressed", "deactivated", "presented"]);
 export type ConcernActivityKind = z.infer<typeof ConcernActivityKindSchema>;
 
 /**
@@ -127,7 +127,7 @@ export const ConcernProposalSchema = z.object({
   focus: CurrentConcernFocusSchema,
   motiveKinds: ConcernMotiveKindsSchema,
   explorationMode: z.enum(["deepen", "bridge", "distant"]).optional().describe("提案したConcernの探索の向き。deepenは同じ対象の深掘り、bridgeは性質を共有する別領域、distantは既存Focusから離れた具体対象への移動。exploration-domains候補はconcern-formationだけが受け取る"),
-  transition: z.literal("fork").optional().describe("deriveは派生元を残して並行追跡するforkだけを許可する")
+  transition: z.literal("fork").optional().describe("deriveは現在Concernから次のConcernを派生する。Runtimeは親をinactive化してから子をactive化する")
 }).strict().describe("Agent実行中は永続化せず、成功したEvent commit時だけ適用するConcern提案。deriveの親と根拠MemoryはモデルがIDで指定せず、concern-dueの直前focusをRuntimeが結び付ける");
 export type ConcernProposal = z.infer<typeof ConcernProposalSchema>;
 
@@ -413,17 +413,11 @@ export const AgentActionSchema = FinalActionSchema;
 export type AgentAction = FinalAction;
 
 const ProposedConcernSchema = ConcernSchema.safeExtend({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema });
-const NewConcernSchema = z.object({
-  focus: CurrentConcernFocusSchema,
-  motiveKinds: ConcernMotiveKindsSchema,
-  status: z.literal("active").describe("新規Concernはactiveで作成する")
-}).strict();
 const ProposedRelationshipSchema = RelationshipSchema.extend({ description: AgentStateDescription });
 export const ConcernChangeSchema = z.discriminatedUnion("operation", [
-  z.object({ operation: z.literal("create").describe("通常Eventで新しい独立Concernを作成する"), concern: NewConcernSchema.describe("作成するConcern。IDはRuntimeが付与する") }),
-  z.object({ operation: z.literal("upsert").describe("Concernを追加または更新する"), concern: ProposedConcernSchema.describe("追加または更新するConcernの完全な値") }),
-  z.object({ operation: z.literal("remove").describe("Concernを削除する"), id: Id.describe("削除するConcernのID") })
-]).describe("次のEventにも残すConcernの変更。変更不要なら出力しない");
+  z.object({ operation: z.literal("upsert").describe("既存Concernを更新する"), concern: ProposedConcernSchema.describe("更新するConcernの完全な値") }),
+  z.object({ operation: z.literal("deactivate").describe("既存Concernを過去の関心としてinactive化する"), id: Id.describe("inactive化するConcernのID") })
+]).describe("Reflectionが既存Concernへ適用する変更。新規Concern形成はConcernFormationModelが担う。変更不要なら出力しない");
 export const RelationshipChangeSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("upsert").describe("Relationshipを追加または更新する"), relationship: ProposedRelationshipSchema.describe("追加または更新するRelationshipの完全な値") }),
   z.object({ operation: z.literal("remove").describe("Relationshipを削除する"), subjectId: Id.describe("削除するRelationshipの相手ID") })
@@ -502,6 +496,9 @@ export const MemoryUpdatePayloadSchema = z.looseObject({
 });
 export type MemoryUpdatePayload = z.infer<typeof MemoryUpdatePayloadSchema>;
 
+export const ConversationModeSchema = z.enum(["inquiry", "share", "play", "know-peer"]);
+export type ConversationMode = z.infer<typeof ConversationModeSchema>;
+
 export const AgentCoreInputSchema = z.object({
   run: z.object({
     runId: Id,
@@ -522,6 +519,7 @@ export const AgentCoreInputSchema = z.object({
   predictionContext: PredictionContextSchema.optional(),
   conversation: z.object({
     goal: z.string().trim().min(1).max(400).describe("このreply chainで自分が得たい、確かめたい、伝えたい、又は変えたい安定した目的"),
+    mode: ConversationModeSchema.describe("会話開始時に固定する向き。入力では自然言語viewとしてGoalと併せて読む"),
     status: z.enum(["candidate", "active"]).describe("candidateは今回replyした時だけ開始し、activeは既存Conversationの継続"),
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始だけで使う自然言語の相手表示。IDや配送先ではない")
   }).strict().optional().describe("現在のreply chainに限るConversation Goal。別Conversationの履歴はMemory化されない限り含めない"),

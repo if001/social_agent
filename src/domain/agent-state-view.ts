@@ -1,4 +1,4 @@
-import type { Feeling, Mood, MotiveKind } from "./contracts.js";
+import type { ConversationMode, Feeling, Mood, MotiveKind } from "./contracts.js";
 import { emotionLabels, motiveKindLabels } from "./agent-state-metadata.js";
 
 /**
@@ -34,4 +34,15 @@ export function describeConcern(focus: string, motiveKinds: readonly MotiveKind[
 
 export function describeAssessment(feeling: Feeling | undefined): string {
   return `感情: ${describeFeeling(feeling)}`;
+}
+
+const conversationModeLabels: Readonly<Record<ConversationMode, string>> = {
+  inquiry: "確かめたいことを掘る",
+  share: "自分が伝えたいことを共有する",
+  play: "連想や感情を少し遊ぶ",
+  "know-peer": "相手の見方や好みを少し知る"
+};
+
+export function describeConversation(mode: ConversationMode, goal: string): string {
+  return `会話の向き: ${conversationModeLabels[mode]}\n今回の目的: ${goal}`;
 }

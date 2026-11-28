@@ -3,6 +3,7 @@ import type { Pool, QueryResultRow } from "pg";
 import type { z } from "zod";
 
 import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
+import type { ConcernFormationCandidate, ConcernFormationModel } from "../../application/concern-formation.js";
 import { MemoryWriteService, recordMemoryMutationFailure } from "./memory-write-repository.js";
 import { reflectionConcernContext } from "../../application/reflection-concern-context.js";
 import { selectReactivationAnchors, type ReactivationCandidate } from "../../application/memory-reconciliation.js";
@@ -72,7 +73,7 @@ function applyRelationships(current: readonly Relationship[], changes: Reflectio
 }
 
 export class PostgresReflectionRepository implements ReflectionRepository, TargetedReflectionRepository {
-  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings) {}
+  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernFormation?: ConcernFormationModel) {}
 
   /** PostgreSQL-native access is limited to complex ranking/RAG queries. */
   private get pool(): Pool { return this.database.native; }
@@ -251,7 +252,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const run = (await client.select({ status: reflectionRuns.status }).from(reflectionRuns).where(and(eq(reflectionRuns.id, input.reflectionId), eq(reflectionRuns.agentId, input.agentId))).for("update").limit(1))[0];
       if (run?.status === "completed") return "duplicate";
       if (run === undefined) throw new DomainError("NOT_FOUND", "Reflection run was not found");
-      const appliedConcerns = concernLifecycle.reconcile(input.state.concerns, output.concernChanges, () => this.ids.next());
+      const appliedConcerns = concernLifecycle.reconcile(input.state.concerns, output.concernChanges);
       const occurredAt = this.now();
       for (const [index, concern] of input.state.concerns.filter(({ status }) => status === "active").entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:presented:${String(index)}:${concern.id}`, concernId: concern.id, kind: "presented", reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt }).onConflictDoNothing({ target: concernActivities.id });
       const closedConcerns = await this.#closeStaleConcerns(client, input.agentId, input.reflectionId, appliedConcerns.concerns, new Set(appliedConcerns.activities.map(({ concernId }) => concernId)), occurredAt);
@@ -405,7 +406,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     if (target === "memory") return { target, eventIds: input.events.map(({ id }) => id), batchCount: Math.ceil(input.events.length / 16) };
     if (target === "reconciliation") return { target, anchorMemoryIds: input.memories.map(({ id }) => id) };
     if (target === "concern") {
-      const context = reflectionConcernContext(input, this.now());
+      const context = reflectionConcernContext(input);
       return { target, concernIds: input.state.concerns.map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), concernContext: context.stats };
     }
     if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
@@ -413,6 +414,18 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
   }
 
   async #commitConcernTarget(input: ReflectionInput, output: z.infer<typeof ConcernReflectorOutputSchema>): Promise<void> {
+    const currentActive = input.state.concerns.find(({ status }) => status === "active");
+    const formationNeeded = currentActive !== undefined && output.concernChanges.some((change) => change.operation === "deactivate" && change.currentFocus === currentActive.focus);
+    const nextConcern: ConcernFormationCandidate | undefined = formationNeeded && this.concernFormation !== undefined
+      ? await this.concernFormation.form({
+        agentId: input.agentId,
+        self: input.self,
+        mood: input.state.mood,
+        experience: { summary: input.events.slice(-4).map(({ summary }) => summary).join(" / ").slice(0, 800), facts: [] },
+        memories: input.memories.slice(0, 4).map(({ summary }) => ({ content: summary })),
+        previousConcern: { focus: currentActive.focus, motiveKinds: currentActive.motiveKinds }
+      }, AbortSignal.timeout(30_000))
+      : undefined;
     await this.database.transaction(async (client) => {
       const state = await client.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
@@ -420,19 +433,22 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const current = await repository.list(input.agentId);
       const byFocus = new Map(current.map((concern) => [concern.focus, concern]));
       const changes: ConcernChange[] = output.concernChanges.flatMap<ConcernChange>((change) => {
-        const previous = byFocus.get(change.operation === "remove" ? change.currentDescription : change.currentFocus);
+        const previous = byFocus.get(change.currentFocus);
         if (previous === undefined) return [];
-        if (change.operation === "remove") return [{ operation: "remove" as const, id: previous.id }];
+        if (change.operation === "deactivate") return [{ operation: "deactivate" as const, id: previous.id }];
         return [{ operation: "upsert" as const, concern: { id: previous.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } }];
       });
-      const applied = concernLifecycle.reconcile(current, changes, () => this.ids.next());
+      const reconciled = concernLifecycle.reconcile(current, changes);
+      const formed = nextConcern === undefined ? undefined : concernLifecycle.applyProposals(reconciled.concerns, [{ operation: "create", focus: nextConcern.focus, motiveKinds: nextConcern.motiveKinds }], () => this.ids.next());
+      const applied = formed ?? reconciled;
       const at = this.now();
       const updated = await client.update(agentStates).set({ version: sql`${agentStates.version}+1`, updatedAt: at }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
       if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Concern state version conflict");
       await repository.replace(input.agentId, applied.concerns, at);
       // Every active Concern was presented to this successful Reflection Session.
       for (const [index, concern] of applied.concerns.filter(({ status }) => status === "active").entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:presented:${String(index)}:${concern.id}`, concernId: concern.id, kind: "presented", reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
-      for (const [index, activity] of applied.activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
+      const activities = [...reconciled.activities, ...(formed?.activities ?? [])];
+      for (const [index, activity] of activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
     });
     if (this.memoryEmbedding !== undefined) await new PostgresConcernEmbeddingLifecycle(this.database, this.memoryEmbedding).backfill({ agentId: input.agentId, limit: 20 });
   }
@@ -555,15 +571,15 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const next = [...concerns];
     for (const [index, concern] of concerns.entries()) {
       if (concern.status !== "active" || changedConcernIds.has(concern.id)) continue;
-      const lastMeaningful = (await client.select({ occurredAt: concernActivities.occurredAt }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), inArray(concernActivities.kind, ["baseline", "created", "derived", "reviewed", "focused", "progressed", "status-changed"]))).orderBy(desc(concernActivities.occurredAt)).limit(1))[0]?.occurredAt;
+      const lastMeaningful = (await client.select({ occurredAt: concernActivities.occurredAt }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), inArray(concernActivities.kind, ["baseline", "created", "derived", "reviewed", "focused", "progressed", "deactivated"]))).orderBy(desc(concernActivities.occurredAt)).limit(1))[0]?.occurredAt;
       if (lastMeaningful === undefined) continue;
       if (now.getTime() - lastMeaningful.getTime() < this.concernLifecycle.staleAfterMs) continue;
       const presentations = await client.select({ reflectionId: concernActivities.reflectionId }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), eq(concernActivities.kind, "presented"), isNotNull(concernActivities.reflectionId), gte(concernActivities.occurredAt, lastMeaningful)));
       const reflectionIds = [...new Set(presentations.flatMap(({ reflectionId: activityReflectionId }) => activityReflectionId === null ? [] : [activityReflectionId]))];
       const sessions = reflectionIds.length === 0 ? [] : await client.select({ id: reflectionRuns.id }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), inArray(reflectionRuns.id, reflectionIds), sql`(${reflectionRuns.status} = 'completed' OR ${reflectionRuns.id} = ${reflectionId})`));
       if (sessions.length < this.concernLifecycle.minReflectionSessions) continue;
-      next[index] = { ...concern, status: "abandoned" };
-      for (const kind of ["status-changed", "closed"] as const) await client.insert(concernActivities).values({ id: `reflection:${reflectionId}:close:${String(index)}:${kind}:${concern.id}`, concernId: concern.id, kind, reflectionId, evidenceMemoryIds: [], occurredAt: now }).onConflictDoNothing({ target: concernActivities.id });
+      next[index] = { ...concern, status: "inactive" };
+      await client.insert(concernActivities).values({ id: `reflection:${reflectionId}:close:${String(index)}:deactivated:${concern.id}`, concernId: concern.id, kind: "deactivated", reflectionId, evidenceMemoryIds: [], occurredAt: now }).onConflictDoNothing({ target: concernActivities.id });
     }
     return next;
   }

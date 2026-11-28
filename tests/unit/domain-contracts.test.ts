@@ -78,7 +78,7 @@ describe("domain contracts", () => {
   it("C-06, FR-93: preserves legacy unknown motives while bounding model-facing focus and motiveKinds", () => {
     const legacy = { id: "c1", focus: "d".repeat(1_000), motiveKinds: [], status: "active" as const };
     expect(ConcernSchema.safeParse(legacy).success).toBe(true);
-    expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "satisfied" }).success).toBe(true);
+    expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
     expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "d".repeat(241), motiveKinds: ["curiosity"] }).success).toBe(false);
     expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: [] }).success).toBe(false);

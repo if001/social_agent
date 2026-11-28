@@ -15,7 +15,6 @@ export class ToolExecutionCollector {
   contentReadReservedCharacters = 0;
   skillReadReservedCharacters = 0;
   contentReadLimitReached = false;
-  focusConcernAcquired = false;
   /** Runtime-bound parent for derive; never rendered to the model. */
   concernDueFocusId: string | undefined;
   /** Runtime-only signal evidence selected with the parent Concern. */
@@ -44,7 +43,7 @@ function concernProposalPermission(targetKind: string | undefined, input: Record
   if (targetKind === undefined) return undefined;
   const operation = input.operation;
   if (operation !== "create" && operation !== "derive") return undefined;
-  const allowed = operation === "create" ? ["idle", "concern-formation"] : ["concern-due"];
+  const allowed = operation === "create" ? [] : ["concern-due"];
   if (!allowed.includes(targetKind)) return `concern_propose operation '${operation}' is not allowed for ${targetKind}; allowed Event kinds are ${allowed.join(", ")}`;
   if (operation === "derive" && input.sourceConcernId !== undefined) return "derive must not specify a Concern ID; Runtime binds the parent Concern";
   return undefined;
@@ -95,6 +94,17 @@ export function createDeepAgentToolRunContext(options: Omit<DeepAgentToolRunCont
 }
 
 export type DeepAgentRunTool = { invoke(input: Record<string, unknown>, config?: unknown): Promise<unknown> };
+
+/** A model-facing failure view. Raw provider/HTTP text stays only in audit. */
+export function failureView(name: string, error: unknown): { readonly category: string; readonly message: string; readonly nextStep: string } {
+  const text = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+  if (/timeout|aborted/i.test(text)) return { category: "external-unavailable", message: "外部取得サービスが今回利用できない。この会話中に同じ経路を繰り返しても新しい根拠は増えない。", nextStep: "取得済みの根拠で判断するか、別の関心へ移る" };
+  if (/HTTP (?:5\d\d)|request failed|external/i.test(text)) return { category: "external-unavailable", message: "外部取得サービスが今回利用できない。この会話中に同じ経路を繰り返しても新しい根拠は増えない。", nextStep: "取得済みの根拠で判断するか、別の関心へ移る" };
+  if (/HTTP 403|permission|forbidden/i.test(text)) return { category: "access-unavailable", message: "この経路ではアクセスできない情報だった。今回のAgent行動だけでは取得できない。", nextStep: "別の公開根拠を探すか、この情報なしで判断する" };
+  if (/HTTP 404|not found/i.test(text)) return { category: "not-found", message: "指定した情報は見つからなかった。", nextStep: "別の検索語やURLへ変えるか、得られた根拠で判断する" };
+  if (/too large|limit|budget/i.test(text)) return { category: "run-limit", message: "今回の読取り範囲ではこれ以上の取得はできない。", nextStep: "すでに得た範囲で判断する" };
+  return { category: "tool-failure", message: `${name} は今回の入力では結果を返せなかった。`, nextStep: "入力または方法を変えるか、得られた根拠で判断する" };
+}
 
 async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInput: Record<string, unknown>, context: DeepAgentToolRunContext, now: () => Date, baseLogger: Logger, modelResultProjection?: (name: string, value: unknown) => unknown): Promise<string> {
     context.collector.count += 1;
@@ -166,7 +176,6 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
       const finishedAt = now().toISOString();
       if (result.ok) {
         if (policy?.kind === "content-read") context.collector.contentReadCharacters += contentTextCharacters(result.value);
-        if (name === "concern_get") context.collector.focusConcernAcquired = true;
         if (name === "concern_due_focus" && typeof result.value === "object" && result.value !== null && typeof (result.value as Record<string, unknown>).concernId === "string") {
           const focusId = (result.value as Record<string, unknown>).concernId;
           if (typeof focusId === "string") {
@@ -185,13 +194,15 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
       }
       else context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: false, error: result.error ?? "Tool failed", startedAt, finishedAt });
       logger.log(result.ok ? "info" : "warn", "tool.completed", { ok: result.ok, elapsedMs: Date.parse(finishedAt) - Date.parse(startedAt) });
-      return JSON.stringify(result.ok && result.value !== undefined && modelResultProjection !== undefined ? { ...result, value: modelResultProjection(name, result.value) } : result);
+      return JSON.stringify(result.ok && result.value !== undefined && modelResultProjection !== undefined
+        ? { ...result, value: modelResultProjection(name, result.value) }
+        : result.ok ? result : { ok: false, failure: failureView(name, result.error) });
     } catch (error) {
       const finishedAt = now().toISOString();
       const message = error instanceof Error ? error.message : "Tool failed";
       context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: false, error: message, startedAt, finishedAt });
       logger.log("error", "tool.failed", { ...errorLogContext(error), elapsedMs: Date.parse(finishedAt) - Date.parse(startedAt) });
-      return JSON.stringify({ ok: false, error: message });
+      return JSON.stringify({ ok: false, failure: failureView(name, error) });
     }
 }
 

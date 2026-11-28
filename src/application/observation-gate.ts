@@ -2,6 +2,12 @@ import { z } from "zod";
 
 import type { DomainEvent, Mood } from "../domain/contracts.js";
 
+export type RecentInteraction = {
+  /** `counterpart` is a received social message; `self` is a committed reply. */
+  readonly speaker: "counterpart" | "self";
+  readonly content: string;
+};
+
 export const ObservationGateDecisionSchema = z.discriminatedUnion("decision", [
   z.object({
     decision: z.literal("ignore").describe("具体的な発話動機がないため通常Agent Loopへ渡さない"),
@@ -24,8 +30,10 @@ export type ObservationGateInput = {
   readonly relationship?: string;
   readonly concerns: readonly string[];
   readonly memories: readonly string[];
-  /** Most recent bounded self utterance to this peer, when one is available. */
-  readonly recentSelfSpeech?: string;
+  /** A small, chronological interaction window for this counterpart only.
+   * It intentionally excludes Tool activity, results, Goal records, and
+   * internal decisions. Durable cross-conversation meaning remains Memory. */
+  readonly recentInteractions?: readonly RecentInteraction[];
 };
 
 export interface ObservationGateModel {

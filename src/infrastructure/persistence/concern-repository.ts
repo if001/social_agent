@@ -26,6 +26,16 @@ export class ConcernRepository {
   async replace(agentId: string, values: unknown, at = new Date()): Promise<readonly Concern[]> {
     const parsed = ConcernSchema.array().parse(values);
     const ids = parsed.map(({ id }) => id);
+    const nextActiveIds = parsed.filter(({ status }) => status === "active").map(({ id }) => id);
+    // PostgreSQL checks the partial one-active index on every row write.  Make
+    // an outgoing active Concern inactive before inserting its successor, even
+    // though the complete replacement below is one enclosing transaction.
+    await this.client.update(concerns).set({ status: "inactive", updatedAt: at, version: sql`${concerns.version}+1` }).where(and(
+      eq(concerns.agentId, agentId),
+      eq(concerns.status, "active"),
+      isNull(concerns.deletedAt),
+      nextActiveIds.length === 0 ? undefined : notInArray(concerns.id, nextActiveIds)
+    ));
     if (ids.length > 0) {
       const owners = await this.client.select({ id: concerns.id, agentId: concerns.agentId, focus: concerns.focus, status: concerns.status }).from(concerns).where(inArray(concerns.id, ids));
       const foreign = owners.find((row) => row.agentId !== agentId);

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import { ObservationGate } from "../../src/application/observation-gate.js";
+import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { InMemoryRuntimePersistence } from "../../src/testing/in-memory-runtime-persistence.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
@@ -16,13 +17,14 @@ describe("peer observed Observation Gate", () => {
     const run = vi.fn<(input: AgentCoreInput) => Promise<{ output: { desire: { focus: string; intention: "avoid" }; action: { type: "no-external-action"; reason: string } }; toolExecutions: [] }>>().mockResolvedValue({ output: { desire: { focus: "二重タグ案", intention: "avoid" }, action: { type: "no-external-action", reason: "採用と同意だけで、具体的な問い・訂正・次行為の変更・自発表現がない" } }, toolExecutions: [] });
     const enqueued: Omit<ExperienceIntegrationInput, "integrationId">[] = [];
     const enqueue = (input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void> => { enqueued.push(input); return Promise.resolve(); };
-    const gate = new ObservationGate({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [], recentSelfSpeech: "二重タグを付ければ23日は比べるだけになる" }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "共有した案の採用には認知価値がある" }) });
+    const gate = new ObservationGate({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "共有した案の採用には認知価値がある" }) });
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, observationGate: gate, ids: new SequenceIdGenerator(["event-peer-observed"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const conversationGoalComposer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "案の差が結果へどう影響するか確かめる", mode: "inquiry" as const }) });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, observationGate: gate, conversationGoalComposer, ids: new SequenceIdGenerator(["event-peer-observed"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal); await consume?.({ ...observed, id: "message-peer-observed-closure" });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]?.[0].conversation).toEqual({ goal: "案の差が結果へどう影響するか確かめる", status: "candidate" });
+    expect(run.mock.calls[0]?.[0].conversation).toEqual({ goal: "案の差が結果へどう影響するか確かめる", mode: "inquiry", status: "candidate" });
     expect(persistence.events).toHaveLength(1);
     expect(persistence.ignoredObservations).toHaveLength(0);
     expect(await persistence.pendingOutbox(10)).toEqual([]);

@@ -3,8 +3,6 @@ import type { ReflectionInput } from "./reflection.js";
 
 const MAX_FIXED_CONTENT_TOKENS = 5_000;
 const MAX_MEMORY_CONTENT_TOKENS = 1_600;
-const MAX_CONCERNS = 16;
-
 type ConcernView = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly status: "active" };
 type MemoryView = { readonly kind: string; readonly summary: string; readonly occurredAt: string };
 
@@ -15,7 +13,7 @@ export type ReflectionConcernContext = {
 };
 
 /** Select whole records only; no Concern or Memory text is mechanically cut. */
-export function reflectionConcernContext(input: Pick<ReflectionInput, "memories" | "state">, _now: Date = new Date()): ReflectionConcernContext {
+export function reflectionConcernContext(input: Pick<ReflectionInput, "memories" | "state">): ReflectionConcernContext {
   const memoryCandidates: MemoryView[] = input.memories.map(({ kind, summary, occurredAt }) => ({ kind: kind ?? "episodic", summary, occurredAt }));
   const memories: MemoryView[] = [];
   let memoryTokens = 0;
@@ -27,16 +25,10 @@ export function reflectionConcernContext(input: Pick<ReflectionInput, "memories"
   }
   const total = input.state.concerns.length;
   const active = input.state.concerns.filter((concern) => concern.status === "active");
-  const ordered = active;
-  const concerns: ConcernView[] = [];
-  let contentTokens = memoryTokens;
-  for (const concern of ordered) {
-    if (concerns.length >= MAX_CONCERNS) break;
-    const view: ConcernView = { focus: concern.focus, motiveKinds: concern.motiveKinds, status: "active" };
-    const cost = estimateTokens(view);
-    if (contentTokens + cost > MAX_FIXED_CONTENT_TOKENS) continue;
-    concerns.push(view);
-    contentTokens += cost;
-  }
+  const current = active[0];
+  const view = current === undefined ? undefined : { focus: current.focus, motiveKinds: current.motiveKinds, status: "active" as const };
+  const canInclude = view !== undefined && memoryTokens + estimateTokens(view) <= MAX_FIXED_CONTENT_TOKENS;
+  const concerns = canInclude && view !== undefined ? [view] : [];
+  const contentTokens = memoryTokens + (canInclude && view !== undefined ? estimateTokens(view) : 0);
   return { memories, concerns, stats: { total, active: active.length, selected: concerns.length, memorySelected: memories.length, estimatedContentTokens: contentTokens } };
 }

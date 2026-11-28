@@ -5,12 +5,12 @@ import type { Concern, Memory } from "../../src/domain/contracts.js";
 import { buildRelevantMemoryQuery } from "../../src/application/memory-query.js";
 
 describe("embedding and context", () => {
-  it("C-23: excludes Concern bodies from the selected Agent Core Context without spending model budget", () => {
+  it("C-23: retains only the one active Concern as compact Agent Core orientation", () => {
     const input = agentCoreInputFixture();
-    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `satisfied-${String(index)}`, focus: "s".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "satisfied" as const })), { id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
+    const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `inactive-${String(index)}`, focus: "s".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "inactive" as const })), { id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
     input.state.concerns = concerns;
     const result = new ContextBuilder().build(input, { maxTokens: 2_000, maxMemories: 5, maxSocialContexts: 1 });
-    expect(result.state.concerns).toEqual([]);
+    expect(result.state.concerns).toEqual([{ id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"], status: "active" }]);
   });
   it("NFR-3: returns deterministic fake vectors and validates local dimensions", async () => {
     const fake = new FakeEmbeddingProvider({ hello: [1, 0] });

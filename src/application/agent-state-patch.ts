@@ -30,7 +30,7 @@ export class AgentStatePatchService {
     const concerns = applied.concerns;
     const activities: ConcernActivityIntent[] = applied.activities.map((activity) => activity.kind === "derived"
       ? { concernId: activity.concernId, kind: "derived", eventId, sourceConcernId: activity.sourceConcernId, evidenceMemoryIds: activity.evidenceMemoryIds }
-      : { concernId: activity.concernId, kind: "created", eventId });
+      : { concernId: activity.concernId, kind: activity.kind === "deactivated" ? "deactivated" : "created", eventId });
     if (concerns.length === before.length && concerns.every((value, index) => value === before[index])) return result;
     return {
       ...result,

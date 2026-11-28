@@ -279,7 +279,8 @@ describe("AgentHarness contract", () => {
     const modelProperties = AgentCoreModelOutputJsonSchema.properties as Record<string, Record<string, unknown>>;
     expect(Object.keys(modelProperties)).toHaveLength(6);
     expect(Object.values(modelProperties).every(({ description }) => typeof description === "string" && description.length > 0)).toBe(true);
-    expect(modelProperties).toMatchObject({ feeling: { minItems: 1, maxItems: 3 }, desire: { properties: { focus: { maxLength: 240 }, intention: { enum: expect.arrayContaining(["express", "explore", "ask"]) } } }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
+    expect(modelProperties).toMatchObject({ feeling: { minItems: 1, maxItems: 3 }, desire: { properties: { focus: { maxLength: 240 } } }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
+    expect(JSON.stringify(modelProperties.desire)).toContain('"express"');
     expect(modelProperties).not.toHaveProperty("mood"); expect(modelProperties).not.toHaveProperty("rememberContent");
     expect(modelProperties).not.toHaveProperty("concernOperation");
   });

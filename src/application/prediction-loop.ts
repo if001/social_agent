@@ -2,6 +2,7 @@ import type { IdGenerator, RetrievalService } from "./ports.js";
 import type { G3Sink } from "./g3.js";
 import type { PredictionModel, PredictionRepository, PredictionService, PredictionServiceInput } from "./prediction.js";
 import { DomainError } from "../domain/contracts.js";
+import { describeConcern } from "../domain/agent-state-view.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 
 export type PredictionLoopLimits = { readonly deadlineMs: number; readonly maxAttempts: number };
@@ -65,7 +66,8 @@ export class PredictionLoop implements PredictionService {
           createdAt: this.options.now().toISOString()
         });
         logger.log("info", "prediction.saved", { g1Count: output.predictions.g1.candidates.length, g2Count: output.predictions.g2.candidates.length, evaluationCount: output.predictionEvaluations.length, investigation: output.investigation !== undefined });
-        if (output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
+        const currentConcern = input.input.state.concerns.find((concern) => concern.status === "active");
+        if (output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }), investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
         return;
       } catch (error) {
         logger.log("warn", "prediction.attempt_failed", { remainingAttempts: remaining, ...errorLogContext(error) });
