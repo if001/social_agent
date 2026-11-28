@@ -1,8 +1,7 @@
 import { Pool } from "pg";
-import { and, count, eq, inArray, isNull } from "drizzle-orm";
 
+import { migrateConcernsToSingleActive } from "../src/application/concern-single-active-migration.js";
 import { createRuntimeDatabase } from "../src/infrastructure/persistence/runtime-database.js";
-import { concernActivities, concerns } from "../src/infrastructure/persistence/schema.js";
 
 function options(args: readonly string[]): { apply: boolean; allowRuntimeUrl: boolean; agentId?: string } {
   let apply = false; let allowRuntimeUrl = false; let agentId: string | undefined;
@@ -28,15 +27,7 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: connectionString(input.allowRuntimeUrl) });
   try {
     const database = createRuntimeDatabase(pool);
-    const activeWhere = and(eq(concerns.status, "active"), isNull(concerns.deletedAt), input.agentId === undefined ? undefined : eq(concerns.agentId, input.agentId));
-    const active = await database.db.select({ count: count() }).from(concerns).where(activeWhere);
-    const legacyActivities = await database.db.select({ count: count() }).from(concernActivities).where(inArray(concernActivities.kind, ["status-changed", "removed", "closed"]));
-    const summary = { activeConcerns: active[0]?.count ?? 0, legacyActivities: legacyActivities[0]?.count ?? 0, apply: input.apply, agentId: input.agentId ?? "all" };
-    if (!input.apply) { process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`); return; }
-    await database.transaction(async (tx) => {
-      await tx.update(concerns).set({ status: "inactive", updatedAt: new Date() }).where(activeWhere);
-      await tx.update(concernActivities).set({ kind: "deactivated" }).where(inArray(concernActivities.kind, ["status-changed", "removed", "closed"]));
-    });
+    const summary = await migrateConcernsToSingleActive(database, input);
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
   } finally { await pool.end(); }
 }
