@@ -159,7 +159,13 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       const memory = new MemoryWriteService(client, this.ids, this.now); const subjects = memorySubjectsForIntegration(input, output.memories, this.subjects, actor);
       const writtenMemoryIds: string[] = [];
       for (const [index, candidate] of output.memories.entries()) {
-        const intent: MemoryIntent = { ...candidate, evidenceEventIds: [input.sourceEvent.id], confidence: "medium" };
+        const intent: MemoryIntent = {
+          content: candidate.content,
+          target: candidate.target,
+          perspective: candidate.perspective,
+          evidenceEventIds: [input.sourceEvent.id],
+          confidence: "medium"
+        };
         const options: MemoryWriteOptions = { sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, sourceKind: "experience-integration", sourceId: input.integrationId, intentIndex: 10_000 + index, subjectIds: subjects[index] ?? [], ...(embeddings[index] === undefined ? {} : { embedding: embeddings[index] }) };
         failedIntent = intent; failedOptions = options;
         const applied = await memory.apply(input.agentId, intent, options);

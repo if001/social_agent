@@ -21,10 +21,9 @@ export const RelationshipCandidateSchema = z.object({
 
 export const ExperienceIntegrationMemoryCandidateSchema = z.object({
   content: z.string().trim().min(1).max(800).describe("将来の判断で再利用できる、今回の経験の具体的な要点を1〜2文で書く。会話やTool本文の複写、未確認の推測、実行手順は書かない"),
-  reason: z.string().trim().min(1).max(400).describe("この要点を今後も残す理由を短く書く。保存先、ID、根拠一覧、次の行動計画は書かない"),
   target: MemoryIntentTargetSchema,
   perspective: MemoryPerspectiveSchema
-}).strict().describe("Experience Integrationが提案する短い再利用用Memory候補");
+}).strict().describe("Experience Integrationが提案する短い再利用用Memory候補。content、target、perspectiveだけを返す。理由、根拠、ID、保存先、次の行動計画は返さない");
 
 /** The Runtime binds the target; the model never receives or returns its ID. */
 export const FocusConcernOutcomeSchema = z.object({
@@ -33,7 +32,7 @@ export const FocusConcernOutcomeSchema = z.object({
 
 export const ExperienceIntegrationOutputSchema = z.object({
   experience: EventExperienceSchema.describe("今回のEventで確定した出来事・選択・結果。長期Memoryを作らない場合でも必ず形成する"),
-  memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([]).describe("長期に再利用する経験候補。model向けのMemory契約は候補なしでも空配列を返す。Runtimeは旧record又は部分結果で欠落した値だけを空配列へ正規化する。根拠Event、subject、更新対象はRuntimeがsource Eventから解決する"),
+  memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([]).describe("長期に再利用する経験候補。候補がなければ空配列を返す。各候補はcontent、target、perspectiveだけで、根拠Event、subject、更新対象はRuntimeがsource Eventから解決する"),
   relationship: RelationshipCandidateSchema.optional().describe("今回のactorとの関係候補。現在の関係だけを短く書き、個別出来事・履歴・IDは出さない。Runtimeがactorと現在本文から対象を解決する"),
   focusConcern: FocusConcernOutcomeSchema.optional().describe("入力にfocusConcernがある時だけ、その一件への変化を判断する。入力にない時は出さない")
 }).strict().describe("応答commit後のExperience Integration出力。Selfと、Runtimeが束縛していないConcernは扱わない");
