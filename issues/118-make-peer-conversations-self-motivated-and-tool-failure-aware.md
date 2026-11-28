@@ -143,6 +143,13 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 - 過去Runの廃止済みConversation modeはExperience Integrationの任意補助入力として除外する。Event Experience / Memory統合の正本を旧modeで失敗させないことを `tests/unit/experience-integration.test.ts` で確認した。
 - 最終独立レビューは実行枠上限で完走できなかった。既存の独立仕様レビュー（`docs/work/analyze/2026-11-28-change-issue-118.md`）と、完了時の仕様・差分・テスト再照合で補完した。
 
+### Debug UI 補完（2026-11-29）
+
+- OverviewのConversation表示を、mode codeではなく自然言語の会話の向き、Goal、status、message数、開始・更新時刻へ整形した。
+- Event詳細にConversation Goal Composerの結果（source、Goal、mode、model call数、retrieval数、失敗）を追加した。promptや内部思考は表示しない。
+- 単一active Concernの表示を`Active Concerns`から`現在の Concern`へ変更し、inactive Concernは詳細監査に残した。
+- `tests/unit/debug-ui.test.ts`、`pnpm typecheck`、変更ファイルのESLintで確認した。
+
 これらは `conversations` / `conversation_goal_compositions` / Event Experience の正本と、Conversationの開始・終了挙動を変更するため、実装詳細ではなく設計判断としてユーザー確認を要する。
 
 ## 追加決定（2026-11-28）
