@@ -1,9 +1,10 @@
 import type { ConcernNormalizationDecision, ConcernNormalizationModel, ConcernNormalizationModelInput } from "../../application/concern-normalization.js";
 import { ConcernNormalizationDecisionSchema } from "../../application/concern-normalization.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { parseModelJson } from "./model-json-parser.js";
+import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { MotiveKindCodes } from "../../domain/agent-state-metadata.js";
 
 export const concernNormalizationSystemPrompt = `あなたは既存active Concernを現在の契約へ正規化する軽量保守担当です。
@@ -40,7 +41,7 @@ function contentOf(value: unknown): string {
 }
 
 export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernNormalizationModel {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelJsonSchema(ConcernNormalizationDecisionSchema) });
+  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(ConcernNormalizationDecisionSchema) });
   return {
     async normalize(input: ConcernNormalizationModelInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> {
       const effectiveSignal = signal ?? AbortSignal.timeout(120_000);
@@ -53,7 +54,9 @@ export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, 
           const text = contentOf(result.content);
           if (text === "") throw new Error("Concern normalization returned empty content");
           const raw = parseModelJson(text);
-          const parsed = ConcernNormalizationDecisionSchema.safeParse(raw);
+          const normalized = normalizeModelOutput(ConcernNormalizationDecisionSchema, raw);
+          if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_normalization.unknown_fields_discarded", { attempt, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+          const parsed = ConcernNormalizationDecisionSchema.safeParse(normalized.value);
           if (parsed.success) {
             const decision = parsed.data;
             const operation = decision.focus === input.focus && JSON.stringify(decision.motiveKinds) === JSON.stringify(input.motiveKinds) ? "keep" : "normalize";
@@ -77,7 +80,7 @@ export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, 
 
 /** One-off migration model. The legacy rationale is available only before the column-drop migration. */
 export function createOllamaLegacyConcernMigrationModel(config: OllamaChatConfig, logger: Logger = noopLogger): { migrate(input: LegacyConcernMigrationInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> } {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelJsonSchema(ConcernNormalizationDecisionSchema) });
+  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(ConcernNormalizationDecisionSchema) });
   return {
     async migrate(input: LegacyConcernMigrationInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> {
       const effectiveSignal = signal ?? AbortSignal.timeout(120_000);
@@ -90,7 +93,9 @@ export function createOllamaLegacyConcernMigrationModel(config: OllamaChatConfig
           const text = contentOf(result.content);
           if (text === "") throw new Error("Legacy Concern migration returned empty content");
           const raw = parseModelJson(text);
-          const parsed = ConcernNormalizationDecisionSchema.safeParse(raw);
+          const normalized = normalizeModelOutput(ConcernNormalizationDecisionSchema, raw);
+          if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_shape_migration.unknown_fields_discarded", { attempt, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+          const parsed = ConcernNormalizationDecisionSchema.safeParse(normalized.value);
           if (parsed.success) {
             logger.log("info", "concern_shape_migration.model_completed", { attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: text.length });
             return parsed.data;

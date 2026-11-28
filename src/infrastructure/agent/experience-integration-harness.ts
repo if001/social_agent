@@ -3,12 +3,13 @@ import { z } from "zod";
 import type { ExperienceIntegrationInput, ExperienceIntegrationModel } from "../../application/experience-integration.js";
 import { EventExperienceSchema, ExperienceIntegrationMemoryCandidateSchema, ExperienceIntegrationOutputSchema, FocusConcernOutcomeSchema, RelationshipCandidateSchema } from "../../application/experience-integration.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { toModelRecordView } from "./model-record-view.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { projectExperienceEvidenceForModel } from "./tool-result-model-view.js";
 import { hasModelJsonSyntaxError, parseModelJson } from "./model-json-parser.js";
+import { normalizeModelOutput } from "./model-output-normalizer.js";
 
 /** Each sub-decision uses one small JSON object. The mandatory Event Experience
  * remains the audit anchor; other persistence candidates may be absent. */
@@ -66,20 +67,23 @@ export const eventExperienceRepairInput = (input: ExperienceIntegrationInput, to
 
 export type EventExperienceRepairModel = { integrate(input: ExperienceIntegrationInput, signal: AbortSignal): Promise<unknown> };
 export function createOllamaEventExperienceRepairModel({ toolRegistry, ...config }: ExperienceIntegrationHarnessConfig, logger: Logger = noopLogger): EventExperienceRepairModel {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelJsonSchema(EventExperienceSchema) });
+  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(EventExperienceSchema) });
   return { async integrate(input, signal) {
     const startedAt = Date.now();
     try {
       const result = await model.invoke([{ role: "system", content: eventExperienceRepairSystemPrompt }, { role: "user", content: JSON.stringify(eventExperienceRepairInput(input, toolRegistry)) }], { signal });
       const output = contentOf(result.content); if (output.trim().length === 0) throw new Error("Event Experience repair returned empty content");
       logger.log("info", "event_experience_repair.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, elapsedMs: Date.now() - startedAt, outputChars: output.length });
-      return parseModelJson(output);
+      const raw = parseModelJson(output);
+      const normalized = normalizeModelOutput(EventExperienceSchema, raw);
+      if (normalized.discardedFieldPaths.length > 0) logger.log("info", "event_experience_repair.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+      return normalized.value;
     } catch (error) { throw providerFailure("Event Experience repair", error, signal); }
   } };
 }
 
 function createJsonInvoker<T extends z.ZodType>(name: string, schema: T, system: string, config: OllamaChatConfig, logger: Logger) {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelJsonSchema(schema) });
+  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(schema) });
   return async (view: unknown, input: ExperienceIntegrationInput, signal: AbortSignal): Promise<z.infer<T>> => {
     const invoke = async (instruction?: string): Promise<unknown> => {
       const content = JSON.stringify(instruction === undefined ? view : { instruction, input: view });
@@ -97,12 +101,21 @@ function createJsonInvoker<T extends z.ZodType>(name: string, schema: T, system:
       }
     };
     try {
-      const first = schema.safeParse(await invoke());
+      const initial = await invoke();
+      const normalized = normalizeModelOutput(schema, initial);
+      if (normalized.discardedFieldPaths.length > 0) logger.log("info", "experience_integration.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+      const first = schema.safeParse(normalized.value);
       if (first.success) return first.data;
-      return schema.parse(await invoke(`${experienceIntegrationRepairInstruction} validationIssues: ${JSON.stringify(first.error.issues)}`));
+      const repaired = await invoke(`${experienceIntegrationRepairInstruction} validationIssues: ${JSON.stringify(first.error.issues)}`);
+      const repairedNormalized = normalizeModelOutput(schema, repaired);
+      if (repairedNormalized.discardedFieldPaths.length > 0) logger.log("info", "experience_integration.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, fieldCount: repairedNormalized.discardedFieldPaths.length, fields: JSON.stringify(repairedNormalized.discardedFieldPaths) });
+      return schema.parse(repairedNormalized.value);
     } catch (error) {
       if (!hasModelJsonSyntaxError(error)) throw error;
-      return schema.parse(await invoke(experienceIntegrationRepairInstruction));
+      const repaired = await invoke(experienceIntegrationRepairInstruction);
+      const normalized = normalizeModelOutput(schema, repaired);
+      if (normalized.discardedFieldPaths.length > 0) logger.log("info", "experience_integration.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
+      return schema.parse(normalized.value);
     }
   };
 }

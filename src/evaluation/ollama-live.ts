@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { AgentHarness } from "../application/ports.js";
 import { parseJsonOutput } from "../domain/json-output.js";
+import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 import { DomainError, type AgentCoreInput, type AgentCoreOutput, type AgentRunResult, type ToolExecutionRecord } from "../domain/contracts.js";
 import { RubricRatingSchema, type BehaviorLabel, type EvaluationScenario, type EvaluatorAdapter, type ScenarioExecutor, type ScenarioResult } from "./types.js";
 
@@ -86,7 +87,7 @@ export class AgentCoreScenarioExecutor implements ScenarioExecutor {
 export class OllamaEvaluator implements EvaluatorAdapter {
   constructor(private readonly config: { baseUrl: string; apiKey: string; model: string; timeoutMs?: number }) {}
   async evaluate(scenario: EvaluationScenario, result: ScenarioResult, signal: AbortSignal): Promise<Readonly<Record<string, "pass" | "weak" | "fail">>> {
-    const raw = await chat(this.config.baseUrl, this.config.apiKey, this.config.model, buildEvaluatorPrompt(scenario, result), signal, this.config.timeoutMs ?? 300_000); const schema = z.record(z.string(), RubricRatingSchema); const ratings = schema.parse(raw);
+    const raw = await chat(this.config.baseUrl, this.config.apiKey, this.config.model, buildEvaluatorPrompt(scenario, result), signal, this.config.timeoutMs ?? 300_000); const schema = z.record(z.string(), RubricRatingSchema); const ratings = parseNormalizedModelOutput(schema, raw);
     for (const item of scenario.semanticRubric) if (!(item in ratings)) throw new DomainError("VALIDATION", `Evaluator omitted rubric item: ${item}`); return ratings;
   }
 }

@@ -1,4 +1,4 @@
-import { ExperienceIntegration, ExperienceIntegrationOutputSchema, memorySubjectsForIntegration, type ExperienceIntegrationOutput } from "../../src/application/experience-integration.js";
+import { EventExperienceSchema, ExperienceIntegration, ExperienceIntegrationOutputSchema, memorySubjectsForIntegration, type ExperienceIntegrationOutput } from "../../src/application/experience-integration.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
 import { z } from "zod";
 import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, focusConcernIntegrationSystemPrompt, memoryIntegrationSystemPrompt, relationshipIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
@@ -6,6 +6,7 @@ import { projectExperienceEvidenceForModel } from "../../src/infrastructure/agen
 import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import { parseDecisionInput } from "../../src/infrastructure/persistence/postgres-experience-integration.js";
+import { normalizeModelOutput } from "../../src/infrastructure/agent/model-output-normalizer.js";
 
 const input = () => {
   const core = agentCoreInputFixture();
@@ -61,6 +62,12 @@ describe("ExperienceIntegration", () => {
   it("FR-82: tells Event Experience repair that facts are limited to four", () => {
     expect(eventExperienceSystemPrompt).toContain("最大4件");
     expect(experienceIntegrationRepairInstruction).toContain("factsは最大4件");
+  });
+
+  it("FR-13, FR-82, AC-26: keeps Event Experience when a Memory-only field is mixed into its output", () => {
+    const normalized = normalizeModelOutput(EventExperienceSchema, { summary: "資料を比較した", facts: ["差分を確認した"], memories: [] });
+    expect(normalized.discardedFieldPaths).toEqual(["/memories"]);
+    expect(EventExperienceSchema.parse(normalized.value)).toEqual({ summary: "資料を比較した", facts: ["差分を確認した"] });
   });
 
   it("FR-82, NFR-8: keeps Experience Integration Memory candidates short", () => {

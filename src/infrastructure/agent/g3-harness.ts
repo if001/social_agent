@@ -8,9 +8,10 @@ import { errorLogContext, noopLogger, type Logger } from "../../observability/lo
 import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { createDeepAgentTools, createDeepAgentToolRunContext, DeepAgentToolRunContextSchema } from "./deep-agent-tools.js";
 import { createAgentCoreMiddleware } from "./deep-agent-middleware.js";
-import { modelJsonSchema } from "./model-json-schema.js";
+import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
+import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
 export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相手（human又はpeer）の発話について、指定された不確かさだけを深掘りします。
 
@@ -49,7 +50,7 @@ export function createOllamaG3Model(config: OllamaChatConfig & { readonly toolRe
   const selected = all.filter(({ name }) => g3ToolNames.has(name));
   const registry = new ToolRegistry(selected);
   const tools = createDeepAgentTools(registry, () => new Date(), logger, (name, value) => projectToolResultForModel(name, value, registry, "immediate"));
-  const responseFormat = toolStrategy(modelJsonSchema(G3OutputSchema), { handleError: (error) => {
+  const responseFormat = toolStrategy(modelOutputJsonSchema(G3OutputSchema), { handleError: (error) => {
     logger.log("warn", "g3.structured_output_invalid", errorLogContext(error));
     return "最終出力がSchema不一致です。本文やMarkdownを返さず、構造化出力専用Toolを1回だけ呼んでください。findings と hypotheses の2配列を必ず返します。findingsは取得済み根拠に基づく情報だけ、hypothesesは未確定の解釈だけを入れ、該当しなければ空配列にします。";
   } });
@@ -59,7 +60,9 @@ export function createOllamaG3Model(config: OllamaChatConfig & { readonly toolRe
       try {
         const context = createDeepAgentToolRunContext({ agentId: input.agentId, runId: input.sourcePredictionId, eventId: input.sourceEventId, eventKind: "internal", maxModelCalls: G3_MAX_MODEL_CALLS, maxExplorationModelCalls: G3_MAX_MODEL_CALLS - G3_FINALIZATION_MODEL_CALL_RESERVE, maxToolCalls: G3_MAX_TOOL_CALLS, signal });
         const result = await agent.invoke({ messages: [{ role: "user", content: JSON.stringify(toModelRecordView(input)) }] }, { signal, recursionLimit: G3_MAX_MODEL_CALLS * 2 + G3_MAX_TOOL_CALLS + 6, context });
-        return { output: G3OutputSchema.parse(result.structuredResponse), toolEvidence: context.collector.executions.map(({ name, ok, result: toolResult, error }) => ({ name, ok, ...(toolResult === undefined ? {} : { result: toolResult }), ...(error === undefined ? {} : { error }) })) };
+        const normalized = normalizeModelOutput(G3OutputSchema, result.structuredResponse);
+        logDiscardedModelFields(logger, "g3.unknown_fields_discarded", normalized, { agentId: input.agentId });
+        return { output: G3OutputSchema.parse(normalized.value), toolEvidence: context.collector.executions.map(({ name, ok, result: toolResult, error }) => ({ name, ok, ...(toolResult === undefined ? {} : { result: toolResult }), ...(error === undefined ? {} : { error }) })) };
       } catch (error) {
         logger.log("warn", "g3.failed", { agentId: input.agentId, ...errorLogContext(error) });
         throw providerFailure("G3", error, signal);

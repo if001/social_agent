@@ -43,7 +43,7 @@ describe("Reflection", () => {
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "derive", description: "派生関心", whyItMatters: "経験に由来する" }] }).success).toBe(false);
   });
 
-  it("FR-77: rejects a Memory Reflector result that attempts to emit an Event ID", async () => {
+  it("FR-13, FR-77: discards a Memory Reflector's unknown Event ID without failing valid Memory", async () => {
     const failures: unknown[] = [];
     const reflection = new TargetedReflection({
       load: () => Promise.resolve(input), refresh: (value) => Promise.resolve(value),
@@ -55,8 +55,7 @@ describe("Reflection", () => {
       reflect: () => Promise.resolve({ output: { memories: [{ content: "根拠外の記憶", evidenceEventIds: ["foreign-event"], target: "episodic", perspective: "self", subjects: [] }] }, toolExecutions: [] })
     });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toBeInstanceOf(Error);
+    expect(failures).toHaveLength(0);
   });
 
   it("FR-71: processes a fixed 64 Event Session as four 16-Event Formation batches before one integration pass", async () => {
@@ -145,7 +144,7 @@ describe("Reflection", () => {
     }, { reflect: (target) => { calls.push(target); return Promise.resolve({ output: target === "concern" ? { concernChanges: [] } : { evidenceMemoryIds: [] }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls).toEqual(["concern", "self-mood"]);
-    expect(refreshed).toEqual(["reflection-1", "reflection-1", "reflection-1"]);
+    expect(refreshed).toEqual(["reflection-1", "reflection-1", "reflection-1", "reflection-1"]);
   });
 
   it("FR-41, FR-79: completes Reconciliation only after every Runtime-bound anchor is committed", async () => {

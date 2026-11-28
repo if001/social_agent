@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
+import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 
 const Id = z.string().trim().min(1);
 const Text = z.string().trim().min(1).max(16_000);
@@ -253,7 +254,7 @@ export class TargetedReflection {
 
   #validateTargetOutput(target: ReflectionTarget, raw: unknown, input: ReflectionInput): void {
     if (target === "reconciliation") {
-      const output = MemoryReconciliationOutputSchema.parse(raw);
+      const output = parseNormalizedModelOutput(MemoryReconciliationOutputSchema, raw);
       if (input.memories.length !== 1) throw new DomainError("VALIDATION", "Memory Reconciliation requires one Runtime-bound anchor");
       const anchor = input.memories[0];
       if (anchor === undefined) throw new DomainError("VALIDATION", "Memory Reconciliation anchor was not loaded");
@@ -261,12 +262,12 @@ export class TargetedReflection {
         if (anchor.kind === "episodic" && change.operation !== "keep") throw new DomainError("VALIDATION", "Episodic Memory is immutable during Reconciliation");
       }
     } else if (target === "concern") {
-      ConcernReflectorOutputSchema.parse(raw);
+      parseNormalizedModelOutput(ConcernReflectorOutputSchema, raw);
     } else if (target === "self-mood") {
-      SelfMoodReflectorOutputSchema.parse(raw);
+      parseNormalizedModelOutput(SelfMoodReflectorOutputSchema, raw);
     } else if (target === "memory") {
-      MemoryReflectorOutputSchema.parse(raw);
+      parseNormalizedModelOutput(MemoryReflectorOutputSchema, raw);
     }
-    else RelationshipReflectorOutputSchema.parse(raw);
+    else parseNormalizedModelOutput(RelationshipReflectorOutputSchema, raw);
   }
 }

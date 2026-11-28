@@ -115,9 +115,9 @@ export function createBotComposition(options: BotCompositionOptions) {
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding);
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
   const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger));
-  const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat));
+  const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat, logger));
   const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger), conversationMemoryContext);
-  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.chat));
+  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.chat, logger));
   const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.chat, logger));
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({

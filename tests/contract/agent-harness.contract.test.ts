@@ -243,7 +243,7 @@ describe("AgentHarness contract", () => {
 
   it("FR-88: converts the compact model reply route to the ID-free Action contract", async () => {
     const assessmentModel = { bindTools: () => ({ invoke: () => Promise.resolve({ tool_calls: [] }) }) };
-    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", modelFactory: () => assessmentModel as unknown as ReturnType<NonNullable<Parameters<typeof createOllamaDeepAgentInvoker>[0]["modelFactory"]>>, agentFactory: () => ({ invoke: () => Promise.resolve({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, actionType: "respond", content: "そこは僕も同意する" } }) }) });
+    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", modelFactory: () => assessmentModel as unknown as ReturnType<NonNullable<Parameters<typeof createOllamaDeepAgentInvoker>[0]["modelFactory"]>>, agentFactory: () => ({ invoke: () => Promise.resolve({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, actionType: "respond", content: "そこは僕も同意する", memories: [] } }) }) });
     await expect(invoker.invoke({ messages: [{ role: "user", content: "test" }] }, { signal: new AbortController().signal, recursionLimit: 8, maxModelCalls: 1, maxToolCalls: 0, agentId: "agent-a", runId: "run-a", eventId: "event-a", eventKind: "message-received" })).resolves.toMatchObject({ structuredResponse: { desire: { focus: "投稿", intention: "express" }, action: { type: "respond", content: "そこは僕も同意する" } } });
   });
 

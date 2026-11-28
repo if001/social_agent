@@ -77,6 +77,12 @@ describe("tools", () => {
     await expect(registry.execute("known", {}, { agentId: "a", runId: "r", idempotencyKey: "k" }, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" }); expect(calls).toBe(0);
   });
 
+  it("FR-35: keeps Tool argument validation strict, including unknown arguments", async () => {
+    const registry = new ToolRegistry([{ name: "known", description: "Known", schema: z.object({ value: z.string() }).strict(), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true }) }]);
+    await expect(registry.execute("known", { value: "valid", memories: [] }, { agentId: "a", runId: "r", idempotencyKey: "unknown-field" }, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(registry.execute("known", { value: 3, memories: [] }, { agentId: "a", runId: "r", idempotencyKey: "known-invalid" }, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
   it("FR-35: returns the same execution for a repeated idempotency key and rejects conflicting input", async () => {
     let calls = 0;
     const registry = new ToolRegistry([{ name: "write", description: "Write", schema: z.object({ value: z.string() }), resultPolicy: { kind: "standard" }, execute: () => { calls += 1; return Promise.resolve({ ok: true, value: calls }); } }]);
