@@ -375,6 +375,10 @@ Reflectionは通常Action・外部探索・日常的Concern消化を行わない
 
 Conversation Memoryは元会話やTool結果の保管場所ではない。後の検索で状況と判断への影響を復元できる、具体的な経験の要点を1〜2文で持つ。完全な本文が必要な場合は、Recent Experienceを肥大化させず、保存済みsnapshot IDやpathをToolで再参照する。Background ExperienceはConversation Memoryとは別Storeに保持し、起動後に更新しない。
 
+## 共有文化
+
+家族共通の文化は、初期化時に各AgentのMemoryへ投入する設定の種である。新しい状態や共有Storeは作らない。テーマは開かれた問いとして保持し、Goal Composer / Observation Gate / Peer Initiation Gateがplay / know-peerの具体的な対象として参照する。スタンスはAgentごとに異なり、経験で変わる。Reflectionは文化の種を変更しない。
+
 ## 運用上の不変条件
 
 - AgentごとにSelf、State、Conversation Memory、Background Experience、Tool権限を分離する。

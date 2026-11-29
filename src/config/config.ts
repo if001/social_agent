@@ -4,11 +4,12 @@ import { resolve } from "node:path";
 import { parse } from "dotenv";
 import { z } from "zod";
 
-import { DefaultAffectDynamics, type AffectDynamics, type BotPersona } from "../domain/contracts.js";
+import { DefaultAffectDynamics, type AffectDynamics, type BotPersona, type CultureFile } from "../domain/contracts.js";
 import { loadPersonaFile } from "./persona.js";
 import { loadExplorationDomainCatalog } from "./exploration-domains.js";
 import { loadAgentPeersFile, type AgentPeers } from "./agent-peers.js";
 import { loadInitialSelfFile } from "./initial-self.js";
+import { loadCultureFile } from "./culture.js";
 
 const HttpUrl = z.url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol), "must use HTTP(S)");
 const OptionalText = z.preprocess((value) => typeof value === "string" && value.trim() === "" ? undefined : value, z.string().min(1).optional());
@@ -91,6 +92,7 @@ const ConfigSchema = z.object({
 export type AppConfig = {
   readonly botId: string;
   readonly persona?: BotPersona;
+  readonly culture?: CultureFile;
   readonly affectDynamics: AffectDynamics;
   readonly explorationDomains: readonly string[];
   readonly peers: AgentPeers;
@@ -143,13 +145,23 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   try { peers = await loadAgentPeersFile(resolve(cwd, "config", "agent-peers", `${value.BOT_ID}.yaml`), value.BOT_ID); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   let affectDynamics: AffectDynamics = DefaultAffectDynamics;
-  try { affectDynamics = (await loadInitialSelfFile(resolve(cwd, "config", "initial-self", `${value.BOT_ID}.yaml`))).affectDynamics ?? DefaultAffectDynamics; }
+  let culture: CultureFile | undefined;
+  try {
+    const initialSelf = await loadInitialSelfFile(resolve(cwd, "config", "initial-self", `${value.BOT_ID}.yaml`));
+    affectDynamics = initialSelf.affectDynamics ?? DefaultAffectDynamics;
+    try {
+      const loaded = await loadCultureFile(resolve(cwd, "config", "culture", `${initialSelf.family.id}.yaml`));
+      culture = loaded.stances[initialSelf.agent.id] === undefined ? undefined : loaded;
+    }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const channelIds = list(value.DISCORD_CHANNEL_IDS || value.DISCORD_CHANNEL_ID || "");
   const ownerIds = list(value.DISCORD_OWNER_IDS); const guildIds = list(value.DISCORD_GUILD_IDS);
   return {
     botId: value.BOT_ID,
     ...(persona === undefined ? {} : { persona }),
+    ...(culture === undefined ? {} : { culture }),
     affectDynamics,
     explorationDomains,
     peers,

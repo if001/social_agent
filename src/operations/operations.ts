@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 
-import { initialSelfFromConfig, type BackgroundExperienceFile, type InitialSelfConfig } from "../domain/contracts.js";
+import { initialSelfFromConfig, type BackgroundExperienceFile, type CultureFile, type InitialSelfConfig } from "../domain/contracts.js";
 import { replaceBackgroundExperiences } from "./background-experiences.js";
 import type { SchedulerTimings } from "../config/config.js";
 
@@ -11,10 +11,11 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { agentFamilies, agents, agentStates, autonomousSchedules } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
+import { seedCultureMemories } from "./culture.js";
 
 type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
 
-export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {
+export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile; readonly culture?: CultureFile } = {}): Promise<void> {
   const { family, agent, initialState } = config;
   const initialSelf = initialSelfFromConfig(config);
   const database = createRuntimeDatabase(pool);
@@ -30,6 +31,7 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       await tx.update(agents).set({ familyId: family.id, identity: agent.identity, initialDisposition: agent.initialDisposition, updatedAt: now }).where(eq(agents.id, agent.id));
       await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
     }
+    await seedCultureMemories(tx, agent.id, options.culture, initializedAt);
     await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review"])));
     // Persist the same clock value as `updatedAt`; otherwise a slow transaction
     // shortens an interval before the scheduler has ever seen it.

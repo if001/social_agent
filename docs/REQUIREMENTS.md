@@ -264,6 +264,13 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - NFR-20：G1/G2、G3、MainAgentの構造化出力Schemaは主要fieldのdescriptionを保持し、通常OllamaとDeepAgentの両経路でdescription付きJSON Schemaをモデルへ渡す。descriptionの有無をtestで検証する。（C-71）
 - NFR-23：LLMがobject又はarrayの構造を返す全経路は、function tool argumentsを唯一の構造化候補として受理する。YAML、`key: value`形式、自由文、本文JSON、独自の構造復元を構造化出力として解釈しない。tool argumentsは共通の用途別field射影で未知fieldを破棄してからschema検証する。必須fieldの欠落、既知fieldの型・enum・範囲・相互制約の不正は破棄で補完せずrepair又は失敗とする。通常Ollamaは`withStructuredOutput`のfunction calling、DeepAgentはstructured output ToolのJSON argumentsを同じ契約として扱う。単なる外部発話、Web本文、要約本文など、構造を要求しないテキスト出力には適用しない。（更新：構造化出力の形式をfunction callingに一本化するため）
 
+## R10. 共有文化
+
+- FR-117：家族共通の文化は`config/culture/<family>.yaml`を正とし、テーマ（id、label、開かれた問い、stakes、tones、sharedMemory）、儀式（id、name、form）、参照（短い言い回し）、Agentごとのstancesを持つ。文化は家族単位で読み込み、Agent固有の設定とは分ける。（C-72）
+- FR-118：文化のstancesを持つAgentへ、初期化時に3〜5件の`common-ground` / `self-related` Memoryを冪等に投入する。IDは`agentId + themeId + kind`から安定に決め、既存の獲得Memoryを上書きしない。Concernは投入しない。文化Memoryの`evidenceEventIds`は空でよい。stancesを持たないAgentには投入しない。（C-72, C-10）
+- FR-119：文化テーマは、Goal Composer、Observation Gate、Peer Initiation Gateの入力に短い自然言語viewとして含める。play / know-peerの具体的な対象として使える。（C-72）
+- FR-120：文化テーマは開かれた問いとして扱い、答えを固定しない。現在のConcern、Mood、経験がテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。Reflectionは文化の種を変更しない。（C-72, C-25）
+
 ## 完了判定
 
 - AC-1：自動testはschema、境界、失敗時の非commit、運用不変条件を判定する。（FR-13, FR-15, NFR-8, NFR-10）

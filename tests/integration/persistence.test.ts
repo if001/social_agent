@@ -32,6 +32,8 @@ import { createScheduledTaskTools } from "../../src/infrastructure/tools/schedul
 import { createAgentContextTools } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
 import { initializeAgent } from "../../src/operations/operations.js";
+import { loadCultureFile } from "../../src/config/culture.js";
+import { MemoryWriteService } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import { normalizeOverfullMemoryEvidence } from "../../src/application/memory-evidence-normalization.js";
 import type { ReflectionInput } from "../../src/application/reflection.js";
@@ -142,6 +144,40 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     expect(overwritten.rows[0]?.disposition).toContain("更新した共通傾向");
     expect(overwritten.rows[0]?.disposition).toContain("映像史とAI技術が好き");
+  });
+
+  it("FR-118: seeds culture Memories idempotently and does not seed a Concern", async () => {
+    const familyId = "culture-family";
+    const agentId = "culture-agent";
+    const config = {
+      version: 1 as const,
+      family: { id: familyId, name: "Culture", sharedDisposition: "共通傾向", baseInstruction: "根拠を区別する" },
+      agent: { id: agentId, identity: "Culture Agent", initialDisposition: "遊びと発見が好き", selfNarrative: "始まったばかり", selfContinuity: "経験をつなぐ" },
+      initialState: { mood: {}, concerns: [], relationships: [] }
+    };
+    const loadedCulture = await loadCultureFile("config/culture/social-agents.yaml");
+    const culture = { ...loadedCulture, stances: { ...loadedCulture.stances, [agentId]: loadedCulture.stances.aka ?? [] } };
+    try {
+      await initializeAgent(pool, config, { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, { culture });
+      const first = await pool.query<{ id: string; kind: string }>("SELECT id,kind FROM memories WHERE agent_id=$1 ORDER BY id", [agentId]);
+      expect(first.rows).toHaveLength(5);
+      expect(first.rows.filter(({ kind }) => kind === "common-ground")).toHaveLength(3);
+      expect(first.rows.filter(({ kind }) => kind === "self-related")).toHaveLength(2);
+      await initializeAgent(pool, config, { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, { culture });
+      const second = await pool.query<{ id: string }>("SELECT id FROM memories WHERE agent_id=$1", [agentId]);
+      expect(second.rows).toHaveLength(5);
+      expect((await pool.query("SELECT id FROM concerns WHERE agent_id=$1", [agentId])).rows).toHaveLength(0);
+      const cultureRow = (await pool.query<{ id: string; content: string }>("SELECT id,content FROM memories WHERE agent_id=$1 AND kind='common-ground' ORDER BY id LIMIT 1", [agentId])).rows[0];
+      if (cultureRow === undefined) throw new Error("culture Memory was not seeded");
+      const writeService = new MemoryWriteService(createRuntimeDatabase(pool).db, new SequenceIdGenerator([]), () => new Date());
+      await expect(writeService.apply(agentId, { content: cultureRow.content, target: "common-ground", perspective: "self", evidenceEventIds: ["culture-evidence"], confidence: "high" }, { candidates: [{ id: cultureRow.id, kind: "common-ground", content: cultureRow.content }] })).resolves.toMatchObject({ operation: "no-op" });
+    } finally {
+      await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);
+      await pool.query("DELETE FROM memories WHERE agent_id=$1", [agentId]);
+      await pool.query("DELETE FROM agent_states WHERE agent_id=$1", [agentId]);
+      await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+      await pool.query("DELETE FROM agent_families WHERE id=$1", [familyId]);
+    }
   });
 
   it("NFR-8: rolls back event and outbox as one unit", async () => {
