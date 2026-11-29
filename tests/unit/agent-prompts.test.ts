@@ -289,6 +289,15 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("その調査、3回目でしょ");
   });
 
+  it("FR-76, C-17: lets idle start social, play and know-peer conversations", () => {
+    expect(idleSkill).toContain("## 会話の開始");
+    expect(idleSkill).toContain("play:");
+    expect(idleSkill).toContain("know-peer:");
+    expect(idleSkill).toContain("modeが固定");
+    expect(idleSkill).toContain("同じ挨拶、同じ内容、新しい情報のない反復は始めません");
+    expect(socialMessageSkill).toContain("相手を知りたい");
+  });
+
   it("FR-14, FR-42: keeps provider errors and stack traces out of structured-output repair prompts", () => {
     for (const prompt of [agentCoreStructuredOutputRepairMessage, reflectionStructuredOutputRepairMessage]) {
       expect(prompt).not.toContain("検証エラー:");

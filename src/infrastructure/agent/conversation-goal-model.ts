@@ -7,14 +7,28 @@ import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 
 export const conversationGoalFunctionName = "compose_conversation_goal";
-export const conversationGoalSystemPrompt = `あなたはAgentの会話Goal Composerです。応答本文や配送先は作らない。入力の投稿と、Agent自身が今動いた理由から、この会話で自分が得たい、確かめたい、伝えたい、又は変えたいことを一つだけ短く決める。recentInteractionsは同じ相手との短い直近対話viewであり、直前の流れや繰り返しを読む補助にだけ使う。返信すること、礼儀、協力関係の維持、予定の反復をGoalにしない。投稿にない事実、ID、相手の内心、実行手順を作らない。${conversationGoalFunctionName}を一度呼び出して返す。`;
-export const conversationGoalRepairSystemPrompt = `あなたはAgentの会話Goal Composerのrepair担当です。応答本文や配送先は作らない。渡された同じ入力とvalidation issueだけを使う。goalはこの会話で自分が得たい、確かめたい、伝えたい、又は変えたい具体的な目的であり、返信、礼儀、会話の継続そのものを目的にしない。投稿にない事実、ID、相手の内心、実行手順を作らない。${conversationGoalFunctionName}を一度呼び出して返す。`;
+export const conversationGoalSystemPrompt = `あなたはAgentの会話Goal Composerです。応答本文や配送先は作らない。入力の投稿と、Agent自身が今動いた理由から、この会話で自分がやりたいことを一つだけ短く決める。Goalは、確かめたい・知りたい（inquiry）、伝えたい・見せたい（share）、遊びたい・試したい・競争したい・茶化したい（play）、この人がどんな人か知りたい（know-peer）のどれかへ向く。modeはそのGoalの向きに合わせる。投稿が調査報告で関係が薄いならknow-peerもよい。退屈や遊びたい気分で、具体的な遊びの対象があるならplayもよい。recentInteractionsは同じ相手との短い直近対話viewであり、直前の流れや繰り返しを読む補助にだけ使う。返信すること、礼儀、協力関係の維持、予定の反復をGoalにしない。投稿にない事実、ID、相手の内心、実行手順を作らない。${conversationGoalFunctionName}を一度呼び出して返す。`;
+export const conversationGoalRepairSystemPrompt = `あなたはAgentの会話Goal Composerのrepair担当です。応答本文や配送先は作らない。渡された同じ入力とvalidation issueだけを使う。goalはこの会話で自分がやりたい具体的な目的（確かめる・伝える・遊ぶ・相手を知る）であり、返信、礼儀、会話の継続そのものを目的にしない。modeはgoalの向きに合わせる。投稿にない事実、ID、相手の内心、実行手順を作らない。${conversationGoalFunctionName}を一度呼び出して返す。`;
+
+export function conversationGoalPayload(input: ObservationGateInput, reason: string) {
+  return {
+    post: input.text.slice(0, 1_200),
+    counterpart: input.peerName,
+    reason: reason.slice(0, 240),
+    self: input.self,
+    mood: input.mood,
+    ...(input.relationship === undefined ? {} : { relationship: input.relationship.slice(0, 400) }),
+    concerns: input.concerns.slice(0, 3),
+    recentInteractions: (input.recentInteractions ?? []).slice(-4),
+    memories: input.memories.slice(0, 3)
+  };
+}
 
 export function createOllamaConversationGoalModel(config: OllamaChatConfig, logger: Logger = noopLogger): ConversationGoalModel {
   // Keep a plain JSON Schema here so Runtime can discard unexpected model fields
   // before applying the strict domain schema below.
   const model = createOllamaFunctionCallingModel(ConversationGoalSchema, conversationGoalFunctionName, config);
-  const payloadFor = (input: ObservationGateInput, reason: string) => JSON.stringify({ post: input.text.slice(0, 1_200), counterpart: input.peerName, reason: reason.slice(0, 240), self: input.self, mood: input.mood, ...(input.relationship === undefined ? {} : { relationship: input.relationship.slice(0, 400) }), concerns: input.concerns.slice(0, 3), recentInteractions: (input.recentInteractions ?? []).slice(-4), memories: input.memories.slice(0, 3) });
+  const payloadFor = (input: ObservationGateInput, reason: string) => JSON.stringify(conversationGoalPayload(input, reason));
   const invoke = async (system: string, payload: string, signal: AbortSignal): Promise<ConversationGoal> => {
     const startedAt = Date.now();
     try {

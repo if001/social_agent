@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import { goalInputFromCore } from "../../src/application/agent-runtime.js";
+import { PeerInitiationGate } from "../../src/application/peer-initiation-gate.js";
+import { peerInitiationGatePayload, peerInitiationGateSystemPrompt } from "../../src/infrastructure/agent/peer-initiation-gate-model.js";
+import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
+
+describe("PeerInitiationGate", () => {
+  it("FR-76: allows boredom only with a concrete play or curiosity target", () => {
+    expect(peerInitiationGateSystemPrompt).toContain("退屈しのぎ");
+    expect(peerInitiationGateSystemPrompt).toContain("具体的に試したい");
+    expect(peerInitiationGateSystemPrompt).toContain("相手への興味");
+    expect(peerInitiationGateSystemPrompt).toContain("礼儀、返答待ち");
+  });
+
+  it("FR-76: gives the gate relationship, Memory and recent experience context", () => {
+    const input = agentCoreInputFixture();
+    input.state.relationships = [{ subjectId: "agent:shiro", description: "遊びと競争の相手" }];
+    input.memories = [{ id: "memory-1", agentId: input.run.agentId, kind: "common-ground", content: "一緒に変な発見を集めている", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [] }];
+    input.recentExperiences = [{ eventId: "experience-1", agentId: input.run.agentId, occurredAt: fixtureInstant, eventKind: "internal", observation: { summary: "変な発見を探した", facts: [] }, steps: [], progressChanged: false }];
+
+    const payload = peerInitiationGatePayload(input, [{ displayName: "シロ" }]);
+
+    expect(payload.relationships).toEqual(["遊びと競争の相手"]);
+    expect(payload.memories).toEqual(["一緒に変な発見を集めている"]);
+    expect(payload.recentExperiences).toEqual(["変な発見を探した"]);
+    expect(payload.peers).toEqual([{ displayName: "シロ" }]);
+  });
+
+  it("FR-76: resolves an initiate decision for a concrete play target", async () => {
+    const gate = new PeerInitiationGate({ decide: () => Promise.resolve({ decision: "initiate", peerName: "シロ", reason: "変な発見コンテストを試したい" }) });
+    const result = await gate.decide(agentCoreInputFixture(), [{ agentId: "shiro", displayName: "シロ", discordUserId: "discord-shiro", channelId: "channel" }], new AbortController().signal);
+    expect(result.peer?.agentId).toBe("shiro");
+    expect(result.decision).toMatchObject({ decision: "initiate", reason: "変な発見コンテストを試したい" });
+  });
+
+  it("FR-94: passes the peer relationship into an autonomous Goal view", () => {
+    const input = agentCoreInputFixture();
+    input.state.relationships = [{ subjectId: "agent:shiro", description: "遊びと競争の相手" }];
+    expect(goalInputFromCore(input, "シロ", "遊びと競争の相手").relationship).toBe("遊びと競争の相手");
+  });
+});

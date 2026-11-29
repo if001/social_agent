@@ -50,11 +50,12 @@ const channelContext = (value: unknown): { readonly channelId: string } | undefi
   const channelId: unknown = (value as Record<string, unknown>).channelId;
   return typeof channelId === "string" ? { channelId } : undefined;
 };
-const goalInputFromCore = (input: AgentCoreInput, peerName: string): ObservationGateInput => ({
+export const goalInputFromCore = (input: AgentCoreInput, peerName: string, relationship?: string): ObservationGateInput => ({
   text: input.observation.summary,
   peerName,
   self: { disposition: input.currentSelf.disposition.slice(0, 240), story: input.currentSelf.selfStory.slice(0, 320) },
   mood: input.state.mood,
+  ...(relationship === undefined ? {} : { relationship: relationship.slice(0, 400) }),
   concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
   memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320))
 });
@@ -203,14 +204,16 @@ export class AgentRuntime {
         eventLogger.log("warn", "peer_initiation_gate.failed", { ...errorLogContext(error) });
       }
       if (initiated?.peer !== undefined) {
+        const peer = initiated.peer;
         try {
-          const baseComposerInput = goalInputFromCore(input, initiated.peer.displayName);
+          const relationship = input.state.relationships.find(({ subjectId }) => subjectId === `agent:${peer.agentId}`)?.description;
+          const baseComposerInput = goalInputFromCore(input, peer.displayName, relationship);
           const composed = await this.options.conversationGoalComposer.composeInputAudited(baseComposerInput, initiated.decision.reason, signal, event.agentId);
           conversationGoalAudit = { source: "peer-initiation", input: composed.input, reason: initiated.decision.reason, modelCalls: composed.modelCalls, retrievalCount: composed.retrievalCount, ...(composed.goal === undefined ? {} : { goal: composed.goal.goal, mode: composed.goal.mode }), ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) };
           if (composed.goal === undefined) return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
-          input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate", counterpart: initiated.peer.displayName } };
-          peerTarget = initiated.peer;
-          eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: initiated.peer.displayName });
+          input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate", counterpart: peer.displayName } };
+          peerTarget = peer;
+          eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: peer.displayName });
         } catch (error) {
           conversationGoalAudit = { source: "peer-initiation", reason: initiated.decision.reason, modelCalls: 0, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) };
           return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
