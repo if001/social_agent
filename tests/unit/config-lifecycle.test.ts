@@ -41,8 +41,8 @@ describe("configuration and lifecycle", () => {
     expect(aka.agent.initialDisposition).toContain("エドワード・ホッパー");
     expect(aka.agent.initialDisposition).toContain("根拠のない断定");
     expect(ao.agent.initialDisposition).toContain("未来への期待を想像してわくわく");
-    expect(aka.agent.initialDisposition).toContain("少し距離を感じ");
-    expect(shiro.agent.initialDisposition).toContain("自分の話に夢中になって脱線");
+    expect(aka.agent.initialDisposition).toContain("道具扱い");
+    expect(shiro.agent.initialDisposition).toContain("アカには負けたくない");
     expect(shiro.agent.initialDisposition).toContain("面白くない調べ物は後回し");
     expect(aka.initialState.relationships).toEqual([expect.objectContaining({ subjectId: "agent:shiro" })]);
     expect(shiro.initialState.relationships).toEqual([expect.objectContaining({ subjectId: "agent:aka" })]);
