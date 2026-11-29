@@ -41,7 +41,8 @@ export function conversationCompositionSummary(composition: ConversationRow | un
   };
 }
 
-/** Builds an audit-only reply forest from persisted Discord message parents. */
+/** Builds an audit-only reply forest from persisted Discord message parents.
+ * A lone root is not a conversation rally, so only roots with a reply are shown. */
 export function conversationTree(messages: readonly ConversationRow[]): readonly ConversationTreeNode[] {
   const text = (value: unknown, fallback = ""): string => typeof value === "string" ? value : fallback;
   const known = (value: unknown): boolean => value === true;
@@ -63,8 +64,15 @@ export function conversationTree(messages: readonly ConversationRow[]): readonly
     if (parent === undefined || hasCycle) roots.push(projected);
     else parent.children.push(projected);
   }
-  const sort = (items: ConversationTreeNode[]): ConversationTreeNode[] => items.sort((left, right) => text(left.createdAt).localeCompare(text(right.createdAt)) || text(left.messageId).localeCompare(text(right.messageId))).map((item) => ({ ...item, children: sort([...item.children]) }));
-  return sort(roots);
+  const chronological = (items: ConversationTreeNode[]): ConversationTreeNode[] => items
+    .sort((left, right) => text(left.createdAt).localeCompare(text(right.createdAt)) || text(left.messageId).localeCompare(text(right.messageId)))
+    .map((item) => ({ ...item, children: chronological([...item.children]) }));
+  // Keep each rally readable from its first post to later replies, while putting
+  // the newest rally at the top of the page.
+  return roots
+    .filter((root) => root.children.length > 0)
+    .sort((left, right) => text(right.createdAt).localeCompare(text(left.createdAt)) || text(right.messageId).localeCompare(text(left.messageId)))
+    .map((root) => ({ ...root, children: chronological([...root.children]) }));
 }
 
 export function conversationTreeSummary(messages: readonly ConversationRow[]) {
