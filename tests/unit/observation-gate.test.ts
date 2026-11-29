@@ -15,6 +15,12 @@ describe("ObservationGate", () => {
     expect(observationGateSystemPrompt).toContain("decisionとreasonだけを必ず返す");
   });
 
+  it("FR-91: allows play and peer curiosity as concrete engagement reasons", () => {
+    expect(observationGateSystemPrompt).toContain("相手の反応を試す");
+    expect(observationGateSystemPrompt).toContain("相手への興味");
+    expect(observationGateSystemPrompt).toContain("具体的な遊びの対象");
+  });
+
   it("FR-91, NFR-21: retains an ignore decision when only its audit reason is omitted", () => {
     expect(normalizeObservationGateDecision({ decision: "ignore" })).toEqual({ decision: "ignore", reason: "具体的な発話動機を見出さないと判断した" });
     expect(normalizeObservationGateDecision({ decision: "engage", reason: "気になる" })).toEqual({ decision: "engage", reason: "気になる" });

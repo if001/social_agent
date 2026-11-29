@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
 import { ConversationMemoryContext } from "../../src/application/conversation-memory-context.js";
-import { conversationGoalSystemPrompt } from "../../src/infrastructure/agent/conversation-goal-model.js";
+import { conversationGoalPayload, conversationGoalSystemPrompt } from "../../src/infrastructure/agent/conversation-goal-model.js";
 import type { DomainEvent } from "../../src/domain/contracts.js";
 
 const event: DomainEvent = { id: "message-1", agentId: "shiro", kind: "message-received", occurredAt: "2026-11-26T00:00:00.000Z", payload: { text: "その資料の結論は逆かもしれない", senderKind: "peer", addressing: "direct", peerName: "aka" } };
@@ -19,6 +19,27 @@ describe("ConversationGoalComposer", () => {
   it("does not let the goal model choose delivery or an answer", () => {
     expect(conversationGoalSystemPrompt).toContain("応答本文や配送先は作らない");
     expect(conversationGoalSystemPrompt).toContain("返信すること、礼儀");
+  });
+
+  it("FR-94: offers inquiry, share, play and know-peer as legitimate goals", () => {
+    for (const phrase of ["inquiry", "share", "play", "know-peer", "この人がどんな人か", "具体的な遊び"]) {
+      expect(conversationGoalSystemPrompt).toContain(phrase);
+    }
+  });
+
+  it("FR-94: passes relationship, mood and Memory context to the Goal Composer", () => {
+    const payload = conversationGoalPayload({
+      text: "シロが変な映像を見つけた",
+      peerName: "シロ",
+      self: { disposition: "遊びたい", story: "まだ知らないことが多い" },
+      mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 6 } },
+      relationship: "遊びと競争の相手",
+      concerns: ["変な発見を集めたい"],
+      memories: ["前に一緒に奇妙なページを探した"]
+    }, "投稿が気になった");
+    expect(payload.relationship).toBe("遊びと競争の相手");
+    expect(payload.mood).toEqual({ updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 6 } });
+    expect(payload.memories).toEqual(["前に一緒に奇妙なページを探した"]);
   });
 
   it("FR-13, FR-94: repairs one failed structured Goal with the same input before giving up", async () => {
