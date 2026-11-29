@@ -11,6 +11,7 @@ import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentFamilies, agentRuns, agents, agentStates, conversations, events, observationGateDecisions, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
+import { failureView } from "../agent/deep-agent-tools.js";
 
 type AgentRow = {
   id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
@@ -67,7 +68,7 @@ function readableAction(value: unknown): unknown {
 function recentExperience(row: RecentExperienceRow, toolsRegistry: ToolRegistry, logger: Logger): RecentExperience | undefined {
   const observation = ObservationSchema.safeParse(row.observation); if (!observation.success) { logger.log("warn", "context.invalid_recent_experience", { eventId: row.event_id, runId: row.run_id, reason: "invalid-observation" }); return undefined; }
   const tools = Array.isArray(row.tools) ? row.tools : []; const steps: RecentExperience["steps"] = [];
-  for (const raw of tools) if (typeof raw === "object" && raw !== null) { const value = raw as Record<string, unknown>; if (typeof value.tool === "string") steps.push({ type: "tool", name: value.tool, input: toolsRegistry.projectInput(value.input), result: value.error === null || value.error === undefined ? toolsRegistry.projectResult(value.tool, value.result, "recent-experience") : { error: boundedText(typeof value.error === "string" ? value.error : JSON.stringify(value.error), 400) }, ok: value.error === null || value.error === undefined }); }
+  for (const raw of tools) if (typeof raw === "object" && raw !== null) { const value = raw as Record<string, unknown>; if (typeof value.tool === "string") steps.push({ type: "tool", name: value.tool, input: toolsRegistry.projectInput(value.input), result: value.error === null || value.error === undefined ? toolsRegistry.projectResult(value.tool, value.result, "recent-experience") : failureView(value.tool, value.error), ok: value.error === null || value.error === undefined }); }
   const result = typeof row.result === "object" && row.result !== null ? row.result as Record<string, unknown> : {}; const output = typeof result.output === "object" && result.output !== null ? result.output as Record<string, unknown> : {}; const action = FinalActionSchema.safeParse(readableAction(output.action));
   if (action.success) steps.push({ type: "action", action: recentAction(action.data) }); else if (row.failure_reason !== null) steps.push({ type: "failure", reason: boundedText(row.failure_reason, 400) });
   const parsed = RecentExperienceSchema.safeParse({ eventId: row.event_id, ...(row.run_id === null ? {} : { runId: row.run_id }), agentId: row.agent_id, occurredAt: row.occurred_at.toISOString(), eventKind: row.event_kind, observation: recentObservation(observation.data), steps, progressChanged: row.progress_changed });

@@ -129,6 +129,12 @@ describe("Agent prompts", () => {
     expect(outputSchema).toContain("会話目的が満たされた");
   });
 
+  it("FR-114: does not turn a Tool failure into a peer conversation topic or a future task", () => {
+    expect(socialMessageSkill).toContain("会話の目的ではない");
+    expect(socialMessageSkill).toContain("相手への代行依頼");
+    expect(socialMessageSkill).toContain("Scheduled Task化");
+  });
+
   it("FR-40, FR-90: supplies the Scheduled Task creation boundary while deciding a social message", () => {
     expect(resolveEventSkills("message-received", undefined)).toContain("social-message");
     expect(socialMessageSkill).toContain("人から明示された将来・定期実行依頼");
