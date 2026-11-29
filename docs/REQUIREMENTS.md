@@ -141,7 +141,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-12：モデル向け出力は説明付きflat schemaとし、`desire`、`actionType`、Action固有field、任意のPatch fieldを返す。（C-23）
 - FR-13：モデル向けJSON Schemaはproviderに不要なmetadataと文字列正規表現を持たず、Domain検証は厳密なZod schemaで別途行う。構造化LLM出力の未知fieldは、既知fieldの検証前に用途別schemaの許可fieldへ射影して破棄する。既知fieldの欠落、型・enum・件数・長さ・相互制約の不正は従来どおりrepair又は失敗とし、未知fieldの破棄だけを理由にrepair・失敗・commit中止にはしない。Runtimeは破棄したfield名・件数を本文を含めず監査できる。（C-23, C-24）
 - FR-14：初回の不正出力にはvalidation issueを与えて設定回数までrepairし、repair中は通常Toolを呼ばせない。（C-23, C-24）
-- FR-15：repair後も不正な出力は成功commit、Receipt、Outboxを作らず、Run failureと観測済みTool実績を記録する。（C-24）
+- FR-15：Agent Coreのrepair後も不正な出力は成功commit、Receipt、Outboxを作らず、Run failureと観測済みTool実績を記録する。FR-94のConversation Goal Composerが開始前に失敗した場合は、Agent Coreの構造出力失敗ではなく、`no-external-action`の完了Eventとして記録する。（C-24）
 - FR-16：`message-received`のhuman/directで既知の`action: string`誤出力だけは空でない応答へ復旧し、自律Event、peer入力、観測へ同じfallbackを適用しない。（C-23）
 
 ## R4. ActionとPatch

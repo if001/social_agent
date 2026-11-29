@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-29
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-94, FR-13]
@@ -51,20 +51,27 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-94 | 新規会話のGoal必須・repair失敗時no-external-action | 未反映 |
-| `docs/TEST_STRATEGY.md` | FR-94の開始・継続・失敗の検証を明記 | 未反映 |
+| `docs/REQUIREMENTS.md` FR-94 | 新規会話のGoal必須・repair失敗時no-external-action | 反映済み |
+| `docs/TEST_STRATEGY.md` | FR-94の開始・継続・失敗の検証を明記 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既存の「Composerで作る」契約の実装詳細化であり変更不要 | 不要 |
 
 ## Acceptance criteria
 
-- [ ] FR-94：新規Conversationは有効なGoal / modeなしにAgent Core又はDiscord配送へ進まない。
-- [ ] FR-13：Composerの構造出力失敗は1回repairし、repair成功時だけ新規Conversationを開始する。
-- [ ] FR-94：repair後も失敗すると`no-external-action`で完了し、Conversation、Outbox、Conversation Messageを残さない。
-- [ ] FR-94：既存Conversationへのdirect replyはComposerを呼ばず、保存済みGoal / modeでAgent Coreへ進む。
-- [ ] unit / contract / integration testで上記を確認する。
+- [x] FR-94：新規Conversationは有効なGoal / modeなしにAgent Core又はDiscord配送へ進まない。
+- [x] FR-13：Composerの構造出力失敗は1回repairし、repair成功時だけ新規Conversationを開始する。
+- [x] FR-94：repair後も失敗すると`no-external-action`で完了し、Conversation、Outbox、Conversation Messageを残さない。
+- [x] FR-94：既存Conversationへのdirect replyはComposerを呼ばず、保存済みGoal / modeでAgent Coreへ進む。
+- [x] unit / contract / integration testで上記を確認する。
 
 ## Tests
 
 - Goal Composerの初回不正出力をrepairし、有効なGoal / modeで開始する。
 - Goal Composerがrepair後も失敗する場合、Agent Core / outbox / Conversation writeを行わない。
 - 既存Conversation continuationがComposer呼出しを行わない。
+
+## 実装メモ
+
+- observed peer投稿はObservation Gateが未設定ならfail-closedでignore監査だけを記録する。Gate / Composerを迂回してAgent Coreへ入る経路は持たない。
+- Goal Composerは初回失敗時に同じ入力で1回だけrepairし、repair成功時だけcandidate ConversationとしてAgent Coreと配送へ進める。
+- `tests/system/observation-gate.test.ts`でGate未設定、repair成功、repair失敗、既存Conversation継続を確認した。`pnpm run typecheck`、`pnpm run lint`、`pnpm run test`（357件）、`pnpm run test:system`（74件）、`pnpm run test:integration`（80件）が成功した。
+- 独立レビュー記録: `docs/work/reviews/2026-11-29-issue-121.md`。初回レビューの3件は修正済みで、再レビューで要件上の残件なし。

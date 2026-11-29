@@ -1,5 +1,6 @@
 import { AgentRuntime, OutboxDispatcher } from "../../src/application/agent-runtime.js";
 import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
+import { ObservationGate } from "../../src/application/observation-gate.js";
 import { ScriptedAgentHarness } from "../../src/application/scripted-agent-harness.js";
 import { DiscordAdapter, type DiscordGateway, type DiscordInboundMessage, type DiscordReplyContext } from "../../src/infrastructure/ui/discord-adapter.js";
 import { TerminalAdapter } from "../../src/infrastructure/ui/terminal-adapter.js";
@@ -17,6 +18,7 @@ class Gateway implements DiscordGateway {
 }
 const eventually = async (assertion: () => void): Promise<void> => { for (let attempt = 0; attempt < 200; attempt += 1) { try { assertion(); return; } catch (error) { if (attempt === 199) throw error; await new Promise((resolve) => setTimeout(resolve, 10)); } } };
 const conversationGoalComposer = () => new ConversationGoalComposer({ load: () => Promise.resolve({ text: "投稿", peerName: "user", self: { disposition: "気まま", story: "寄り道する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "投稿の意味を確かめる", mode: "inquiry" as const }) });
+const observationGate = () => new ObservationGate({ load: () => Promise.resolve({ text: "投稿", peerName: "agent-b", self: { disposition: "気まま", story: "寄り道する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "少し気になる" }) });
 
 describe("ST-02 Discord round trip", () => {
   it("FR-1: uses the same agent state for Terminal and Discord", async () => {
@@ -56,7 +58,7 @@ describe("ST-02 Discord round trip", () => {
       { desire: { focus: "その話題", intention: "express" }, action: { type: "respond", content: "その話題、ぼくも気になった", recipient: "channel" } },
       { desire: { focus: "投稿", intention: "express" }, action: { type: "respond", content: "そこは僕も同意する" } }
     ]);
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "discord", queue, harness, persistence, ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), now: () => clock.now() });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "discord", queue, harness, persistence, observationGate: observationGate(), conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["event-1", "output-1", "event-2", "output-2"]), now: () => clock.now() });
     const discord = new DiscordAdapter({ gateway, queue, clock, ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), peerDiscordUserIds: new Set(["bot-b"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]) });
     const controller = new AbortController(); const running = runtime.start(controller.signal); const inbound = discord.startInbound(controller.signal); const outbound = discord.startOutbound(controller.signal);
     await gateway.handler?.({ id: "peer-observed-1", authorId: "bot-b", isBot: true, guildId: "guild", channelId: "channel", content: "thinking aloud", createdAt: clock.now() });

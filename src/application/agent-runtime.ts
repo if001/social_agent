@@ -125,9 +125,15 @@ export class AgentRuntime {
     logger.log("info", "event.created", { eventId: event.id, eventKind: event.kind, correlationId: inheritedCorrelation });
     await this.options.persistence.authorizeInbound(event, message.id, this.options.maxEventsPerMinute ?? 60);
     const observationGate = this.options.observationGate;
-    const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed" && observationGate !== undefined;
+    const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed";
+    if (isObservedPeer && observationGate === undefined) {
+      const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+      await this.options.persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "Observation Gateが設定されていないため、通常投稿から会話を開始しない", modelCalls: 0, retrievalCount: 0, failureReason: "Observation Gate is not configured" }, subject === undefined ? [] : [subject]);
+      logger.log("warn", "observation_gate.not_configured", { eventId: event.id });
+      return;
+    }
     if (isObservedPeer && !await this.options.persistence.claimObservationGate(message.destination, message.id)) { logger.log("info", "observation_gate.duplicate_skipped"); return; }
-    const gate = isObservedPeer ? await observationGate.decide(event, signal) : undefined;
+    const gate = isObservedPeer ? await observationGate!.decide(event, signal) : undefined;
     if (gate !== undefined) {
       logger.log("info", "observation_gate.completed", { eventId: event.id, decision: gate.decision, modelCalls: gate.modelCalls, retrievalCount: gate.retrievalCount, ...(gate.failureReason === undefined ? {} : { failureReason: gate.failureReason }) });
       if (gate.decision === "ignore") {
