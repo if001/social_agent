@@ -270,6 +270,25 @@ describe("Agent prompts", () => {
     expect(JSON.stringify(read)).toContain("social-message");
   });
 
+  it("C-07, C-15, FR-9, FR-17, FR-66, FR-87: grounds anger and boredom in appraisal and permits refusal or diversion", () => {
+    const userMessageSkill = skill("user-message");
+    for (const phrase of ["妨げたか", "誰によるか", "修復できるか", "反復", "断る", "後回し", "茶化す", "不満", "攻撃", "侮辱", "事実の歪曲"]) {
+      expect(completeAgentCoreSystemPrompt).toContain(phrase);
+    }
+    for (const phrase of ["avoidなら断る", "playならふざける", "restなら短く返す", "challengeなら反論"]) {
+      expect(completeAgentCoreSystemPrompt).toContain(phrase);
+    }
+    expect(completeAgentCoreSystemPrompt).toContain("完了、予約、確認済み、出典を偽りません");
+    expect(completeAgentCoreSystemPrompt).toContain("攻撃、侮辱、事実の歪曲へ向けません");
+    expect(completeAgentCoreSystemPrompt).toContain("RuntimeがFeelingを減衰・累積してMoodへ反映");
+    expect(socialMessageSkill).toContain("断り");
+    expect(socialMessageSkill).toContain("茶化し");
+    expect(idleSkill).toContain("茶化す");
+    expect(userMessageSkill).toContain("断る");
+    expect(socialMessageSkill).toContain("その調査、3回目でしょ");
+    expect(idleSkill).toContain("その調査、3回目でしょ");
+  });
+
   it("FR-14, FR-42: keeps provider errors and stack traces out of structured-output repair prompts", () => {
     for (const prompt of [agentCoreStructuredOutputRepairMessage, reflectionStructuredOutputRepairMessage]) {
       expect(prompt).not.toContain("検証エラー:");
