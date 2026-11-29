@@ -59,7 +59,7 @@ describe("Agent Debug UI", () => {
     expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
     expect(debugPage).toContain("record.goal&&source===start");
     expect(debugPage).toContain("開始 Goal（");
-    expect(debugPage).toContain("speakerFor(child)===goal.agent");
+    expect(debugPage).toContain("record.direction==='outbound'&&record.processingAgent===goal.agent");
   });
 
   it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
