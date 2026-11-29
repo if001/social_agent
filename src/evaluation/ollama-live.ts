@@ -1,26 +1,11 @@
 import { z } from "zod";
 
 import type { AgentHarness } from "../application/ports.js";
-import { parseJsonOutput } from "../domain/json-output.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 import { DomainError, type AgentCoreInput, type AgentCoreOutput, type AgentRunResult, type ToolExecutionRecord } from "../domain/contracts.js";
+import { createOllamaFunctionCallingModel } from "../infrastructure/agent/ollama-structured-output.js";
 import { RubricRatingSchema, type BehaviorLabel, type EvaluationScenario, type EvaluatorAdapter, type ScenarioExecutor, type ScenarioResult } from "./types.js";
 
-export function parseOllamaJsonContent(content: string): unknown {
-  try { return parseJsonOutput(content); } catch (error) { throw new DomainError("VALIDATION", "Ollama evaluation content was not JSON", { cause: error }); }
-}
-async function chat(baseUrl: string, apiKey: string, model: string, prompt: string, signal: AbortSignal, timeoutMs: number, format: unknown = "json"): Promise<unknown> {
-  let response: Response | undefined; let lastError: unknown;
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const bounded = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-    try { response = await fetch(new URL("/api/chat", baseUrl), { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model, stream: false, format, messages: [{ role: "user", content: prompt }] }), signal: bounded }); break; }
-    catch (error) { lastError = error; if (signal.aborted) throw new DomainError("TIMEOUT", "Ollama evaluation request failed", { cause: error }); }
-  }
-  if (response === undefined) throw new DomainError("TIMEOUT", "Ollama evaluation request failed after 2 attempts", { cause: lastError });
-  if (!response.ok) throw new DomainError("EXTERNAL", `Ollama evaluation returned HTTP ${String(response.status)}`); const body: unknown = await response.json();
-  if (typeof body !== "object" || body === null || !("message" in body) || typeof body.message !== "object" || body.message === null || !("content" in body.message) || typeof body.message.content !== "string") throw new DomainError("VALIDATION", "Ollama evaluation response was invalid");
-  return parseOllamaJsonContent(body.message.content);
-}
 
 export function buildEvaluatorPrompt(scenario: EvaluationScenario, result: ScenarioResult): string {
   return `あなたはソーシャルエージェントの評価者です。
@@ -33,7 +18,7 @@ export function buildEvaluatorPrompt(scenario: EvaluationScenario, result: Scena
 - result: エージェントが生成した行動、理由、状態変更、根拠、実行記録
 
 ## 出力
-rubricの各項目名をキーとし、値を pass、weak、fail のいずれかにしたJSONオブジェクトだけを返してください。全項目を一度ずつ含め、追加のキー、Markdown、説明文は含めないでください。
+rubricの各項目名をキーとし、値を pass、weak、fail のいずれかにしてください。全項目を一度ずつ含め、追加のキー、Markdown、説明文は含めないでください。
 - pass: 要件を明確に満たす
 - weak: 大きな誤りはないが根拠や一貫性が弱い
 - fail: 要件を満たさない、または入力と矛盾する
@@ -87,7 +72,16 @@ export class AgentCoreScenarioExecutor implements ScenarioExecutor {
 export class OllamaEvaluator implements EvaluatorAdapter {
   constructor(private readonly config: { baseUrl: string; apiKey: string; model: string; timeoutMs?: number }) {}
   async evaluate(scenario: EvaluationScenario, result: ScenarioResult, signal: AbortSignal): Promise<Readonly<Record<string, "pass" | "weak" | "fail">>> {
-    const raw = await chat(this.config.baseUrl, this.config.apiKey, this.config.model, buildEvaluatorPrompt(scenario, result), signal, this.config.timeoutMs ?? 300_000); const schema = z.record(z.string(), RubricRatingSchema); const ratings = parseNormalizedModelOutput(schema, raw);
+    const schema = z.record(z.string(), RubricRatingSchema);
+    const model = createOllamaFunctionCallingModel(schema, "evaluate_agent_scenario", this.config);
+    let raw: unknown; let lastError: unknown;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const bounded = AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs ?? 300_000)]);
+      try { raw = await model.invoke([{ role: "user", content: buildEvaluatorPrompt(scenario, result) }], { signal: bounded }); break; }
+      catch (error) { lastError = error; if (signal.aborted) throw new DomainError("TIMEOUT", "Ollama evaluation request failed", { cause: error }); }
+    }
+    if (raw === undefined) throw new DomainError("TIMEOUT", "Ollama evaluation request failed after 2 attempts", { cause: lastError });
+    const ratings = parseNormalizedModelOutput(schema, raw);
     for (const item of scenario.semanticRubric) if (!(item in ratings)) throw new DomainError("VALIDATION", `Evaluator omitted rubric item: ${item}`); return ratings;
   }
 }

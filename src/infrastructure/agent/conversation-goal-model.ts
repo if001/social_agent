@@ -2,9 +2,9 @@ import type { ConversationGoalModel } from "../../application/conversation-goal.
 import { ConversationGoalSchema, type ConversationGoal } from "../../application/conversation-goal.js";
 import type { ObservationGateInput } from "../../application/observation-gate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelOutputJsonSchema } from "./model-json-schema.js";
-import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
+import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
+import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 
 export const conversationGoalFunctionName = "compose_conversation_goal";
 export const conversationGoalSystemPrompt = `あなたはAgentの会話Goal Composerです。応答本文や配送先は作らない。入力の投稿と、Agent自身が今動いた理由から、この会話で自分が得たい、確かめたい、伝えたい、又は変えたいことを一つだけ短く決める。recentInteractionsは同じ相手との短い直近対話viewであり、直前の流れや繰り返しを読む補助にだけ使う。返信すること、礼儀、協力関係の維持、予定の反復をGoalにしない。投稿にない事実、ID、相手の内心、実行手順を作らない。${conversationGoalFunctionName}を一度呼び出して返す。`;
@@ -13,10 +13,7 @@ export const conversationGoalRepairSystemPrompt = `あなたはAgentの会話Goa
 export function createOllamaConversationGoalModel(config: OllamaChatConfig, logger: Logger = noopLogger): ConversationGoalModel {
   // Keep a plain JSON Schema here so Runtime can discard unexpected model fields
   // before applying the strict domain schema below.
-  const model = createOllamaChatModel({ ...config, think: "low" }).withStructuredOutput(
-    modelOutputJsonSchema(ConversationGoalSchema),
-    { name: conversationGoalFunctionName, method: "functionCalling" }
-  );
+  const model = createOllamaFunctionCallingModel(ConversationGoalSchema, conversationGoalFunctionName, config);
   const payloadFor = (input: ObservationGateInput, reason: string) => JSON.stringify({ post: input.text.slice(0, 1_200), counterpart: input.peerName, reason: reason.slice(0, 240), self: input.self, mood: input.mood, ...(input.relationship === undefined ? {} : { relationship: input.relationship.slice(0, 400) }), concerns: input.concerns.slice(0, 3), recentInteractions: (input.recentInteractions ?? []).slice(-4), memories: input.memories.slice(0, 3) });
   const invoke = async (system: string, payload: string, signal: AbortSignal): Promise<ConversationGoal> => {
     const startedAt = Date.now();

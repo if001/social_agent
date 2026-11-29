@@ -85,5 +85,5 @@ export { loadInitialSelfFile } from "./config/initial-self.js";
 export { evaluateHardAssertions, recordHumanReview, runEvaluation } from "./evaluation/runner.js";
 export type { EvaluationSummary, HumanReview } from "./evaluation/runner.js";
 export { evaluationScenarios } from "./evaluation/scenarios.js";
-export { AgentCoreScenarioExecutor, OllamaEvaluator, buildEvaluatorPrompt, parseOllamaJsonContent } from "./evaluation/ollama-live.js";
+export { AgentCoreScenarioExecutor, OllamaEvaluator, buildEvaluatorPrompt } from "./evaluation/ollama-live.js";
 export type { EvaluationPacket, EvaluationScenario, EvaluatorAdapter, HardAssertionResult, RubricRating, ScenarioExecutor, ScenarioResult } from "./evaluation/types.js";

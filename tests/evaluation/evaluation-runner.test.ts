@@ -2,18 +2,13 @@ import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { evaluateHardAssertions, recordHumanReview, runEvaluation } from "../../src/evaluation/runner.js";
 import { DomainError } from "../../src/domain/contracts.js";
-import { AgentCoreScenarioExecutor, buildEvaluatorPrompt, classifyBehaviors, parseOllamaJsonContent } from "../../src/evaluation/ollama-live.js";
+import { AgentCoreScenarioExecutor, buildEvaluatorPrompt, classifyBehaviors } from "../../src/evaluation/ollama-live.js";
 import { agentCoreSystemPrompt } from "../../src/infrastructure/agent/deep-agent-prompt.js";
 import { evaluationScenarios, validateScenarioPairs } from "../../src/evaluation/scenarios.js";
 import { ResourceScope, temporaryDirectory } from "../../src/testing/resource-scope.js";
 import type { BehaviorLabel } from "../../src/evaluation/types.js";
 
 describe("live evaluation runner", () => {
-  it("FR-3: accepts JSON returned in a Markdown code fence", () => {
-    expect(parseOllamaJsonContent("```json\n{\"action\":\"respond\"}\n```"))
-      .toEqual({ action: "respond" });
-    expect(() => parseOllamaJsonContent("```json\nnot-json\n```")).toThrow("Ollama evaluation content was not JSON");
-  });
   it("FR-3: classifies observable behavior from Assessment, Action, and successful Tools", () => {
     expect(classifyBehaviors({ assessment: { feeling: [{ emotion: "joy", intensity: 3 }] }, output: { desire: { focus: "別の方法", intention: "ask" }, action: { type: "respond", content: "別の方法も試してみませんか？" } }, toolExecutions: [] })).toEqual(["share", "question", "emotion-expression", "digression"]);
     expect(classifyBehaviors({ output: { desire: { focus: "調査対象", intention: "explore" }, action: { type: "no-external-action", reason: "調査済み" } }, toolExecutions: [{ callId: "c", runId: "r", eventId: "e", name: "lookup", input: {}, ok: true, result: {}, startedAt: "2026-01-01T00:00:00.000Z", finishedAt: "2026-01-01T00:00:00.000Z" }] })).toEqual(["no-external-action", "tool"]);
