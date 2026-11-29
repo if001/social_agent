@@ -3,15 +3,14 @@ import { z } from "zod";
 import type { ExperienceIntegrationInput, ExperienceIntegrationModel } from "../../application/experience-integration.js";
 import { EventExperienceSchema, ExperienceIntegrationMemoryCandidateSchema, ExperienceIntegrationOutputSchema, FocusConcernOutcomeSchema, RelationshipCandidateSchema } from "../../application/experience-integration.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelOutputJsonSchema } from "./model-json-schema.js";
-import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
+import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { toModelRecordView } from "./model-record-view.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { projectExperienceEvidenceForModel } from "./tool-result-model-view.js";
-import { hasModelJsonSyntaxError, parseModelJson } from "./model-json-parser.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
+import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 
-/** Each sub-decision uses one small JSON object. The mandatory Event Experience
+/** Each sub-decision uses one small structured function result. The mandatory Event Experience
  * remains the audit anchor; other persistence candidates may be absent. */
 export const ExperienceIntegrationMemoryOutputSchema = z.object({
   memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([])
@@ -19,17 +18,16 @@ export const ExperienceIntegrationMemoryOutputSchema = z.object({
 export const ExperienceIntegrationRelationshipOutputSchema = z.object({ relationship: RelationshipCandidateSchema.optional() }).strict();
 export const ExperienceIntegrationFocusConcernOutputSchema = z.object({ focusConcern: FocusConcernOutcomeSchema.optional() }).strict();
 
-export const eventExperienceSystemPrompt = "完了済みEventから、今回確定した出来事・選択・結果だけをJSON objectで返す。許可fieldはsummaryとfactsだけ。factsは具体的事実を最大4件にする。起動理由、時刻、kind、ID、Feeling、Desire、未確認推測、Tool失敗、Memory、Mood、Relationship、Concernは書かない。";
-export const memoryIntegrationSystemPrompt = "完了済みEventから、将来の判断に再利用する経験候補だけをJSON objectで返す。rootはmemoriesだけ。候補がなければ必ず {\"memories\":[]} を返す。入力にconversationがある時も、Goalやmodeをそのまま複写せず、今回の会話で何を受け取り、何が進んだ又は未解決かが後で必要になる場合だけ自然な経験として本文へ残す。各候補はcontent、target、perspectiveだけで、targetはepisodic|semantic|self-related|self-change|common-ground、perspectiveはself|userだけ。理由、ID、根拠一覧、subject、Tool本文、応答文、未確認推測、実行手順は書かない。";
-export const relationshipIntegrationSystemPrompt = "今回のEventでactorとの持続的な関係が変わった時だけJSON objectでrelationshipを返す。変化がなければ {}。relationshipの許可fieldはoperation、currentDescription、description、reasonだけ。operationはupsert|remove、reasonは必須。descriptionは現在の関係の型・安定した前提・未解決の約束だけを400文字以内で書く。相手名、ID、個別Event、人物プロフィール、Concern、Feeling、次の行動は書かない。";
-export const focusConcernIntegrationSystemPrompt = "Runtimeが束縛した現在active Concernへの変化だけをJSON objectで返す。rootはfocusConcernだけ。変化がなければ {}。focusConcernの許可fieldはoutcomeだけで、outcomeはunchanged|progress|deactivate。Concern ID、Event ID、status操作、理由、実行手順、次の計画は書かない。deactivateは核となる関心が現在の自分をもう動かさない時だけ選ぶ。検索失敗・情報不足・一時的Feelingだけではdeactivateにしない。";
+export const eventExperienceSystemPrompt = "完了済みEventから、今回確定した出来事・選択・結果だけを指定されたfunction toolで返す。許可fieldはsummaryとfactsだけ。factsは具体的事実を最大4件にする。起動理由、時刻、kind、ID、Feeling、Desire、未確認推測、Tool失敗、Memory、Mood、Relationship、Concernは書かない。";
+export const memoryIntegrationSystemPrompt = "完了済みEventから、将来の判断に再利用する経験候補だけを指定されたfunction toolで返す。rootはmemoriesだけ。候補がなければ空のmemoriesを返す。入力にconversationがある時も、Goalやmodeをそのまま複写せず、今回の会話で何を受け取り、何が進んだ又は未解決かが後で必要になる場合だけ自然な経験として本文へ残す。各候補はcontent、target、perspectiveだけで、targetはepisodic|semantic|self-related|self-change|common-ground、perspectiveはself|userだけ。理由、ID、根拠一覧、subject、Tool本文、応答文、未確認推測、実行手順は書かない。";
+export const relationshipIntegrationSystemPrompt = "今回のEventでactorとの持続的な関係が変わった時だけ指定されたfunction toolでrelationshipを返す。変化がなければ空の結果を返す。relationshipの許可fieldはoperation、currentDescription、description、reasonだけ。operationはupsert|remove、reasonは必須。descriptionは現在の関係の型・安定した前提・未解決の約束だけを400文字以内で書く。相手名、ID、個別Event、人物プロフィール、Concern、Feeling、次の行動は書かない。";
+export const focusConcernIntegrationSystemPrompt = "Runtimeが束縛した現在active Concernへの変化だけを指定されたfunction toolで返す。rootはfocusConcernだけ。変化がなければ空の結果を返す。focusConcernの許可fieldはoutcomeだけで、outcomeはunchanged|progress|deactivate。Concern ID、Event ID、status操作、理由、実行手順、次の計画は書かない。deactivateは核となる関心が現在の自分をもう動かさない時だけ選ぶ。検索失敗・情報不足・一時的Feelingだけではdeactivateにしない。";
 
 /** Compatibility export for existing callers and structured-output checks. */
 export const experienceIntegrationSystemPrompt = [eventExperienceSystemPrompt, memoryIntegrationSystemPrompt, relationshipIntegrationSystemPrompt, focusConcernIntegrationSystemPrompt].join("\n");
-export const experienceIntegrationRepairInstruction = "直前の出力を同じ入力事実だけでschemaに直し、有効なJSON objectだけを返す。許可されていないfieldを削除し、factsは最大4件、候補がないoptional rootは省略する。Memory候補がない時だけは {\"memories\":[]} を返す。文字列値の改行は\\nとしてescapeする。";
+export const experienceIntegrationRepairInstruction = "直前の出力を同じ入力事実だけでschemaに直し、指定されたfunction toolを一度呼び出して返す。許可されていないfieldを削除し、factsは最大4件、候補がないoptional rootは省略する。Memory候補がない時だけは空のmemoriesを返す。文字列値の改行は\\nとしてescapeする。";
 export const eventExperienceRepairSystemPrompt = eventExperienceSystemPrompt;
 
-const contentOf = (value: unknown): string => typeof value === "string" ? value : Array.isArray(value) ? value.map((part) => { if (typeof part !== "object" || part === null || !("text" in part)) return ""; const text = (part as Record<string, unknown>).text; return typeof text === "string" ? text : ""; }).join("") : "";
 type ExperienceIntegrationHarnessConfig = OllamaChatConfig & { readonly toolRegistry?: ToolRegistry };
 
 function eventView(input: ExperienceIntegrationInput, tools?: ToolRegistry) {
@@ -67,15 +65,13 @@ export const eventExperienceRepairInput = (input: ExperienceIntegrationInput, to
 
 export type EventExperienceRepairModel = { integrate(input: ExperienceIntegrationInput, signal: AbortSignal): Promise<unknown> };
 export function createOllamaEventExperienceRepairModel({ toolRegistry, ...config }: ExperienceIntegrationHarnessConfig, logger: Logger = noopLogger): EventExperienceRepairModel {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(EventExperienceSchema) });
+  const model = createOllamaFunctionCallingModel(EventExperienceSchema, "repair_event_experience", config);
   return { async integrate(input, signal) {
     const startedAt = Date.now();
     try {
       const result = await model.invoke([{ role: "system", content: eventExperienceRepairSystemPrompt }, { role: "user", content: JSON.stringify(eventExperienceRepairInput(input, toolRegistry)) }], { signal });
-      const output = contentOf(result.content); if (output.trim().length === 0) throw new Error("Event Experience repair returned empty content");
-      logger.log("info", "event_experience_repair.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, elapsedMs: Date.now() - startedAt, outputChars: output.length });
-      const raw = parseModelJson(output);
-      const normalized = normalizeModelOutput(EventExperienceSchema, raw);
+      logger.log("info", "event_experience_repair.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, elapsedMs: Date.now() - startedAt, outputChars: JSON.stringify(result).length });
+      const normalized = normalizeModelOutput(EventExperienceSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "event_experience_repair.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       return normalized.value;
     } catch (error) { throw providerFailure("Event Experience repair", error, signal); }
@@ -83,17 +79,15 @@ export function createOllamaEventExperienceRepairModel({ toolRegistry, ...config
 }
 
 function createJsonInvoker<T extends z.ZodType>(name: string, schema: T, system: string, config: OllamaChatConfig, logger: Logger) {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(schema) });
+  const model = createOllamaFunctionCallingModel(schema, `integrate_${name.replaceAll("-", "_")}`, config);
   return async (view: unknown, input: ExperienceIntegrationInput, signal: AbortSignal): Promise<z.infer<T>> => {
     const invoke = async (instruction?: string): Promise<unknown> => {
       const content = JSON.stringify(instruction === undefined ? view : { instruction, input: view });
       const startedAt = Date.now();
       try {
         const result = await model.invoke([{ role: "system", content: system }, { role: "user", content }], { signal });
-        const output = contentOf(result.content);
-        if (output.trim().length === 0) throw new Error(`${name} returned empty content`);
-        logger.log("info", "experience_integration.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: output.length });
-        return parseModelJson(output);
+        logger.log("info", "experience_integration.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: JSON.stringify(result).length });
+        return result;
       } catch (error) {
         const failure = providerFailure(`Experience Integration ${name}`, error, signal);
         logger.log("warn", "experience_integration.target_failed", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, ...errorLogContext(failure) });
@@ -110,8 +104,7 @@ function createJsonInvoker<T extends z.ZodType>(name: string, schema: T, system:
       const repairedNormalized = normalizeModelOutput(schema, repaired);
       if (repairedNormalized.discardedFieldPaths.length > 0) logger.log("info", "experience_integration.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, fieldCount: repairedNormalized.discardedFieldPaths.length, fields: JSON.stringify(repairedNormalized.discardedFieldPaths) });
       return schema.parse(repairedNormalized.value);
-    } catch (error) {
-      if (!hasModelJsonSyntaxError(error)) throw error;
+    } catch {
       const repaired = await invoke(experienceIntegrationRepairInstruction);
       const normalized = normalizeModelOutput(schema, repaired);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "experience_integration.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
@@ -128,7 +121,7 @@ async function optionalTarget<T>(target: string, invoke: () => Promise<T>, logge
   }
 }
 
-/** At most five decisions, with one JSON-only syntax retry each. */
+/** At most five decisions, with one schema repair each. */
 export const experienceIntegrationMaxModelCalls = 10;
 
 export function createOllamaExperienceIntegrationModel({ toolRegistry, ...config }: ExperienceIntegrationHarnessConfig, logger: Logger = noopLogger): ExperienceIntegrationModel {

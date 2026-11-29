@@ -1,11 +1,10 @@
 import type { ConcernNormalizationDecision, ConcernNormalizationModel, ConcernNormalizationModelInput } from "../../application/concern-normalization.js";
 import { ConcernNormalizationDecisionSchema } from "../../application/concern-normalization.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
-import { modelOutputJsonSchema } from "./model-json-schema.js";
-import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
-import { parseModelJson } from "./model-json-parser.js";
+import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { MotiveKindCodes } from "../../domain/agent-state-metadata.js";
+import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 
 export const concernNormalizationSystemPrompt = `あなたは既存active Concernを現在の契約へ正規化する軽量保守担当です。
 
@@ -21,27 +20,17 @@ Concernは、複数EventにわたってAgentが現在も気に掛ける、一つ
 - 「正式版を完了させる」ではなく「その判別基準がどの条件で成り立つか確かめたい」
 - 「判別手順を確定する」ではなく「結果の不一致が何によって生じるか知りたい」
 
-分割、作成、終了、status変更は行いません。IDを推測または出力しません。Markdownや説明文を返さず、JSON objectだけを返してください。`;
+分割、作成、終了、status変更は行いません。IDを推測または出力しません。Markdownや説明文を返さず、指定されたfunction toolを一度呼び出してください。`;
 const concernNormalizationRepairPrompt = `${concernNormalizationSystemPrompt}\n直前の出力はschema検証に失敗しました。新しい意味判断を行わず、固定inputと直前出力を使い、focusとmotiveKindsを必須として修復してください。`;
 const legacyConcernMigrationSystemPrompt = `あなたは旧形式のactive Concernを現在の契約へ移行する軽量保守担当です。
 
-入力のdescriptionとwhyItMattersだけを根拠に、一つの持続する関心対象をfocus、残る動機をmotiveKindsとして返してください。focusは短い自然言語句にし、根拠の経緯、会話ログ、日時、手順、配送先、完了報告は含めません。motiveKindsは${MotiveKindCodes.join("、")}から1〜3件を選びます。入力にない事実・関心・動機を追加しません。ID、status、説明文、Markdownを返さず、JSON objectだけを返してください。`;
-const legacyConcernMigrationRepairPrompt = `${legacyConcernMigrationSystemPrompt}\n直前の出力はschema検証に失敗しました。固定inputと直前出力だけを使い、focusとmotiveKindsを必須としてJSONを修復してください。`;
+入力のdescriptionとwhyItMattersだけを根拠に、一つの持続する関心対象をfocus、残る動機をmotiveKindsとして返してください。focusは短い自然言語句にし、根拠の経緯、会話ログ、日時、手順、配送先、完了報告は含めません。motiveKindsは${MotiveKindCodes.join("、")}から1〜3件を選びます。入力にない事実・関心・動機を追加しません。ID、status、説明文、Markdownを返さず、指定されたfunction toolを一度呼び出してください。`;
+const legacyConcernMigrationRepairPrompt = `${legacyConcernMigrationSystemPrompt}\n直前の出力はschema検証に失敗しました。固定inputと直前出力だけを使い、focusとmotiveKindsを必須としてfunction argumentsを修復してください。`;
 
 export type LegacyConcernMigrationInput = { readonly description: string; readonly whyItMatters: string };
 
-function contentOf(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (!Array.isArray(value)) return "";
-  return (value as unknown[]).map((part) => {
-    if (typeof part !== "object" || part === null) return "";
-    const text = (part as Record<string, unknown>)["text"];
-    return typeof text === "string" ? text : "";
-  }).join("");
-}
-
 export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernNormalizationModel {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(ConcernNormalizationDecisionSchema) });
+  const model = createOllamaFunctionCallingModel(ConcernNormalizationDecisionSchema, "normalize_concern", config);
   return {
     async normalize(input: ConcernNormalizationModelInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> {
       const effectiveSignal = signal ?? AbortSignal.timeout(120_000);
@@ -51,16 +40,14 @@ export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, 
         for (let attempt = 1; attempt <= 2; attempt += 1) {
           const payload = repair === undefined ? input : { input, ...repair };
           const result = await model.invoke([{ role: "system", content: repair === undefined ? concernNormalizationSystemPrompt : concernNormalizationRepairPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal: effectiveSignal });
-          const text = contentOf(result.content);
-          if (text === "") throw new Error("Concern normalization returned empty content");
-          const raw = parseModelJson(text);
+          const raw = result;
           const normalized = normalizeModelOutput(ConcernNormalizationDecisionSchema, raw);
           if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_normalization.unknown_fields_discarded", { attempt, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
           const parsed = ConcernNormalizationDecisionSchema.safeParse(normalized.value);
           if (parsed.success) {
             const decision = parsed.data;
             const operation = decision.focus === input.focus && JSON.stringify(decision.motiveKinds) === JSON.stringify(input.motiveKinds) ? "keep" : "normalize";
-            logger.log("info", "concern_normalization.model_completed", { operation, attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: text.length });
+            logger.log("info", "concern_normalization.model_completed", { operation, attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: JSON.stringify(raw).length });
             return decision;
           }
           const record = typeof raw === "object" && raw !== null ? raw as Record<string, unknown> : undefined;
@@ -80,7 +67,7 @@ export function createOllamaConcernNormalizationModel(config: OllamaChatConfig, 
 
 /** One-off migration model. The legacy rationale is available only before the column-drop migration. */
 export function createOllamaLegacyConcernMigrationModel(config: OllamaChatConfig, logger: Logger = noopLogger): { migrate(input: LegacyConcernMigrationInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> } {
-  const model = createOllamaChatModel({ ...config, think: "low" }).withConfig({ format: modelOutputJsonSchema(ConcernNormalizationDecisionSchema) });
+  const model = createOllamaFunctionCallingModel(ConcernNormalizationDecisionSchema, "migrate_legacy_concern", config);
   return {
     async migrate(input: LegacyConcernMigrationInput, signal?: AbortSignal): Promise<ConcernNormalizationDecision> {
       const effectiveSignal = signal ?? AbortSignal.timeout(120_000);
@@ -90,14 +77,12 @@ export function createOllamaLegacyConcernMigrationModel(config: OllamaChatConfig
         for (let attempt = 1; attempt <= 2; attempt += 1) {
           const payload = repair === undefined ? input : { input, ...repair };
           const result = await model.invoke([{ role: "system", content: repair === undefined ? legacyConcernMigrationSystemPrompt : legacyConcernMigrationRepairPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal: effectiveSignal });
-          const text = contentOf(result.content);
-          if (text === "") throw new Error("Legacy Concern migration returned empty content");
-          const raw = parseModelJson(text);
+          const raw = result;
           const normalized = normalizeModelOutput(ConcernNormalizationDecisionSchema, raw);
           if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_shape_migration.unknown_fields_discarded", { attempt, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
           const parsed = ConcernNormalizationDecisionSchema.safeParse(normalized.value);
           if (parsed.success) {
-            logger.log("info", "concern_shape_migration.model_completed", { attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: text.length });
+            logger.log("info", "concern_shape_migration.model_completed", { attempt, elapsedMs: Date.now() - startedAt, inputChars: JSON.stringify(input).length, outputChars: JSON.stringify(raw).length });
             return parsed.data;
           }
           const record = typeof raw === "object" && raw !== null ? raw as Record<string, unknown> : undefined;

@@ -31,8 +31,8 @@ describe("Concern Formation model", () => {
     const output = await formConcernWithRepair((_prompt, payload) => {
       calls.push(payload);
       return Promise.resolve(calls.length === 1
-        ? '{"focus":"展示記録の差","motiveKinds":["curiosity","investigation"]}'
-        : '{"focus":"展示記録の差","motiveKinds":["verification"]}');
+        ? { focus: "展示記録の差", motiveKinds: ["curiosity", "investigation"] }
+        : { focus: "展示記録の差", motiveKinds: ["verification"] });
     }, input, new AbortController().signal, logger);
     expect(output).toEqual({ focus: "展示記録の差", motiveKinds: ["verification"] });
     expect(calls).toHaveLength(2);
@@ -52,7 +52,7 @@ describe("Concern Formation model", () => {
     let calls = 0;
     await expect(formConcernWithRepair(() => {
       calls += 1;
-      return Promise.resolve('{"focus":"展示記録の差","motiveKinds":["unknown"]}');
+      return Promise.resolve({ focus: "展示記録の差", motiveKinds: ["unknown"] });
     }, input, new AbortController().signal)).rejects.toThrow("Concern formation output failed schema validation");
     expect(calls).toBe(2);
   });
