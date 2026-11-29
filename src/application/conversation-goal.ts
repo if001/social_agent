@@ -17,6 +17,8 @@ export interface ConversationGoalContextLoader {
 
 export interface ConversationGoalModel {
   compose(input: ObservationGateInput, reason: string, signal: AbortSignal): Promise<ConversationGoal>;
+  /** Repair one invalid or failed structured Goal output using the same input and schema. */
+  repair?(input: ObservationGateInput, reason: string, issue: string, signal: AbortSignal): Promise<ConversationGoal>;
 }
 export type ConversationGoalCompositionAudit = { readonly source: "observed" | "direct" | "peer-initiation"; readonly input?: ObservationGateInput; readonly reason: string; readonly goal?: string; readonly mode?: ConversationMode; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
 
@@ -29,8 +31,15 @@ export class ConversationGoalComposer {
   }
 
   async composeInput(input: ObservationGateInput, reason: string, signal: AbortSignal, agentId?: string): Promise<ConversationGoal> {
+    const composed = await this.composeInputAudited(input, reason, signal, agentId);
+    if (composed.goal === undefined) throw new Error(composed.failureReason ?? "Conversation Goal was not composed");
+    return composed.goal;
+  }
+
+  async composeInputAudited(input: ObservationGateInput, reason: string, signal: AbortSignal, agentId?: string): Promise<{ readonly input: ObservationGateInput; readonly goal?: ConversationGoal; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string }> {
     const enriched = this.memoryContext === undefined || agentId === undefined ? input : await this.memoryContext.enrich(agentId, input, reason, signal);
-    return ConversationGoalSchema.parse(await this.model.compose(enriched, reason, signal));
+    const composed = await this.#composeEnriched(enriched, reason, signal);
+    return { input: enriched, ...(composed.goal === undefined ? {} : { goal: composed.goal }), modelCalls: composed.modelCalls, retrievalCount: enriched.memories.length, ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) };
   }
 
   async composeAudited(event: DomainEvent, source: ConversationGoalCompositionAudit["source"], reason: string, signal: AbortSignal): Promise<{ readonly goal?: ConversationGoal; readonly audit: ConversationGoalCompositionAudit }> {
@@ -39,9 +48,26 @@ export class ConversationGoalComposer {
     catch (error) { return { audit: { source, reason, modelCalls: 0, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) } }; }
     try {
       const enriched = this.memoryContext === undefined ? input : await this.memoryContext.enrich(event.agentId, input, reason, signal);
-      const goal = ConversationGoalSchema.parse(await this.model.compose(enriched, reason, signal));
-      return { goal, audit: { source, input: enriched, reason, goal: goal.goal, mode: goal.mode, modelCalls: 1, retrievalCount: enriched.memories.length } };
+      const composed = await this.#composeEnriched(enriched, reason, signal);
+      if (composed.goal !== undefined) return { goal: composed.goal, audit: { source, input: enriched, reason, goal: composed.goal.goal, mode: composed.goal.mode, modelCalls: composed.modelCalls, retrievalCount: enriched.memories.length } };
+      return { audit: { source, input: enriched, reason, modelCalls: composed.modelCalls, retrievalCount: enriched.memories.length, ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) } };
     }
-    catch (error) { return { audit: { source, input, reason, modelCalls: 1, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) } }; }
+    catch (error) { return { audit: { source, input, reason, modelCalls: 0, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) } }; }
+  }
+
+  async #composeEnriched(input: ObservationGateInput, reason: string, signal: AbortSignal): Promise<{ readonly goal?: ConversationGoal; readonly modelCalls: number; readonly failureReason?: string }> {
+    try {
+      return { goal: ConversationGoalSchema.parse(await this.model.compose(input, reason, signal)), modelCalls: 1 };
+    } catch (firstError) {
+      const issue = firstError instanceof Error ? firstError.message.slice(0, 1_000) : String(firstError).slice(0, 1_000);
+      try {
+        const repaired = this.model.repair === undefined
+          ? await this.model.compose(input, reason, signal)
+          : await this.model.repair(input, reason, issue, signal);
+        return { goal: ConversationGoalSchema.parse(repaired), modelCalls: 2 };
+      } catch (repairError) {
+        return { modelCalls: 2, failureReason: repairError instanceof Error ? repairError.message.slice(0, 1_000) : String(repairError).slice(0, 1_000) };
+      }
+    }
   }
 }

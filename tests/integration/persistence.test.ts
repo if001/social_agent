@@ -1183,6 +1183,22 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM event_projections WHERE event_id='gate-ignore-event'")).rowCount).toBe(0);
   });
 
+  it("FR-94: commits a failed new Conversation Goal as no-external-action without Conversation, Outbox, or Conversation Message", async () => {
+    const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+    const input = agentCoreInputFixture(); input.run = { runId: "goal-failure-run", eventId: "goal-failure-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a" };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
+    const message = messageFixture({ id: "goal-failure-message", destination: "agent:a" });
+    const event = { id: "goal-failure-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "goal-failure-correlation", payload: { text: "独り言", senderKind: "peer", addressing: "observed", replyContext: { channelId: "channel", messageId: "goal-failure-inbound" } } };
+    const result = { output: { desire: { focus: "会話の目的を定める", intention: "rest" as const }, action: { type: "no-external-action" as const, reason: "会話Goalを形成できなかったため、新しい会話を開始しない" } }, toolExecutions: [] };
+    const composition = { source: "observed" as const, reason: "少し気になる", modelCalls: 2, retrievalCount: 1, failureReason: "still invalid" };
+
+    await expect(persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [], [], { decision: "engage", reason: "少し気になる", modelCalls: 1, retrievalCount: 0 }, false, composition)).resolves.toBe("committed");
+    expect((await pool.query("SELECT 1 FROM conversations WHERE agent_id='a' AND started_event_id='goal-failure-event'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM outbox_messages WHERE envelope->>'causationId'='goal-failure-event'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM conversation_messages WHERE agent_id='a' AND correlation_id='goal-failure-correlation'")).rowCount).toBe(0);
+    expect((await pool.query<{ model_calls: number; failure_reason: string | null }>("SELECT model_calls,failure_reason FROM conversation_goal_compositions WHERE event_id='goal-failure-event'")).rows).toEqual([{ model_calls: 2, failure_reason: "still invalid" }]);
+  });
+
   it("FR-94, NFR-8, NFR-17: commits an Agent-owned Goal and resolves a persisted Discord reply after restart", async () => {
     const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
     const input = agentCoreInputFixture(); input.run = { runId: "conversation-run", eventId: "conversation-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a" }; input.conversation = { goal: "失敗差が時間帯と実行者のどちらに由来するか確かめる", mode: "inquiry", status: "candidate" };

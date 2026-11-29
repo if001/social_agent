@@ -3,8 +3,11 @@ import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { agentCoreInputFixture, messageFixture } from "../../src/testing/contract-fixtures.js";
 import { InMemoryRuntimePersistence } from "../../src/testing/in-memory-runtime-persistence.js";
 import { AgentRuntime, OutboxDispatcher } from "../../src/application/agent-runtime.js";
+import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import type { MessageEnvelope } from "../../src/domain/contracts.js";
+
+const conversationGoalComposer = () => new ConversationGoalComposer({ load: () => Promise.resolve({ text: "投稿", peerName: "user", self: { disposition: "気まま", story: "寄り道する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "投稿の意味を確かめる", mode: "inquiry" as const }) });
 
 describe("ST-07 abnormal output", () => {
   it("FR-14: repairs an invalid Agent Turn and delivers a response to the user", async () => {
@@ -22,7 +25,7 @@ describe("ST-07 abnormal output", () => {
     });
     const persistence = new InMemoryRuntimePersistence(() => input); let handler: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, received: (message: MessageEnvelope) => Promise<void>) => { handler = received; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["event", "response"]), now: () => new Date(input.run.occurredAt) });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["event", "response"]), now: () => new Date(input.run.occurredAt) });
     await runtime.start(new AbortController().signal);
     await expect(handler?.(messageFixture({ destination: "agent-a", replyTo: "terminal", payload: { type: "user-message", text: "回答してください" } }))).resolves.toBeUndefined();
     expect(calls).toBe(2); expect(prompts[1]).toContain("無効な出力"); expect(prompts[1]).toContain("Invalid input: expected object, received string");
@@ -44,7 +47,7 @@ describe("ST-07 abnormal output", () => {
     const persistence = new InMemoryRuntimePersistence(() => input);
     let handler: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, received: (message: MessageEnvelope) => Promise<void>) => { handler = received; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["event"]), now: () => new Date(input.run.occurredAt) });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["event"]), now: () => new Date(input.run.occurredAt) });
     await runtime.start(new AbortController().signal);
     await expect(handler?.(messageFixture({ destination: "agent-a", payload: { type: "user-message", text: "hello" } }))).rejects.toMatchObject({ code: "VALIDATION" });
     expect(persistence.failures[0]?.toolExecutions).toEqual([toolExecution]);
@@ -55,7 +58,7 @@ describe("ST-07 abnormal output", () => {
     const harness = new DeepAgentHarness({ invoker: { invoke: () => { calls += 1; return Promise.resolve({ structuredResponse: { desire: "答えたい", action: 42 }, modelCalls: 1 }); } }, registeredToolNames: new Set(), maxRepairs: 1 });
     const persistence = new InMemoryRuntimePersistence(() => input); let handler: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, received: (message: MessageEnvelope) => Promise<void>) => { handler = received; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["failed-event"]), now: () => new Date(input.run.occurredAt) });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["failed-event"]), now: () => new Date(input.run.occurredAt) });
     await runtime.start(new AbortController().signal);
     await expect(handler?.(messageFixture({ destination: "agent-a", replyTo: "terminal", payload: { type: "user-message", text: "回答してください" } }))).rejects.toMatchObject({ code: "VALIDATION" });
     expect(calls).toBe(2); expect(persistence.events).toHaveLength(0); expect(persistence.receipts.size).toBe(0); expect(await persistence.pendingOutbox(10)).toHaveLength(0); expect(persistence.failures).toHaveLength(1);
@@ -66,7 +69,7 @@ describe("ST-07 abnormal output", () => {
     const harness = new DeepAgentHarness({ invoker: { invoke: () => { calls += 1; return Promise.resolve({ structuredResponse: { desire: { focus: "ユーザーへの回答", intention: "express" }, action: "respond" }, modelCalls: 1 }); } }, registeredToolNames: new Set(), maxRepairs: 2 });
     const persistence = new InMemoryRuntimePersistence(() => input); let handler: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, received: (message: MessageEnvelope) => Promise<void>) => { handler = received; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, ids: new SequenceIdGenerator(["fallback-event", "fallback-response"]), now: () => new Date(input.run.occurredAt) });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness, persistence, conversationGoalComposer: conversationGoalComposer(), ids: new SequenceIdGenerator(["fallback-event", "fallback-response"]), now: () => new Date(input.run.occurredAt) });
     await runtime.start(new AbortController().signal);
     await expect(handler?.(messageFixture({ destination: "agent-a", replyTo: "terminal", payload: { type: "user-message", text: "回答してください" } }))).resolves.toBeUndefined();
     expect(calls).toBe(3); expect(persistence.events).toHaveLength(1); expect(persistence.receipts.size).toBe(1); expect(persistence.failures).toHaveLength(0);

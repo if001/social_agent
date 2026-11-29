@@ -125,9 +125,15 @@ export class AgentRuntime {
     logger.log("info", "event.created", { eventId: event.id, eventKind: event.kind, correlationId: inheritedCorrelation });
     await this.options.persistence.authorizeInbound(event, message.id, this.options.maxEventsPerMinute ?? 60);
     const observationGate = this.options.observationGate;
-    const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed" && observationGate !== undefined;
+    const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed";
+    if (isObservedPeer && observationGate === undefined) {
+      const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+      await this.options.persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "Observation Gateが設定されていないため、通常投稿から会話を開始しない", modelCalls: 0, retrievalCount: 0, failureReason: "Observation Gate is not configured" }, subject === undefined ? [] : [subject]);
+      logger.log("warn", "observation_gate.not_configured", { eventId: event.id });
+      return;
+    }
     if (isObservedPeer && !await this.options.persistence.claimObservationGate(message.destination, message.id)) { logger.log("info", "observation_gate.duplicate_skipped"); return; }
-    const gate = isObservedPeer ? await observationGate.decide(event, signal) : undefined;
+    const gate = isObservedPeer ? await observationGate!.decide(event, signal) : undefined;
     if (gate !== undefined) {
       logger.log("info", "observation_gate.completed", { eventId: event.id, decision: gate.decision, modelCalls: gate.modelCalls, retrievalCount: gate.retrievalCount, ...(gate.failureReason === undefined ? {} : { failureReason: gate.failureReason }) });
       if (gate.decision === "ignore") {
@@ -172,41 +178,45 @@ export class AgentRuntime {
     let input: AgentCoreInput = "persistentState" in loaded
       ? (() => { const coreInput = { ...loaded }; Reflect.deleteProperty(coreInput, "persistentState"); return coreInput; })()
       : loaded;
+    const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let conversationGoalAudit: ConversationGoalCompositionAudit | undefined;
     const socialStart = event.kind === "message-received" && (observationGate?.decision === "engage" || event.payload.addressing === "direct");
-    if (input.conversation === undefined && socialStart && this.options.conversationGoalComposer !== undefined) {
+    if (input.conversation === undefined && socialStart) {
       const reason = observationGate?.decision === "engage" ? observationGate.reason : "相手から直接話しかけられたため、自分がこの会話で得たいことを定める";
-      try {
-        const composed = await this.options.conversationGoalComposer.composeAudited(event, observationGate?.decision === "engage" ? "observed" : "direct", reason, signal);
-        conversationGoalAudit = composed.audit;
-        if (composed.goal !== undefined) input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate" } };
-        else throw new Error(composed.audit.failureReason ?? "Conversation Goal was not composed");
+      const composed = this.options.conversationGoalComposer === undefined
+        ? { audit: { source: observationGate?.decision === "engage" ? "observed" as const : "direct" as const, reason, modelCalls: 0, retrievalCount: 0, failureReason: "Conversation Goal Composer is not configured" } }
+        : await this.options.conversationGoalComposer.composeAudited(event, observationGate?.decision === "engage" ? "observed" : "direct", reason, signal);
+      conversationGoalAudit = composed.audit;
+      if (composed.goal !== undefined) {
+        input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate" } };
         eventLogger.log("info", "conversation_goal.composed", { eventId: event.id, source: observationGate?.decision === "engage" ? "observation-gate" : "direct" });
-      } catch (error) {
-        eventLogger.log("warn", "conversation_goal.failed", { ...errorLogContext(error) });
+      } else {
+        return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
       }
     }
     let peerTarget: PeerCandidate | undefined;
     if (event.kind !== "message-received" && input.conversation === undefined && this.options.peerInitiationGate !== undefined && this.options.conversationGoalComposer !== undefined && (this.options.peers?.length ?? 0) > 0) {
+      let initiated: Awaited<ReturnType<PeerInitiationGate["decide"]>> | undefined;
       try {
-        const initiated = await this.options.peerInitiationGate.decide(input, this.options.peers ?? [], signal);
-        if (initiated.peer !== undefined) {
-          const baseComposerInput = goalInputFromCore(input, initiated.peer.displayName);
-          const composerInput = this.options.conversationMemoryContext === undefined
-            ? baseComposerInput
-            : await this.options.conversationMemoryContext.enrich(event.agentId, baseComposerInput, initiated.decision.reason, signal);
-          const conversation = await this.options.conversationGoalComposer.composeInput(composerInput, initiated.decision.reason, signal);
-          conversationGoalAudit = { source: "peer-initiation", input: composerInput, reason: initiated.decision.reason, goal: conversation.goal, mode: conversation.mode, modelCalls: 2, retrievalCount: composerInput.memories.length };
-          input = { ...input, conversation: { goal: conversation.goal, mode: conversation.mode, status: "candidate", counterpart: initiated.peer.displayName } };
-          peerTarget = initiated.peer;
-          eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: initiated.peer.displayName });
-        }
+        initiated = await this.options.peerInitiationGate.decide(input, this.options.peers ?? [], signal);
       } catch (error) {
-        conversationGoalAudit = { source: "peer-initiation", reason: "自律peer開始の会話目的を定める", modelCalls: 1, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) };
         eventLogger.log("warn", "peer_initiation_gate.failed", { ...errorLogContext(error) });
       }
+      if (initiated?.peer !== undefined) {
+        try {
+          const baseComposerInput = goalInputFromCore(input, initiated.peer.displayName);
+          const composed = await this.options.conversationGoalComposer.composeInputAudited(baseComposerInput, initiated.decision.reason, signal, event.agentId);
+          conversationGoalAudit = { source: "peer-initiation", input: composed.input, reason: initiated.decision.reason, modelCalls: composed.modelCalls, retrievalCount: composed.retrievalCount, ...(composed.goal === undefined ? {} : { goal: composed.goal.goal, mode: composed.goal.mode }), ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) };
+          if (composed.goal === undefined) return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
+          input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate", counterpart: initiated.peer.displayName } };
+          peerTarget = initiated.peer;
+          eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: initiated.peer.displayName });
+        } catch (error) {
+          conversationGoalAudit = { source: "peer-initiation", reason: initiated.decision.reason, modelCalls: 0, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) };
+          return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
+        }
+      }
     }
-    const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     const logger = eventLogger.child({ runId: input.run.runId });
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
@@ -261,6 +271,15 @@ export class AgentRuntime {
       }
     }
     return output.action;
+  }
+
+  async #completeWithoutConversationGoal(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, conversationGoalAudit: ConversationGoalCompositionAudit, logger: Logger): Promise<AgentAction> {
+    const result: AgentRunResult = { output: { desire: { focus: "会話の目的を定める", intention: "rest" }, action: { type: "no-external-action", reason: "会話Goalを形成できなかったため、新しい会話を開始しない" } }, toolExecutions: [] };
+    const update = this.#updates.initial(event.agentId, persistentState);
+    const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+    const committed = await this.options.persistence.commit(message, event, input, result, update, [], subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit);
+    logger.log("info", "conversation_goal.not_started", { eventId: event.id, source: conversationGoalAudit.source, modelCalls: conversationGoalAudit.modelCalls, commitResult: committed });
+    return result.output.action;
   }
 }
 
