@@ -308,6 +308,51 @@ export const MemorySchema = z.object({
 });
 export type Memory = z.infer<typeof MemorySchema>;
 
+export const CultureThemeSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  label: z.string().trim().min(1).max(80),
+  question: z.string().trim().min(1).max(240),
+  stakes: z.string().trim().min(1).max(240),
+  tones: z.array(z.string().trim().min(1).max(40)).min(1).max(4),
+  sharedMemory: z.string().trim().min(1).max(800)
+}).strict();
+export type CultureTheme = z.infer<typeof CultureThemeSchema>;
+export const CultureRitualSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(80),
+  form: z.string().trim().min(1).max(240)
+}).strict();
+export type CultureRitual = z.infer<typeof CultureRitualSchema>;
+export const CultureStanceSchema = z.object({
+  themeId: z.string().trim().min(1).max(64),
+  kind: z.enum(["common-ground", "self-related"]).default("self-related"),
+  memory: z.string().trim().min(1).max(800)
+}).strict();
+export type CultureStance = z.infer<typeof CultureStanceSchema>;
+export const CultureFileSchema = z.object({
+  version: z.literal(1),
+  family: Id,
+  themes: z.array(CultureThemeSchema).min(3).max(4),
+  rituals: z.array(CultureRitualSchema).max(8).default([]),
+  references: z.array(z.string().trim().min(1).max(200)).max(12).default([]),
+  stances: z.record(Id, z.array(CultureStanceSchema).max(3)).default({})
+}).strict().superRefine((value, context) => {
+  const themeIds = new Set<string>();
+  for (const theme of value.themes) {
+    if (themeIds.has(theme.id)) context.addIssue({ code: "custom", path: ["themes"], message: `duplicate theme id: ${theme.id}` });
+    themeIds.add(theme.id);
+  }
+  for (const [agentId, stances] of Object.entries(value.stances)) {
+    const seen = new Set<string>();
+    for (const stance of stances) {
+      if (!themeIds.has(stance.themeId)) context.addIssue({ code: "custom", path: ["stances", agentId], message: `unknown theme: ${stance.themeId}` });
+      if (seen.has(stance.themeId)) context.addIssue({ code: "custom", path: ["stances", agentId], message: `duplicate stance theme: ${stance.themeId}` });
+      seen.add(stance.themeId);
+    }
+  }
+});
+export type CultureFile = z.infer<typeof CultureFileSchema>;
+
 export const BackgroundPhaseSchema = z.enum(["最初期", "初期", "中期", "最近"]);
 export type BackgroundPhase = z.infer<typeof BackgroundPhaseSchema>;
 

@@ -2,17 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, rename } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import type { Pool } from "pg";
-import { initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
+import { initialSelfFromConfig, type CultureFile, type InitialSelfConfig } from "../domain/contracts.js";
 import type { SchedulerTimings } from "../config/config.js";
 import { asc, eq, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
+import { seedCultureMemories } from "./culture.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
 type ResetTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
 
-export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConfig[], roots: readonly string[], timings: ResetTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }): Promise<{ agents: string[]; archivedDirectories: string[] }> {
+export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConfig[], roots: readonly string[], timings: ResetTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, cultures: readonly CultureFile[] = []): Promise<{ agents: string[]; archivedDirectories: string[] }> {
   const paths = [...new Set(roots.map(path => resolve(path)))];
   const cwd = resolve(process.cwd());
   const runtimeRoot = resolve(cwd, "var");
@@ -58,6 +59,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       const updatedAt = new Date();
       await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
       await new ConcernRepository(tx).replace(id, initialState.concerns, updatedAt);
+      await seedCultureMemories(tx, id, cultures.find((culture) => culture.family === config.family.id), updatedAt);
       }
     const suffix = `.before-reset-${randomUUID()}`;
     for (const from of paths) {

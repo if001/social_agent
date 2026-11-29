@@ -40,6 +40,7 @@ import { ObservationGate } from "../application/observation-gate.js";
 import { createOllamaObservationGateModel } from "../infrastructure/agent/observation-gate-model.js";
 import { PostgresObservationGateContext } from "../infrastructure/persistence/postgres-observation-gate-context.js";
 import { ConversationGoalComposer } from "../application/conversation-goal.js";
+import { cultureModelView } from "../application/culture-view.js";
 import { createOllamaConversationGoalModel } from "../infrastructure/agent/conversation-goal-model.js";
 import { ConversationLifecycleService } from "../application/conversation-lifecycle.js";
 import { createOllamaConversationLifecycleModel } from "../infrastructure/agent/conversation-lifecycle-model.js";
@@ -70,6 +71,7 @@ export type BotCompositionOptions = {
 
 export function createBotComposition(options: BotCompositionOptions) {
   const { config, pool } = options;
+  const culture = cultureModelView(config.culture);
   const logger = options.logger ?? noopLogger;
   const clock = options.clock ?? new SystemClock(); const ids = options.ids ?? new UuidGenerator();
   const queue = options.queue ?? new AddressedFileQueue(config.queueRoot);
@@ -114,11 +116,11 @@ export function createBotComposition(options: BotCompositionOptions) {
   });
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding);
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
-  const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger));
+  const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger, culture));
   const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat, logger));
-  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger), conversationMemoryContext);
+  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger, culture), conversationMemoryContext);
   const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.chat, logger));
-  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.chat, logger));
+  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.chat, logger, culture));
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
     invoker: createOllamaDeepAgentInvoker({ ...config.chat, toolRegistry, logger, now: () => clock.now() }), logger,

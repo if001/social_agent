@@ -1,10 +1,10 @@
 ---
 created_at: 2026-11-29
-status: created
+status: done
 type: change
 plan: []
 requirements: [追加]
-requires: human
+requires: agent
 ---
 
 # 126 共有文化（ゴースト / 個体性）を導入する
@@ -35,7 +35,7 @@ requires: human
 | ADDED | FR-119 | 文化テーマをGoal Composer / Observation Gate / Peer Initiation Gateの入力に含める | `docs/REQUIREMENTS.md` |
 | ADDED | FR-120 | 文化テーマの反復・台本化を避け、現在のConcern / Mood / 経験に基づいて使う | `docs/REQUIREMENTS.md` |
 | MODIFIED | C-10 | Memoryの初期投入に文化の種を含められることを明記する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-25 | Reflectionは文化の種を変更しない（初期投入のみ） | `spec/personal-agent-concept-design-restructured-v2.md` |
+| MODIFIED | C-25 | Reflectionは文化の種を変更しない（初期投入のみ） | `spec/personal-agent-implementation-design-v2.md` |
 
 ## 影響範囲
 
@@ -121,15 +121,15 @@ references:
 
 ## Acceptance criteria
 
-- [ ] AC-126-1: 一次ドキュメントに共有文化の概念（C-72）が承認・追加される。
-- [ ] AC-126-2: REQUIREMENTSにFR-117〜FR-120が追加される。
-- [ ] AC-126-3: 文化ファイルのschemaとloaderがあり、家族単位で読み込める。
-- [ ] AC-126-4: 初期化時にaka/shiroへ3〜5件のMemoryが冪等に投入される。
-- [ ] AC-126-5: Concernは初期投入されない。
-- [ ] AC-126-6: aka/shiroのスタンスが異なる。
-- [ ] AC-126-7: Goal Composer / Observation Gate / Peer Initiation Gateの入力に文化テーマが含まれる。
-- [ ] AC-126-8: Reflectionは文化Memoryを変更しない。
-- [ ] AC-126-9: 同じフレーズの反復を避ける規則がpromptにある。
+- [x] AC-126-1: 一次ドキュメントに共有文化の概念（C-72）が承認・追加される。
+- [x] AC-126-2: REQUIREMENTSにFR-117〜FR-120が追加される。
+- [x] AC-126-3: 文化ファイルのschemaとloaderがあり、家族単位で読み込める。
+- [x] AC-126-4: 初期化時にaka/shiroへ3〜5件のMemoryが冪等に投入される。
+- [x] AC-126-5: Concernは初期投入されない。
+- [x] AC-126-6: aka/shiroのスタンスが異なる。
+- [x] AC-126-7: Goal Composer / Observation Gate / Peer Initiation Gateの入力に文化テーマが含まれる。
+- [x] AC-126-8: Reflectionは文化Memoryを変更しない。
+- [x] AC-126-9: 同じフレーズの反復を避ける規則がpromptにある。
 
 ## Tests
 
@@ -144,6 +144,21 @@ references:
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-72の追加、C-10 / C-25の更新 | 承認待ち |
-| `docs/REQUIREMENTS.md` | FR-117〜FR-120の追加 | 承認待ち |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 承認待ち |
+| `spec/personal-agent-concept-design-restructured-v2.md` | C-72の追加、C-10の更新 | 反映済み |
+| `spec/personal-agent-implementation-design-v2.md` | C-25の更新 | 反映済み |
+| `docs/REQUIREMENTS.md` | FR-117〜FR-120の追加 | 反映済み |
+| `docs/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 反映済み |
+
+
+## 実装メモ
+
+- 文化ファイル `config/culture/social-agents.yaml` に、ghost / individuality / trinket の3テーマ、ghost-check / weird-find の2儀式、内輪の参照、aka/shiroのstancesを追加した。
+- `CultureFileSchema` はテーマ（id, label, question, stakes, tones, sharedMemory）、儀式、参照、stancesを厳密に検証し、テーマIDの重複と未知のstance themeを拒否する。
+- 初期投入は `seedCultureMemories` が `seedInitialMemories` を呼び、`culture:<agentId>:theme:<themeId>` / `culture:<agentId>:stance:<kind>:<themeId>` の安定IDで冪等に挿入する。common-ground 3件 + self-related 2件 = 5件。Concernは投入しない。
+- 文化の適用対象は `stances` を持つAgentだけにした。`ao` は stances を持たないため、seed 0件・gate入力なしで、IssueのOut of scopeを守る。
+- `agent:init` と `runtime:reset` は家族IDから文化ファイルを読み、初期化・リセット時に再投入する。
+- ReflectionのReconciliation候補SQLから `culture:%` を除外し、`MemoryWriteService.apply` / `reconcile` でも culture seed を更新・分割しないようにした。
+- Goal Composer / Observation Gate / Peer Initiation Gate には `cultureModelView`（themes/ritualsのみ、IDなし）を渡し、`入力にcultureがある場合` の条件付きpromptにした。
+- 追加test: `tests/unit/culture.test.ts`（8件）、`tests/integration/persistence.test.ts` の文化初期投入test。
+- レビュー記録: `docs/work/reviews/2026-11-30-issue-126.md`
+- 既知の無関係な失敗: `tests/unit/experience-integration.test.ts` の2件は main でも失敗する。
