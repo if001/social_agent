@@ -57,9 +57,9 @@ describe("Agent Debug UI", () => {
     expect(forest[1]?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
     expect(forest[1]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
     expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
-    expect(debugPage).toContain("record.goal&&record.eventId===record.startedEventId");
+    expect(debugPage).toContain("record.goal&&source===start");
     expect(debugPage).toContain("開始 Goal（");
-    expect(debugPage).toContain("goalChildIndex");
+    expect(debugPage).toContain("speakerFor(child)===goal.agent");
   });
 
   it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
