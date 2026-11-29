@@ -109,7 +109,7 @@ describe("Agent Debug UI", () => {
     const overview = await repository.getOverview("ao");
     await repository.listRuns("ao", 999);
     await repository.listMemories("ao", 0);
-    expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
+    expect(calls.every(({ sql }) => /^(?:SELECT|WITH RECURSIVE)\b/u.test(sql.trim()))).toBe(true);
     expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(19);
     expect(calls.find(({ sql }) => sql.includes("FROM concerns"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_attempts a"))?.values).toEqual(["ao"]);
@@ -124,8 +124,10 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("embedding-neighbor Concern candidates"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM conversations c"))?.sql).not.toContain("ended_reason");
-    expect(calls.find(({ sql }) => sql.includes("FROM conversation_messages cm\n        LEFT JOIN events"))?.values).toEqual(["ao"]);
-    expect(calls.find(({ sql }) => sql.includes("parent_external_message_id"))?.sql).toContain('AS "parentMessageId"');
+    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.values).toEqual(["ao"]);
+    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).toContain('AS "parentMessageId"');
+    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).not.toContain("cm.correlation_id IN");
+    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).toContain("ORDER BY MAX(created_at) DESC");
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.sql).toContain('source_event_id AS "sourceEventId"');
     expect(calls.filter(({ sql }) => sql.includes("FROM scheduled_tasks")).every(({ sql }) => !/\breason\b|\bdestination\b/u.test(sql))).toBe(true);
