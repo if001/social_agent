@@ -27,7 +27,7 @@ describe("AgentStatePatchService", () => {
     const service = new AgentStatePatchService();
     const populated: CurrentAgentState = { ...state, concerns: [{ id: "focus", focus: "調査対象", motiveKinds: ["verification"], status: "active" }] };
     const patched = service.initial("a", populated);
-    const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-5"], explorationMode: "deepen", transition: "fork", focus: "検証方法", motiveKinds: ["verification"] }], "event-5", () => "successor");
+    const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-5"], focus: "検証方法", motiveKinds: ["verification"] }], "event-5", () => "successor");
     expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "inactive" }, { id: "successor", status: "active", focus: "検証方法", motiveKinds: ["verification"] }]);
     expect(committed.changes.at(-1)).toMatchObject({ target: "concerns", before: [{ id: "focus", status: "active" }] });
     expect(committed.concernActivities).toEqual([
@@ -41,7 +41,7 @@ describe("AgentStatePatchService", () => {
     const service = new AgentStatePatchService();
     const populated: CurrentAgentState = { ...state, concerns: [{ id: "focus", focus: "調査対象", motiveKinds: ["verification"], status: "active" }] };
     const patched = service.initial("a", populated);
-    const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-6"], explorationMode: "bridge", focus: "別領域の比較対象", motiveKinds: ["curiosity", "verification"] }], "event-6", () => "parallel");
+    const committed = service.applyConcernProposals(patched, [{ operation: "derive", sourceConcernId: "focus", evidenceMemoryIds: ["memory-6"], focus: "別領域の比較対象", motiveKinds: ["curiosity", "verification"] }], "event-6", () => "parallel");
     expect(committed.state.concerns).toMatchObject([{ id: "focus", status: "inactive" }, { id: "parallel", status: "active" }]);
     expect(committed.concernActivities).toEqual([
       { concernId: "focus", kind: "deactivated", eventId: "event-6" },

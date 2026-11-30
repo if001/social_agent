@@ -84,12 +84,13 @@ describe("AgentHarness contract", () => {
     expect(prompt).toContain("prediction marker");
   });
 
-  it("FR-24, FR-12: collects successful concern_propose results outside the final output schema", async () => {
-    const proposal = { operation: "create" as const, focus: "復元音声の検証方法", motiveKinds: ["verification"] as const, explorationMode: "distant" as const };
+  it("FR-24, FR-12: no longer collects concern_propose results after the lifecycle migration", async () => {
+    const proposal = { operation: "create" as const, focus: "復元音声の検証方法", motiveKinds: ["verification"] as const };
     const execution = { callId: "tool-1", runId: "run-1", eventId: "event-1", name: "concern_propose", input: proposal, ok: true, result: { queued: true, proposal }, startedAt: "2026-01-01T00:00:00Z", finishedAt: "2026-01-01T00:00:00Z" };
     const invoker: DeepAgentInvoker = { invoke: () => Promise.resolve({ structuredResponse: output, toolExecutions: [execution] }) };
-    const input = agentCoreInputFixture(); input.availableTools = [{ name: "concern_propose", description: "propose", inputSchema: {} }];
-    await expect(new DeepAgentHarness({ invoker, registeredToolNames: new Set(["concern_propose"]) }).run(input, new AbortController().signal)).resolves.toMatchObject({ concernProposals: [proposal] });
+    const input = agentCoreInputFixture(); input.availableTools = [];
+    const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
+    expect(result.concernProposals).toBeUndefined();
   });
 
   it("FR-33: does not duplicate registered Tools in the Agent input prompt", async () => {

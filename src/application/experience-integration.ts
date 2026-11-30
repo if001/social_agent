@@ -5,7 +5,6 @@ import type { CanonicalSubjectResolver } from "./canonical-subject.js";
 import type { AgentCoreInput, AgentRunResult, DomainEvent, MemoryIntent } from "../domain/contracts.js";
 import { CurrentRelationshipDescriptionSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema } from "../domain/contracts.js";
 import type { ConcernReevaluation, ConcernReevaluationSource } from "./concern-reevaluation.js";
-import type { ConcernFormationCandidate, ConcernFormationModel } from "./concern-formation.js";
 import type { ConcernLifecycle } from "./concern-deactivation.js";
 
 export const EventExperienceSchema = z.object({
@@ -57,7 +56,7 @@ export interface ExperienceIntegrationModel {
 
 export interface ExperienceIntegrationRepository {
   begin(input: ExperienceIntegrationInput): Promise<"created" | "duplicate">;
-  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput, nextConcern?: ConcernFormationCandidate): Promise<void>;
+  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void>;
   fail(input: ExperienceIntegrationInput, error: unknown): Promise<void>;
   pending?(agentId?: string): Promise<readonly ExperienceIntegrationInput[]>;
   claim?(integrationId: string): Promise<boolean>;
@@ -67,7 +66,7 @@ export interface ExperienceIntegrationRepository {
 const noSubjects: CanonicalSubjectResolver = { resolve: () => undefined, actorIdsFor: () => [] };
 
 export class ExperienceIntegration {
-  constructor(private readonly repository: ExperienceIntegrationRepository, private readonly model: ExperienceIntegrationModel, private readonly subjects: CanonicalSubjectResolver = noSubjects, private readonly reevaluation?: ConcernReevaluation, private readonly concernFormation?: ConcernFormationModel, private readonly concernLifecycle?: ConcernLifecycle) {}
+  constructor(private readonly repository: ExperienceIntegrationRepository, private readonly model: ExperienceIntegrationModel, private readonly subjects: CanonicalSubjectResolver = noSubjects, private readonly reevaluation?: ConcernReevaluation, private readonly concernLifecycle?: ConcernLifecycle) {}
 
   async reserve(input: ExperienceIntegrationInput): Promise<boolean> { return (await this.repository.begin(input)) === "created"; }
 
@@ -95,17 +94,7 @@ export class ExperienceIntegration {
       }
       if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
       if (input.focusConcern === undefined && output.focusConcern !== undefined) output = { ...output, focusConcern: undefined };
-      const nextConcern = input.focusConcern === undefined || output.focusConcern?.outcome !== "deactivate" || this.concernFormation === undefined || this.concernLifecycle !== undefined
-        ? undefined
-        : await this.concernFormation.form({
-          agentId: input.agentId,
-          self: input.input.currentSelf,
-          mood: input.input.state.mood,
-          experience: output.experience,
-          memories: output.memories.map(({ content }) => ({ content })),
-          previousConcern: { focus: input.focusConcern.focus, motiveKinds: input.focusConcern.motiveKinds }
-        }, signal);
-      await this.repository.apply(input, output, nextConcern);
+      await this.repository.apply(input, output);
       if (input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
         await this.concernLifecycle.create({
           agentId: input.agentId,

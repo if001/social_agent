@@ -88,6 +88,15 @@ requires: agent
 
 ## 実装メモ（WIP）
 
+- 2026-11-30: CRITICAL レビュー指摘を修正。`concern-formation` / `concern-due` の lifecycle 書き込みを Event commit 後へ移し、Runtime persistence の snapshot で上書きされないようにした。
+- `concern_propose` tool / `ConcernFormationModel` / `explorationMode` / `transition` を src から削除した。
+- 残る HIGH:
+  - Experience Integration の deactivate が適用されなかった場合に create しない判定（apply の戻り値化）。
+  - Reflection の deactivation と create の原子性。
+  - `tests/system/tool-loop.test.ts` / `tests/integration/persistence.test.ts` / `tests/unit/experience-integration-runtime.test.ts` の旧 derive 前提 test 更新。
+  - `ConcernProposalSchema` / `AgentRunResult.concernProposals` / `applyConcernProposals` の legacy 経路削除。
+
+
 - 2026-11-30: `bot-composition` に `ConcernLifecycle`（deactivate / create）を組み込み、`concern-formation` Event は `ConcernLifecycle.create` を使うようにした。旧 `ConcernFormationModel` 経路は他 caller の移行まで fallback として残している。
 - 残作業:
   - Reflection の deactivate 後 create を `ConcernLifecycle.create` へ移行した（`concernLifecycle` 注入時）。

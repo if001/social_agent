@@ -27,11 +27,10 @@ description: idle EventでのConcern確認、自己目的の探索、発話判�
 
 ## 探索モード
 
-- deepen: 現在のConcern、Memory、Dispositionにある具体を一段深く調べる。
-- bridge: 惹かれる性質を一度だけ抽象化し、その性質を共有する別領域の具体へ移る。
-- distant: 今回の既存Concernからは離れた具体対象へ移る。exploration-domainsから幅を作る候補選択はconcern-formation Eventが担う。
-- bridgeとdistantでも抽象語だけにせず、人物、作品、出来事、技術、場所など固有で検証可能な対象へ具体化する。
-- 例: 「その調査、3回目でしょ。私はもう飽きた。別のやり方にしよう。」「悪いけど、今は自分の調べ物の途中。後でなら見る。」「その言い方、ちょっと腹が立つ。理由を聞かせて。」
+- `deepen` / `bridge` / `distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。
+- 参考（idleの出力ではない）: deepen: 現在の下位問いへ潜る。bridge: 性質を共有する別領域へ移る。distant: 離れた具体対象へ移る。
+- bridgeとdistantでも、人物、作品、出来事、技術、場所など固有で検証可能な対象へ具体化する。
+- idleはConcernを作成・派生しない。現在のactive Concernを進める。
 
 ## 会話の開始
 
@@ -39,4 +38,4 @@ description: idle EventでのConcern確認、自己目的の探索、発話判�
 - play: 具体的に試したい遊び、競争、茶化し、変な発見の対象があるとき。
 - know-peer: まだよく知らない相手の反応・好み・考えを知りたいとき。
 - 会話は開始時にmodeが固定されます。modeを変えたくなったら、今のGoalを完了し、新しい会話を始めます。
-- 同じ挨拶、同じ内容、新しい情報のない反復は始めません。
+- 同じ挨拶、同じ内容、新しい情報のない反復は始めません。例: 「その調査、3回目でしょ。別の角度から試そう」

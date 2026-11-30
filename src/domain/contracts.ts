@@ -129,9 +129,7 @@ export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 export const ConcernProposalSchema = z.object({
   operation: z.enum(["create", "derive"]).describe("createは独立した新規Concern、deriveは既存Concernから生じた後続Concern。createはconcern-formationまたはidle、deriveはconcern-dueでのみ使う"),
   focus: CurrentConcernFocusSchema,
-  motiveKinds: ConcernMotiveKindsSchema,
-  explorationMode: z.enum(["deepen", "bridge", "distant"]).optional().describe("提案したConcernの探索の向き。deepenは同じ対象の深掘り、bridgeは性質を共有する別領域、distantは既存Focusから離れた具体対象への移動。exploration-domains候補はconcern-formationだけが受け取る"),
-  transition: z.literal("fork").optional().describe("deriveは現在Concernから次のConcernを派生する。Runtimeは親をinactive化してから子をactive化する")
+  motiveKinds: ConcernMotiveKindsSchema
 }).strict().describe("Agent実行中は永続化せず、成功したEvent commit時だけ適用するConcern提案。deriveの親と根拠MemoryはモデルがIDで指定せず、concern-dueの直前focusをRuntimeが結び付ける");
 export type ConcernProposal = z.infer<typeof ConcernProposalSchema>;
 
@@ -466,7 +464,7 @@ const ProposedRelationshipSchema = RelationshipSchema.extend({ description: Agen
 export const ConcernChangeSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("upsert").describe("既存Concernを更新する"), concern: ProposedConcernSchema.describe("更新するConcernの完全な値") }),
   z.object({ operation: z.literal("deactivate").describe("既存Concernを過去の関心としてinactive化する"), id: Id.describe("inactive化するConcernのID") })
-]).describe("Reflectionが既存Concernへ適用する変更。新規Concern形成はConcernFormationModelが担う。変更不要なら出力しない");
+]).describe("Reflectionが既存Concernへ適用する変更。新規Concern形成はConcernLifecycle.createが担う。変更不要なら出力しない");
 export const RelationshipChangeSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("upsert").describe("Relationshipを追加または更新する"), relationship: ProposedRelationshipSchema.describe("追加または更新するRelationshipの完全な値") }),
   z.object({ operation: z.literal("remove").describe("Relationshipを削除する"), subjectId: Id.describe("削除するRelationshipの相手ID") })

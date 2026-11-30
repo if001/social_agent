@@ -418,7 +418,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
 
   async #commitConcernTarget(input: ReflectionInput, output: z.infer<typeof ConcernReflectorOutputSchema>): Promise<void> {
     const currentActive = input.state.concerns.find(({ status }) => status === "active");
-    const formationNeeded = currentActive !== undefined && output.concernChanges.some((change) => change.operation === "deactivate" && change.currentFocus === currentActive.focus);
+    const parentToClose = currentActive !== undefined && output.concernChanges.some((change) => change.operation === "deactivate" && change.currentFocus === currentActive.focus) ? currentActive : undefined;
     await this.database.transaction(async (client) => {
       const state = await client.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
@@ -442,10 +442,10 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const activities = [...reconciled.activities];
       for (const [index, activity] of activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
     });
-    if (formationNeeded && currentActive !== undefined && this.concernLifecycleRuntime !== undefined) {
+    if (parentToClose !== undefined && this.concernLifecycleRuntime !== undefined) {
       await this.concernLifecycleRuntime.create({
         agentId: input.agentId,
-        parentConcernId: currentActive.id,
+        parentConcernId: parentToClose.id,
         previousCloseReason: "superseded",
         trigger: "reflection",
         experience: { summary: input.events.slice(-4).map(({ summary }) => summary).join(" / ").slice(0, 800), facts: [] },

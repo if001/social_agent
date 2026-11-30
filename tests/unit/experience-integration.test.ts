@@ -143,24 +143,6 @@ describe("ExperienceIntegration", () => {
     expect(applied).toMatchObject([{ focusConcern: undefined }]);
   });
 
-  it("C-06, FR-25: asks ConcernFormationModel for a successor only after deactivation", async () => {
-    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
-    const applied: unknown[][] = [];
-    const formed: unknown[] = [];
-    const integration = new ExperienceIntegration({
-      begin: () => Promise.resolve("created" as const),
-      apply: (_input, _output, next) => { applied.push(next === undefined ? [] : [next]); return Promise.resolve(); },
-      fail: () => Promise.resolve()
-    }, {
-      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [], focusConcern: { outcome: "deactivate" } })
-    }, undefined, undefined, {
-      form: (value) => { formed.push(value); return Promise.resolve({ focus: "展示の記録を共有する条件", motiveKinds: ["curiosity"] }); }
-    });
-    await integration.process(request, new AbortController().signal);
-    expect(formed).toEqual([expect.objectContaining({ previousConcern: { focus: "展示記録の差", motiveKinds: ["verification"] } })]);
-    expect(applied).toEqual([[{ focus: "展示の記録を共有する条件", motiveKinds: ["curiosity"] }]]);
-  });
-
   it("FR-82: describes every Relationship candidate field as durable current state", () => {
     const schema = z.toJSONSchema(ExperienceIntegrationOutputSchema);
     const relationship = (schema.properties as Record<string, Record<string, unknown>>).relationship;
@@ -201,16 +183,16 @@ describe("ExperienceIntegration", () => {
     const created: unknown[] = [];
     const integration = new ExperienceIntegration({
       begin: () => Promise.resolve("created" as const),
-      apply: (_input, _output, next) => { applied.push(next); return Promise.resolve(); },
+      apply: (_input, output) => { applied.push(output); return Promise.resolve(); },
       fail: () => Promise.resolve()
     }, {
       integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [], focusConcern: { outcome: "deactivate" } })
-    }, undefined, undefined, undefined, {
+    }, undefined, undefined, {
       create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
       deactivate: () => Promise.reject(new Error("not used"))
     } as never);
     await integration.process(request, new AbortController().signal);
-    expect(applied).toEqual([undefined]);
+    expect(applied).toMatchObject([{ focusConcern: { outcome: "deactivate" } }]);
     expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "superseded" })]);
   });
 

@@ -10,7 +10,6 @@ import { AgentStateRepository } from "./postgres.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConcernReevaluationSource } from "../../application/concern-reevaluation.js";
-import type { ConcernFormationCandidate } from "../../application/concern-formation.js";
 import { AgentCoreInputSchema, AgentRunResultSchema, ConversationModeSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -105,7 +104,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
     const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: input.focusConcern === undefined ? {} : { focusConcern: input.focusConcern } }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
     return result.length === 1 ? "created" : "duplicate";
   }
-  async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput, nextConcern?: ConcernFormationCandidate): Promise<void> {
+  async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void> {
     const embedding = this.embedding;
     const embeddings = embedding === undefined ? [] : await Promise.all(output.memories.map(({ content }) => embedding.prepareMemory(content)));
     const experienceEmbedding = embedding === undefined ? undefined : await embedding.prepareMemory(experienceContent(output.experience));
@@ -146,13 +145,6 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
           concernActivitiesToWrite.push({ concernId: applied.activity.concernId, kind: applied.activity.kind as "progressed" | "deactivated" });
           changes.push({ target: "concerns", operation: output.focusConcern.outcome, before, after: applied.concerns.find((concern) => concern.id === before.id) });
         }
-      }
-      if (nextConcern !== undefined) {
-        const formed = concernLifecycle.applyProposals(nextConcerns, [{ operation: "create", focus: nextConcern.focus, motiveKinds: nextConcern.motiveKinds }], () => this.ids.next());
-        nextConcerns = formed.concerns;
-        for (const activity of formed.activities) concernActivitiesToWrite.push({ concernId: activity.concernId, kind: activity.kind as "created" });
-        const created = nextConcerns.find((concern) => concern.status === "active");
-        if (created !== undefined) changes.push({ target: "concerns", operation: "create", before: null, after: created });
       }
       if (changes.length > 0) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships, ...(concernActivitiesToWrite.length === 0 ? {} : { concerns: nextConcerns }) });
       if (changes.length > 0) await client.insert(stateChanges).values(changes.map((change) => ({ id: this.ids.next(), runId: input.sourceRunId, target: change.target, operation: change.operation, before: change.before, after: change.after, evidenceIds: [input.sourceEvent.id] })));
