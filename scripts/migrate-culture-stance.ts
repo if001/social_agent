@@ -1,7 +1,6 @@
 /**
- * Backfill `agent_states.culture_stance` from the reviewed migration payload.
- * Only empty stances are filled; reruns are idempotent and never overwrite an
- * Agent's existing stance.
+ * Adds culture Memory seeds and a missing cultureStance from the reviewed
+ * migration payload. Startup no longer inserts culture data.
  *
  * Dry run:
  *   node --env-file=.env --import tsx scripts/migrate-culture-stance.ts
@@ -11,8 +10,15 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { Client } from "pg";
+import { eq } from "drizzle-orm";
+import { Pool } from "pg";
 import { z } from "zod";
+
+import { loadCultureFile } from "../src/config/culture.js";
+import { agentStates } from "../src/infrastructure/persistence/schema.js";
+import { createRuntimeDatabase } from "../src/infrastructure/persistence/runtime-database.js";
+
+import { cultureMigrationPlan, migrateCultureForAgent, missingCultureMemorySeeds } from "../src/operations/culture-migration.js";
 
 const PayloadSchema = z.object({
   version: z.literal(1),
@@ -29,23 +35,28 @@ async function main(): Promise<void> {
   if (url === undefined || url === "") throw new Error("POSTGRES_URL is required");
   const path = resolve("scripts", "data", "culture-stance-migration.json");
   const payload = PayloadSchema.parse(JSON.parse(await readFile(path, "utf8")));
-  const client = new Client({ connectionString: url });
-  await client.connect();
+  const culture = await loadCultureFile(resolve("config", "culture", `${payload.familyId}.yaml`));
+  const at = new Date();
+  const pool = new Pool({ connectionString: url });
+  const database = createRuntimeDatabase(pool);
   try {
     let updated = 0;
-    for (const [agentId, stances] of Object.entries(payload.agents)) {
-      const current = (await client.query<{ culture_stance: unknown }>("SELECT culture_stance FROM app.agent_states WHERE agent_id=$1", [agentId])).rows[0];
+    for (const { agentId, stances } of cultureMigrationPlan(payload.agents, culture)) {
+      const current = (await database.db.select({ cultureStance: agentStates.cultureStance }).from(agentStates).where(eq(agentStates.agentId, agentId)))[0];
       if (current === undefined) continue;
-      const existing = Array.isArray(current.culture_stance) ? current.culture_stance : [];
-      if (existing.length > 0) continue;
-      if (!apply) { process.stdout.write(`${agentId}: would set ${String(stances.length)} stances\n`); continue; }
-      const result = await client.query("UPDATE app.agent_states SET culture_stance=$1::jsonb, updated_at=now() WHERE agent_id=$2 AND (culture_stance IS NULL OR culture_stance='[]'::jsonb)", [JSON.stringify(stances), agentId]);
-      updated += result.rowCount ?? 0;
-      process.stdout.write(`${agentId}: set ${String(result.rowCount ?? 0)} stances\n`);
+      const existing = Array.isArray(current.cultureStance) ? current.cultureStance : [];
+      const seeds = (await missingCultureMemorySeeds(database.db, agentId, culture, at)).length;
+      if (!apply) {
+        process.stdout.write(`${agentId}: would add ${String(seeds)} culture Memories and ${existing.length > 0 ? "preserve" : "set"} ${String(stances.length)} stances\n`);
+        continue;
+      }
+      const result = await database.transaction((tx) => migrateCultureForAgent(tx, agentId, culture, stances, at));
+      if (result.memorySeedCount > 0 || result.stanceUpdated) updated += 1;
+      process.stdout.write(`${agentId}: ${String(result.memorySeedCount)} culture Memory seeds, stance ${result.stanceUpdated ? "set" : "preserved"}\n`);
     }
     process.stdout.write(`${apply ? `updated ${String(updated)} agents` : "dry run"}\n`);
   } finally {
-    await client.end();
+    await pool.end();
   }
 }
 

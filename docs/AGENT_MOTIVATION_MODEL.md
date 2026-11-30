@@ -380,7 +380,7 @@ Conversation Memoryは元会話やTool結果の保管場所ではない。後の
 
 ## 共有文化
 
-家族共通の文化はfamily-levelの固定入力であり、`ConcernLifecycle.create`へ直接渡す。テーマは開かれた問いとして保持し、Goal Composer / Observation Gate / Peer Initiation Gateがplay / know-peerの具体的な対象として参照する。個体のstanceはSelfの`cultureStance`として初期化し、現在はReflectionで変更しない。将来の更新は別の経路で扱う。共有テーマのMemory seedは検索用の経験として残してよい。Reflectionは文化の種と`cultureStance`を変更しない。新しい共有Storeは作らない。
+家族共通の文化はfamily-levelの固定入力であり、`ConcernLifecycle.create`へ直接渡す。テーマは開かれた問いとして保持し、Goal Composer / Observation Gate / Peer Initiation Gateがplay / know-peerの具体的な対象として参照する。個体のstanceはSelfの`cultureStance`としてデータマイグレーションで追加し、現在はReflectionで変更しない。将来の更新は別の経路で扱う。共有テーマのMemory seedは検索用の経験として残してよい。Reflectionは文化の種と`cultureStance`を変更しない。新しい共有Storeは作らない。
 
 ## 運用上の不変条件
 
