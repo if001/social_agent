@@ -77,7 +77,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     };
   }
 
-  async insertActive(input: { readonly agentId: string; readonly candidate: ConcernCandidate; readonly parent?: Concern; readonly policy: CreationPolicy; readonly previousCloseReason?: ConcernCloseReason; readonly eventId?: string; readonly runId?: string; readonly now: string }): Promise<Concern> {
+  async insertActive(input: { readonly agentId: string; readonly candidate: ConcernCandidate; readonly parent?: Concern; readonly policy: CreationPolicy; readonly previousCloseReason?: ConcernCloseReason; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<Concern> {
     const id = randomUUID();
     const at = new Date(input.now);
     await this.database.transaction(async (transaction) => {
@@ -92,6 +92,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
         ...(input.parent === undefined ? {} : { sourceConcernId: input.parent.id }),
         ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
         ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         evidenceMemoryIds: [...(input.candidate.evidenceMemoryIds ?? [])],
         occurredAt: at
       });
