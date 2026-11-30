@@ -1,0 +1,1 @@
+ALTER TABLE "app"."agent_states" ADD COLUMN "culture_stance" jsonb DEFAULT '[]'::jsonb NOT NULL;

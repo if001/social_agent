@@ -8,7 +8,8 @@ import { observationGatePayload, observationGateSystemPrompt } from "../../src/i
 import { peerInitiationGatePayload, peerInitiationGateSystemPrompt } from "../../src/infrastructure/agent/peer-initiation-gate-model.js";
 import { memories } from "../../src/infrastructure/persistence/schema.js";
 import { MemoryWriteService, type MemoryWriteTransaction } from "../../src/infrastructure/persistence/memory-write-repository.js";
-import { cultureMemorySeeds, seedCultureMemories, type CultureClient } from "../../src/operations/culture.js";
+import { cultureMemorySeeds, cultureStanceFromConfig, seedCultureMemories, type CultureClient } from "../../src/operations/culture.js";
+import { PersistedSelfSchema } from "../../src/domain/contracts.js";
 
 const at = new Date("2026-01-01T00:00:00.000Z");
 
@@ -34,6 +35,17 @@ describe("shared culture", () => {
       expect(seeds.every((seed) => !("concern" in seed))).toBe(true);
       expect(cultureMemorySeeds(agentId, culture, at).map(({ id }) => id)).toEqual(seeds.map(({ id }) => id));
     }
+  });
+
+  it("FR-124: maps family stances to Self cultureStance and defaults missing persisted stances", async () => {
+    const culture = await loadCultureFile("config/culture/social-agents.yaml");
+    expect(cultureStanceFromConfig(culture, "aka")).toEqual(culture.stances.aka?.map(({ themeId, memory }) => ({ themeId, stance: memory })));
+    expect(cultureStanceFromConfig(undefined, "aka")).toEqual([]);
+    expect(cultureStanceFromConfig(culture, "ao")).toEqual([]);
+    const longCulture = { ...culture, stances: { ...culture.stances, aka: [{ themeId: "ghost", kind: "self-related" as const, memory: "あ".repeat(800) }] } };
+    expect(cultureStanceFromConfig(longCulture, "aka")).toEqual([{ themeId: "ghost", stance: "あ".repeat(500) }]);
+    expect(PersistedSelfSchema.parse({ identity: "A", disposition: "D", selfStory: "S", commitments: [] }).cultureStance).toBeUndefined();
+    expect(PersistedSelfSchema.parse({ identity: "A", disposition: "D", selfStory: "S", commitments: [], cultureStance: [{ themeId: "ghost", stance: "記憶の連続" }] }).cultureStance).toEqual([{ themeId: "ghost", stance: "記憶の連続" }]);
   });
 
   it("FR-118: inserts only missing culture Memories on repeated initialization", async () => {
