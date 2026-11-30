@@ -15,7 +15,7 @@ export class ToolExecutionCollector {
   contentReadReservedCharacters = 0;
   skillReadReservedCharacters = 0;
   contentReadLimitReached = false;
-  /** Runtime-bound parent for derive; never rendered to the model. */
+  /** Runtime-bound parent for the successor Concern; never rendered to the model. */
   concernDueFocusId: string | undefined;
   /** Runtime-only signal evidence selected with the parent Concern. */
   concernDueEvidenceMemoryIds: readonly string[] | undefined;
