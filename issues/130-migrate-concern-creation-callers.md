@@ -90,7 +90,8 @@ requires: agent
 
 - 2026-11-30: `bot-composition` に `ConcernLifecycle`（deactivate / create）を組み込み、`concern-formation` Event は `ConcernLifecycle.create` を使うようにした。旧 `ConcernFormationModel` 経路は他 caller の移行まで fallback として残している。
 - 残作業:
-  - Experience Integration / Reflection の deactivate 後 create を `ConcernLifecycle.create` へ移行する。
+  - Reflection の deactivate 後 create を `ConcernLifecycle.create` へ移行する。
+  - Experience Integration は移行済み（`concernLifecycle` 注入時）。
   - `concern-due` を deactivate → create に変更し、`concern_propose` / `derive` を削除する。
   - `ConcernFormationModel` / `ConcernProposalSchema` / `explorationMode` / `transition` / `derivationReason` を削除する。
   - skills / prompt / debug UI / tests を更新する。
