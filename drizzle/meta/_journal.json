@@ -470,6 +470,20 @@
       "when": 1796024761102,
       "tag": "0066_mighty_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796026621083,
+      "tag": "0067_smooth_joseph",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796028813509,
+      "tag": "0068_daffy_wendigo",
+      "breakpoints": true
     }
   ]
 }

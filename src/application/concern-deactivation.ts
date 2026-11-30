@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { type Concern, type ConcernCloseReason, type Observation } from "../domain/contracts.js";
+import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-create.js";
 
 /**
  * The Runtime-owned signals that inform the LLM review. Raw Event counts and
@@ -90,7 +91,12 @@ export interface ConcernLifecycleRepository extends ConcernContextLoader {
  * ConcernLifecycle.create after a successful close.
  */
 export class ConcernLifecycle {
-  constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer) {}
+  constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer, private readonly creation?: ConcernLifecycleCreate) {}
+
+  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
+    if (this.creation === undefined) throw new Error("Concern creation is not configured");
+    return this.creation.create(input, signal);
+  }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {
     const concern = await this.repository.loadActive(input.agentId);
