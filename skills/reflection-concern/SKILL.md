@@ -11,6 +11,6 @@ description: Reflection SessionでMemory根拠に基づくConcernだけを整理
 - Concern自身の時刻やscheduleで再検討を予約しない。Reflectionは現在のConcernを根拠に整理し、人から明示的に依頼された将来の実行だけをScheduled Taskへ分離する。
 - 出来事、発見、根拠、会話の経緯はMemoryまたはEvent Experienceに残し、今回だけの行為、実行日時、詳細手順をConcernへ複製しない。既存Concernが長大でも関心が続くなら、その核を短くupsertする。
 - Reflection入力には唯一のactive Concernと必要な根拠が渡る。inactive Concernの監査履歴はDebug/DBに残すが、Reflectionは一覧・ID指定の読取りを行わず、入力にない対象について更新・削除を推測しない。
-- 新規Concernの作成・既存Concernからの派生はしない。前者は`concern-formation`、後者は`concern-due`の責務である。Memory IDや局所参照は出力しない。
+- Reflection自身は新規Concernを作成しない。Reflectorがcloseした後の次Concernは`ConcernLifecycle.create`が作る。Memory IDや局所参照は出力しない。
 - Runtimeが対象のConcernと根拠Memoryを解決する。存在しないConcernを想定した更新・削除や、入力にない理由・ユーザー事実を作らない。
 - このReflectorはMemory、Relationship、Self、Moodを変更しない。

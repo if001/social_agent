@@ -254,7 +254,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const currentActive = input.state.concerns.find(({ status }) => status === "active");
     const isCloseChange = (change: ConcernChange) => change.operation === "deactivate" || (currentActive !== undefined && change.concern.id === currentActive.id && change.concern.status === "inactive");
     const parentToClose = currentActive !== undefined && output.concernChanges.some(isCloseChange) ? currentActive : undefined;
-    const concernChanges = output.concernChanges.filter((change) => !isCloseChange(change));
+    const concernChanges = output.concernChanges.filter((change): change is Extract<ConcernChange, { operation: "upsert" }> => change.operation === "upsert" && !isCloseChange(change));
     let changedConcernIds: ReadonlySet<string> = new Set();
     const committed = await this.database.transaction(async (client) => {
       const run = (await client.select({ status: reflectionRuns.status }).from(reflectionRuns).where(and(eq(reflectionRuns.id, input.reflectionId), eq(reflectionRuns.agentId, input.agentId))).for("update").limit(1))[0];
@@ -426,7 +426,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const repository = new ConcernRepository(client);
       const current = await repository.list(input.agentId);
       const byFocus = new Map(current.map((concern) => [concern.focus, concern]));
-      const changes: ConcernChange[] = output.concernChanges.flatMap<ConcernChange>((change) => {
+      const changes: Extract<ConcernChange, { operation: "upsert" }>[] = output.concernChanges.flatMap<Extract<ConcernChange, { operation: "upsert" }>>((change) => {
         const previous = byFocus.get(change.currentFocus);
         if (previous === undefined) return [];
         if (change.operation === "deactivate") return [];

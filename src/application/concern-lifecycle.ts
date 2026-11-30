@@ -2,8 +2,7 @@ import type { Concern, ConcernActivityKind } from "../domain/contracts.js";
 
 export type ConcernLifecycleActivity = { readonly concernId: string; readonly kind: ConcernActivityKind };
 export type ConcernReconciliationChange =
-  | { readonly operation: "upsert"; readonly concern: Concern }
-  | { readonly operation: "deactivate"; readonly id: string };
+  { readonly operation: "upsert"; readonly concern: Concern };
 
 /**
  * Pure lifecycle transitions. Persistence supplies evidence, ownership,
@@ -14,24 +13,10 @@ export class ConcernLifecycleService {
   focus(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "focused" }; }
   progress(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "progressed" }; }
 
-  deactivate(current: readonly Concern[], concernId: string): { readonly concerns: readonly Concern[]; readonly activity: ConcernLifecycleActivity } | undefined {
-    const concern = current.find((value) => value.id === concernId && value.status === "active");
-    if (concern === undefined) return undefined;
-    return { concerns: current.map((value) => value.id === concernId ? { ...value, status: "inactive" } : value), activity: { concernId, kind: "deactivated" } };
-  }
-
   reconcile(current: readonly Concern[], changes: readonly ConcernReconciliationChange[]): { readonly concerns: readonly Concern[]; readonly activities: readonly ConcernLifecycleActivity[] } {
     const values = new Map(current.map((value) => [value.id, value]));
     const activities: ConcernLifecycleActivity[] = [];
     for (const change of changes) {
-      if (change.operation === "deactivate") {
-        const before = values.get(change.id);
-        if (before?.status === "active") {
-          values.set(change.id, { ...before, status: "inactive" });
-          activities.push({ concernId: change.id, kind: "deactivated" });
-        }
-        continue;
-      }
       const before = values.get(change.concern.id);
       values.set(change.concern.id, change.concern);
       activities.push({ concernId: change.concern.id, kind: "reviewed" });
