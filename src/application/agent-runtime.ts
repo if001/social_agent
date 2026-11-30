@@ -14,6 +14,7 @@ import type { ConversationGoalCompositionAudit } from "./conversation-goal.js";
 import type { ObservationGateInput } from "./observation-gate.js";
 import type { PeerCandidate, PeerInitiationGate } from "./peer-initiation-gate.js";
 import type { ConcernFormationModel } from "./concern-formation.js";
+import type { ConcernLifecycle } from "./concern-deactivation.js";
 import type { ConversationLifecycleService, ConversationTransition } from "./conversation-lifecycle.js";
 import type { ConversationMemoryContext } from "./conversation-memory-context.js";
 
@@ -42,7 +43,7 @@ export interface RuntimePersistence {
   authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void>;
 }
 
-export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernFormation?: ConcernFormationModel; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
+export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernFormation?: ConcernFormationModel; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
 
 const externalSpeech = (action: AgentAction): string | undefined => action.type === "respond" ? action.content : undefined;
 const channelContext = (value: unknown): { readonly channelId: string } | undefined => {
@@ -224,7 +225,18 @@ export class AgentRuntime {
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
     try {
-      if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernFormation !== undefined) {
+      if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernLifecycle !== undefined) {
+        await this.options.concernLifecycle.create({
+          agentId: event.agentId,
+          trigger: "concern-formation",
+          observation: { summary: input.observation.summary, facts: input.observation.facts },
+          now: event.occurredAt
+        }, signal);
+        result = {
+          output: { desire: { focus: "関心を形成した", intention: "rest" }, action: { type: "no-external-action", reason: "ConcernLifecycle.createが現在の関心を形成した" } },
+          toolExecutions: []
+        };
+      } else if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernFormation !== undefined) {
         const formed = await this.options.concernFormation.form({
           agentId: event.agentId,
           self: input.currentSelf,
