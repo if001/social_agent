@@ -126,25 +126,6 @@ export const ConcernActivityIntentSchema = z.object({
 });
 export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 
-export const ConcernProposalSchema = z.object({
-  operation: z.enum(["create", "derive"]).describe("createは独立した新規Concern、deriveは既存Concernから生じた後続Concern。createはconcern-formationまたはidle、deriveはconcern-dueでのみ使う"),
-  focus: CurrentConcernFocusSchema,
-  motiveKinds: ConcernMotiveKindsSchema
-}).strict().describe("Agent実行中は永続化せず、成功したEvent commit時だけ適用するConcern提案。deriveの親と根拠MemoryはモデルがIDで指定せず、concern-dueの直前focusをRuntimeが結び付ける");
-export type ConcernProposal = z.infer<typeof ConcernProposalSchema>;
-
-/** Runtime-resolved proposal. Parent identifiers are never part of the model contract. */
-export const ResolvedConcernProposalSchema = ConcernProposalSchema.extend({
-  sourceConcernId: Id.optional(),
-  /** Runtime-only signal Memory IDs; never exposed to the model. */
-  evidenceMemoryIds: z.array(Id).min(1).max(8).optional()
-}).strict().superRefine((value, context) => {
-  if (value.operation === "derive" && value.sourceConcernId === undefined) context.addIssue({ code: "custom", path: ["sourceConcernId"], message: "derive requires a Runtime-resolved sourceConcernId" });
-  if (value.operation === "derive" && value.evidenceMemoryIds === undefined) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "derive requires Runtime-resolved signal Memory evidence" });
-  if (value.operation === "create" && value.sourceConcernId !== undefined) context.addIssue({ code: "custom", path: ["sourceConcernId"], message: "create must not have a sourceConcernId" });
-  if (value.operation === "create" && value.evidenceMemoryIds !== undefined) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "create must not have Runtime-resolved signal Memory evidence" });
-});
-export type ResolvedConcernProposal = z.infer<typeof ResolvedConcernProposalSchema>;
 
 export const RelationshipSchema = z.object({ subjectId: Id.describe("関係する相手を識別するID"), description: CurrentRelationshipDescriptionSchema }).describe("特定の相手との持続的な関係状態");
 export type Relationship = z.infer<typeof RelationshipSchema>;
@@ -605,7 +586,6 @@ export const AgentRunResultSchema = z.object({
   assessment: EventAssessmentSchema.optional(),
   output: AgentCoreOutputSchema,
   toolExecutions: z.array(ToolExecutionRecordSchema),
-  concernProposals: z.array(ResolvedConcernProposalSchema).optional(),
   budget: z.object({
     limits: RunLimitsSchema.pick({ deadlineMs: true, maxSteps: true, maxToolCalls: true }),
     consumed: z.object({ modelCalls: z.number().int().nonnegative(), toolCalls: z.number().int().nonnegative(), repairs: z.number().int().nonnegative() })

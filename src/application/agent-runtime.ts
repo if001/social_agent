@@ -252,10 +252,9 @@ export class AgentRuntime {
       throw error;
     }
     const output = result.output;
-    logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length, stateProposalCount: result.concernProposals?.length ?? 0 });
+    logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length });
     const patched = this.#updates.initial(event.agentId, persistentState);
-    const proposed = this.#updates.applyConcernProposals(patched, result.concernProposals ?? [], event.id, () => this.options.ids.next());
-    const update = this.#updates.applyFeeling(proposed, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
+    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
     const conversationTransition = input.conversation?.status === "active" && this.options.conversationLifecycle !== undefined
       ? await this.options.conversationLifecycle.transition({ goal: input.conversation.goal, mode: input.conversation.mode, observation: input.observation.summary, action: output.action }, signal)

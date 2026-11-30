@@ -32,9 +32,9 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
     expect(logs).toContainEqual({ level: "warn", step: "tool.completed" });
   });
 
-  it.each(["concern_due_focus", "concern_propose"])("FR-33, AC-5: refuses concern lifecycle %s in user-message even if the model calls it", async (toolName) => {
+  it.each(["concern_due_focus"])("FR-33, AC-5: refuses concern lifecycle %s in user-message even if the model calls it", async (toolName) => {
     let dispatched = 0;
-    const registry = new ToolRegistry(["concern_due_focus", "concern_propose"].map((name) => ({ name, description: name, schema: z.object({}), resultPolicy: { kind: "standard" as const }, execute: () => Promise.resolve({ ok: true as const }) })));
+    const registry = new ToolRegistry(["concern_due_focus"].map((name) => ({ name, description: name, schema: z.object({}), resultPolicy: { kind: "standard" as const }, execute: () => Promise.resolve({ ok: true as const }) })));
     const middleware = createAgentCoreMiddleware(registry, noopLogger, () => new Date(fixtureInstant)) as unknown as { wrapToolCall(request: { toolCall: { id: string; name: string; args: Record<string, unknown> }; runtime: { context: ReturnType<typeof context> } }, handler: () => Promise<unknown>): Promise<unknown> };
     const userContext = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "hidden-run", eventId: "hidden-event", eventKind: "user-message", maxToolCalls: 2, signal: new AbortController().signal });
     const result = await middleware.wrapToolCall({ toolCall: { id: "hidden-call", name: toolName, args: {} }, runtime: { context: userContext } }, () => { dispatched += 1; return Promise.resolve({ ok: true as const }); });
@@ -54,7 +54,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
   });
 
   it("FR-33, AC-5, FR-35, FR-39: exposes only Event-appropriate Concern lifecycle Tools", async () => {
-    const definitions = ["concern_due_focus", "concern_propose", "interaction_context_get", "memory_search", "relationship_search", "self_get", "web_page"].map((name) => ({ name, description: name, schema: z.object({}), resultPolicy: { kind: "standard" as const }, execute: () => Promise.resolve({ ok: true as const }) }));
+    const definitions = ["concern_due_focus", "interaction_context_get", "memory_search", "relationship_search", "self_get", "web_page"].map((name) => ({ name, description: name, schema: z.object({}), resultPolicy: { kind: "standard" as const }, execute: () => Promise.resolve({ ok: true as const }) }));
     const registry = new ToolRegistry(definitions);
     const middleware = createAgentCoreMiddleware(registry, noopLogger, () => new Date(fixtureInstant)) as unknown as { wrapModelCall(request: { tools: { name: string }[]; messages: { type: string; content: string }[]; systemMessage: { content: string }; runtime: { context: ReturnType<typeof context> } }, handler: (request: { tools: { name: string }[] }) => Promise<unknown>): Promise<unknown> };
     const userContext = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "user-run", eventId: "user-event", eventKind: "user-message", maxToolCalls: 10, signal: new AbortController().signal });
@@ -109,42 +109,6 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
     expect(effects).toBe(0);
   });
 
-  it("FR-24: hides Concern proposal Tools from a normal autonomous loop", async () => {
-    const registry = new ToolRegistry([
-      { name: "concern_propose", description: "Propose a concern", schema: z.object({ description: z.string() }), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true }) }
-    ]);
-    let secondCallTools: string[] = [];
-    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "http://unused", apiKey: "unused", model: "fake", toolRegistry: registry, agentFactory: (options) => {
-      const middleware = options.middleware[0] as { wrapModelCall(request: { tools: { name: string }[]; messages: { type: string; content: string }[]; systemMessage: { content: string }; runtime: { context: ReturnType<typeof context> } }, handler: (request: { tools: { name: string }[] }) => Promise<unknown>): Promise<unknown> };
-      const tools = options.tools as unknown as { name: string }[];
-      return { invoke: async (_input, config) => {
-        const request = { tools, messages: [], systemMessage: { content: "system" }, runtime: { context: config.context } };
-        await middleware.wrapModelCall(request, (effective) => { secondCallTools = effective.tools.map(({ name }) => name); return Promise.resolve({ content: "continue current concern" }); });
-        return { structuredResponse: { desire: { focus: "今の関心", intention: "explore" }, action: { type: "respond", content: "今の関心を少し調べたい。" } } };
-      } };
-    } });
-
-    await expect(invoker.invoke({ messages: [{ role: "user", content: "idle" }] }, { signal: new AbortController().signal, recursionLimit: 6, maxModelCalls: 6, agentId: "agent-a", runId: "empty-concern-run", eventId: "empty-concern-event", eventKind: "internal", maxToolCalls: 5 })).resolves.toMatchObject({ structuredResponse: { action: { type: "respond" } } });
-    expect(secondCallTools).not.toContain("concern_propose");
-  });
-
-  it("FR-24, FR-44: does not expose Concern proposal to the normal Core", async () => {
-    let observedExecutions: readonly { name: string }[] = [];
-    const registry = new ToolRegistry([
-      { name: "concern_propose", description: "Propose a concern", schema: z.object({ description: z.string() }), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true }) }
-    ]);
-    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "http://unused", apiKey: "unused", model: "fake", toolRegistry: registry, agentFactory: (options) => {
-      return { invoke: async (_input, config) => {
-        const middleware = options.middleware[0] as { wrapModelCall(request: { tools: { name: string }[]; messages: { type: string; content: string }[]; systemMessage: { content: string }; runtime: { context: ReturnType<typeof context> } }, handler: (request: { tools: { name: string }[] }) => Promise<unknown>): Promise<unknown> };
-        await middleware.wrapModelCall({ tools: options.tools as unknown as { name: string }[], messages: [], systemMessage: { content: "system" }, runtime: { context: config.context } }, (effective) => { observedExecutions = effective.tools; return Promise.resolve({ content: "no concern tool" }); });
-        return { structuredResponse: { desire: { focus: "今の会話", intention: "express" }, action: { type: "respond", content: "今は新しい関心を無理に作らず、話せることがあります" } } };
-      } };
-    } });
-    const result = await invoker.invoke({ messages: [{ role: "user", content: "idle" }] }, { signal: new AbortController().signal, recursionLimit: 6, maxModelCalls: 6, agentId: "agent-a", runId: "empty-concern-no-proposal", eventId: "empty-concern-no-proposal-event", eventKind: "internal", maxToolCalls: 5 });
-    expect(result.structuredResponse).toMatchObject({ action: { type: "respond" } });
-    expect(observedExecutions).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: "concern_propose" })]));
-  });
-
   it("FR-32, FR-35: allows a Tool input that was used in a prior Run", async () => {
     let executions = 0;
     const registry = new ToolRegistry([{ name: "lookup", description: "Lookup", schema: z.object({ query: z.string() }), resultPolicy: { kind: "standard" }, execute: () => { executions += 1; return Promise.resolve({ ok: true, value: {} }); } }]);
@@ -164,61 +128,6 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
     await expect(lookup?.invoke({ query: "same" }, { context: runContext })).resolves.toContain('"errorCode":"REPEATED_INPUT"');
     expect(executions).toBe(1);
     expect(runContext.collector.executions.at(-1)).toMatchObject({ ok: false, error: "This exact Tool and input were already used in this Run; its result is already available" });
-  });
-
-  it("FR-68, FR-69: restricts Concern create and derive to their Event routes", async () => {
-    let dispatched = 0;
-    const registry = new ToolRegistry([{ name: "concern_propose", description: "Propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }), resultPolicy: { kind: "standard" }, execute: () => { dispatched += 1; return Promise.resolve({ ok: true, value: {} }); } }]);
-    const [propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
-    const idle = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "idle-route", eventId: "idle-event", eventKind: "internal", eventTargetKind: "idle", maxToolCalls: 2, signal: new AbortController().signal });
-    await expect(propose?.invoke({ operation: "derive", focus: "別の問い", motiveKinds: ["verification"] }, { context: idle })).resolves.toContain('"errorCode":"CONCERN_OPERATION_NOT_ALLOWED"');
-    const due = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "due-route", eventId: "due-event", eventKind: "internal", eventTargetKind: "concern-due", maxToolCalls: 2, signal: new AbortController().signal });
-    await expect(propose?.invoke({ operation: "create", focus: "別の関心", motiveKinds: ["curiosity"] }, { context: due })).resolves.toContain('"errorCode":"CONCERN_OPERATION_NOT_ALLOWED"');
-    expect(dispatched).toBe(0);
-  });
-
-  it("FR-69: binds a concern-due derive to the Runtime focus without exposing a parent ID to the Tool input", async () => {
-    const registry = new ToolRegistry([
-      { name: "concern_due_focus", description: "focus", schema: z.object({ mode: z.enum(["initial", "another"]).default("initial") }), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: { concernId: "parent", evidenceMemoryIds: ["memory-parent"], concern: { focus: "記憶の変質", motiveKinds: ["curiosity"] } } }) },
-      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
-    ]);
-    const [focus, propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
-    const context = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "due-focus", eventId: "due-event", eventKind: "internal", eventTargetKind: "concern-due", concernDueFocusId: "parent", concernDueEvidenceMemoryIds: ["memory-parent"], maxToolCalls: 4, signal: new AbortController().signal });
-    await focus?.invoke({ mode: "initial" }, { context });
-    await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"] }, { context });
-    expect(context.collector.executions.at(-1)?.input).not.toHaveProperty("sourceConcernId");
-    expect(context.collector.executions.at(-1)?.result).toMatchObject({ proposal: { operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"] } });
-  });
-
-  it("FR-69: rejects a concern-due derive only when the Runtime binding is absent", async () => {
-    let dispatched = 0;
-    const registry = new ToolRegistry([{ name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }).strict(), resultPolicy: { kind: "standard" }, execute: () => { dispatched += 1; return Promise.resolve({ ok: true, value: {} }); } }]);
-    const [propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
-    const context = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "due-no-focus", eventId: "due-event", eventKind: "internal", eventTargetKind: "concern-due", maxToolCalls: 2, signal: new AbortController().signal });
-    await expect(propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"] }, { context })).resolves.toContain('"errorCode":"CONCERN_DUE_BINDING_MISSING"');
-    expect(dispatched).toBe(0);
-    expect(context.collector.executions.at(-1)).toMatchObject({ ok: false, error: "Runtime did not bind a Focus Concern for this concern-due Event" });
-  });
-
-  it("FR-69: carries the Runtime-resolved parent into the committed proposal without requiring concern_due_focus", async () => {
-    const registry = new ToolRegistry([
-      { name: "concern_due_focus", description: "focus", schema: z.object({}).strict(), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: { concernId: "parent", evidenceMemoryIds: ["memory-parent"], concern: { focus: "記憶の変質", motiveKinds: ["curiosity"] } } }) },
-      { name: "concern_propose", description: "propose", schema: z.object({ operation: z.enum(["create", "derive"]), focus: z.string(), motiveKinds: z.array(z.string()) }).strict(), resultPolicy: { kind: "standard" }, execute: (proposal) => Promise.resolve({ ok: true, value: { queued: true, proposal } }) }
-    ]);
-    const invoker: DeepAgentInvoker = { invoke: async (_input, options) => {
-      const context = createDeepAgentToolRunContext(options);
-      const [, propose] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
-      await propose?.invoke({ operation: "derive", focus: "別の検証方法", motiveKinds: ["verification"] }, { context });
-      return { structuredResponse: finalOutput, toolExecutions: context.collector.executions };
-    } };
-    const input = agentCoreInputFixture();
-    input.observation = { eventId: input.run.eventId, summary: "新しい経験", facts: [], observedAt: fixtureInstant, content: { targetKind: "concern-due", focusConcernId: "parent", evidenceMemoryIds: ["memory-parent"] } };
-    input.availableTools = [
-      { name: "concern_due_focus", description: "focus", inputSchema: {} },
-      { name: "concern_propose", description: "propose", inputSchema: {} }
-    ];
-    const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set(["concern_due_focus", "concern_propose"]) }).run(input, new AbortController().signal);
-    expect(result.concernProposals).toEqual([expect.objectContaining({ operation: "derive", sourceConcernId: "parent", evidenceMemoryIds: ["memory-parent"], focus: "別の検証方法" })]);
   });
 
   it("FR-4, FR-39: can choose a Tool on autonomy review from Self, Concern, and Memory", async () => {

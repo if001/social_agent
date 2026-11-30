@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-30
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-24, FR-26, FR-27, FR-28, FR-76, FR-95, FR-121, FR-122, FR-123]
@@ -67,13 +67,13 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-130-1: concern-formation が active 0 の create だけを呼び、active 1 では no-op になる。
-- [ ] AC-130-2: concern-due が deactivate → create を呼び、concern_propose / derive がない。
-- [ ] AC-130-3: Experience Integration / Reflection が deactivate 後に create を呼ぶ。
-- [ ] AC-130-4: `ConcernFormationModel` / `concern_propose` / `explorationMode` がコードから削除される。
-- [ ] AC-130-5: skills / prompt / debug UI が新しい lifecycle に更新される。
-- [ ] AC-130-6: 既存 test が新しい経路に更新され、one-active と active 0 の test が通る。
-- [ ] AC-130-7: `concern_propose` / `explorationMode` の参照が残っていない。
+- [x] AC-130-1: concern-formation が active 0 の create だけを呼び、active 1 では no-op になる。
+- [x] AC-130-2: concern-due が deactivate → create を呼び、concern_propose / derive がない。
+- [x] AC-130-3: Experience Integration / Reflection が deactivate 後に create を呼ぶ。
+- [x] AC-130-4: `ConcernFormationModel` / `concern_propose` / `explorationMode` がコードから削除される。
+- [x] AC-130-5: skills / prompt / debug UI が新しい lifecycle に更新される。
+- [x] AC-130-6: 既存 test が新しい経路に更新され、one-active と active 0 の test が通る。
+- [x] AC-130-7: `concern_propose` / `explorationMode` の参照が残っていない。
 
 ## Tests
 
@@ -106,3 +106,13 @@ requires: agent
   - `ConcernFormationModel` / `ConcernProposalSchema` / `explorationMode` / `transition` / `derivationReason` を削除する。
   - skills / prompt / debug UI / tests を更新する。
   - `concern-formation` の旧 fallback を削除する。
+
+## 実装メモ（完了）
+
+- `concern-formation` / `concern-due` の lifecycle を Event commit 後へ移した。
+- Experience Integration は deactivate が適用された場合だけ create する。
+- Reflection は deactivate 後に `ConcernLifecycle.create` を呼ぶ。設計どおり active 0 を一時許容する。
+- `concern_propose` tool / `ConcernFormationModel` / `explorationMode` / `transition` / `ConcernProposalSchema` / `AgentRunResult.concernProposals` の新規経路を削除した。legacy run の migration 読取りだけは残す。
+- skills / prompt / debug UI / tests を更新した。
+- レビュー: `docs/work/reviews/2026-11-30-issue-130.md`。
+- 検証: typecheck 成功、unit 382/384（既存2失敗）、system 67/67、integration 60/60、trace ERROR 0 / WARN 10。

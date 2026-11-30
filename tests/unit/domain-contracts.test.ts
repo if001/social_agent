@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentActionSchema, AgentCoreInputSchema, AgentDesireSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernProposalSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
+import { AgentActionSchema, AgentCoreInputSchema, AgentDesireSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
 import { ConcernReflectorOutputSchema } from "../../src/application/reflection.js";
 import { agentCoreInputFixture, messageFixture } from "../../src/testing/contract-fixtures.js";
 import { modelObservationForAgentCore, observationFromEvent } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
@@ -80,11 +80,6 @@ describe("domain contracts", () => {
     expect(ConcernSchema.safeParse(legacy).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "d".repeat(241), motiveKinds: ["curiosity"] }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: [] }).success).toBe(false);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(true);
-    expect(ConcernProposalSchema.safeParse({ operation: "derive", focus: "関心", motiveKinds: ["curiosity"] }).success).toBe(true);
-    expect(ConcernProposalSchema.safeParse({ operation: "create", focus: "関心", motiveKinds: ["curiosity"], derivationReason: "不要" }).success).toBe(false);
     expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentFocus: legacy.focus, focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" }] }).success).toBe(false);

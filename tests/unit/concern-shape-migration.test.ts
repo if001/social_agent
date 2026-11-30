@@ -6,8 +6,7 @@ describe("C-06: concern/desire shape migration", () => {
       output: { desire: "展示の違いを確かめたい", action: { type: "no-external-action", reason: "fixture" } },
       concernProposals: [{ operation: "create", description: "展示", whyItMatters: "気になる" }]
     })).toEqual({
-      output: { desire: { focus: "展示の違いを確かめたい", intention: "express" }, action: { type: "no-external-action", reason: "fixture" } },
-      concernProposals: []
+      output: { desire: { focus: "展示の違いを確かめたい", intention: "express" }, action: { type: "no-external-action", reason: "fixture" } }
     });
   });
 
