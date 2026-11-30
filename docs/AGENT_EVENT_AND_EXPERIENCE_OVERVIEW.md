@@ -53,7 +53,7 @@ flowchart TD
 | `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、前回の評価・欲求、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
 | `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の進展 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
 | `concern-formation` | Self、Memory、Relationship、背景経験、探索候補 | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
-| `concern-due` | Runtimeが束縛したFocus Concernと再検討対象experience batchの要約 | 派生 Concern、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernから別の持続的関心が分かれたかを見直す |
+| `concern-due` | Runtimeが束縛したFocus Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
 | `scheduled-task` | 予約内容と時刻 | 通常 Loop の Action / Outbox / 監査 | 約束・予約を実行する |
 | `memory-update` | 決定済みの MemoryIntent と RAG 候補 | Conversation Memory の create / update / no-op | LLM を呼ばず記憶だけを安全に適用する |
 | `prediction-g3` | G1/G2 が示した要調査の仮説 | 仮説の支持・反証・判断不能、MainAgent 向け調査結果 | 意図・信念・関係など深い層を調べる |
@@ -62,7 +62,7 @@ flowchart TD
 
 ### 発話するEvent／しないEvent
 
-`idle`は自律発話の契機であり、未返信・返答待ち・連投回避を発話抑制の理由にしない。`concern-due`は、Memoryごとではなく一回のMemory確定を経験batchとして受け、Runtimeがimpactありと判断した時だけ行うConcern派生検討である。`concern_due_focus`は任意の追加読取りであり、呼ばなくても派生又はno-opを判断できる。その結果に現在の具体的Desireが生じた場合だけ発話できる。
+`idle`は自律発話の契機であり、未返信・返答待ち・連投回避を発話抑制の理由にしない。`concern-due`は、Memoryごとではなく一回のMemory確定を経験batchとして受け、Runtimeがimpactありと判断した時だけ行うConcern再検討である。`concern_due_focus`は任意の追加読取りであり、呼ばなくてもdeactivate又はno-opを判断できる。その結果に現在の具体的Desireが生じた場合だけ発話できる。
 
 | 区分 | Event |
 |---|---|
@@ -103,7 +103,7 @@ flowchart LR
 - Session開始時に根拠となるEvent範囲を固定する。Memory Formationは最大16件のEvent Experienceから、今後も再利用すべき経験を形成する。
 - Reconciliationは形成結果・利用履歴・未再検討のMemoryなどから候補を取得し、関連するMemoryを補強・更新・分割・維持する。全Memoryを一括で書き換えない。
 - Memoryの整理後に、根拠Memoryを用いてConcern、Relationship、Selfを順に見直す。MoodはReflectionでは更新せず、各EventのFeelingをRuntimeが減衰・累積する。Selfは通常Eventでは変更せず、Reflectionだけが更新できる。
-- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、ConcernFormationModelがSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じ形成経路で次の関心へ移る。
+- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、`ConcernLifecycle.create`がSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じcreate経路で次の関心へ移る。
 - 各対象は独立したstatusと監査を持つ。失敗した対象だけを次回Sessionで再試行し、完了済みのbatchや対象は重複実行しない。Memoryが失敗した場合は後続の長期状態更新を`blocked`にする。
 
 ## 通常会話のフロー
@@ -139,7 +139,7 @@ sequenceDiagram
 | Conversation Memory | Experience Integration が候補を判断する | MemoryWriteService が適用する | Formation / Reconciliation で整理する |
 | Mood | Runtime が今回Feelingを減衰・累積して更新する | 変更しない | 変更しない |
 | Relationship | Experience Integration が候補を反映できる | 変更しない | 複数経験を根拠に長期的に更新できる |
-| Concern | Event種別のcreate / derive / focus。Experience IntegrationはFocus 1件だけを即時更新できる | 変更しない | 既存Concernを横断的に統合・具体化・遅延closeする。create / deriveはしない |
+| Concern | Event種別のcreate / focus。Experience IntegrationはFocus 1件だけを即時更新できる | 変更しない | 既存Concernを横断的に統合・具体化・遅延closeする。createはしない |
 | Self（Disposition / Self Story / Commitments） | 直接変更しない | 変更しない | 複数経験と Memory 根拠に基づいて更新できる |
 
 Conversation Memory の書込み経路は常に `MemoryWriteService` である。候補が既存記憶と合わない、または古くなった場合には、create / update だけでなく no-op も選べる。
