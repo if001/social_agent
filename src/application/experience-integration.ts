@@ -27,7 +27,7 @@ export const ExperienceIntegrationMemoryCandidateSchema = z.object({
 
 /** The Runtime binds the target; the model never receives or returns its ID. */
 export const FocusConcernOutcomeSchema = z.object({
-  outcome: z.enum(["unchanged", "progress", "deactivate"]).describe("今回の確定経験による現在active Concernの変化。進展ならprogress、現在の自分をもう動かさないと明確な時だけdeactivateを選ぶ。検索失敗・情報不足・一時的なFeelingだけではdeactivateにしない")
+  outcome: z.enum(["unchanged", "progress", "deactivate"]).describe("今回の確定経験による現在active Concernの変化。進展ならprogress、現在の自分をもう動かさない時にdeactivate reviewへ回す候補としてdeactivateを選ぶ。検索失敗・情報不足・一時的なFeelingだけではdeactivateにしない")
 }).strict().describe("Runtimeが束縛した現在active ConcernへのIDなしの判断");
 
 export const ExperienceIntegrationOutputSchema = z.object({
@@ -77,6 +77,7 @@ export class ExperienceIntegration {
 
   async processReserved(input: ExperienceIntegrationInput, signal: AbortSignal): Promise<void> {
     if (this.repository.claim !== undefined && !await this.repository.claim(input.integrationId)) return;
+    let applied = false;
     try {
       const first = ExperienceIntegrationOutputSchema.safeParse(await this.model.integrate(input, signal));
       let output: ExperienceIntegrationOutput;
@@ -94,22 +95,38 @@ export class ExperienceIntegration {
       }
       if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
       if (input.focusConcern === undefined && output.focusConcern !== undefined) output = { ...output, focusConcern: undefined };
-      const applied = await this.repository.apply(input, output);
-      if (applied !== false && input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
-        await this.concernLifecycle.create({
+      await this.repository.apply(input, output);
+      applied = true;
+      if (input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
+        const closed = await this.concernLifecycle.deactivate({
           agentId: input.agentId,
-          parentConcernId: input.focusConcern.concernId,
-          previousCloseReason: "superseded",
+          concernId: input.focusConcern.concernId,
           trigger: "post-event",
+          observation: input.input.observation,
           experience: output.experience,
-          currentDesire: input.result.output.desire,
+          eventId: input.sourceEvent.id,
+          runId: input.sourceRunId,
           now: input.sourceEvent.occurredAt
         }, signal);
+        if (closed.closed) {
+          await this.concernLifecycle.create({
+            agentId: input.agentId,
+            parentConcernId: closed.concernId,
+            previousCloseReason: closed.reason,
+            trigger: "post-event",
+            observation: input.input.observation,
+            experience: output.experience,
+            currentDesire: input.result.output.desire,
+            eventId: input.sourceEvent.id,
+            runId: input.sourceRunId,
+            now: input.sourceEvent.occurredAt
+          }, signal);
+        }
       }
       const source = this.repository.reevaluationSource === undefined ? undefined : await this.repository.reevaluationSource(input);
       if (source !== undefined && this.reevaluation !== undefined) await this.reevaluation.consider(source, signal);
     } catch (error) {
-      await this.repository.fail(input, error);
+      if (!applied) await this.repository.fail(input, error);
       throw error;
     }
   }

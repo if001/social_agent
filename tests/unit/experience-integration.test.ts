@@ -177,9 +177,10 @@ describe("ExperienceIntegration", () => {
     expect(invalid.error.issues.some((issue) => issue.path.join(".") === "relationship" && issue.message.includes("target"))).toBe(true);
   });
 
-  it("FR-121: uses ConcernLifecycle.create after deactivation instead of the old formation model", async () => {
+  it("FR-121: asks ConcernLifecycle.deactivate to review, then creates only when closed", async () => {
     const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
     const applied: unknown[] = [];
+    const deactivated: unknown[] = [];
     const created: unknown[] = [];
     const integration = new ExperienceIntegration({
       begin: () => Promise.resolve("created" as const),
@@ -189,11 +190,46 @@ describe("ExperienceIntegration", () => {
       integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [], focusConcern: { outcome: "deactivate" } })
     }, undefined, undefined, {
       create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
-      deactivate: () => Promise.reject(new Error("not used"))
+      deactivate: (value: unknown) => { deactivated.push(value); return Promise.resolve({ closed: true as const, concernId: "current", reason: "stagnant" as const }); }
     } as never);
     await integration.process(request, new AbortController().signal);
     expect(applied).toMatchObject([{ focusConcern: { outcome: "deactivate" } }]);
-    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "superseded" })]);
+    expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, concernId: "current", trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] } })]);
+    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId })]);
+  });
+
+  it("FR-121: does not mark an already-applied integration as failed when lifecycle review fails", async () => {
+    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const failed: unknown[] = [];
+    const integration = new ExperienceIntegration({
+      begin: () => Promise.resolve("created" as const),
+      apply: () => Promise.resolve(),
+      fail: (value) => { failed.push(value); return Promise.resolve(); }
+    }, {
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } })
+    }, undefined, undefined, {
+      create: () => Promise.reject(new Error("not used")),
+      deactivate: () => Promise.reject(new Error("review timeout"))
+    } as never);
+    await expect(integration.process(request, new AbortController().signal)).rejects.toThrow("review timeout");
+    expect(failed).toEqual([]);
+  });
+
+  it("FR-121: does not create a successor when deactivate review keeps the Concern", async () => {
+    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const created: unknown[] = [];
+    const integration = new ExperienceIntegration({
+      begin: () => Promise.resolve("created" as const),
+      apply: () => Promise.resolve(),
+      fail: () => Promise.resolve()
+    }, {
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } })
+    }, undefined, undefined, {
+      create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
+      deactivate: () => Promise.resolve({ closed: false as const, reason: "まだ続ける" })
+    } as never);
+    await integration.process(request, new AbortController().signal);
+    expect(created).toEqual([]);
   });
 
   it("FR-82, NFR-8: repairs an invalid Relationship and legacy Concern status before applying", async () => {

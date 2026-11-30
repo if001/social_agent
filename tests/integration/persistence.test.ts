@@ -15,6 +15,8 @@ import { PostgresAgentContextToolRepository } from "../../src/infrastructure/per
 import { PostgresRuntimePersistence } from "../../src/infrastructure/persistence/postgres-runtime-persistence.js";
 import { PostgresObservationGateContext } from "../../src/infrastructure/persistence/postgres-observation-gate-context.js";
 import { PostgresExperienceIntegrationRepository } from "../../src/infrastructure/persistence/postgres-experience-integration.js";
+import { ConcernLifecycle } from "../../src/application/concern-deactivation.js";
+import { PostgresConcernDeactivationRepository } from "../../src/infrastructure/persistence/postgres-concern-deactivation.js";
 import { PostgresReflectionRepository } from "../../src/infrastructure/persistence/postgres-reflection.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
@@ -764,7 +766,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect((new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"))).load("experience-projection-reflection", agentId)).resolves.toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })] });
   });
 
-  it("FR-24, FR-25, FR-95: applies an ID-free Focus Concern outcome with one auditable activity", async () => {
+  it("FR-24, FR-25, FR-95: leaves deactivate to ConcernLifecycle and applies only progress in Experience Integration", async () => {
     const agentId = "experience-focus-agent";
     const eventId = "experience-focus-event";
     const runId = "experience-focus-run";
@@ -780,9 +782,15 @@ describeDatabase("PostgreSQL persistence", () => {
     const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["experience-focus-state-change"]), () => new Date(fixtureInstant));
     await repository.begin(request);
     await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [], focusConcern: { outcome: "deactivate" } });
+    expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "active" }]);
+    expect((await pool.query("SELECT kind FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([]);
+    const lifecycle = new ConcernLifecycle(new PostgresConcernDeactivationRepository(createRuntimeDatabase(pool)), {
+      review: () => Promise.resolve({ decision: "close" as const, reason: "停滞している", closeReason: "stagnant" as const })
+    });
+    await expect(lifecycle.deactivate({ agentId, trigger: "post-event", eventId, runId, now: fixtureInstant, experience: { summary: "比較を終えた", facts: [] } }, new AbortController().signal)).resolves.toEqual({ closed: true, concernId: "experience-focus-concern", reason: "stagnant" });
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "inactive" }]);
-    expect((await pool.query("SELECT kind,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", event_id: eventId, run_id: runId }]);
-    expect((await pool.query<{ input: { focusConcern: { concernId: string } }; applied: { concernActivities: { concernId: string; kind: string }[]; stateChanges: { target: string; operation: string }[] } }>("SELECT input,applied FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toMatchObject({ input: { focusConcern: { concernId: "experience-focus-concern" } }, applied: { concernActivities: [{ concernId: "experience-focus-concern", kind: "deactivated" }], stateChanges: [{ target: "concerns", operation: "deactivate" }] } });
+    expect((await pool.query("SELECT kind,reason,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", reason: "stagnant", event_id: eventId, run_id: runId }]);
+    expect((await pool.query<{ input: { focusConcern: { concernId: string } } }>("SELECT input FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toMatchObject({ input: { focusConcern: { concernId: "experience-focus-concern" } } });
   });
 
   it("NFR-8: rolls back Event Experience and Projection together when Projection persistence fails", async () => {

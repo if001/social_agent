@@ -51,6 +51,13 @@ describe("ConcernLifecycle", () => {
     expect(close).toHaveBeenCalledWith({ agentId: "a", concernId: "c1", reason: "stale", now: input.now });
   });
 
+  it("FR-121: refuses to close a different active Concern after a stale retry", async () => {
+    const { service, close, review } = setup({ active: { ...concern, id: "newer" } });
+    await expect(service.deactivate({ ...input, concernId: "c1" }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "active Concern changed" });
+    expect(close).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
+  });
+
   it("FR-123: keeps the Concern when the reviewer returns keep", async () => {
     const { service, close } = setup({ active: concern });
     await expect(service.deactivate(input, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだ進められる" });
