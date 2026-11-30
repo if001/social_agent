@@ -56,7 +56,7 @@ export interface ExperienceIntegrationModel {
 
 export interface ExperienceIntegrationRepository {
   begin(input: ExperienceIntegrationInput): Promise<"created" | "duplicate">;
-  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void>;
+  apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<unknown>;
   fail(input: ExperienceIntegrationInput, error: unknown): Promise<void>;
   pending?(agentId?: string): Promise<readonly ExperienceIntegrationInput[]>;
   claim?(integrationId: string): Promise<boolean>;
@@ -94,8 +94,8 @@ export class ExperienceIntegration {
       }
       if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
       if (input.focusConcern === undefined && output.focusConcern !== undefined) output = { ...output, focusConcern: undefined };
-      await this.repository.apply(input, output);
-      if (input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
+      const applied = await this.repository.apply(input, output);
+      if (applied !== false && input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
         await this.concernLifecycle.create({
           agentId: input.agentId,
           parentConcernId: input.focusConcern.concernId,
