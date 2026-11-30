@@ -43,7 +43,7 @@ export class PostgresConcernNormalizationRepository implements ConcernNormalizat
       const applied = concernLifecycle.reconcile(current, normalized.flatMap((concern) => changes.has(concern.id) ? [{ operation: "upsert" as const, concern }] : []));
       const updated = (await transaction.update(agentStates).set({ version: sql`${agentStates.version}+1`, updatedAt: request.occurredAt }).where(and(eq(agentStates.agentId, request.agentId), eq(agentStates.version, request.expectedVersion))).returning({ version: agentStates.version }))[0];
       if (updated === undefined) throw new DomainError("CONFLICT", "Agent state version conflict");
-      await new ConcernRepository(transaction).replace(request.agentId, applied.concerns, request.occurredAt);
+      await new ConcernRepository(transaction).upsert(request.agentId, applied.concerns.filter(({ id }) => changes.has(id)), request.occurredAt);
       if (applied.activities.length > 0) await transaction.insert(concernActivities).values(applied.activities.map((activity, index) => ({
         id: `concern-normalization:${request.runId}:${String(index)}:${activity.concernId}`,
         concernId: activity.concernId,

@@ -422,3 +422,11 @@ type CreationPolicy = "independent" | "deepen" | "bridge" | "distant";
 4. `concern_propose` / `derive` / `explorationMode` / `ConcernFormationModel` の統合・削除を行う。
 5. 文化の扱いを決め、`create` の入力に反映する。
 6. test: one-active、deactivate → create、active 0 emergency、文化の根拠、`deepen` / `bridge` / `distant` の内部方針、生成失敗時の rollback。
+
+### 3.6 Concern の書き込み境界（#138）
+
+- 通常 Event commit は `concerns` を書かない。`AgentStateRepository.update` は `concerns` field を拒否する。
+- `ConcernRepository.replace`（完全な一覧の materialization）は初期化 / reset / 明示的 migration に限定する。
+- Experience Integration の progress、Reflection の upsert、Concern normalization は、変更対象の Concern だけを `upsert` する。
+- `upsert` は active → inactive を拒否し、close は `ConcernLifecycle.deactivate` に限定する。
+- active Concern 1件の read-only snapshot は、Agent Core の入力・監査・Experience Integration の focus として残す。

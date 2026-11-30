@@ -268,7 +268,8 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const self = output.self ?? input.self;
       const updated = await client.update(agentStates).set({ disposition: self.disposition, selfStory: self.selfStory, commitments: self.commitments, relationships: state.relationships, moodVector: state.mood, version: sql`${agentStates.version}+1`, updatedAt: occurredAt }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, input.expectedVersion))).returning({ version: agentStates.version });
       if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection state version conflict");
-      await new ConcernRepository(client).replace(input.agentId, state.concerns, occurredAt);
+      const changed = new Set(appliedConcerns.activities.map(({ concernId }) => concernId));
+      await new ConcernRepository(client).upsert(input.agentId, appliedConcerns.concerns.filter(({ id }) => changed.has(id)), occurredAt);
       for (const [index, activity] of appliedConcerns.activities.entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:change:${String(index)}:${activity.kind}:${activity.concernId}`, concernId: activity.concernId, kind: activity.kind, reflectionId: input.reflectionId, evidenceMemoryIds: output.evidenceMemoryIds, occurredAt }).onConflictDoNothing({ target: concernActivities.id });
       if (self.identity !== input.self.identity) await client.update(agents).set({ identity: self.identity, updatedAt: occurredAt }).where(eq(agents.id, input.agentId));
       const reflectionCandidates = input.memories.map((memory) => ({ id: memory.id, kind: "episodic", content: memory.summary }));
@@ -438,7 +439,8 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const at = this.now();
       const updated = await client.update(agentStates).set({ version: sql`${agentStates.version}+1`, updatedAt: at }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
       if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Concern state version conflict");
-      await repository.replace(input.agentId, applied.concerns, at);
+      const changed = new Set(reconciled.activities.map(({ concernId }) => concernId));
+      await repository.upsert(input.agentId, applied.concerns.filter(({ id }) => changed.has(id)), at);
       // Every active Concern was presented to this successful Reflection Session.
       for (const [index, concern] of applied.concerns.filter(({ status }) => status === "active").entries()) await client.insert(concernActivities).values({ id: `reflection:${input.reflectionId}:target-concern:presented:${String(index)}:${concern.id}`, concernId: concern.id, kind: "presented", reflectionId: input.reflectionId, evidenceMemoryIds: [], occurredAt: at }).onConflictDoNothing({ target: concernActivities.id });
       const activities = [...reconciled.activities];

@@ -117,7 +117,6 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       let nextRelationships = relationships;
       const concernRepository = new ConcernRepository(client);
       const currentConcerns = await concernRepository.list(input.agentId);
-      let nextConcerns = currentConcerns;
       const concernActivitiesToWrite: { readonly concernId: string; readonly kind: "progressed" }[] = [];
       const changes: { target: string; operation: string; before: unknown; after: unknown }[] = [];
       const actor = sourceActor(input.sourceEvent);
@@ -141,12 +140,11 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
         if (applied !== undefined) {
           const before = currentConcerns.find((concern) => concern.id === applied.activity.concernId);
           if (before === undefined) throw new Error("Applied Concern activity must reference an existing Concern");
-          nextConcerns = applied.concerns;
           concernActivitiesToWrite.push({ concernId: applied.activity.concernId, kind: "progressed" });
           changes.push({ target: "concerns", operation: "progress", before, after: applied.concerns.find((concern) => concern.id === before.id) });
         }
       }
-      if (changes.length > 0) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships, ...(concernActivitiesToWrite.length === 0 ? {} : { concerns: nextConcerns }) });
+      if (nextRelationships !== relationships) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships });
       if (changes.length > 0) await client.insert(stateChanges).values(changes.map((change) => ({ id: this.ids.next(), runId: input.sourceRunId, target: change.target, operation: change.operation, before: change.before, after: change.after, evidenceIds: [input.sourceEvent.id] })));
       const memory = new MemoryWriteService(client, this.ids, this.now); const subjects = memorySubjectsForIntegration(input, output.memories, this.subjects, actor);
       const writtenMemoryIds: string[] = [];
