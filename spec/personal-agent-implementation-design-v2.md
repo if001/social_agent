@@ -10,7 +10,7 @@
 - Self / State / Concern / Relationship / Memoryの構造
 - Event / Observation / Assessmentの境界
 - Agent Coreの入出力
-- State PatchとConcern proposal
+- State PatchとConcern lifecycle
 - Reflectionと個体化
 - Memory Retrieval
 - Internal Eventと自律行動
@@ -85,7 +85,7 @@ flowchart TD
 
 - Agent Coreは、Event、Previous Assessment、Recent Experiences、必要に応じてToolで取得したContextを使い、Event終了時のFeeling、Desire、最終Actionを同じ構造化出力で確定する。
 - RuntimeはFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。
-- Action、Concern Proposal、Outboxを一つの初回transactionで確定する。Runtimeはその後にFeelingからMoodを更新し、Experience IntegrationはMemory、Relationshipだけを判断・適用する。後続失敗は初回commitを巻き戻さない。
+- ActionとOutboxを一つの初回transactionで確定する。Concernは別のlifecycle commitで確定する。Runtimeはその後にFeelingからMoodを更新し、Experience IntegrationはMemory、Relationshipだけを判断・適用する。後続失敗は初回commitを巻き戻さない。
 - Memoryの圧縮、Self更新、Concern / Relationshipの長期整理は、別EventのReflectionで行う。
 - 応答配送はcommit後のOutboxから行い、配送障害とAgentの判断確定を分離する。
 
@@ -111,7 +111,6 @@ Final Assessment（Feeling）
 Desire
 Action
 State Patch
-Concern proposal
 
 Runtime:
 Event / Observation / Tool実行 / 検証 / transaction
@@ -361,7 +360,7 @@ Experience Integration後には、同一Agentのactive Concernだけを対象に
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させない。独立Concernのfocus / motiveKindsは`ConcernFormationModel`が、Self、Mood、今回の経験、関連Memory、必要なら直前Concernから生成する。concern-formation Event、Experience Integration、Reflectionは同じModelを利用し、Runtimeが既存lifecycle commitで作成する。concern-dueだけは既存Concernからのderive + forkを`concern_propose`で提案できる。親はinactive化され、子がactiveになる。Experience IntegrationとReflectionはactive Concernの継続・進展・inactive化を判断し、inactive化の後にModelで次の一件を形成する。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -562,9 +561,9 @@ type AgentCoreInput = {
 };
 ```
 
-`AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern proposalの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
+`AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern lifecycleの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
 
-Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はMemoryを主根拠とする。`concern_due_focus`と`concern_propose`はconcern-due専用Toolである。
+Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、culture、経験を根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
 
 ## 19. Agent Core Output
 
@@ -586,7 +585,6 @@ type AgentRunResult = {
     action: FinalAction;
   };
   toolExecutions: ToolExecutionRecord[];
-  concernProposals?: ConcernProposal[];
   budget?: RunBudget;
 };
 ```
@@ -595,18 +593,18 @@ type AgentRunResult = {
 
 最終Actionは `respond` または `no-external-action` のいずれかである。拒否、保留、非実行通知は`respond`の本文として表現する。ただしidleでは`no-external-action`を選択できない。peer/directではDesireで表した会話目的が満たされていれば、peer/observedではGateが`engage`した後にも具体的な問い、判断を変える差分、次行為又は自発表現がなければ、`no-external-action`を具体的Actionとして選べる。Tool callはDeep Agent内部の中間操作であり、最終ActionからRuntimeへ実行依頼する経路は持たない。Interactionでは、発話又は根拠付きの`no-external-action`を必須とする。
 
-持続状態、Memory、Concernは最終出力へ混在させない。Memory、RelationshipはExperience Integrationが判断し、MoodはRuntimeがFeelingから算出する。ConcernはToolによるrun-localな提案として扱う。RuntimeがID、時刻、所有者を付与し、参照整合性と更新可能範囲を検証する。
+持続状態、Memory、Concernは最終出力へ混在させない。Memory、RelationshipはExperience Integrationが判断し、MoodはRuntimeがFeelingから算出する。ConcernはAgent Coreの出力に含めず、`ConcernLifecycle.create` / `deactivate`だけが扱う。RuntimeがID、時刻、所有者を付与し、参照整合性と更新可能範囲を検証する。
 
-## 20. State Patch と Concern Proposal
+## 20. State Patch と Concern Lifecycle
 
-- C-24：Agent CoreはStateを直接更新せず、State PatchとConcern ProposalをRuntimeが検証して反映する。
+- C-24：Agent CoreはStateを直接更新せず、State PatchをRuntimeが検証して反映する。Concernは`ConcernLifecycle.create` / `deactivate`が別のlifecycle commitで確定する。
 
 Agent CoreがPersistent Stateを直接書き換えない。
 
 ```text
 Agent Core
   ↓
-State Patch / Concern Proposal
+State Patch
   ↓
 Runtime Validation
   ↓
@@ -627,7 +625,7 @@ type StatePatch = {
 
 MoodはState Patchではなく、Runtimeが確定したFeelingから決定論的に減衰・加算する。
 
-Concernは最終出力のPatchに含めず、通常のAgent Coreは作成・選択しない。独立ConcernはConcernFormationModelが作り、concern-dueだけが既存Concernからのderive + forkを`concern_propose`で提案できる。いずれも共通lifecycle commitが成功した時だけ永続化する。
+Concernは最終出力のPatchに含めず、通常のAgent Coreは作成・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`だけが担う。createはactive 0前提で、deactivateはLLM reviewで閉じる。concern-dueはdeactivate → create、concern-formationはactive 0の緊急createである。共通lifecycle commitが成功した時だけ永続化する。
 
 Runtimeは所有Agent、version、更新範囲、evidence、ID、時刻を検証する。これにより、LLMの過剰な自己書き換え、Shared Dispositionの変更、Identityの不用意な変更、システム制約の変更を防ぐ。
 
@@ -642,7 +640,7 @@ Final Feeling（監査用Assessment）
 Mood
 Relationship
 即時Memory候補
-Concern proposal
+Concern lifecycle（deactivate → create）
 ```
 
 Feeling自体は長期状態として保存しない。FeelingはAssessmentとしてRunに記録し、直近1件を次のEventへ渡す。
@@ -661,7 +659,7 @@ Self変更の監査Memory
 
 ## 22. Reflection Input
 
-- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。共有文化の初期MemoryはReflectionの変更対象にしない。
+- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。共有文化の初期MemoryとSelfの`cultureStance`はReflectionの変更対象にしない。
 
 Reflectionは、一定量の経験が蓄積したこと自体をEventとして発行するmaintenance処理である。通常Action、外部探索、日常的なConcern消化は担わない。旧Candidate DetectionとLong-term Reviewの二段階処理は持たない。
 
@@ -745,7 +743,7 @@ Session共通の初期Self、State、Event窓、Memory窓は`reflection_runs`に
 
 - 入力にない事実、ID、日時、関係を作らない。
 - 入力Eventを網羅的に要約しない。
-- 新しいConcernを作成・派生しない。concern-formationが独立Concernを作成し、concern-dueが既存Concernからの派生を扱う。Reflectionは既存Concernの整理、統合、具体化、満足・放棄・終了だけを行う。出力は現在の`focus`で対象を解決し、`focus`、`motiveKinds`、statusだけを更新する。Runtimeが対象の照合と監査記録を担い、LLMはIDや根拠IDを出力しない。
+- ReflectionのReflectorは新しいConcernを作成・派生しない。deactivate後の次Concernは`ConcernLifecycle.create`が作る。Reflectionは既存Concernの整理、統合、具体化、満足・放棄・終了だけを行う。出力は現在の`focus`で対象を解決し、`focus`、`motiveKinds`、statusだけを更新する。Runtimeが対象の照合と監査記録を担い、LLMはIDや根拠IDを出力しない。
 - Self変更には、Runtimeが解決したMemory根拠と明示的な理由を必須とする。LLMはMemory IDを出力しない。
 - 変更がなければ空のmaintenance結果を返してよい。
 - 1回の出力はMemory、Concern、Relationshipを各4件までに制限する。
@@ -769,9 +767,9 @@ ReflectionはState追加だけでなく、再整理も行う。似たMemory、Co
 
 ### 23.5 Concern Activity と減衰
 
-Concern本体は現在値のままとし、作成、focus、progress、derive、review、status変更、決定論的closeをcommit層がConcern ID単位のActivityとして保存する。ActivityはConcern ID、種類、時刻、因果となるEvent / Run / Reflection Session ID、任意の根拠Memory IDだけを持つ。LLMはActivityのID・時刻を生成しない。
+Concern本体は現在値のままとし、作成、focus、progress、review、deactivate、status変更、決定論的closeをcommit層がConcern ID単位のActivityとして保存する。ActivityはConcern ID、種類、時刻、因果となるEvent / Run / Reflection Session ID、任意の根拠Memory IDだけを持つ。LLMはActivityのID・時刻を生成しない。
 
-Concern Reflectorは唯一のactive Concernと必要なActivity・関連Memory・Eventを扱う。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / derive / status変更のいずれも記録されなかったConcernだけをRuntimeが`inactive`へ移す。今回明示的に継続reviewされたConcernはinactive化しない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。inactive化後はConcernFormationModelが新しいConcernを形成する。
+Concern Reflectorは唯一のactive Concernと必要なActivity・関連Memory・Eventを扱う。`CONCERN_STALE_AFTER_MS`（既定30日）を超え、`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）回以上stale候補としてSessionに提示され、同一Sessionでreview / focus / progress / create / deactivate / status変更のいずれも記録されなかったConcernだけをRuntimeが`inactive`へ移す。今回明示的に継続reviewされたConcernはinactive化しない。ユーザーの未返信、Concern件数、単なる固定間隔は根拠にしない。inactive化後は`ConcernLifecycle.create`が次のConcernを形成する。
 
 Activity導入前からあるConcernは、過去のsnapshotを推測して履歴化しない。migration時点のbaseline Activityを記録し、stale期間はその時点から開始する。
 
@@ -782,12 +780,12 @@ Internal Eventは自律性の入口として採用するが、Agent Coreが直�
 現在のScheduler targetKindは、`idle`、`concern-formation`、`concern-due`、`reflection`、`scheduled-task` である。
 
 - `idle`: 一定期間の無活動を契機とし、既存ConcernをAgent自身の興味・感情・動機で行動・探索・発話する。
-- `concern-formation`: 一定間隔で起動し、Self、Memory、Background Experience、Relationshipまたは`explorationCandidates`から独立Concernを形成する。候補としてランダムな最大8件の探索領域をpayloadに含める。
-- `concern-due`: 新しいMemoryを契機に、既存Concernから持続的関心が派生したかを検討する。
+- `concern-formation`: 一定間隔で起動し、active 0のときだけ`ConcernLifecycle.create`を呼ぶ緊急createである。active 1では何もしない。createはSelf、Memory、Background Experience、Relationshipまたは`explorationCandidates`から独立Concernを形成する。候補としてランダムな最大8件の探索領域をpayloadに含める。
+- `concern-due`: 新しいMemoryを契機に、既存Concernを`deactivate`で再検討し、closedなら`create`で次を作る。
 - `reflection`: 通常のAgent Coreではなく専用Reflection処理へ渡す。
 - `scheduled-task`: System Eventとして通常のAgent Loopへ渡す。
 
-`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`bridge`、`distant`は探索の向きであり、Concern create / deriveの出力ではない。永続的な探索modeとcursorは持たない。
+`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的な探索modeとcursorは持たない。
 
 基本フローは、
 
@@ -932,7 +930,7 @@ Agent B:
 - Memory検索
 - Concern候補の`focus`検索と最大一件のRuntime束縛
 - State Version管理
-- Concern Proposalの保存・適用
+- Concern lifecycleの保存・適用
 - ReflectionのTrigger
 - 権限チェック
 - Safety Constraint
@@ -988,7 +986,7 @@ Previous Desire
 Final Feeling
 Desire
 State Patch
-Concern proposal
+Concern lifecycle
 Recent Experiences
 ```
 
@@ -1012,7 +1010,6 @@ Final Feeling
 Desire
 Action
 State Patch
-Concern proposal
 ```
 
 を生成する。Reflectionは別モードまたは専用Promptとして実装する。

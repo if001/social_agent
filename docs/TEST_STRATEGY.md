@@ -16,8 +16,8 @@
 - Recent Experience用Tool投影が400文字以内で識別signalを残し、巨大な入力・結果本文を含めないこと
 - Recent ObservationがEvent metadataを重複保持せず、要点・非重複facts・必要な自律探索条件だけを残すこと
 - Concern schedule、Scheduled Task、Reflection、Debug UIの読取り契約
-- idle探索モードのEvent伝播、成功時の巡回、失敗時の維持
-- 探索領域カタログの件数・重複検証、`distant`候補の上限制御、探索モード選択の具体化
+- idleが探索modeを記録せず、`ConcernLifecycle.create`のpolicyが探索方向を扱うこと
+- 探索領域カタログの件数・重複検証、`distant`候補の上限制御、create policyの具体化
 - Agent Core入力でTool定義を二重投入しないこと、8,000推定token超過をwarningにしてprovider呼び出しを継続すること
 - Reflectionのモデル向けfield説明、flat変更record、repair、入力token上限
 - LLM向けのRecord ID・局所参照の非露出、Runtimeによる根拠・更新対象の解決と解決不能候補のcommit拒否
@@ -145,9 +145,13 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-23 | Unit, System, Evaluation | `tests/unit/agent-state-patch.test.ts`, `tests/unit/domain-contracts.test.ts`, `tests/system/invalid-output.test.ts` | Patch 対象の限定 |
 | FR-24 | Unit, Integration, System | `tests/unit/concern-reevaluation.test.ts`, `tests/integration/persistence.test.ts`, `tests/unit/scheduler.test.ts`, `tests/system/tool-loop.test.ts` | Concern lifecycle commit、experience batch、集約claim |
 | FR-25 | Unit, Integration, System | `tests/unit/concern-lifecycle.test.ts`, `tests/unit/agent-prompts.test.ts`, `tests/unit/scheduler.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 共通lifecycle境界、Activity監査、状態遷移 |
-| FR-95 | Unit, Integration, System | `tests/unit/experience-integration.test.ts`, `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Focus Concern 1件の即時遷移、derive重複拒否、Action commit非巻戻し |
-| FR-44 | Unit, Integration, System | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Reflection が既存Concernだけを整理し、新規作成・派生を拒否すること |
-| FR-26 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/unit/agent-prompts.test.ts`, `tests/system/self-drive-autonomy.test.ts` | idle 探索モード |
+| FR-95 | Unit, Integration, System | `tests/unit/experience-integration.test.ts`, `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Focus Concern 1件の即時遷移、create / deactivate重複拒否、Action commit非巻戻し |
+| FR-121 | Unit, Integration | `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts` | create / deactivate の active 0 前提、active 0 許容、one-active |
+| FR-122 | Unit | `tests/unit/concern-lifecycle.test.ts` | selectPolicy → generateWithPolicy の2回呼び出し、policy と focus の非連動 |
+| FR-123 | Unit | `tests/unit/concern-lifecycle.test.ts` | deactivate の停滞・退屈・反復シグナルと close reason |
+| FR-124 | Unit, Integration | `tests/unit/culture.test.ts`, `tests/integration/persistence.test.ts` | cultureStance の Self 保存、migration、Reflection preserve |
+| FR-44 | Unit, Integration, System | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | ReflectionのReflectorが新規作成を拒否し、deactivate後のcreateはlifecycleが行うこと |
+| FR-26 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/unit/agent-prompts.test.ts`, `tests/system/self-drive-autonomy.test.ts` | idleが探索modeを記録しないこと |
 | FR-27 | Unit, System | `tests/unit/agent-prompts.test.ts`, `tests/system/self-drive-autonomy.test.ts` | 具体対象への着地 |
 | FR-28 | Unit | `tests/unit/config-lifecycle.test.ts`, `tests/unit/scheduler.test.ts` | カタログ件数・重複・抽出 |
 | FR-66 | Unit | `tests/unit/agent-prompts.test.ts` | 自律Eventがユーザー文脈を必須とせず、個体状態・経験から話題を選ぶ指示 |

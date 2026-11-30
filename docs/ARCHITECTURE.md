@@ -119,7 +119,7 @@ ContextへAgentState全体を無制限に渡さず、現在の判断に必要な
 
 Feelingは現在Eventへの短期反応であり、それ自体は永続状態にしない。予測誤差はFeelingではなく、MainAgentがappraisalしてFeelingを確定する。RuntimeがFeelingを減衰・累積してMoodへ反映し、Experience IntegrationはConcern、Relationship、MemoryIntentだけを扱う。Selfは通常Interactionから直接変更できず、ReflectionだけがConversation Memory根拠と理由を伴って更新できる。
 
-Concernのライフサイクルは新しい数値counterを増やさず、Agentごとに一件の`active`と履歴の`inactive`、Concern Activity、Recent Experienceの`progressChanged`で扱う。create / derive / focus / progress / deactivate / reconcileは共通Concern lifecycle commitに集約する。Event後のExperience Integrationは現在の一件だけを即時に扱い、進展のない同一試行を繰り返すConcernは、問い・対象・方法を変えるかinactive化する。inactive化後はConcernFormationModelが次Concernを形成する。一律の経過時間だけではinactive化しない。
+Concernのライフサイクルは新しい数値counterを増やさず、Agentごとに一件の`active`と履歴の`inactive`、Concern Activity、Recent Experienceの`progressChanged`で扱う。create / focus / progress / deactivate / reconcileは共通Concern lifecycle commitに集約する。Event後のExperience Integrationは現在の一件だけを即時に扱い、進展のない同一試行を繰り返すConcernは、問い・対象・方法を変えるかinactive化する。inactive化後は`ConcernLifecycle.create`が次Concernを形成する。一律の経過時間だけではinactive化しない。
 
 ## Deep Agentと構造化出力
 
@@ -149,7 +149,7 @@ Domain上の最終Actionは次の2種類である。
 
 Tool利用とユーザーへの発話判断は独立する。自律探索はAgent自身のDesireを満たすために行い、発話は独り言、仮説、感情、反論、途中経過、またはAgentが知りたい具体的な事実への問いとして`respond`できる。Toolを使わなくても発話でき、退屈・面倒・期待外れ・別の関心を理由に探索を先送り、中断、脱線、方法変更してよい。ただし完了・予約・根拠を偽らない。Scheduled Taskは自由な探索ではなく、役割・約束として処理する。反対に、Actionを生成しない内部Eventは`no-external-action`で完了できる。ただしidleでは選択できず、情報が不十分なら`respond`でその旨を伝える。ユーザーからの返信待ちは発話を控える理由にしない。夜間は設定された時間帯にidle Eventを発生させず、次の許可時刻へ再スケジュールする。
 
-Patchは任意のmood、Relationship 1件、`remember`（MemoryIntent）に限定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / derive / progress / deactivateは、Event種別ごとの`ConcernFormationModel`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。MainAgentの`remember`はそのEventのtransactionでMemoryWriteServiceが適用し、G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。
+Patchは任意のmood、Relationship 1件、`remember`（MemoryIntent）に限定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / deactivate / progressは、`ConcernLifecycle`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。MainAgentの`remember`はそのEventのtransactionでMemoryWriteServiceが適用し、G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。
 
 G3結果のMainAgent再判断は通常のAgent Loopに通す。`prediction-g3-result` Eventは、Agent自身に共有する動機がある場合だけ発話し、`no-external-action`を正常系として許容する。`prediction-g3`と`memory-update` EventはActionを生成しない。
 
@@ -165,7 +165,7 @@ G3とMainAgentのConversation Memory・Background Experienceの検索は`retriev
 
 ## Event-driven autonomyとReflection
 
-常時思考loopは持たない。Schedulerは`idle`、`concern-formation`、`reflection`および明示的Scheduled TaskをEventとして発火し、lease付きでclaimする。新しいMemoryはAgentごとにcoalesceされた永続`concern-due` signalを発行し、Schedulerがそれをclaimして内部Eventを起動する。`memory-update`はG1/G2/Reflectionと、G3のMemoryIntentを採否したMainAgent、`prediction-g3`はG1/G2、`prediction-g3-result`はG3完了後のRuntimeが発生させるinternal Eventであり、Schedulerの自律Eventとは分ける。Scheduled TaskのTool descriptionはToolの用途、入力schemaは各fieldへ保存する内容、scheduled-task skillは期限到来後の共通実行規則をそれぞれ記述し、実行規則を`instruction`へ複製しない。`idle`の次回時刻はActionに依存せず、`autonomyReviewIntervalMs`で再開する。夜間のidle抑制は`AUTONOMY_IDLE_QUIET_HOURS`と`AUTONOMY_IDLE_QUIET_TIME_ZONE`で設定し、抑制中は次の許可時刻へ再スケジュールする。`idle`などの自律Eventは通常Agent Loopへ入る。Concernごとの時刻scheduleと成功後の自動再予約は持たない。Schedulerは`idle` Eventごとに`config/exploration-domains.yaml`からランダムな最大8件を候補として渡すが、探索方法は指定しない。通常Agent Coreは唯一のactive ConcernをContextで受け、Concern一覧からFocusを選択しない。新Concernの形成は`ConcernFormationModel`だけが担い、永続的な探索modeとcursorは持たない。モードの成功・失敗による巡回状態も保存しない。
+常時思考loopは持たない。Schedulerは`idle`、`concern-formation`、`reflection`および明示的Scheduled TaskをEventとして発火し、lease付きでclaimする。新しいMemoryはAgentごとにcoalesceされた永続`concern-due` signalを発行し、Schedulerがそれをclaimして内部Eventを起動する。`memory-update`はG1/G2/Reflectionと、G3のMemoryIntentを採否したMainAgent、`prediction-g3`はG1/G2、`prediction-g3-result`はG3完了後のRuntimeが発生させるinternal Eventであり、Schedulerの自律Eventとは分ける。Scheduled TaskのTool descriptionはToolの用途、入力schemaは各fieldへ保存する内容、scheduled-task skillは期限到来後の共通実行規則をそれぞれ記述し、実行規則を`instruction`へ複製しない。`idle`の次回時刻はActionに依存せず、`autonomyReviewIntervalMs`で再開する。夜間のidle抑制は`AUTONOMY_IDLE_QUIET_HOURS`と`AUTONOMY_IDLE_QUIET_TIME_ZONE`で設定し、抑制中は次の許可時刻へ再スケジュールする。`idle`などの自律Eventは通常Agent Loopへ入る。Concernごとの時刻scheduleと成功後の自動再予約は持たない。Schedulerは`idle` Eventごとに`config/exploration-domains.yaml`からランダムな最大8件を候補として渡すが、探索方法は指定しない。通常Agent Coreは唯一のactive ConcernをContextで受け、Concern一覧からFocusを選択しない。新Concernの形成は`ConcernLifecycle.create`だけが担い、永続的な探索modeとcursorは持たない。モードの成功・失敗による巡回状態も保存しない。
 
 Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とする。direct入力が待っている間は下位Eventを開始せず、実行中でも強制中断せず短いtransaction単位で完了させる。`memory-update`は専用MemoryUpdateHandlerが処理し、LLMを呼ばない。G3は別DeepAgent、Reflectionは専用LLM処理であり、MainAgentのAgentHarnessを通らない。
 
@@ -181,7 +181,7 @@ Reflectorが使うread-only ToolはReflection専用adapterである。自然言�
 
 `events`は監査の正本であり、agent所有権、時刻、種別、Observationを保持する。`event_experiences`はEvent固有のsummaryとfactsの正本、`event_subjects`はEventと抽出subjectの関連、`event_projections`はExperience content hashとembedding、model、dimension、status、error、last attemptだけを持つ再生成可能な検索indexとする。Reconciliationのhybrid RAGはこれらをjoinし、既存RetrievalServiceのvector / keyword / subject / recency rankingを流用する。Event IDによる直接根拠参照はprojectionを経由しない。Projectionの作成失敗は元EventとExperienceを失わせず、検索可能性だけを低下させる。
 
-Session、Reflector、Memory batchはpending / completed / failed / blocked、入力・出力・retryを保存する。失敗またはblockedの対象と失敗batchだけを次回Sessionで再試行し、完了batchのMemoryを重複確定しない。成功したSessionの範囲末尾だけを次回の起点に進め、実行中に到着したEventは次回Sessionへ渡す。Concern Activityは作成、focus、progress、derive、review、status変更をID単位で記録し、stale closeも同じ監査境界で確定する。
+Session、Reflector、Memory batchはpending / completed / failed / blocked、入力・出力・retryを保存する。失敗またはblockedの対象と失敗batchだけを次回Sessionで再試行し、完了batchのMemoryを重複確定しない。成功したSessionの範囲末尾だけを次回の起点に進め、実行中に到着したEventは次回Sessionへ渡す。Concern Activityは作成、focus、progress、review、deactivate、status変更をID単位で記録し、stale closeも同じ監査境界で確定する。
 
 Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の警告閾値とする。超過時も呼び出しを継続し、実際の受付可否はproviderへ委ねる。ToolのJSON SchemaはDeep AgentのTool定義だけに保持し、Agent Coreのuser messageへTool名・説明・Schemaを重複して埋め込まない。
 
@@ -198,7 +198,7 @@ Selfは`identity`、`disposition`、`selfStory`、`commitments`を持つ。State
 | Self | 直接変更しない | Conversation Memory根拠と理由を伴って変更する | 初期化、version、所有権を検証する |
 | Mood | Patchで提案する | 変更してよい | 所有権とversionを検証してcommitする |
 | Relationship | Patchで1件提案する | 整理・変更してよい | 所有権とversionを検証してcommitする |
-| Concern | 通常Agent Coreは提案しない。ConcernFormationModelが現在の経験と関連Memoryから一件だけ形成する | 唯一のactive Concernを維持・進展・inactive化する。inactive化後の次Concernは同じFormation Modelが形成する | lifecycle commitが一件のactive制約、Activity、ID、versionを同一transactionで確定する |
+| Concern | 通常Agent Coreは提案しない。`ConcernLifecycle.create`が現在の経験と関連Memoryから一件だけ形成する | 唯一のactive Concernを維持・進展・inactive化する。inactive化後の次Concernは`create`が形成する | lifecycle commitが一件のactive制約、Activity、ID、versionを同一transactionで確定する |
 | Prediction | G1/G2/G3が生成する | 変更しない | Event / Runへ保存し、predictionEvaluationをMainAgentへ渡す |
 | Conversation Memory | `remember`またはMemoryIntentで提案する | Formationで新規形成し、Reconciliationで種別規則に従って既存Memoryを再統合する | MemoryWriteServiceがcreate / update / no-op / split、ID、時刻、根拠、所有権、versionを付与する |
 | Background Experience | 変更しない | 変更しない | 初期化時にYAMLから置換し、会話で更新しない |
