@@ -65,6 +65,7 @@ export type DeactivateInput = {
   /** Audit linkage for the Event/run that caused this close. */
   readonly eventId?: string;
   readonly runId?: string;
+  readonly reflectionId?: string;
 };
 
 export type DeactivateResult =
@@ -116,7 +117,8 @@ export class ConcernLifecycle {
         now: input.now,
         ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
         ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
-        ...(input.runId === undefined ? {} : { runId: input.runId })
+        ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
       });
       return { closed: true, concernId: concern.id, reason: input.explicitReason };
     }

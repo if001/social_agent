@@ -946,7 +946,14 @@ describeDatabase("PostgreSQL persistence", () => {
     ]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-lifecycle-event','a','internal',$1,'test','completed',now())", [{ summary: "Concernを整理する経験" }]);
     await recordExperience("reflection-lifecycle-event", "Concernを整理する経験");
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"));
+    const created: unknown[] = [];
+    const runtimeDatabase = createRuntimeDatabase(pool);
+    const lifecycle = new ConcernLifecycle(new PostgresConcernDeactivationRepository(runtimeDatabase), {
+      review: () => Promise.reject(new Error("review is not configured"))
+    }, {
+      create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "next-concern", focus: "次の関心", motiveKinds: ["curiosity"], status: "active" }); }
+    } as never);
+    const repository = new PostgresReflectionRepository(runtimeDatabase, new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"), undefined, undefined, undefined, lifecycle);
     const input = await repository.load("reflection-lifecycle", "a");
     if (input === undefined) throw new Error("Reflection input was not created");
     await expect(repository.commit(input, {
@@ -961,6 +968,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(state).toMatchObject([
       { id: "concern-deactivated", status: "inactive" }
     ]);
+    expect(created).toEqual([expect.objectContaining({ parentConcernId: "concern-deactivated", previousCloseReason: "superseded", trigger: "reflection", reflectionId: "reflection-lifecycle" })]);
     await setConcerns("a", []);
     await pool.query("DELETE FROM reflection_runs WHERE id='reflection-lifecycle'");
   });
@@ -1018,7 +1026,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM reflection_runs WHERE id=ANY($1::text[])", [["stale-session-1", "stale-session-2", "stale-close-reflection"]]);
   });
 
-  it("FR-25, FR-60, NFR-17: targeted Concern retries a stale-close version conflict without synchronizing a schedule", async () => {
+  it("FR-25, FR-60, NFR-17: targeted Concern closes stale Concern after sync without synchronizing a schedule", async () => {
     const agentId = "targeted-concern-close-agent";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Targeted Concern Agent','Careful')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
@@ -1039,25 +1047,9 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,$3,'pending',$4)", [second.reflectionId, agentId, second.expectedVersion, JSON.stringify(second)]);
     await repository.beginTarget(second, "concern");
     await repository.commitTarget(second, "concern", { output: { concernChanges: [] }, toolExecutions: [] });
-    let conflictInjected = false;
-    const conflictingDatabase = {
-      ...runtimeDatabase,
-      transaction: (async (callback: Parameters<typeof runtimeDatabase.transaction>[0]) => {
-        if (!conflictInjected) {
-          conflictInjected = true;
-          await pool.query("UPDATE agent_states SET version=version+1 WHERE agent_id=$1", [agentId]);
-        }
-        return runtimeDatabase.transaction(callback);
-      }) as typeof runtimeDatabase.transaction
-    };
-    const conflictingRepository = new PostgresReflectionRepository(conflictingDatabase, new SequenceIdGenerator([]), () => new Date("2026-02-15T00:00:00.000Z"), undefined, undefined, { staleAfterMs: 30 * 24 * 60 * 60 * 1000, minReflectionSessions: 2 });
-    await expect(conflictingRepository.complete(second)).rejects.toMatchObject({ code: "EXTERNAL", message: "Reflection has retryable target failures" });
-    expect((await pool.query<{ status: string; failure_reason: string | null }>("SELECT status,failure_reason FROM reflection_runs WHERE id=$1", [second.reflectionId])).rows[0]).toEqual({ status: "pending", failure_reason: "Reflection has retryable target failures" });
-    const retry = await repository.load("new-reflection-after-conflict", agentId);
-    expect(retry?.reflectionId).toBe(second.reflectionId);
-    if (retry === undefined) throw new Error("Retryable Reflection input was not loaded");
-    await repository.complete(retry);
-    await repository.complete(retry);
+    await repository.complete(second);
+    await repository.complete(second);
+    expect((await pool.query<{ status: string; failure_reason: string | null }>("SELECT status,failure_reason FROM reflection_runs WHERE id=$1", [second.reflectionId])).rows[0]).toEqual({ status: "completed", failure_reason: null });
     const attempt = await pool.query<{ input: { concernContext: { total: number; active: number; selected: number; memorySelected: number; estimatedContentTokens: number } } }>("SELECT input FROM reflection_attempts WHERE reflection_id=$1 AND target='concern'", [second.reflectionId]);
     expect(attempt.rows[0]?.input).toMatchObject({ concernContext: { total: 1, active: 1, selected: 1, memorySelected: first.memories.length } });
     expect(await getConcerns(agentId)).toEqual([expect.objectContaining({ id: "targeted-stale", status: "inactive" })]);

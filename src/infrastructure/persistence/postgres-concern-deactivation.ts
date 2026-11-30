@@ -105,7 +105,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     };
   }
 
-  async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly now: string }): Promise<void> {
+  async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
       const updated = await transaction.update(concerns).set({ status: "inactive", version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
@@ -126,6 +126,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         evidenceMemoryIds: [...(input.evidenceMemoryIds ?? [])],
         ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
         ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         occurredAt: new Date(input.now)
       }).onConflictDoNothing({ target: concernActivities.id });
     });

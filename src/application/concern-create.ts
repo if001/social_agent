@@ -68,6 +68,7 @@ export type CreateConcernInput = {
   readonly currentDesire?: AgentDesire;
   readonly eventId?: string;
   readonly runId?: string;
+  readonly reflectionId?: string;
   readonly now: string;
 };
 
@@ -87,6 +88,7 @@ export interface ConcernCreationRepository {
     readonly previousCloseReason?: ConcernCloseReason;
     readonly eventId?: string;
     readonly runId?: string;
+    readonly reflectionId?: string;
     readonly now: string;
   }): Promise<Concern>;
 }
@@ -121,7 +123,8 @@ export class ConcernLifecycleCreate {
       ...(parent === undefined ? {} : { parent }),
       ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
       ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
-      ...(input.runId === undefined ? {} : { runId: input.runId })
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
     });
   }
 }

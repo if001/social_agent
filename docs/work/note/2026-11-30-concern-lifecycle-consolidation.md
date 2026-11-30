@@ -150,6 +150,7 @@ type CreateConcernInput = {
   /** create Activityの監査用Event/Run。 */
   eventId?: string;
   runId?: string;
+  reflectionId?: string;
   now: string;
 };
 ```
