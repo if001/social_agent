@@ -8,7 +8,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
-import { seedCultureMemories } from "./culture.js";
+import { cultureStanceFromConfig, seedCultureMemories } from "./culture.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
 type ResetTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
@@ -57,7 +57,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       ]);
       const initialSelf = initialSelfFromConfig(config);
       const updatedAt = new Date();
-      await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
+      await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, cultureStance: [...cultureStanceFromConfig(cultures.find((culture) => culture.family === config.family.id), id)], relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
       await new ConcernRepository(tx).replace(id, initialState.concerns, updatedAt);
       await seedCultureMemories(tx, id, cultures.find((culture) => culture.family === config.family.id), updatedAt);
       }

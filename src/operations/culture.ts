@@ -3,6 +3,13 @@ import { seedInitialMemories, type MemoryWriteTransaction } from "../infrastruct
 
 export type CultureClient = MemoryWriteTransaction;
 
+export function cultureStanceFromConfig(culture: CultureFile | undefined, agentId: string): readonly { readonly themeId: string; readonly stance: string }[] {
+  return (culture?.stances[agentId] ?? []).flatMap(({ themeId, memory }) => {
+    const stance = memory.trim().slice(0, 500);
+    return stance === "" ? [] : [{ themeId, stance }];
+  }).slice(0, 4);
+}
+
 export type CultureMemorySeed = {
   readonly id: string;
   readonly agentId: string;

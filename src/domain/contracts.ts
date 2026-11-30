@@ -64,11 +64,19 @@ export const AffectDynamicsSchema = z.object({
 export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
 export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
 
+export const SelfCultureStanceSchema = z.object({
+  themeId: z.string().trim().min(1).max(64),
+  stance: z.string().trim().min(1).max(500)
+}).strict();
+export const SelfCultureStancesSchema = z.array(SelfCultureStanceSchema).max(4).optional();
+export type SelfCultureStance = z.infer<typeof SelfCultureStanceSchema>;
+
 export const PersistedSelfSchema = z.object({
   identity: NaturalLanguage,
   disposition: NaturalLanguage,
   selfStory: CurrentSelfStorySchema,
-  commitments: PersistedCommitmentsSchema
+  commitments: PersistedCommitmentsSchema,
+  cultureStance: SelfCultureStancesSchema
 }).describe("永続化済みの現在Self。既存データを読むための互換形");
 export type PersistedSelf = z.infer<typeof PersistedSelfSchema>;
 

@@ -49,8 +49,8 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
     const agent = (await this.database.db.select({ identity: agents.identity }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
-    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
-    const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
+    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, cultureStance: agentStates.cultureStance, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [], cultureStance: Array.isArray(state?.cultureStance) ? state.cultureStance : [] });
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);

@@ -15,7 +15,7 @@ import { failureView } from "../agent/deep-agent-tools.js";
 
 type AgentRow = {
   id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
-  disposition: string; self_story: string; commitments: unknown; relationships: unknown;
+  disposition: string; self_story: string; commitments: unknown; culture_stance: unknown; relationships: unknown;
   mood: unknown; version: number; state_updated_at: Date;
   shared_disposition: string; base_instruction: string;
 };
@@ -138,7 +138,7 @@ export class PostgresAgentContextLoader {
     const agent = (await this.options.database.db.select({
       id: agents.id, family_id: agents.familyId, identity: agents.identity,
       initial_disposition: agents.initialDisposition, active: agents.active,
-      disposition: agentStates.disposition, self_story: agentStates.selfStory,
+      disposition: agentStates.disposition, self_story: agentStates.selfStory, culture_stance: agentStates.cultureStance,
       commitments: agentStates.commitments,
       relationships: agentStates.relationships, mood: agentStates.moodVector,
       version: agentStates.version, state_updated_at: agentStates.updatedAt,
@@ -209,7 +209,7 @@ export class PostgresAgentContextLoader {
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(priorDesire === undefined ? {} : { previousDesire: priorDesire }),
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },
+      currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments, cultureStance: agent.culture_stance }) },
       state,
       ...(conversation === undefined ? {} : { conversation: { goal: conversation.goal, mode: conversation.mode as "inquiry" | "share" | "play" | "know-peer", status: "active" as const } }),
       memories: [], memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
