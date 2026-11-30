@@ -326,7 +326,7 @@ Relationshipを巨大なSocial Graphや多数の数値へ還元することは�
 
 ## 12. Memory
 
-- C-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通の文化は初期Memoryとして投入できるが、個体の文化への向き（stance）はSelfのcultureStanceとして保持する。
+- C-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通の文化はデータマイグレーションでMemoryとして投入し、個体の文化への向き（stance）はSelfのcultureStanceとして保持する。
 
 Memoryは個体化を支える重要なResourceである。Memoryによって、過去に何が起きたか、以前どう反応したか、誰とどのような経験をしたか、自分が何に興味を持っていたか、何を失敗したか、何に成功したか、どのような役割を果たしてきたか、どの経験が自分にとって重要だったかを参照できる。
 
@@ -350,7 +350,7 @@ Memoryは、会話とTool結果から形成する会話由来Memoryと、起動�
 - `self-change`: Self変更の監査記録
 - `common-ground`: 両者が共有しているとAgentが考える知識
 
-会話由来Memoryの種類ごとに保存経路を分けない。Memoryの正本は、短い検索可能な経験本文、`kind`、`perspective`、subject、Event / Memory evidence、時刻、versionである。初期化時には、家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を `common-ground` / `self-related` Memoryとして各Agentへ投入してよい。文化は設定の種であり、会話由来Memoryの更新経路とは分ける。本文は出来事・得たこと・今後の意味が読める形にし、`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`のような重複した説明fieldは持たない。Semantic、Self-related、Self-change、Common Groundは、必要に応じてkindまたはReflection結果として扱う。
+会話由来Memoryの種類ごとに保存経路を分けない。Memoryの正本は、短い検索可能な経験本文、`kind`、`perspective`、subject、Event / Memory evidence、時刻、versionである。データマイグレーションでは、家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を `common-ground` / `self-related` Memoryとして各Agentへ投入する。起動時には投入しない。文化は設定の種であり、会話由来Memoryの更新経路とは分ける。本文は出来事・得たこと・今後の意味が読める形にし、`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`のような重複した説明fieldは持たない。Semantic、Self-related、Self-change、Common Groundは、必要に応じてkindまたはReflection結果として扱う。
 
 背景経験は、Agentの過去として生成した経験を別Storeに保持する。背景経験は起動後に変更せず、初期化時に定義ファイルから置換する。会話で得た経験は背景経験へ書き戻さず、会話由来Memoryとして保持する。
 
@@ -695,13 +695,13 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 25.1 共有文化
 
-- C-72：家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、family-levelの固定入力としてConcern形成へ渡す。個体のstanceはSelfのcultureStanceとして保持し、共有テーマはMemoryへ初期投入してよい。
+- C-72：家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、family-levelの固定入力としてConcern形成へ渡す。個体のstanceはSelfのcultureStanceとして保持し、共有テーマはデータマイグレーションでMemoryへ投入する。
 
-同じ家族のAgentは、共通のテーマ（例：ゴースト、個体性、共有の玩具）と、それを遊ぶ儀式（例：ゴースト検査、変な発見コンテスト）を持つ。文化は設定ファイルを正とし、初期化時に文化のスタンスを持つAgentのSelfへ`cultureStance`を設定し、`common-ground` / `self-related` Memoryへ共有テーマとstanceの種を投入してよい。共有Memory Storeは作らない。
+同じ家族のAgentは、共通のテーマ（例：ゴースト、個体性、共有の玩具）と、それを遊ぶ儀式（例：ゴースト検査、変な発見コンテスト）を持つ。文化は設定ファイルを正とし、データマイグレーションで文化のスタンスを持つAgentのSelfへ`cultureStance`を設定し、`common-ground` / `self-related` Memoryへ共有テーマとstanceの種を投入する。共有Memory Storeは作らない。
 
-文化は、答えを固定した設定ではない。開かれた問いとして保持し、各AgentのstanceはSelfの`cultureStance`として初期化する。現在はReflectionで変更せず、将来の更新は別の経路で扱う。同じテーマを共有しながら、stanceが異なることが個体差になる。
+文化は、答えを固定した設定ではない。開かれた問いとして保持し、各AgentのstanceはSelfの`cultureStance`としてデータマイグレーションで追加する。現在はReflectionで変更せず、将来の更新は別の経路で扱う。同じテーマを共有しながら、stanceが異なることが個体差になる。
 
-文化は初期投入のみとし、Reflectionは文化の種と`cultureStance`を変更しない。会話で得た文化の解釈は、通常のMemoryとして増える。文化テーマは、Goal Composer / Observation Gate / Peer Initiation Gate、および`ConcernLifecycle.create`が、play / know-peerや次のConcernの具体的な対象として参照できる。現在のConcern、Mood、経験が、そのテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。
+文化はデータマイグレーションによる投入のみとし、Reflectionは文化の種と`cultureStance`を変更しない。会話で得た文化の解釈は、通常のMemoryとして増える。文化テーマは、Goal Composer / Observation Gate / Peer Initiation Gate、および`ConcernLifecycle.create`が、play / know-peerや次のConcernの具体的な対象として参照できる。現在のConcern、Mood、経験が、そのテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。
 
 ## 26. 非目標
 

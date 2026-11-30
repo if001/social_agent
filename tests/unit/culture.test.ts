@@ -9,6 +9,7 @@ import { peerInitiationGatePayload, peerInitiationGateSystemPrompt } from "../..
 import { memories } from "../../src/infrastructure/persistence/schema.js";
 import { MemoryWriteService, type MemoryWriteTransaction } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { cultureMemorySeeds, cultureStanceFromConfig, seedCultureMemories, type CultureClient } from "../../src/operations/culture.js";
+import { cultureMigrationPlan } from "../../src/operations/culture-migration.js";
 import { PersistedSelfSchema } from "../../src/domain/contracts.js";
 
 const at = new Date("2026-01-01T00:00:00.000Z");
@@ -46,6 +47,14 @@ describe("shared culture", () => {
     expect(cultureStanceFromConfig(longCulture, "aka")).toEqual([{ themeId: "ghost", stance: "あ".repeat(500) }]);
     expect(PersistedSelfSchema.parse({ identity: "A", disposition: "D", selfStory: "S", commitments: [] }).cultureStance).toBeUndefined();
     expect(PersistedSelfSchema.parse({ identity: "A", disposition: "D", selfStory: "S", commitments: [], cultureStance: [{ themeId: "ghost", stance: "記憶の連続" }] }).cultureStance).toEqual([{ themeId: "ghost", stance: "記憶の連続" }]);
+  });
+
+  it("FR-118, FR-124: migration plan covers payload agents and config-stance agents", async () => {
+    const culture = await loadCultureFile("config/culture/social-agents.yaml");
+    const plan = cultureMigrationPlan({ aka: [{ themeId: "ghost", stance: "reviewed aka" }] }, culture);
+    expect(plan.map(({ agentId }) => agentId).sort()).toEqual(["aka", "shiro"]);
+    expect(plan.find(({ agentId }) => agentId === "aka")?.stances).toEqual([{ themeId: "ghost", stance: "reviewed aka" }]);
+    expect(plan.find(({ agentId }) => agentId === "shiro")?.stances).toEqual(cultureStanceFromConfig(culture, "shiro"));
   });
 
   it("FR-118: inserts only missing culture Memories on repeated initialization", async () => {
