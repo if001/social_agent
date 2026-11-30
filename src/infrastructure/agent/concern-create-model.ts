@@ -1,0 +1,99 @@
+import type { ConcernCandidate, ConcernGenerationInput, ConcernGenerator, ConcernPolicyDecision, ConcernPolicyInput, ConcernPolicySelector } from "../../application/concern-create.js";
+import { ConcernCandidateSchema, ConcernPolicyDecisionSchema } from "../../application/concern-create.js";
+import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
+import { normalizeModelOutput } from "./model-output-normalizer.js";
+import { toModelRecordView } from "./model-record-view.js";
+import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
+import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
+
+export const concernPolicySystemPrompt = "現在のAgentが次のConcernをどの方針で作るかを、指定されたfunction toolで返す。policyはindependent、deepen、bridge、distantの一つ。parentがなければindependent。previousCloseReasonがstagnant、bored、stale、abandonedならdistantを優先し、性質の共有があればbridge。experienceが親の下位問い・失敗・詳細ならdeepen。cultureやexplorationCandidatesが親と性質を共有するならbridge。それ以外はdeepen。reasonは入力の事実だけから短く説明し、ID、status、次の手順を書かない。";
+
+const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは具体的な対象にし、motiveKindsは1〜3件。reasonは短く、ID、status、実行手順を書かない。文化テーマは候補索引であり、Self・Memory・経験に根拠がないテーマをfocusにしない。";
+export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
+  const instruction = policy === "deepen"
+    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。"
+    : policy === "bridge"
+      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。"
+      : policy === "distant"
+        ? "親から離れた具体対象へ移る。cultureとexplorationCandidatesを候補にする。"
+        : "親のない独立した関心を、Self・Mood・Desire・Memory・cultureから作る。";
+  return `${generationBase} ${instruction}`;
+}
+
+const policyRepair = `${concernPolicySystemPrompt} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するpolicyとreasonを返す。`;
+function generationRepair(policy: ConcernGenerationInput["policy"]): string {
+  return `${concernGenerationSystemPrompt(policy)} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するfocus、motiveKinds、reasonを返す。`;
+}
+
+export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
+  return toModelRecordView({
+    self: input.self,
+    mood: input.mood,
+    recentExperiences: input.recentExperiences,
+    ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
+    memories: input.memories.slice(0, 8),
+    ...(input.culture === undefined ? {} : { culture: input.culture }),
+    explorationCandidates: input.explorationCandidates,
+    ...(input.experience === undefined ? {} : { experience: input.experience }),
+    ...(input.observation === undefined ? {} : { observation: input.observation }),
+    ...(input.parent === undefined ? {} : { parent: { focus: input.parent.focus, motiveKinds: input.parent.motiveKinds } }),
+    ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
+    trigger: input.trigger
+  });
+}
+
+export function concernGenerationModelInput(input: ConcernGenerationInput): unknown {
+  return { ...(concernPolicyModelInput(input) as Record<string, unknown>), policy: input.policy };
+}
+
+type Invoke = (systemPrompt: string, payload: unknown, signal: AbortSignal) => Promise<unknown>;
+
+async function invokeWithRepair<T>(invoke: Invoke, systemPrompt: string, repairPrompt: string, view: unknown, schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false; error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] } } }, normalize: (value: unknown) => { value: unknown; discardedFieldPaths: readonly unknown[] }, signal: AbortSignal, logger: Logger, operation: string, agentId: string): Promise<T> {
+  let repair: { invalidOutput: unknown; validationIssues: readonly { path: readonly PropertyKey[]; message: string }[] } | undefined;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const raw = await invoke(repair === undefined ? systemPrompt : repairPrompt, repair === undefined ? view : { input: view, ...repair }, signal);
+    let issues: readonly { path: readonly PropertyKey[]; message: string }[];
+    try {
+      const normalized = normalize(raw);
+      if (normalized.discardedFieldPaths.length > 0) logger.log("info", `${operation}.unknown_fields_discarded`, { agentId, attempt, fieldCount: normalized.discardedFieldPaths.length });
+      const parsed = schema.safeParse(normalized.value);
+      if (parsed.success) return parsed.data;
+      issues = parsed.error.issues;
+    } catch (error) {
+      issues = [{ path: [], message: error instanceof Error ? error.message : "invalid output" }];
+    }
+    if (attempt === 2) throw new Error(`${operation} output failed schema validation: ${issues.map(({ message }) => message).join("; ")}`);
+    repair = { invalidOutput: raw, validationIssues: issues };
+  }
+  throw new Error(`${operation} repair did not complete`);
+}
+
+export function createOllamaConcernPolicySelector(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernPolicySelector {
+  const model = createOllamaFunctionCallingModel(ConcernPolicyDecisionSchema, "select_concern_policy", config);
+  return {
+    async select(input, signal) {
+      try {
+        return await invokeWithRepair<ConcernPolicyDecision>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernPolicySystemPrompt, policyRepair, concernPolicyModelInput(input), ConcernPolicyDecisionSchema, (value) => normalizeModelOutput(ConcernPolicyDecisionSchema, value), signal, logger, "concern_policy", input.agentId);
+      } catch (error) {
+        const failure = providerFailure("Concern policy", error, signal);
+        logger.log("warn", "concern_policy.failed", { agentId: input.agentId, ...errorLogContext(failure) });
+        throw failure;
+      }
+    }
+  };
+}
+
+export function createOllamaConcernGenerator(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernGenerator {
+  const model = createOllamaFunctionCallingModel(ConcernCandidateSchema, "generate_concern", config);
+  return {
+    async generate(input, signal) {
+      try {
+        return await invokeWithRepair<ConcernCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernGenerationSystemPrompt(input.policy), generationRepair(input.policy), concernGenerationModelInput(input), ConcernCandidateSchema, (value) => normalizeModelOutput(ConcernCandidateSchema, value), signal, logger, "concern_generation", input.agentId);
+      } catch (error) {
+        const failure = providerFailure("Concern generation", error, signal);
+        logger.log("warn", "concern_generation.failed", { agentId: input.agentId, ...errorLogContext(failure) });
+        throw failure;
+      }
+    }
+  };
+}

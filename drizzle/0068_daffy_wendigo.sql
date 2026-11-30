@@ -1,0 +1,1 @@
+ALTER TABLE "app"."concern_activities" ADD COLUMN "previous_close_reason" text;

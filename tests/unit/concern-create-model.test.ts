@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import { ConcernCandidateSchema, ConcernPolicyDecisionSchema, type ConcernPolicyInput } from "../../src/application/concern-create.js";
+import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPolicyModelInput, concernPolicySystemPrompt } from "../../src/infrastructure/agent/concern-create-model.js";
+
+const input: ConcernPolicyInput = {
+  agentId: "a",
+  trigger: "concern-due",
+  self: { identity: "観察する個体", disposition: "根拠を確かめる", selfStory: "静かに育ててきた", commitments: [] },
+  mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
+  recentExperiences: [],
+  memories: [{ content: "菌糸の比較" }],
+  culture: { themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] },
+  explorationCandidates: ["古代の都市"],
+  parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
+  previousCloseReason: "stagnant"
+};
+
+describe("concern create model", () => {
+  it("FR-122: policy input strips the parent ID and preserves the close reason", () => {
+    const view = concernPolicyModelInput(input) as Record<string, unknown>;
+    expect(view.parent).toEqual({ focus: "菌糸ネットワーク", motiveKinds: ["curiosity"] });
+    expect(JSON.stringify(view)).not.toContain("p1");
+    expect(view.previousCloseReason).toBe("stagnant");
+    expect(view.culture).toEqual({ themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] });
+    expect(view.explorationCandidates).toEqual(["古代の都市"]);
+  });
+
+  it("FR-122: generator input carries the selected policy", () => {
+    const view = concernGenerationModelInput({ ...input, policy: "bridge" }) as Record<string, unknown>;
+    expect(view.policy).toBe("bridge");
+  });
+
+  it("FR-122: prompts cover all four policies and concrete focus", () => {
+    for (const policy of ["independent", "deepen", "bridge", "distant"]) expect(concernPolicySystemPrompt).toContain(policy);
+    expect(concernPolicySystemPrompt).toContain("stagnant");
+    expect(concernGenerationSystemPrompt("deepen")).toContain("下位問い");
+    expect(concernGenerationSystemPrompt("bridge")).toContain("性質");
+    expect(concernGenerationSystemPrompt("distant")).toContain("離れた");
+    expect(concernGenerationSystemPrompt("independent")).toContain("独立");
+  });
+
+  it("FR-122: policy and candidate schemas reject invalid values", () => {
+    expect(ConcernPolicyDecisionSchema.safeParse({ policy: "reset", reason: "x" }).success).toBe(false);
+    expect(ConcernPolicyDecisionSchema.safeParse({ policy: "distant", reason: "x" }).success).toBe(true);
+    expect(ConcernCandidateSchema.safeParse({ focus: "", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
+    expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(true);
+  });
+});

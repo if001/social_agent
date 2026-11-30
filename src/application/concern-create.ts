@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+import type { CultureModelView } from "./culture-view.js";
+
+import {
+  ConcernMotiveKindsSchema,
+  CurrentConcernFocusSchema,
+  type AgentDesire,
+  type Concern,
+  type ConcernCloseReason,
+  type Mood,
+  type PersistedSelf
+} from "../domain/contracts.js";
+
+export const CreationPolicySchema = z.enum(["independent", "deepen", "bridge", "distant"]);
+export type CreationPolicy = z.infer<typeof CreationPolicySchema>;
+
+export const ConcernPolicyDecisionSchema = z.object({
+  policy: CreationPolicySchema,
+  reason: z.string().trim().min(1).max(400)
+}).strict();
+export type ConcernPolicyDecision = z.infer<typeof ConcernPolicyDecisionSchema>;
+
+export const ConcernCandidateSchema = z.object({
+  focus: CurrentConcernFocusSchema,
+  motiveKinds: ConcernMotiveKindsSchema,
+  reason: z.string().trim().min(1).max(400),
+  evidenceMemoryIds: z.array(z.string().min(1)).max(8).optional()
+}).strict();
+export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
+
+export type ConcernCreationContext = {
+  readonly self: PersistedSelf;
+  readonly mood: Mood;
+  readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
+  readonly currentDesire?: AgentDesire;
+  readonly memories: readonly { readonly content: string }[];
+  readonly culture?: CultureModelView;
+  readonly explorationCandidates: readonly string[];
+};
+
+export type ConcernPolicyInput = ConcernCreationContext & {
+  readonly agentId: string;
+  readonly parent?: Concern;
+  readonly previousCloseReason?: ConcernCloseReason;
+  readonly trigger: CreateConcernInput["trigger"];
+  readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
+};
+
+export type ConcernGenerationInput = ConcernPolicyInput & { readonly policy: CreationPolicy };
+
+export interface ConcernPolicySelector {
+  select(input: ConcernPolicyInput, signal: AbortSignal): Promise<ConcernPolicyDecision>;
+}
+
+export interface ConcernGenerator {
+  generate(input: ConcernGenerationInput, signal: AbortSignal): Promise<ConcernCandidate>;
+}
+
+export type CreateConcernInput = {
+  readonly agentId: string;
+  readonly parentConcernId?: string;
+  readonly previousCloseReason?: ConcernCloseReason;
+  readonly trigger: "concern-formation" | "concern-due" | "post-event" | "reflection";
+  readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly currentDesire?: AgentDesire;
+  readonly now: string;
+};
+
+/**
+ * The single creation operation. It assumes active 0 and never closes the
+ * parent; the caller must have deactivated the parent first. Persistence
+ * enforces the one-active invariant.
+ */
+export interface ConcernCreationRepository {
+  loadParent(agentId: string, concernId: string): Promise<Concern | undefined>;
+  loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext>;
+  insertActive(input: {
+    readonly agentId: string;
+    readonly candidate: ConcernCandidate;
+    readonly parent?: Concern;
+    readonly policy: CreationPolicy;
+    readonly previousCloseReason?: ConcernCloseReason;
+    readonly now: string;
+  }): Promise<Concern>;
+}
+
+export class ConcernLifecycleCreate {
+  constructor(
+    private readonly repository: ConcernCreationRepository,
+    private readonly policySelector: ConcernPolicySelector,
+    private readonly generator: ConcernGenerator
+  ) {}
+
+  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
+    const parent = input.parentConcernId === undefined ? undefined : await this.repository.loadParent(input.agentId, input.parentConcernId);
+    if (input.parentConcernId !== undefined && parent === undefined) throw new Error(`Parent Concern was not found: ${input.parentConcernId}`);
+    const context = await this.repository.loadContext(input.agentId, input, parent);
+    const policyInput: ConcernPolicyInput = {
+      ...context,
+      agentId: input.agentId,
+      trigger: input.trigger,
+      ...(parent === undefined ? {} : { parent }),
+      ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
+      ...(input.experience === undefined ? {} : { experience: input.experience }),
+      ...(input.observation === undefined ? {} : { observation: input.observation })
+    };
+    const decision = await this.policySelector.select(policyInput, signal);
+    const candidate = await this.generator.generate({ ...policyInput, policy: decision.policy }, signal);
+    return this.repository.insertActive({
+      agentId: input.agentId,
+      candidate,
+      policy: decision.policy,
+      now: input.now,
+      ...(parent === undefined ? {} : { parent }),
+      ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason })
+    });
+  }
+}

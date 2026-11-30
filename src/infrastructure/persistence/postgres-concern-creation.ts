@@ -1,0 +1,109 @@
+import { randomUUID } from "node:crypto";
+
+import { and, desc, eq, ilike, or } from "drizzle-orm";
+
+import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
+import type { CultureModelView } from "../../application/culture-view.js";
+import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
+import type { RuntimeDatabase } from "./runtime-database.js";
+import { agentRuns, agentStates, agents, concerns, concernActivities, eventExperiences, memories } from "./schema.js";
+
+function stringFacts(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function sample<T>(values: readonly T[], random: () => number, count: number): readonly T[] {
+  const copy = [...values];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    const current = copy[index];
+    const other = copy[swap];
+    if (current === undefined || other === undefined) continue;
+    copy[index] = other;
+    copy[swap] = current;
+  }
+  return copy.slice(0, count);
+}
+
+export type ConcernCreationOptions = {
+  readonly culture?: CultureModelView;
+  readonly explorationDomains?: readonly string[];
+  readonly random?: () => number;
+};
+
+/**
+ * Loads the creation context and commits one active Concern with its Activity.
+ * The insert intentionally does not check for an active Concern: the partial
+ * one-active index is the final invariant, and create assumes active 0.
+ */
+export class PostgresConcernCreationRepository implements ConcernCreationRepository {
+  private readonly random: () => number;
+  constructor(private readonly database: RuntimeDatabase, private readonly options: ConcernCreationOptions = {}) {
+    this.random = options.random ?? Math.random;
+  }
+
+  async loadParent(agentId: string, concernId: string): Promise<Concern | undefined> {
+    const row = (await this.database.db.select({ id: concerns.id, focus: concerns.focus, motiveKinds: concerns.motiveKinds, status: concerns.status }).from(concerns).where(and(eq(concerns.agentId, agentId), eq(concerns.id, concernId))).limit(1))[0];
+    return row === undefined ? undefined : ConcernSchema.parse(row);
+  }
+
+  async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
+    const agent = (await this.database.db.select({ identity: agents.identity }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
+    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
+    const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
+
+    const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
+    const latestDesire = input.currentDesire ?? this.desireFromResult((await this.database.db.select({ result: agentRuns.result }).from(agentRuns).where(eq(agentRuns.agentId, agentId)).orderBy(desc(agentRuns.startedAt)).limit(1))[0]?.result);
+    const queryText = [
+      parent?.focus,
+      input.experience?.summary,
+      input.observation?.summary,
+      latestDesire?.focus,
+      ...(this.options.culture?.themes.map(({ label, question }) => `${label} ${question}`) ?? [])
+    ].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
+    const tokens = queryText.split(/[\s、。・/]+/u).map((token) => token.trim()).filter((token) => token.length >= 2).slice(0, 8);
+    const matched = tokens.length === 0 ? [] : await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), or(...tokens.map((token) => ilike(memories.content, `%${token}%`))))).orderBy(desc(memories.occurredAt)).limit(8);
+    const recentMemories = matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))].filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
+
+    return {
+      self,
+      mood,
+      recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
+      ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
+      memories: recentMemories,
+      ...(this.options.culture === undefined ? {} : { culture: this.options.culture }),
+      explorationCandidates: sample(this.options.explorationDomains ?? [], this.random, 8)
+    };
+  }
+
+  async insertActive(input: { readonly agentId: string; readonly candidate: ConcernCandidate; readonly parent?: Concern; readonly policy: CreationPolicy; readonly previousCloseReason?: ConcernCloseReason; readonly now: string }): Promise<Concern> {
+    const id = randomUUID();
+    const at = new Date(input.now);
+    await this.database.transaction(async (transaction) => {
+      await transaction.insert(concerns).values({ id, agentId: input.agentId, focus: input.candidate.focus, motiveKinds: [...input.candidate.motiveKinds], status: "active", createdAt: at, updatedAt: at });
+      await transaction.insert(concernActivities).values({
+        id: `creation:${input.agentId}:${id}`,
+        concernId: id,
+        kind: input.parent === undefined ? "created" : "derived",
+        reason: input.candidate.reason,
+        direction: input.policy,
+        ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
+        ...(input.parent === undefined ? {} : { sourceConcernId: input.parent.id }),
+        evidenceMemoryIds: [...(input.candidate.evidenceMemoryIds ?? [])],
+        occurredAt: at
+      });
+    });
+    return { id, focus: input.candidate.focus, motiveKinds: input.candidate.motiveKinds, status: "active" };
+  }
+
+  private desireFromResult(value: unknown) {
+    if (typeof value !== "object" || value === null || !("output" in value)) return undefined;
+    const output = (value as { output?: { desire?: unknown } }).output;
+    if (typeof output?.desire !== "object" || output.desire === null) return undefined;
+    const desire = output.desire as { focus?: unknown; intention?: unknown };
+    if (typeof desire.focus !== "string" || typeof desire.intention !== "string") return undefined;
+    const parsed = AgentDesireSchema.safeParse({ focus: desire.focus, intention: desire.intention });
+    return parsed.success ? parsed.data : undefined;
+  }
+}
