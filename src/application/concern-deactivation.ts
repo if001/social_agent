@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+import { type Concern, type ConcernCloseReason, type Observation } from "../domain/contracts.js";
+
+/**
+ * The Runtime-owned signals that inform the LLM review. Raw Event counts and
+ * timestamps are collected deterministically; the LLM only interprets their
+ * meaning for the current Concern.
+ */
+export type ConcernReviewSignals = {
+  readonly activeForDays: number;
+  readonly createdAt: string;
+  readonly lastProgressAt?: string;
+  readonly progressCount: number;
+  readonly focusCountSinceProgress: number;
+  readonly recentFeelings: { readonly boredom: number; readonly frustration: number; readonly restlessness: number };
+  readonly recentDesires: { readonly avoid: number; readonly rest: number; readonly play: number };
+  readonly recentFailures: number;
+  readonly sameApproachRepeats: number;
+  readonly newMemoryCount: number;
+  readonly sameThemeRepeats: number;
+  readonly commitmentFlag: boolean;
+  readonly commitments: readonly string[];
+  readonly lastReviewAt?: string;
+  readonly reviewCount: number;
+};
+
+export const ConcernReviewCloseReasonSchema = z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]);
+export type ConcernReviewCloseReason = z.infer<typeof ConcernReviewCloseReasonSchema>;
+
+export const ConcernReviewDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("keep"),
+    reason: z.string().trim().min(1).max(400)
+  }).strict(),
+  z.object({
+    decision: z.literal("close"),
+    reason: z.string().trim().min(1).max(400),
+    closeReason: ConcernReviewCloseReasonSchema
+  }).strict()
+]).describe("現在のConcernを続けるか閉じるか。closeでは理由を一つだけ選ぶ");
+export type ConcernReviewDecision = z.infer<typeof ConcernReviewDecisionSchema>;
+
+export type ConcernReviewInput = {
+  readonly agentId: string;
+  readonly concern: Concern;
+  readonly signals: ConcernReviewSignals;
+};
+
+export interface ConcernReviewer {
+  review(input: ConcernReviewInput, signal: AbortSignal): Promise<ConcernReviewDecision>;
+}
+
+export type DeactivateInput = {
+  readonly agentId: string;
+  readonly trigger: "concern-due" | "post-event" | "reflection" | "stale" | "reset" | "manual";
+  readonly now: string;
+  readonly observation?: Observation;
+  readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly explicitReason?: ConcernCloseReason;
+  readonly evidenceMemoryIds?: readonly string[];
+};
+
+export type DeactivateResult =
+  | { readonly closed: false; readonly reason: string }
+  | { readonly closed: true; readonly concernId: string; readonly reason: ConcernCloseReason };
+
+/**
+ * Persistence port. `close` must update the active Concern and write its
+ * `deactivated` Activity in one transaction; it must be idempotent for a
+ * Concern that is already inactive.
+ */
+export interface ConcernContextLoader {
+  loadActive(agentId: string): Promise<Concern | undefined>;
+  loadSignals(agentId: string, concern: Concern, now: string): Promise<ConcernReviewSignals>;
+}
+
+export interface ConcernLifecycleRepository extends ConcernContextLoader {
+  close(input: {
+    readonly agentId: string;
+    readonly concernId: string;
+    readonly reason: ConcernCloseReason;
+    readonly evidenceMemoryIds?: readonly string[];
+    readonly now: string;
+  }): Promise<void>;
+}
+
+/**
+ * The single close operation. It does not create a successor; callers invoke
+ * ConcernLifecycle.create after a successful close.
+ */
+export class ConcernLifecycle {
+  constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer) {}
+
+  async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {
+    const concern = await this.repository.loadActive(input.agentId);
+    if (concern === undefined) return { closed: false, reason: "active concern is absent" };
+
+    if (input.explicitReason !== undefined) {
+      await this.repository.close({
+        agentId: input.agentId,
+        concernId: concern.id,
+        reason: input.explicitReason,
+        now: input.now,
+        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds })
+      });
+      return { closed: true, concernId: concern.id, reason: input.explicitReason };
+    }
+
+    const signals = await this.repository.loadSignals(input.agentId, concern, input.now);
+    const review = await this.reviewer.review({ agentId: input.agentId, concern, signals }, signal);
+    if (review.decision === "keep") return { closed: false, reason: review.reason };
+
+    await this.repository.close({
+      agentId: input.agentId,
+      concernId: concern.id,
+      reason: review.closeReason,
+      now: input.now,
+      ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds })
+    });
+    return { closed: true, concernId: concern.id, reason: review.closeReason };
+  }
+}
