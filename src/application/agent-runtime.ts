@@ -225,7 +225,15 @@ export class AgentRuntime {
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
     try {
-      if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernLifecycle !== undefined) {
+      if (event.payload.targetKind === "concern-due" && this.options.concernLifecycle !== undefined) {
+        const payload = event.payload as { readonly experienceSummaries?: unknown; readonly evidenceMemoryIds?: unknown };
+        const summaries = Array.isArray(payload.experienceSummaries) ? payload.experienceSummaries.filter((value): value is string => typeof value === "string") : [];
+        const evidence = Array.isArray(payload.evidenceMemoryIds) ? payload.evidenceMemoryIds.filter((value): value is string => typeof value === "string") : [];
+        const experience = { summary: (summaries.join(" / ") || input.observation.summary).slice(0, 800), facts: [] as string[] };
+        const closed = await this.options.concernLifecycle.deactivate({ agentId: event.agentId, trigger: "concern-due", experience, now: event.occurredAt, ...(evidence.length === 0 ? {} : { evidenceMemoryIds: evidence }) }, signal);
+        if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience, now: event.occurredAt }, signal);
+        result = { output: { desire: { focus: "関心を再検討した", intention: "rest" }, action: { type: "no-external-action", reason: "ConcernLifecycleが再検討した" } }, toolExecutions: [] };
+      } else if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernLifecycle !== undefined) {
         await this.options.concernLifecycle.create({
           agentId: event.agentId,
           trigger: "concern-formation",
