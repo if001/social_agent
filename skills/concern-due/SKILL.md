@@ -5,11 +5,11 @@ description: 一つの経験batchに基づくConcern派生の検討
 
 # concern-due
 
-使うToolの目安: concern_due_focus, concern_propose, self_get, interaction_context_get, memory_search, relationship_search
+使うToolの目安: concern_due_focus, self_get, interaction_context_get, memory_search, relationship_search
 
 - Event入力のFocus Concernと経験要約で派生可否を判断する。`concern_due_focus`は補助的に読み直す任意Toolであり、呼ばなくても派生又はno-opを判断できる。Concernをユーザー向けの未完了タスクとして扱わない。
 - 親Concernの継続・更新・満足・放棄はここで行わない。既存Concernの整理はReflectionの責務である。
-- 今回の再検討で別の問い、隣接する対象、異なる探索方法が自分に残ったなら、既存Concernを一つに押し込めず`concern_propose`で`derive + fork`する。派生元は直前のfocusにRuntimeが結び付けるため、IDや親指定を出力しない。親はinactive化され、子が次の現在Concernになる。独立した新規Concernの形成はConcernFormationModelが担う。
+- 現在のConcernを続けるか閉じるかだけを判断する。閉じた後の次Concernは`ConcernLifecycle.create`が作る。`concern_propose`や`derive`は使わない。
 - このEventは一回のMemory確定から作られたexperience batchの意味的impactを契機に起動する。payloadの経験要約とFocus Concernを派生の根拠として使う。時刻、件数閾値、不進展だけでは起動しない。
 - 派生すべき独立した関心がなく、具体的な現在のDesireもなければno-external-actionを選ぶ。情報不足や派生なしを説明するためだけに発話しない。
 - 返信待ちや返答なしを沈黙、待機、Concernの減衰・終了の理由にしない。その時間を自分の探索、調査、考察、記録、遊びに使う。調査結果をユーザーに届けることは目的にしません。

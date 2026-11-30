@@ -10,7 +10,6 @@ import { AgentStateRepository } from "./postgres.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConcernReevaluationSource } from "../../application/concern-reevaluation.js";
-import type { ConcernFormationCandidate } from "../../application/concern-formation.js";
 import { AgentCoreInputSchema, AgentRunResultSchema, ConversationModeSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -105,8 +104,9 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
     const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: input.focusConcern === undefined ? {} : { focusConcern: input.focusConcern } }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
     return result.length === 1 ? "created" : "duplicate";
   }
-  async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput, nextConcern?: ConcernFormationCandidate): Promise<void> {
+  async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<boolean> {
     const embedding = this.embedding;
+    let deactivated = false;
     const embeddings = embedding === undefined ? [] : await Promise.all(output.memories.map(({ content }) => embedding.prepareMemory(content)));
     const experienceEmbedding = embedding === undefined ? undefined : await embedding.prepareMemory(experienceContent(output.experience));
     let failedIntent: MemoryIntent | undefined; let failedOptions: MemoryWriteOptions | undefined;
@@ -143,16 +143,10 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
           const before = currentConcerns.find((concern) => concern.id === applied.activity.concernId);
           if (before === undefined) throw new Error("Applied Concern activity must reference an existing Concern");
           nextConcerns = applied.concerns;
+          if (output.focusConcern.outcome === "deactivate") deactivated = true;
           concernActivitiesToWrite.push({ concernId: applied.activity.concernId, kind: applied.activity.kind as "progressed" | "deactivated" });
           changes.push({ target: "concerns", operation: output.focusConcern.outcome, before, after: applied.concerns.find((concern) => concern.id === before.id) });
         }
-      }
-      if (nextConcern !== undefined) {
-        const formed = concernLifecycle.applyProposals(nextConcerns, [{ operation: "create", focus: nextConcern.focus, motiveKinds: nextConcern.motiveKinds }], () => this.ids.next());
-        nextConcerns = formed.concerns;
-        for (const activity of formed.activities) concernActivitiesToWrite.push({ concernId: activity.concernId, kind: activity.kind as "created" });
-        const created = nextConcerns.find((concern) => concern.status === "active");
-        if (created !== undefined) changes.push({ target: "concerns", operation: "create", before: null, after: created });
       }
       if (changes.length > 0) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships, ...(concernActivitiesToWrite.length === 0 ? {} : { concerns: nextConcerns }) });
       if (changes.length > 0) await client.insert(stateChanges).values(changes.map((change) => ({ id: this.ids.next(), runId: input.sourceRunId, target: change.target, operation: change.operation, before: change.before, after: change.after, evidenceIds: [input.sourceEvent.id] })));
@@ -189,6 +183,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       await client.insert(eventProjections).values({ eventId: input.sourceEvent.id, agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date() }).onConflictDoUpdate({ target: eventProjections.eventId, set: { agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date(), updatedAt: new Date() } });
       await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds, stateChanges: changes.map(({ target, operation }) => ({ target, operation })), ...(concernActivitiesToWrite.length === 0 ? {} : { concernActivities: concernActivitiesToWrite }) }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
     }); } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, input.agentId, failedOptions, error, this.now()); throw error; }
+    return deactivated;
   }
   async reevaluationSource(input: ExperienceIntegrationInput): Promise<ConcernReevaluationSource | undefined> {
     const row = (await this.database.db.select({ applied: experienceIntegrations.applied }).from(experienceIntegrations).where(and(eq(experienceIntegrations.id, input.integrationId), eq(experienceIntegrations.status, "completed"))).limit(1))[0];

@@ -1,4 +1,4 @@
-import type { Concern, ConcernActivityKind, ResolvedConcernProposal } from "../domain/contracts.js";
+import type { Concern, ConcernActivityKind } from "../domain/contracts.js";
 
 export type ConcernLifecycleActivity = { readonly concernId: string; readonly kind: ConcernActivityKind };
 export type ConcernReconciliationChange =
@@ -13,29 +13,6 @@ export type ConcernReconciliationChange =
 export class ConcernLifecycleService {
   focus(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "focused" }; }
   progress(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "progressed" }; }
-
-  applyProposals(current: readonly Concern[], proposals: readonly ResolvedConcernProposal[], nextId: () => string): { readonly concerns: readonly Concern[]; readonly activities: readonly (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "evidenceMemoryIds">)[] } {
-    const concerns = [...current];
-    const activities: (ConcernLifecycleActivity & Pick<ResolvedConcernProposal, "sourceConcernId" | "evidenceMemoryIds">)[] = [];
-    for (const proposal of proposals) {
-      const active = concerns.find((concern) => concern.status === "active");
-      if (proposal.operation === "derive") {
-        const source = concerns.find(({ id }) => id === proposal.sourceConcernId);
-        if (source === undefined || source.status !== "active" || active?.id !== source.id) continue;
-        const sourceIndex = concerns.findIndex(({ id }) => id === source.id);
-        concerns[sourceIndex] = { ...source, status: "inactive" };
-        activities.push({ concernId: source.id, kind: "deactivated" });
-      } else if (active !== undefined) {
-        continue;
-      }
-      const id = nextId();
-      concerns.push({ id, focus: proposal.focus, motiveKinds: proposal.motiveKinds, status: "active" });
-      activities.push(proposal.operation === "derive"
-        ? { concernId: id, kind: "derived", sourceConcernId: proposal.sourceConcernId, evidenceMemoryIds: proposal.evidenceMemoryIds }
-        : { concernId: id, kind: "created" });
-    }
-    return { concerns, activities };
-  }
 
   deactivate(current: readonly Concern[], concernId: string): { readonly concerns: readonly Concern[]; readonly activity: ConcernLifecycleActivity } | undefined {
     const concern = current.find((value) => value.id === concernId && value.status === "active");

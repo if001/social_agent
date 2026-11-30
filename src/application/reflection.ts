@@ -139,7 +139,7 @@ export const ConcernReflectorOutputSchema = z.object({
   concernChanges: z.array(z.discriminatedUnion("operation", [
     z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "inactive"]) }).strict(),
     z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない") }).strict()
-  ])).max(1).describe("現在のConcernだけを整理する差分。ID・根拠Memory IDは出力しない。非active化の後の新規形成はConcernFormationModelが担う。変更不要なら空配列")
+  ])).max(1).describe("現在のConcernだけを整理する差分。ID・根拠Memory IDは出力しない。非active化の後の新規形成はConcernLifecycle.createが担う。変更不要なら空配列")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
   relationshipChanges: z.array(z.discriminatedUnion("operation", [

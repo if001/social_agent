@@ -14,7 +14,6 @@ import type { ConversationGoalCompositionAudit } from "../../application/convers
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
-import { derivedConcernSourceIds } from "../../application/focus-concern.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConversationTransition } from "../../application/conversation-lifecycle.js";
 
@@ -80,7 +79,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const validatedTools = this.#validateTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const validatedResult = { ...result, toolExecutions: validatedTools };
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
-    const focusId = currentConcern === undefined || derivedConcernSourceIds(validatedResult).has(currentConcern.id) ? undefined : currentConcern.id;
+    const focusId = currentConcern?.id;
     const focusedConcerns = focusId === undefined ? [] : [{ ...concernLifecycle.focus(focusId), eventId: event.id }];
     const progressedConcerns: readonly { readonly concernId: string; readonly kind: "progressed"; readonly eventId: string }[] = [];
     const correlationId = event.correlationId ?? event.id;

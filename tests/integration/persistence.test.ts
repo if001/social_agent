@@ -410,7 +410,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(JSON.stringify(input.recentExperiences)).not.toContain("raw input must not enter recent experiences".repeat(5));
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
     expect(input.runtimeConstraints.join(" ")).not.toContain("Curious");
-    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "concern_due_focus", "concern_propose", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
+    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "concern_due_focus", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
     const formationInput = await loader.load({ id: "formation-context-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { targetKind: "concern-formation", reason: "現在の関心を形成する" } });
     expect(formationInput.formationMemories).toEqual([{ content: "以前、展示記録の変質を気にしていた。" }]);
     expect(formationInput.memories).toEqual([]);
@@ -430,7 +430,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(userContextValue.relationshipSummary).toBe("Trusted");
     expect(userContextValue.recentlyAskedTopics).toEqual(["最近、何に関心がありますか？"]);
     await expect(contextToolRegistry.execute("self_get", { fields: ["disposition"] }, { ...toolContext, idempotencyKey: "self-tool" }, new AbortController().signal)).resolves.toMatchObject({ value: { disposition: "Careful learner" } });
-    await expect(contextToolRegistry.execute("concern_propose", { operation: "create", focus: "検証方法", motiveKinds: ["verification"] }, { ...toolContext, idempotencyKey: "proposal-tool" }, new AbortController().signal)).resolves.toMatchObject({ value: { queued: true } });
     const allowed = await loader.load({ id: "context-event-2", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
     expect(allowed.availableTools.map(({ name }) => name)).toEqual(input.availableTools.map(({ name }) => name));
     const other = await loader.load({ id: "context-event-b", agentId: "b", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
@@ -734,7 +733,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.result.toolExecutions).toEqual(legacyTools);
     expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.input.recentExperiences[0]?.steps[0]).toEqual({ type: "action", action: { type: "respond", content: "旧形式の返答" } });
     expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.result.output.action).toEqual({ type: "respond", content: "了解" });
-    expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.result.concernProposals).toBeUndefined();
     expect(pending.find(({ integrationId }) => integrationId === "integration-named-recipient")?.result.output.action).toEqual({ type: "respond", content: "了解" });
   });
 
@@ -891,7 +889,7 @@ describeDatabase("PostgreSQL persistence", () => {
       ids: new SequenceIdGenerator(["new-concern"]), now: () => new Date(fixtureInstant),
       harness: { run: (input) => {
         expect(input.state.concerns).toEqual([expect.objectContaining({ id: "active-after-history", status: "active" })]);
-        return Promise.resolve({ output: { desire: { focus: "関心", intention: "explore" as const }, action: { type: "no-external-action", reason: "内部状態を更新した" } }, toolExecutions: [], concernProposals: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] });
+        return Promise.resolve({ output: { desire: { focus: "関心", intention: "explore" as const }, action: { type: "no-external-action", reason: "内部状態を更新した" } } , toolExecutions: [] });
       } }
     });
     await expect(runtime.process({ id: "context-boundary-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { reason: "状態を継続する", destination: "terminal" } }, new AbortController().signal)).resolves.toMatchObject({ type: "no-external-action" });

@@ -22,7 +22,7 @@ const ReflectionMemorySchema = z.object({
 }).strict().describe("今後の判断に再利用する価値がある経験。入力Eventの単なる要約は保存しない");
 
 const ReflectionConcernChangeSchema = z.object({
-  operation: z.enum(["upsert", "deactivate"]).describe("既存Concernを更新するならupsert、現在の動機ではなくなったConcernを非active化するならdeactivate。新規作成・派生はConcernFormationModelの責務でありReflectionでは行わない"),
+  operation: z.enum(["upsert", "deactivate"]).describe("既存Concernを更新するならupsert、現在の動機ではなくなったConcernを非active化するならdeactivate。新規作成・派生はConcernLifecycle.createの責務でありReflectionでは行わない"),
   currentFocus: CurrentConcernFocusSchema.describe("更新または非active化する現在Concernのfocus。IDや局所参照は書かない"),
   focus: CurrentConcernFocusSchema.optional(),
   motiveKinds: ConcernMotiveKindsSchema.optional(),
@@ -43,7 +43,7 @@ const ReflectionRelationshipChangeSchema = z.object({
 
 export const ReflectionModelOutputSchema = z.object({
   memories: z.array(ReflectionMemorySchema).max(4).describe("Memory DBへ新規保存し、今後のContext検索に使う経験。保存価値がなければ空配列"),
-  concernChanges: z.array(ReflectionConcernChangeSchema).max(1).describe("唯一のactive Concernだけを整理する変更。新規作成・派生はConcernFormationModel / concern-dueの責務であり、このReflectionでは出力しない。気に掛けていることが変わらなければ空配列"),
+  concernChanges: z.array(ReflectionConcernChangeSchema).max(1).describe("唯一のactive Concernだけを整理する変更。新規作成・派生はConcernLifecycle.create / concern-dueの責務であり、このReflectionでは出力しない。気に掛けていることが変わらなければ空配列"),
   relationshipChanges: z.array(ReflectionRelationshipChangeSchema).max(4).describe("現在Stateのrelationshipsへ適用する変更。関係が変わらなければ空配列"),
   selfIdentity: CurrentSelfIdentitySchema.optional().describe("全Eventで使う『自分は誰か』の現在表現。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfDisposition: CurrentDispositionSchema.optional().describe("全Eventで使う、価値を感じやすい対象と意味づけの傾向。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),

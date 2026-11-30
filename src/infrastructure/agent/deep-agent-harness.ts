@@ -15,7 +15,7 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, ResolvedConcernProposalSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ResolvedConcernProposal, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
@@ -73,15 +73,6 @@ function decisionResult(value: z.infer<typeof AgentCoreDecisionSchema>): { reado
   const { feeling, ...output } = value;
   const assessment = feeling === undefined ? undefined : EventAssessmentSchema.parse({ feeling });
   return { output, ...(assessment === undefined ? {} : { assessment }) };
-}
-
-function concernProposals(executions: readonly ToolExecutionRecord[]): ResolvedConcernProposal[] {
-  return executions.flatMap((execution) => {
-    if (execution.name !== "concern_propose" || !execution.ok) return [];
-    const value = typeof execution.result === "object" && execution.result !== null && "proposal" in execution.result ? execution.result.proposal : undefined;
-    const parsed = ResolvedConcernProposalSchema.safeParse(value);
-    return parsed.success ? [parsed.data] : [];
-  });
 }
 
 type ReusableDeepAgent = {
@@ -275,7 +266,7 @@ export class DeepAgentHarness implements AgentHarness {
             continue;
           }
           logger.log("info", "agent_core.model_attempt_completed", { attempt: attempt + 1, modelCalls: consumedModelCalls, maxToolCalls: input.limits.maxToolCalls, graphSteps: result.graphSteps, recursionLimit });
-          return { ...decision, toolExecutions: observedToolExecutions, concernProposals: concernProposals(observedToolExecutions), budget: budgetResult(consumedModelCalls, attempt) };
+          return { ...decision, toolExecutions: observedToolExecutions, budget: budgetResult(consumedModelCalls, attempt) };
         }
         validationIssues = parsed.error.issues.map(({ code, message, path }) => ({ code, message, path }));
         logger.log("warn", "agent_core.output_invalid", { attempt: attempt + 1, issueCount: Array.isArray(validationIssues) ? validationIssues.length : 0 });
@@ -306,7 +297,7 @@ export class DeepAgentHarness implements AgentHarness {
               const decision = decisionResult(parsed.data);
               if (!(isIdleEvent(input) && decision.output.action.type === "no-external-action")) {
                 logger.log("info", "agent_core.graph_recursion_recovery_completed", { modelCalls: consumedModelCalls, toolCalls: observedToolExecutions.length });
-                return { ...decision, toolExecutions: observedToolExecutions, concernProposals: concernProposals(observedToolExecutions), budget: budgetResult(consumedModelCalls, attempt + 1) };
+                return { ...decision, toolExecutions: observedToolExecutions, budget: budgetResult(consumedModelCalls, attempt + 1) };
               }
               validationIssues = [{ code: "custom", message: "idle Eventではno-external-actionを選べません", path: ["actionType"] }];
             } else validationIssues = parsed.error.issues.map(({ code, message, path }) => ({ code, message, path }));
@@ -324,7 +315,7 @@ export class DeepAgentHarness implements AgentHarness {
     const recovered = recoverUserStringAction(raw, input);
     if (recovered !== undefined) {
       (this.options.logger ?? noopLogger).child({ agentId: input.run.agentId, eventId: input.run.eventId, runId: input.run.runId }).log("warn", "agent_core.string_action_recovered", { modelCalls: consumedModelCalls });
-      return { output: recovered, toolExecutions: observedToolExecutions, concernProposals: concernProposals(observedToolExecutions), budget: budgetResult(consumedModelCalls, this.#maxRepairs) };
+      return { output: recovered, toolExecutions: observedToolExecutions, budget: budgetResult(consumedModelCalls, this.#maxRepairs) };
     }
     throw new DomainError(consumedModelCalls >= input.limits.maxSteps ? "LIMIT_EXCEEDED" : "VALIDATION", `Agent returned invalid structured output after ${String(consumedModelCalls)} model calls: ${JSON.stringify(validationIssues)}`, { cause: { toolExecutions: observedToolExecutions, budget: budgetResult(consumedModelCalls, Math.max(0, Math.min(this.#maxRepairs, consumedModelCalls - 1))) } });
   }

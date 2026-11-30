@@ -13,7 +13,7 @@ import type { ConversationGoalComposer } from "./conversation-goal.js";
 import type { ConversationGoalCompositionAudit } from "./conversation-goal.js";
 import type { ObservationGateInput } from "./observation-gate.js";
 import type { PeerCandidate, PeerInitiationGate } from "./peer-initiation-gate.js";
-import type { ConcernFormationModel } from "./concern-formation.js";
+import type { ConcernLifecycle } from "./concern-deactivation.js";
 import type { ConversationLifecycleService, ConversationTransition } from "./conversation-lifecycle.js";
 import type { ConversationMemoryContext } from "./conversation-memory-context.js";
 
@@ -42,7 +42,7 @@ export interface RuntimePersistence {
   authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void>;
 }
 
-export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernFormation?: ConcernFormationModel; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
+export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxHops?: number; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
 
 const externalSpeech = (action: AgentAction): string | undefined => action.type === "respond" ? action.content : undefined;
 const channelContext = (value: unknown): { readonly channelId: string } | undefined => {
@@ -223,20 +223,23 @@ export class AgentRuntime {
     const logger = eventLogger.child({ runId: input.run.runId });
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
+    let pendingConcernLifecycle: { readonly kind: "formation" } | { readonly kind: "due"; readonly experience: { readonly summary: string; readonly facts: readonly string[] }; readonly evidence: readonly string[] } | undefined;
     try {
-      if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernFormation !== undefined) {
-        const formed = await this.options.concernFormation.form({
-          agentId: event.agentId,
-          self: input.currentSelf,
-          mood: input.state.mood,
-          experience: { summary: input.observation.summary, facts: input.observation.facts },
-          memories: ("formationMemories" in loaded ? loaded.formationMemories : undefined) ?? input.memories.slice(0, 4).map(({ content }) => ({ content }))
-        }, signal);
+      if (event.payload.targetKind === "concern-due" && this.options.concernLifecycle !== undefined) {
+        const payload = event.payload as { readonly experienceSummaries?: unknown; readonly evidenceMemoryIds?: unknown };
+        const summaries = Array.isArray(payload.experienceSummaries) ? payload.experienceSummaries.filter((value): value is string => typeof value === "string") : [];
+        const evidence = Array.isArray(payload.evidenceMemoryIds) ? payload.evidenceMemoryIds.filter((value): value is string => typeof value === "string") : [];
+        const experience = { summary: (summaries.join(" / ") || input.observation.summary).slice(0, 800), facts: [] as string[] };
+        pendingConcernLifecycle = { kind: "due", experience, evidence };
+        result = { output: { desire: { focus: "関心を再検討した", intention: "rest" }, action: { type: "no-external-action", reason: "ConcernLifecycleが再検討する" } }, toolExecutions: [] };
+      } else if (event.payload.targetKind === "concern-formation" && !persistentState.concerns.some((concern) => concern.status === "active") && this.options.concernLifecycle !== undefined) {
+        pendingConcernLifecycle = { kind: "formation" };
         result = {
-          output: { desire: { focus: formed.focus, intention: "rest" }, action: { type: "no-external-action", reason: "ConcernFormationModelが現在の関心を形成した" } },
-          toolExecutions: [],
-          concernProposals: [{ operation: "create", focus: formed.focus, motiveKinds: formed.motiveKinds }]
+          output: { desire: { focus: "関心を形成する", intention: "rest" }, action: { type: "no-external-action", reason: "ConcernLifecycle.createが現在の関心を形成する" } },
+          toolExecutions: []
         };
+      } else if (event.payload.targetKind === "concern-formation") {
+        result = { output: { desire: { focus: "既存の関心を続ける", intention: "rest" }, action: { type: "no-external-action", reason: "active Concernがあるため形成しない" } }, toolExecutions: [] };
       } else {
         logger.log("info", "agent_core.started");
         result = await this.options.harness.run(input, signal);
@@ -249,10 +252,9 @@ export class AgentRuntime {
       throw error;
     }
     const output = result.output;
-    logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length, stateProposalCount: result.concernProposals?.length ?? 0 });
+    logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length });
     const patched = this.#updates.initial(event.agentId, persistentState);
-    const proposed = this.#updates.applyConcernProposals(patched, result.concernProposals ?? [], event.id, () => this.options.ids.next());
-    const update = this.#updates.applyFeeling(proposed, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
+    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
     const conversationTransition = input.conversation?.status === "active" && this.options.conversationLifecycle !== undefined
       ? await this.options.conversationLifecycle.transition({ goal: input.conversation.goal, mode: input.conversation.mode, observation: input.observation.summary, action: output.action }, signal)
@@ -260,6 +262,16 @@ export class AgentRuntime {
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit, conversationTransition);
     logger.log("info", "event.committed", { commitResult: committed, stateChangeCount: update.changes.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
+    if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {
+      try {
+        if (pendingConcernLifecycle.kind === "formation") {
+          await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, now: event.occurredAt }, signal);
+        } else {
+          const closed = await this.options.concernLifecycle.deactivate({ agentId: event.agentId, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt, ...(pendingConcernLifecycle.evidence.length === 0 ? {} : { evidenceMemoryIds: pendingConcernLifecycle.evidence }) }, signal);
+          if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt }, signal);
+        }
+      } catch (error) { logger.log("warn", "concern_lifecycle.after_commit_failed", { ...errorLogContext(error) }); }
+    }
     if (committed === "committed" && this.options.experienceIntegration !== undefined) {
       const focus = focusedConcernForIntegration(result, persistentState.concerns);
       try { await this.options.experienceIntegration.enqueue({ agentId: event.agentId, sourceEvent: event, sourceRunId: input.run.runId, input, result, ...(focus === undefined ? {} : { focusConcern: { concernId: focus.id, focus: focus.focus, motiveKinds: focus.motiveKinds } }) }); }

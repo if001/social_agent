@@ -39,16 +39,6 @@ function contentTextCharacters(value: unknown): number {
   return Object.entries(value).reduce((total, [key, item]) => total + (["content", "text", "markdown", "snippet"].includes(key) && typeof item === "string" ? item.length : contentTextCharacters(item)), 0);
 }
 
-function concernProposalPermission(targetKind: string | undefined, input: Record<string, unknown>): string | undefined {
-  if (targetKind === undefined) return undefined;
-  const operation = input.operation;
-  if (operation !== "create" && operation !== "derive") return undefined;
-  const allowed = operation === "create" ? [] : ["concern-due"];
-  if (!allowed.includes(targetKind)) return `concern_propose operation '${operation}' is not allowed for ${targetKind}; allowed Event kinds are ${allowed.join(", ")}`;
-  if (operation === "derive" && input.sourceConcernId !== undefined) return "derive must not specify a Concern ID; Runtime binds the parent Concern";
-  return undefined;
-}
-
 export type DeepAgentToolRunContext = {
   readonly agentId: string;
   readonly runId: string;
@@ -124,22 +114,6 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
       logger.log("warn", "tool.completed", { ok: false, errorCode: "TOOL_CALL_LIMIT", elapsedMs: Date.parse(finishedAt) - Date.parse(startedAt) });
       return JSON.stringify({ ok: false, errorCode: "TOOL_CALL_LIMIT_REACHED", error, requiredNextStep: "Use the information already obtained and return the final Action now." });
     }
-    if (name === "concern_propose") {
-      const error = concernProposalPermission(context.eventTargetKind, rawInput);
-      if (error !== undefined) {
-        const finishedAt = now().toISOString();
-        context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: false, error, startedAt, finishedAt });
-        logger.log("warn", "tool.completed", { ok: false, errorCode: "CONCERN_OPERATION_NOT_ALLOWED", elapsedMs: Date.parse(finishedAt) - Date.parse(startedAt) });
-        return JSON.stringify({ ok: false, errorCode: "CONCERN_OPERATION_NOT_ALLOWED", error, requiredNextStep: "Use the Concern operation allowed for this Event, or continue the current Concern without proposing one." });
-      }
-      if (rawInput.operation === "derive" && context.eventTargetKind === "concern-due" && context.collector.concernDueFocusId === undefined) {
-        const finishedAt = now().toISOString();
-        const error = "Runtime did not bind a Focus Concern for this concern-due Event";
-        context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: false, error, startedAt, finishedAt });
-        logger.log("warn", "tool.completed", { ok: false, errorCode: "CONCERN_DUE_BINDING_MISSING", elapsedMs: Date.parse(finishedAt) - Date.parse(startedAt) });
-        return JSON.stringify({ ok: false, errorCode: "CONCERN_DUE_BINDING_MISSING", error });
-      }
-    }
     const policy = registry.resultPolicy(name);
     const requestedContentCharacters = policy?.kind === "content-read" ? (typeof rawInput.maxCharacters === "number" ? rawInput.maxCharacters : policy.defaultRequestCharacters) : 0;
     const skillRead = name === "skill_read";
@@ -187,9 +161,7 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
             context.collector.concernDueFocusedIds.add(focusId);
           }
         }
-        const storedResult = name === "concern_propose" && rawInput.operation === "derive" && context.collector.concernDueFocusId !== undefined && typeof result.value === "object" && result.value !== null
-          ? { ...result.value as Record<string, unknown>, proposal: { ...rawInput, sourceConcernId: context.collector.concernDueFocusId, evidenceMemoryIds: context.collector.concernDueEvidenceMemoryIds } }
-          : result.value;
+        const storedResult = result.value;
         context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: true, ...(storedResult === undefined ? {} : { result: storedResult }), startedAt, finishedAt });
       }
       else context.collector.executions.push({ callId, runId: context.runId, eventId: context.eventId, name, input: rawInput, ok: false, error: result.error ?? "Tool failed", startedAt, finishedAt });

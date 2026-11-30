@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { EventRetrievalInput, RetrievedEvent, RetrievalInput } from "../../application/ports.js";
 import { userMainSubjectId, type CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
-import { ConcernProposalSchema, PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
+import { PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
 import { MoodSchema } from "../../domain/contracts.js";
 import { describeConcern, describeMood } from "../../domain/agent-state-view.js";
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
@@ -80,13 +80,6 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
         const focus = await repository.loadConcernDueFocus(context.agentId, context.concernDue.focusConcernId, context.concernDue.evidenceMemoryIds);
         return focus === undefined ? success({ available: false }) : success({ available: true, concern: { focus: compact(focus.focus, 240), motiveKinds: focus.motiveKinds }, triggerExperiences: focus.sourceMemories.map((memory) => ({ summary: compact(memory.content, 320), occurredAt: memory.occurredAt.toISOString() })) });
       }
-    },
-    {
-      name: "concern_propose",
-      description: "concern-due専用。現在のConcernから別の関心が残る場合だけderive + forkを提案する。Runtimeが親をinactive化して子をactive化する。出来事の経緯、発見の列挙、今回だけの行為、実行日時、詳細手順は含めない。独立Concernの形成はConcernFormationModelが担う。実行中は保存せず、Event成功時だけ確定する。",
-      schema: ConcernProposalSchema,
-      resultPolicy: { kind: "standard", project: (value) => value },
-      execute: (proposal) => success({ queued: true, proposal })
     },
     {
       name: "interaction_context_get",

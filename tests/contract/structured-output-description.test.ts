@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ConcernProposalSchema, G3OutputSchema, PredictionOutputSchema } from "../../src/domain/contracts.js";
+import { G3OutputSchema, PredictionOutputSchema } from "../../src/domain/contracts.js";
 import { ConcernReflectorOutputSchema } from "../../src/application/reflection.js";
 import { ConcernNormalizationDecisionSchema, ConcernNormalizationModelInputSchema } from "../../src/application/concern-normalization.js";
 import { concernNormalizationSystemPrompt } from "../../src/infrastructure/agent/concern-normalization-model.js";
@@ -43,13 +43,12 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
   });
 
   it("FR-8: tells every Concern writer to emit the persistent interest core instead of a research log", () => {
-    for (const schema of [ConcernProposalSchema, ConcernReflectorOutputSchema]) {
+    for (const schema of [ConcernReflectorOutputSchema]) {
       const serialized = JSON.stringify(modelJsonSchema(schema));
       expect(serialized).toContain("複数Event");
       expect(serialized).toContain("一つの関心対象");
       expect(serialized).toContain("会話ログ");
       expect(serialized).toContain("手順");
-      if (schema === ConcernProposalSchema) expect(serialized).toContain("親をinactive化してから子をactive化する");
     }
   });
 
