@@ -60,6 +60,11 @@ export type DeactivateInput = {
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly explicitReason?: ConcernCloseReason;
   readonly evidenceMemoryIds?: readonly string[];
+  /** Expected active Concern; protects retries from closing a newer successor. */
+  readonly concernId?: string;
+  /** Audit linkage for the Event/run that caused this close. */
+  readonly eventId?: string;
+  readonly runId?: string;
 };
 
 export type DeactivateResult =
@@ -101,6 +106,7 @@ export class ConcernLifecycle {
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {
     const concern = await this.repository.loadActive(input.agentId);
     if (concern === undefined) return { closed: false, reason: "active concern is absent" };
+    if (input.concernId !== undefined && concern.id !== input.concernId) return { closed: false, reason: "active Concern changed" };
 
     if (input.explicitReason !== undefined) {
       await this.repository.close({
@@ -108,7 +114,9 @@ export class ConcernLifecycle {
         concernId: concern.id,
         reason: input.explicitReason,
         now: input.now,
-        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds })
+        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
+        ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+        ...(input.runId === undefined ? {} : { runId: input.runId })
       });
       return { closed: true, concernId: concern.id, reason: input.explicitReason };
     }
@@ -122,7 +130,9 @@ export class ConcernLifecycle {
       concernId: concern.id,
       reason: review.closeReason,
       now: input.now,
-      ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds })
+      ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
+      ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+      ...(input.runId === undefined ? {} : { runId: input.runId })
     });
     return { closed: true, concernId: concern.id, reason: review.closeReason };
   }

@@ -40,10 +40,9 @@ export class ConcernLifecycleService {
     return { concerns: [...values.values()], activities };
   }
 
-  applyOutcome(current: readonly Concern[], concernId: string, outcome: "progress" | "deactivate"): { readonly concerns: readonly Concern[]; readonly activity: ConcernLifecycleActivity } | undefined {
+  applyOutcome(current: readonly Concern[], concernId: string): { readonly concerns: readonly Concern[]; readonly activity: ConcernLifecycleActivity } | undefined {
     const focus = current.find((concern) => concern.id === concernId && concern.status === "active");
     if (focus === undefined) return undefined;
-    if (outcome === "deactivate") return this.deactivate(current, concernId);
     return { concerns: current, activity: { concernId: focus.id, kind: "progressed" } };
   }
 }

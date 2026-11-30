@@ -66,6 +66,8 @@ export type CreateConcernInput = {
   readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly currentDesire?: AgentDesire;
+  readonly eventId?: string;
+  readonly runId?: string;
   readonly now: string;
 };
 
@@ -83,6 +85,8 @@ export interface ConcernCreationRepository {
     readonly parent?: Concern;
     readonly policy: CreationPolicy;
     readonly previousCloseReason?: ConcernCloseReason;
+    readonly eventId?: string;
+    readonly runId?: string;
     readonly now: string;
   }): Promise<Concern>;
 }
@@ -115,7 +119,9 @@ export class ConcernLifecycleCreate {
       policy: decision.policy,
       now: input.now,
       ...(parent === undefined ? {} : { parent }),
-      ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason })
+      ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
+      ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+      ...(input.runId === undefined ? {} : { runId: input.runId })
     });
   }
 }

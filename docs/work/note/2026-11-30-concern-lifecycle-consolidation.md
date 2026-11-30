@@ -64,6 +64,11 @@ type DeactivateInput = {
   /** reset / stale / manual など、理由が明確な場合に渡す。 */
   explicitReason?: ConcernCloseReason;
   evidenceMemoryIds?: readonly string[];
+  /** retryで別のactive Concernを閉じないための期待ID。 */
+  concernId?: string;
+  /** close Activityの監査用Event/Run。 */
+  eventId?: string;
+  runId?: string;
 };
 
 type DeactivateResult =
@@ -142,6 +147,9 @@ type CreateConcernInput = {
   observation?: Observation;
   experience?: { summary: string; facts: readonly string[] };
   currentDesire?: AgentDesire;
+  /** create Activityの監査用Event/Run。 */
+  eventId?: string;
+  runId?: string;
   now: string;
 };
 ```
