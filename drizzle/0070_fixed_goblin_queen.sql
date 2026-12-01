@@ -23,17 +23,3 @@ ALTER TABLE "app"."conversations" ADD COLUMN "abandoned_reason" text;--> stateme
 ALTER TABLE "app"."conversation_route_decisions" ADD CONSTRAINT "conversation_route_decisions_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "app"."events"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."conversation_route_decisions" ADD CONSTRAINT "conversation_route_decisions_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "conversation_route_decisions_agent_created_idx" ON "app"."conversation_route_decisions" USING btree ("agent_id","created_at");--> statement-breakpoint
-UPDATE "app"."conversations" AS c SET
-  "outbound_turn_count" = COALESCE((SELECT count(*) FROM "app"."conversation_messages" AS m WHERE m."conversation_id" = c."id" AND m."direction" = 'outbound'), 0),
-  "burst_turn_count" = COALESCE((SELECT count(*) FROM "app"."conversation_messages" AS m WHERE m."conversation_id" = c."id"), 0),
-  "last_activity_at" = c."updated_at";
---> statement-breakpoint
-UPDATE "app"."conversations" AS c SET "counterpart_subject_id" = (
-  SELECT es."subject_id"
-  FROM "app"."conversation_messages" AS m
-  JOIN "app"."event_subjects" AS es ON es."event_id" = m."event_id"
-  WHERE m."conversation_id" = c."id" AND m."direction" = 'inbound'
-  ORDER BY (es."subject_id" LIKE 'agent:%') DESC, m."created_at" DESC
-  LIMIT 1
-)
-WHERE c."counterpart_subject_id" IS NULL;

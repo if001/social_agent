@@ -175,7 +175,7 @@ human 会話には適用しない。
 ## Acceptance criteria
 
 - [x] AC-140-1: `message.hop` / `RUNTIME_MAX_HOPS` / `maxHops` がコード・設定・test・docs から削除される。
-- [x] AC-140-2: migration で turn / burst / TTL 列が追加され、既存 row の `last_activity_at` が backfill される。
+- [x] AC-140-2: migration で turn / burst / TTL 列が追加され、既存 row の backfill は `scripts/backfill-conversation-counters.ts` で行う。
 - [x] AC-140-3: outbound だけで turn が増え、inbound / outbound で burst が増える。
 - [x] AC-140-4: maxTurns 到達で `abandoned` になり、理由が保存される。
 - [x] AC-140-5: 5件ごとに30分 burst cooldown が設定され、30分後に継続できる。
