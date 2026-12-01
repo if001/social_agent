@@ -84,9 +84,20 @@ export class AddressedFileQueue implements MessageQueue {
     const pending = this.#directory(destination, "pending");
     for (const file of (await readdir(pending)).filter((item) => item.endsWith(".json")).sort()) {
       const source = join(pending, file); const claimed = join(this.#directory(destination, "processing"), file);
-      try { await rename(source, claimed); return claimed; } catch (error) {
+      try { await rename(source, claimed); } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        continue;
       }
+      try {
+        const candidate = MessageEnvelopeSchema.parse(JSON.parse(await readFile(claimed, "utf8")));
+        if (Date.parse(candidate.availableAt) > this.#now().getTime()) {
+          await rename(claimed, source);
+          continue;
+        }
+      } catch {
+        // Let #consumeOne classify malformed envelopes as dead letters.
+      }
+      return claimed;
     }
     return undefined;
   }

@@ -125,8 +125,8 @@ describe("domain contracts", () => {
     }
   });
 
-  it("NFR-1, NFR-10: rejects hop, attempt, TTL and ownership violations", () => {
-    expect(MessageEnvelopeSchema.safeParse(messageFixture({ hop: 33 })).success).toBe(false);
+  it("NFR-1, NFR-10: rejects attempt, TTL and ownership violations", () => {
+    expect(MessageEnvelopeSchema.safeParse({ ...messageFixture({}), hop: 33 }).success).toBe(true);
     expect(MessageEnvelopeSchema.safeParse(messageFixture({ attempt: 33 })).success).toBe(false);
     expect(MessageEnvelopeSchema.safeParse(messageFixture({ expiresAt: "2025-01-01T00:00:00Z" })).success).toBe(false);
     const input = agentCoreInputFixture();

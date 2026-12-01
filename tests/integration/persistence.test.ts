@@ -400,10 +400,10 @@ describeDatabase("PostgreSQL persistence", () => {
       persona: { version: 1, identity: { displayName: "Agent A" }, communication: { language: "ja", firstPerson: "僕", tone: ["明るい"], responseStyle: [], avoid: [] } },
       retrievalService: { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "formation-memory", kind: "semantic", content: "以前、展示記録の変質を気にしていた。", occurredAt: fixtureInstant, matchedBy: ["keyword"] as const, finalRank: 1 }]) },
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
-      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxHops: 4, maxAttempts: 3 }
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
-    const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { hop: 2, expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
-    expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { hop: 2, replyTo: "discord:a" } });
+    const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
+    expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { replyTo: "discord:a" } });
     expect(input.currentSelf.agentId).toBe("a");
     expect(input.currentSelf.disposition).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", disposition: "Careful learner", selfStory: "Growing continuously", commitments: ["Care"] });
@@ -914,7 +914,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["context-boundary-run"]), embedding: new FakeEmbeddingProvider({}), tools,
       budget: { maxTokens: 6_000, maxMemories: 1, maxSocialContexts: 1 },
-      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxHops: 4, maxAttempts: 3 }
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), (event) => loader.load(event), new SequenceIdGenerator(["context-boundary-mood-change", "context-boundary-state-change"]), () => new Date(fixtureInstant));
     const runtime = new AgentRuntime({

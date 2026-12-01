@@ -80,7 +80,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   const logger = options.logger ?? noopLogger;
   const clock = options.clock ?? new SystemClock(); const ids = options.ids ?? new UuidGenerator();
   const queue = options.queue ?? new AddressedFileQueue(config.queueRoot);
-  const limits: RunLimits = { deadlineMs: config.runDeadlineMs, maxSteps: 22, maxToolCalls: 20, maxHops: config.runtimeMaxHops, maxAttempts: 3, ...options.limits };
+  const limits: RunLimits = { deadlineMs: config.runDeadlineMs, maxSteps: 22, maxToolCalls: 20, maxAttempts: 3, ...options.limits };
   const embeddingProvider = new OllamaEmbeddingProvider(config.embedding);
   const database = createRuntimeDatabase(pool);
   const retrievalService = new PostgresRetrievalService(pool, embeddingProvider);
@@ -140,7 +140,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     registeredToolNames: new Set(toolRegistry.definitions().map(({ name }) => name)),
     maxRepairs: 2, graphRecursionLimit: config.agentGraphRecursionLimit
   });
-  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxHops: limits.maxHops, maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, peers: config.peers.peers, subjects });
+  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, peers: config.peers.peers, subjects });
   runtimeRef.current = runtime;
   const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
   const router = new AgentEventRouter(runtime);

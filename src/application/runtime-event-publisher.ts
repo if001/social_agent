@@ -11,7 +11,7 @@ export class RuntimeEventPublisher {
 
   async #publish(agentId: string, payload: Record<string, unknown>, causationId?: string, correlationId?: string): Promise<string> {
     const now = this.clock.now(); const id = this.ids.next();
-    await this.queue.publish({ id, destination: agentId, source: this.source, ...(causationId === undefined ? {} : { causationId }), ...(correlationId === undefined ? {} : { correlationId }), sentAt: now.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, hop: 0, payload });
+    await this.queue.publish({ id, destination: agentId, source: this.source, ...(causationId === undefined ? {} : { causationId }), ...(correlationId === undefined ? {} : { correlationId }), sentAt: now.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, payload });
     return id;
   }
 }

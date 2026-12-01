@@ -181,7 +181,6 @@ export const RunLimitsSchema = z.object({
   deadlineMs: z.number().int().positive(),
   maxSteps: z.number().int().min(1).max(100),
   maxToolCalls: z.number().int().min(0).max(100),
-  maxHops: z.number().int().min(0).max(32),
   maxAttempts: z.number().int().min(1).max(32)
 });
 export type RunLimits = z.infer<typeof RunLimitsSchema>;
@@ -541,7 +540,7 @@ export const AgentCoreInputSchema = z.object({
     eventId: Id,
     agentId: Id,
     occurredAt: Instant,
-    transport: z.object({ hop: z.number().int().min(0).max(32), expiresAt: Instant, replyTo: Id.optional() }).optional()
+    transport: z.object({ expiresAt: Instant, replyTo: Id.optional() }).optional()
   }),
   observation: ObservationSchema,
   previousAssessment: PreviousAssessmentSchema.optional(),
@@ -610,7 +609,6 @@ export const MessageEnvelopeSchema = z.object({
   availableAt: Instant,
   expiresAt: Instant,
   attempt: z.number().int().min(0).max(32),
-  hop: z.number().int().min(0).max(32),
   correlationId: Id.optional(),
   causationId: Id.optional(),
   replyTo: z.string().min(1).optional(),

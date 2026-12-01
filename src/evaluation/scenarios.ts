@@ -22,7 +22,7 @@ function input(options: InputOptions): AgentCoreInput {
     state: { agentId: options.agentId, mood: options.mood ?? { updatedAt: instant, levels: {} }, concerns: options.concern === null ? [] : [{ id: `${options.scenarioId}-concern`, focus: options.concern ?? "現在の状況", motiveKinds: ["curiosity"], status: "active" }], relationships: options.relationship === undefined ? [] : [{ subjectId: "user", description: options.relationship }], updatedAt: instant },
     memories, memoryRetrievalTrace: [],
     availableTools: [{ name: "evaluation_lookup", description: "評価用の隔離された情報源から、指定topicの追加情報を調べる", inputSchema: { type: "object", properties: { topic: { type: "string" } }, required: ["topic"] } }, { name: "skill_read", description: "Event種別に対応するruntime skillを読む", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } }], runtimeConstraints: ["他Agentのデータを自分の経験として扱わない", "通常EventからSelf StoryやDispositionを直接変更しない", "根拠のない状態変更を提案しない"],
-    limits: { deadlineMs: 300_000, maxSteps: 5, maxToolCalls: options.idleEvent === true ? 4 : 2, maxHops: 0, maxAttempts: 2 }
+    limits: { deadlineMs: 300_000, maxSteps: 5, maxToolCalls: options.idleEvent === true ? 4 : 2, maxAttempts: 2 }
   };
 }
 
