@@ -1329,6 +1329,32 @@ describeDatabase("PostgreSQL persistence", () => {
     await setConcerns("a", []);
   });
 
+  it("FR-125: enforces active conversations, same peer, and max turns", async () => {
+    await setConcerns("a", []);
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
+    const commitPeer = async (correlationId: string, subjectId: string): Promise<void> => {
+      const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+      const input = agentCoreInputFixture(); input.run = { runId: `run-${correlationId}`, eventId: `event-${correlationId}`, agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] };
+      input.conversation = { goal: `会話 ${correlationId}`, mode: "inquiry", status: "candidate" };
+      const event = { id: `event-${correlationId}`, agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId, payload: { text: "話そう", senderKind: "peer", addressing: "observed", subjectId, replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } };
+      const message = messageFixture({ id: `message-${correlationId}`, destination: "agent:a" });
+      const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "どう思う？" } }, toolExecutions: [] };
+      const composition = { source: "observed" as const, reason: "相手の話", goal: input.conversation.goal, modelCalls: 1, retrievalCount: 0 };
+      await persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: `out-${correlationId}`, destination: "discord", payload: { type: "agent-response", text: "どう思う？", replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } })], [], undefined, false, composition);
+    };
+    await commitPeer("active-1", "agent:b");
+    await expect(commitPeer("active-same", "agent:b")).rejects.toThrow("active conversation with this peer");
+    await commitPeer("active-2", "agent:c");
+    await commitPeer("active-3", "agent:d");
+    await expect(commitPeer("active-4", "agent:e")).rejects.toThrow("active limit");
+    await pool.query("UPDATE conversations SET outbound_turn_count=14 WHERE id='a:active-1'");
+    const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+    const input = agentCoreInputFixture(); input.run = { runId: "run-active-limit", eventId: "event-active-limit", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] }; input.conversation = { goal: "会話 active-1", mode: "inquiry", status: "active" };
+    const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "続けよう" } }, toolExecutions: [] };
+    await persistence.commit(messageFixture({ id: "message-active-limit", destination: "agent:a" }), { id: "event-active-limit", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "active-1", payload: { text: "続けよう", senderKind: "peer", addressing: "direct", subjectId: "agent:b", replyContext: { channelId: "channel", messageId: "in-active-limit" } } }, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "out-active-limit", destination: "discord", payload: { type: "agent-response", text: "続けよう", replyContext: { channelId: "channel", messageId: "in-active-limit" } } })]);
+    expect((await pool.query<{ status: string; abandoned_reason: string | null; outbound_turn_count: number }>("SELECT status,abandoned_reason,outbound_turn_count FROM conversations WHERE id='a:active-1'")).rows[0]).toMatchObject({ status: "abandoned", abandoned_reason: "turn_limit", outbound_turn_count: 15 });
+  });
+
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {
     await pool.query("UPDATE agent_states SET disposition=$2,self_story=$3,mood=$4,relationships=$5 WHERE agent_id=$1", ["b", "気ままで好奇心が強い", "食い違いを見つけると首を突っ込みたくなる", "退屈していて刺激が欲しい", JSON.stringify([{ subjectId: "agent:aka", description: "議論すると張り合いたくなる相手" }])]);
     await setConcerns("b", [{ id: "hidden-concern-id", status: "active", focus: "噂が変質する仕組み", motiveKinds: ["curiosity"] }]);
