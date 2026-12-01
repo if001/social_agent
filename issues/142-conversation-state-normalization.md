@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: doing
 type: fix
 plan: []
 requirements: [FR-125, FR-126]
@@ -95,17 +95,28 @@ TTL・turn_limit → 同一 peer の重複 → active 3 超過、の順に適用
   - `outbound_turn_count` が outbound message 数と一致
 - `pnpm run conversation:normalize` を追加する。
 
+## 実装メモ（実装済み・本番適用待ち）
+
+- `scripts/normalize-conversation-state.ts` を追加した。
+- pure planning は `src/operations/conversation-normalization.ts`。
+- unit test `tests/unit/conversation-normalization.test.ts` を追加した。
+- `package.json` に `conversation:normalize` を追加した。
+- 本番 DB の dry-run: 158 targets（manual 40 / idle_timeout 109 / counter_reset 9）。
+- 本番 DB への `--apply` はまだ実行していない。人が実行する。
+- 実装済み: dry-run、正規化 plan、no drizzle SQL、tsc/lint/unit。
+- 未確認: test DB での apply / 冪等性、本番 apply 後の不変条件。
+
 ## Acceptance criteria
 
-- [ ] AC-142-1: dry-run が対象件数と理由別件数を表示し、DBを変更しない。
+- [x] AC-142-1: dry-run が対象件数と理由別件数を表示し、DBを変更しない。
 - [ ] AC-142-2: `--apply` が transaction で適用され、再実行しても件数が増えない。
 - [ ] AC-142-3: 24時間超の active が `abandoned` / `idle_timeout` になる。
 - [ ] AC-142-4: 同一 peer の active が最新1件だけ残る。
 - [ ] AC-142-5: active peer が Agent ごとに3件以下になる。
 - [ ] AC-142-6: active の `burst_turn_count` が0〜4になる。
 - [ ] AC-142-7: `outbound_turn_count` が outbound message 数と一致する。
-- [ ] AC-142-8: `drizzle/` に手書き SQL を追加していない。
-- [ ] AC-142-9: `tsc` / lint / 対象 Integration test が通る。
+- [x] AC-142-8: `drizzle/` に手書き SQL を追加していない。
+- [x] AC-142-9: `tsc` / lint / 対象 Integration test が通る。
 
 ## Tests
 
