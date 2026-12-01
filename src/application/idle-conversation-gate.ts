@@ -13,7 +13,8 @@ export const ResumableConversationSchema = z.object({
   remainingTurns: z.number().int().nonnegative(),
   burstRemaining: z.number().int().nonnegative(),
   cooldownUntil: z.string().optional(),
-  burstCooldownUntil: z.string().optional()
+  burstCooldownUntil: z.string().optional(),
+  replyTo: z.string().optional()
 }).strict();
 export type ResumableConversation = z.infer<typeof ResumableConversationSchema>;
 
@@ -23,6 +24,15 @@ export const IdleConversationDecisionSchema = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("resume"), candidateIndex: z.number().int().positive(), reason: z.string().trim().min(1).max(240) }).strict()
 ]);
 export type IdleConversationDecision = z.infer<typeof IdleConversationDecisionSchema>;
+export type ConversationRouteAudit = {
+  readonly decision: "ignore" | "initiate" | "resume";
+  readonly candidateIndex?: number;
+  readonly peerName?: string;
+  readonly reason: string;
+  readonly modelCalls: number;
+  readonly retrievalCount: number;
+  readonly failureReason?: string;
+};
 
 export interface IdleConversationModel {
   decide(input: AgentCoreInput, candidates: readonly ResumableConversation[], peers: readonly { readonly displayName: string }[], signal: AbortSignal): Promise<IdleConversationDecision>;

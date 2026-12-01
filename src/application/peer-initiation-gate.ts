@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { AgentCoreInput } from "../domain/contracts.js";
 
-export type PeerCandidate = { readonly agentId: string; readonly displayName: string; readonly discordUserId: string; readonly channelId: string };
+export type PeerCandidate = { readonly agentId: string; readonly displayName: string; readonly discordUserId: string; readonly channelId: string; readonly replyTo?: string };
 export const PeerInitiationDecisionSchema = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("ignore"), reason: z.string().trim().min(1).max(240) }).strict(),
   z.object({ decision: z.literal("initiate"), peerName: z.string().trim().min(1).max(120).describe("allowlistにある自然言語の表示名だけ。IDは出力しない"), reason: z.string().trim().min(1).max(240).describe("このpeerへ今始める自分自身の具体的動機") }).strict()

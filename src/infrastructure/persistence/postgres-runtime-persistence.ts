@@ -59,11 +59,11 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       .from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%"), gt(conversations.lastActivityAt, cutoff), lt(conversations.outboundTurnCount, this.peerConversation.maxTurns))).orderBy(desc(conversations.lastActivityAt)).limit(12);
     const candidates: ResumableConversation[] = [];
     for (const row of rows) {
-      const last = (await this.database.db.select({ direction: conversationMessages.direction }).from(conversationMessages).where(eq(conversationMessages.conversationId, row.id)).orderBy(desc(conversationMessages.createdAt)).limit(1))[0];
+      const last = (await this.database.db.select({ direction: conversationMessages.direction, externalMessageId: conversationMessages.externalMessageId }).from(conversationMessages).where(eq(conversationMessages.conversationId, row.id)).orderBy(desc(conversationMessages.createdAt)).limit(1))[0];
       if (last?.direction !== "inbound") continue;
       const cooldown = [row.reply, row.burstCooldown].filter((value): value is Date => value instanceof Date && value.getTime() > now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0];
       if (cooldown !== undefined) continue;
-      candidates.push({ peerName: row.counterpart?.slice("agent:".length) ?? "peer", goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", lastInbound: "", lastOutbound: "", lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.outbound, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst) });
+      candidates.push({ peerName: row.counterpart?.slice("agent:".length) ?? "peer", goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", lastInbound: "", lastOutbound: "", lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.outbound, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst), ...(last.externalMessageId === undefined ? {} : { replyTo: last.externalMessageId }) });
       if (candidates.length >= 3) break;
     }
     return candidates;
@@ -104,7 +104,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { correlations: correlations.length, rateWindows: rateWindows.length };
     });
   }
-  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition): Promise<"committed" | "duplicate"> {
+  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: import("../../application/idle-conversation-gate.js").ConversationRouteAudit): Promise<"committed" | "duplicate"> {
     const validatedTools = this.#validateTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;

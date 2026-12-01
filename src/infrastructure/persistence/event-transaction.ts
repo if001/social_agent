@@ -4,7 +4,7 @@ import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, 
 import { AgentStateRepository } from "./postgres.js";
 import type { PostgresUnitOfWork } from "./postgres.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { agentRuns, concernActivities, conversationGoalCompositions, conversationMessages, conversations, events, eventSubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
+import { agentRuns, concernActivities, conversationGoalCompositions, conversationMessages, conversationRouteDecisions, conversations, events, eventSubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
 
 export type CommitEventInput = {
   readonly destination: string;
@@ -25,6 +25,7 @@ export type CommitEventInput = {
   readonly memoryWebEvidence?: readonly { readonly memoryId: string; readonly snapshotIds: readonly string[] }[];
   readonly toolExecutions?: readonly (ToolExecutionRecord & { readonly id: string })[];
   readonly outbox: readonly MessageEnvelope[];
+  readonly conversationRoute?: { readonly decision: "ignore" | "initiate" | "resume"; readonly candidateIndex?: number; readonly peerName?: string; readonly reason: string; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned"; readonly externalMessageId?: string; readonly parentExternalMessageId?: string; readonly counterpartSubjectId?: string; readonly outboundTurn?: boolean; readonly burstTurn?: boolean; readonly replyCooldownUntil?: Date; readonly burstTurns?: number; readonly burstCooldownMs?: number; readonly maxTurns?: number; readonly abandonedReason?: string };
 };
 
@@ -44,6 +45,7 @@ export class PostgresEventTransaction {
       if (eventSubjectIds.length > 0) await client.insert(eventSubjects).values(eventSubjectIds.map((subjectId) => ({ eventId: input.event.id, subjectId }))).onConflictDoNothing();
       if (input.observationGate !== undefined) await client.insert(observationGateDecisions).values({ eventId: input.event.id, ...input.observationGate }).onConflictDoNothing();
       if (input.conversationGoal !== undefined) await client.insert(conversationGoalCompositions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationGoal }).onConflictDoNothing();
+      if (input.conversationRoute !== undefined) await client.insert(conversationRouteDecisions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationRoute }).onConflictDoNothing();
       await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
       if (input.conversation !== undefined) {
         const completedAt = input.conversation.status === "active" ? null : new Date();
