@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-94]
@@ -76,14 +76,21 @@ Conversation Goal を「1文・1目的」に限定する。
 - 既存 test fixture の長い Goal は、仕様変更に合わせて短い Goal へ更新する。
 - 本文の長さは #144 で扱う。Goal 短縮だけでは2行にならない。
 
+## 実装メモ（完了）
+
+- `ConversationGoalSchema.goal` を80文字上限にした。
+- Composer / repair prompt に1文・1目的・80文字以内と禁止要素を追加した。
+- 既存 Goal は変更していない。
+- レビュー: `docs/work/reviews/2026-12-02-issue-143.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-143-1: `ConversationGoalSchema` が80文字超の Goal を拒否する。
-- [ ] AC-143-2: Goal Composer prompt が1文・1目的・80文字以内を明示する。
-- [ ] AC-143-3: 複数目的・根拠列挙・条件分岐・次 Action を含む出力が repair 対象になる。
-- [ ] AC-143-4: 既存 Conversation の Goal を変更しない。
-- [ ] AC-143-5: 関連 test fixture が新しい上限に合う。
-- [ ] AC-143-6: 要件・設計文書の Goal 記述を更新する。
+- [x] AC-143-1: `ConversationGoalSchema` が80文字超の Goal を拒否する。
+- [x] AC-143-2: Goal Composer prompt が1文・1目的・80文字以内を明示する。
+- [x] AC-143-3: 複数目的・根拠列挙・条件分岐・次 Action を含む出力が repair 対象になる。
+- [x] AC-143-4: 既存 Conversation の Goal を変更しない。
+- [x] AC-143-5: 関連 test fixture が新しい上限に合う。
+- [x] AC-143-6: 要件・設計文書の Goal 記述を更新する。
 
 ## Tests
 

@@ -7,7 +7,7 @@ import type { ObservationGateInput } from "./observation-gate.js";
 
 export const ConversationGoalSchema = z.object({
   mode: ConversationModeSchema.describe("会話の向き。inquiry=確かめる、share=伝える、play=遊ぶ、know-peer=相手を知る"),
-  goal: z.string().trim().min(1).max(400).describe("この会話で自分が知りたい、確かめたい、伝えたい、又は変えたい具体的な目的。返信、礼儀、会話の継続そのものを目的にしない")
+  goal: z.string().trim().min(1).max(80).describe("この会話で自分が知りたい、確かめたい、伝えたい、又は変えたい具体的な目的。1文・1目的・80文字以内。根拠、条件分岐、依頼、次の質問、複数案を含めない。返信、礼儀、会話の継続そのものを目的にしない")
 }).strict().describe("会話を始める前に、Agent自身の具体的なGoalと会話の向きを一組決める");
 export type ConversationGoal = z.infer<typeof ConversationGoalSchema>;
 
