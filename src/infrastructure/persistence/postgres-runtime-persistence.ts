@@ -100,8 +100,10 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     // candidate or active Conversation can be persisted.
     const existingConversation = input.conversation?.status === "active";
     const terminal = conversationTransition === "complete" ? "completed" as const : conversationTransition === "abandon" ? "abandoned" as const : "active" as const;
+    const outboundTurn = response && (event.payload.senderKind === "peer" || peerDelivery);
+    const now = this.now();
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, outboundTurn, burstTurn: true, burstTurns: 5, burstCooldownMs: 1_800_000, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + 60_000) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,
