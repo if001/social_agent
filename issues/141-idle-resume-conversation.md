@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-01
-status: doing
+status: done
 type: feature
 plan: []
 requirements: [FR-92, FR-94, FR-126, FR-127]
@@ -169,16 +169,25 @@ commit 時:
 - IdleConversationGate は idle 以外では resume decision を出せない。
 - Debug UI では候補 index ではなく、解決後の peer / goal / lastActivity を表示する。
 
+## 実装メモ（完了）
+
+- idle 前の `IdleConversationGate` が `ignore | initiate | resume` を選ぶ。
+- `resume` は保存済み Goal / mode / counterpart / replyTo を復元する。
+- `initiate` は既存 Composer に接続する。
+- `conversation_route_decisions` に判断を監査する。
+- Debug UI に counter と Gate 判断を表示する。
+- レビュー: `docs/work/reviews/2026-12-01-issue-141.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-141-1: idle 前の Gate 入力に最大3件の ID-free `resumableConversations` が入る。
-- [ ] AC-141-2: idle 以外では IdleConversationGate が resume を選べない。
-- [ ] AC-141-3: resume 条件を満たす場合だけ既存 Conversation が継続される。
-- [ ] AC-141-4: resume で turn / burst が増え、既存 correlation / peer が維持される。
-- [ ] AC-141-5: 24時間超・maxTurns 到達・burst cooldown 中・同一 peer active の場合は resume できない。
-- [ ] AC-141-6: 相手の Observation Gate を迂回せず、返信を強制しない。
-- [ ] AC-141-7: Debug UI で status / counter / resume 結果を確認できる。
-- [ ] AC-141-8: `tsc` / unit / integration / system / evaluation / trace が通る。
+- [x] AC-141-1: idle 前の Gate 入力に最大3件の ID-free `resumableConversations` が入る。
+- [x] AC-141-2: idle 以外では IdleConversationGate が resume を選べない。
+- [x] AC-141-3: resume 条件を満たす場合だけ既存 Conversation が継続される。
+- [x] AC-141-4: resume で turn / burst が増え、既存 correlation / peer が維持される。
+- [x] AC-141-5: 24時間超・maxTurns 到達・burst cooldown 中・同一 peer active の場合は resume できない。
+- [x] AC-141-6: 相手の Observation Gate を迂回せず、返信を強制しない。
+- [x] AC-141-7: Debug UI で status / counter / resume 結果を確認できる。
+- [x] AC-141-8: `tsc` / unit / integration / system / evaluation / trace が通る。
 
 ## Tests
 
