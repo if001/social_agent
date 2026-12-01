@@ -78,4 +78,15 @@ describe("ConversationGoalComposer", () => {
     await expect(composer.compose(event, "相手から直接話しかけられたため、自分がこの会話で得たいことを定める", new AbortController().signal)).resolves.toEqual({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
     expect(generatedQuery).toBe("aka 資料 結論 根拠");
   });
+  it("FR-94: rejects a Goal over 80 characters and repairs it", async () => {
+    let calls = 0;
+    const composer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, {
+      compose: () => { calls += 1; return Promise.resolve({ mode: "inquiry" as const, goal: "あ".repeat(81) }); },
+      repair: () => { calls += 1; return Promise.resolve({ mode: "inquiry" as const, goal: "資料の結論を分けた根拠を確かめる" }); }
+    });
+    const composed = await composer.composeInputAudited({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }, "根拠を確かめたい", new AbortController().signal);
+    expect(calls).toBe(2);
+    expect(composed.goal).toEqual({ mode: "inquiry", goal: "資料の結論を分けた根拠を確かめる" });
+  });
+
 });

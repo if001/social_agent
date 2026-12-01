@@ -288,7 +288,7 @@ pnpm test:live
 
 ## Release conditions
 
-Conversation Goal変更では、Observation GateがGoalを出力しないこと、開始AgentごとのComposer監査が成功・失敗ともEventに保存されること、継続replyでComposerを再実行せず保存済みGoal / modeを渡すこと、Conversation表・Goal表・全履歴をComposerへ渡さず、通常受信だけは同じ相手との直近最大4発話の短期対話viewを許すこと、Lifecycleの失敗が`continue`になること、`user` / `channel`配送と`no-external-action`がConversationを機械的に置換・closeしないことをunit / integrationで確認する。idleではIdleConversationGateの`ignore | initiate | resume`、resume時の最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなし、保存済みGoal / mode再利用、counterpart_subject_id解決を確認する。peer directのcooldownはAgent Core前のQueueで遅延し、他のdue Eventを止めず、TTLが進むことを確認する。
+Conversation Goal変更では、Goalが1文・80文字以内であること、Observation GateがGoalを出力しないこと、開始AgentごとのComposer監査が成功・失敗ともEventに保存されること、継続replyでComposerを再実行せず保存済みGoal / modeを渡すこと、Conversation表・Goal表・全履歴をComposerへ渡さず、通常受信だけは同じ相手との直近最大4発話の短期対話viewを許すこと、Lifecycleの失敗が`continue`になること、`user` / `channel`配送と`no-external-action`がConversationを機械的に置換・closeしないことをunit / integrationで確認する。idleではIdleConversationGateの`ignore | initiate | resume`、resume時の最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなし、保存済みGoal / mode再利用、counterpart_subject_id解決を確認する。peer directのcooldownはAgent Core前のQueueで遅延し、他のdue Eventを止めず、TTLが進むことを確認する。
 
 - 変更範囲に対応する自動suiteがすべて成功する。
 - schema、migration、repository、prompt、文書の用語と不変条件が一致する。
