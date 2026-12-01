@@ -82,7 +82,7 @@ export class AgentRuntime {
       if (destination === undefined) throw new DomainError("VALIDATION", "Autonomous Event requires an owner or default destination");
       const outgoing: OutgoingBuilder = (action, input, peerTarget) => {
         const text = externalSpeech(action);
-        const selectedPeer = action.type === "respond" && action.recipient === "peer" ? peerTarget : undefined;
+        const selectedPeer = action.type === "respond" && (action.recipient === "peer" || (peerTarget !== undefined && action.recipient === undefined)) ? peerTarget : undefined;
         const inheritedContext = action.type === "respond" && action.recipient === "channel" ? channelContext(event.payload.replyContext) : event.payload.replyContext;
         const replyContext = selectedPeer === undefined ? inheritedContext ?? (this.options.defaultOutputChannelId === undefined ? undefined : { channelId: this.options.defaultOutputChannelId }) : { channelId: selectedPeer.channelId, ...(selectedPeer.replyTo === undefined ? {} : { messageId: selectedPeer.replyTo }) };
         return text !== undefined ? [this.#responseEnvelope(message, event, input, destination, event.correlationId ?? event.id, {
