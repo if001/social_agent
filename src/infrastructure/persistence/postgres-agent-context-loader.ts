@@ -34,6 +34,7 @@ export type PostgresAgentContextLoaderOptions = {
   readonly predictionRepository?: PredictionRepository;
   readonly retrievalService?: RetrievalService;
   readonly retrievalLimit?: number;
+  readonly conversationTtlMs?: number;
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
 };
@@ -135,7 +136,7 @@ export class PostgresAgentContextLoader {
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
     const now = new Date(event.occurredAt);
     await this.options.database.db.update(conversations).set({ status: "abandoned", abandonedReason: "idle_timeout", completedAt: now, updatedAt: now })
-      .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), lt(conversations.lastActivityAt, new Date(now.getTime() - 86_400_000))));
+      .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), lt(conversations.lastActivityAt, new Date(now.getTime() - (this.options.conversationTtlMs ?? 86_400_000)))));
     const auditedObservation = observationFromEvent(event);
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({

@@ -113,9 +113,15 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const existingConversation = input.conversation?.status === "active";
     const terminal = conversationTransition === "complete" ? "completed" as const : conversationTransition === "abandon" ? "abandoned" as const : "active" as const;
     const outboundTurn = response && (event.payload.senderKind === "peer" || peerDelivery);
+    const counterpartSubjectId = typeof event.payload.subjectId === "string" && event.payload.subjectId.startsWith("agent:") ? event.payload.subjectId : undefined;
     const now = this.now();
+    if (conversationGoal !== undefined && !existingConversation) {
+      const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active")));
+      if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
+      if (counterpartSubjectId !== undefined && active.some((row) => row.counterpart === counterpartSubjectId)) throw new DomainError("VALIDATION", "An active conversation with this peer already exists");
+    }
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, outboundTurn, burstTurn: true, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: true, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,

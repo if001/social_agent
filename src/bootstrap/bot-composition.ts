@@ -124,7 +124,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     predictionRepository,
     retrievalService,
     budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 },
-    limits, logger,
+    limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding, config.peerConversation);
