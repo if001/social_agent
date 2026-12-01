@@ -34,7 +34,7 @@ export const AgentDesireSchema = z.object({
   intention: DesireIntentionSchema.describe("今回そのfocusに対してしたいこと。Action、Tool、配送先はここで決めない")
 }).strict().describe("今回のEventだけにおける、focusと意図からなる現在のDesire");
 export type AgentDesire = z.infer<typeof AgentDesireSchema>;
-const AgentContent = z.string().trim().min(1).max(6_000);
+const AgentContent = z.string().trim().min(1).max(6_000).describe("外部へ届ける唯一の本文。既定は2文以内・120文字以内。明示的な説明・比較・手順・レポート要求がある場合だけ長くし、その場合も最初の2文で結論を言う");
 const AgentReason = z.string().trim().min(1).max(800);
 const AgentStateDescription = z.string().trim().min(1).max(800);
 export const EmotionSchema = z.enum(EmotionCodes);

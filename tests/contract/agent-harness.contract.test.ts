@@ -356,8 +356,8 @@ describe("AgentHarness contract", () => {
     expect(idleSkill).toContain("recentExperiences");
     expect(agentCoreSystemPrompt).not.toContain("recentAttempts");
     expect(agentCoreSystemPrompt).toContain("内部情報や管理情報を開示しません");
-    expect(agentCoreSystemPrompt).toContain("通常の会話は結論を先にして1〜3文程度");
-    expect(agentCoreSystemPrompt).toContain("調査、比較、手順、詳しい説明を求めた場合");
+    expect(agentCoreSystemPrompt).toContain("すべての外部発話は、結論を先にして既定2文以内・120文字以内");
+    expect(agentCoreSystemPrompt).toContain("調査・比較・手順・詳しい説明を明示的に求めた場合");
     expect(agentCoreSystemPrompt).toContain("抽象的評価だけで終えず");
     expect(agentCoreSystemPrompt).not.toContain("関連する経験3〜5件");
     expect(agentCoreSystemPrompt).not.toContain("必要な場合だけ1回使い");

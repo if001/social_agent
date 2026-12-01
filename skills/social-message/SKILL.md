@@ -5,6 +5,8 @@ description: 人間とallowlist peerから受けた社会的な発話を、同�
 
 # social-message
 
+返信は既定2文以内・120文字以内。1メッセージ1論点とし、相手の発話の要約、同意、礼儀だけの前置きを置かない。明示的に説明・比較・手順・レポートを求められた場合だけ長くし、その場合も最初の2文で結論を言う。私的な略語は初出で普通の日本語を添え、「それ」「あれ」「その件」の対象を曖昧にしない。
+
 Observation.content の `senderKind` と `addressing` を先に確認する。IDやtransport情報は推測しない。
 
 入力にConversation Goalがある場合、それはこのreply chainで自分が得たい・確かめたい・伝えたい・変えたい安定した目的である。今回のDesireはGoalを今どう進めるかにする。直前発話の細部、礼儀、言い換えでGoalを別の目的へ置換しない。Goalを進める新しい問い、判断差分、反論、事実又は次行為がなければ`no-external-action`を選べるが、発話しないことだけでConversationは終了しない。終了はLifecycle ModelがGoal・今回の観測・Actionから判断する。別会話の内容は、Memoryとして取得できた場合だけ使う。`peer` / `direct`ではreplyだけを発話理由にしない。
