@@ -15,7 +15,7 @@ export interface ConversationTransportRepository {
   registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void>;
 }
 export type DiscordAdapterOptions = { readonly gateway: DiscordGateway; readonly queue: MessageQueue; readonly clock: Clock; readonly ids: IdGenerator; readonly agentId: string; readonly botUserId: string; readonly ownerIds: ReadonlySet<string>; readonly peers?: readonly AgentPeer[]; readonly peerDiscordUserIds?: ReadonlySet<string>; readonly guildIds: ReadonlySet<string>; readonly channelIds: ReadonlySet<string>; readonly conversationRepository?: ConversationTransportRepository; readonly queueDestination?: string; readonly logger?: Logger };
-type OutboundDiscordTrace = { readonly actionId?: string; readonly correlationId?: string; readonly hop: number; readonly expiresAt: Date };
+type OutboundDiscordTrace = { readonly actionId?: string; readonly correlationId?: string; readonly expiresAt: Date };
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
@@ -64,7 +64,7 @@ export class DiscordAdapter {
       } catch (error) {
         if (addressing === "direct") (this.options.logger ?? noopLogger).log("warn", "discord.typing_start_failed", { agentId: this.options.agentId, discordMessageId: message.id, error: error instanceof Error ? error.message : String(error) });
       }
-      try { await this.options.queue.publish({ id: `discord:${message.id}`, destination: this.options.agentId, source: this.#destination, replyTo: this.#destination, ...(causationId === undefined ? {} : { causationId }), ...(persistedConversation !== undefined ? { correlationId: persistedConversation.correlationId } : replyToOwnPost && continuationTrace?.correlationId !== undefined ? { correlationId: continuationTrace.correlationId } : {}), sentAt: message.createdAt.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, hop: continuationTrace === undefined ? 0 : continuationTrace.hop + 1, payload: { type: "message-received", text: content, senderKind: message.isBot ? "peer" : "human", addressing, actorId: message.authorId, ...(peer === undefined ? {} : { peerName: peer.displayName }), sourceType: "discord", sourceId: message.channelId, ...(causationId === undefined ? {} : { resultOfActionId: causationId }), replyContext } }); }
+      try { await this.options.queue.publish({ id: `discord:${message.id}`, destination: this.options.agentId, source: this.#destination, replyTo: this.#destination, ...(causationId === undefined ? {} : { causationId }), ...(persistedConversation !== undefined ? { correlationId: persistedConversation.correlationId } : replyToOwnPost && continuationTrace?.correlationId !== undefined ? { correlationId: continuationTrace.correlationId } : {}), sentAt: message.createdAt.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, payload: { type: "message-received", text: content, senderKind: message.isBot ? "peer" : "human", addressing, actorId: message.authorId, ...(peer === undefined ? {} : { peerName: peer.displayName }), sourceType: "discord", sourceId: message.channelId, ...(causationId === undefined ? {} : { resultOfActionId: causationId }), replyContext } }); }
       catch (error) { this.#stopTyping(message.id); throw error; }
     }, signal); }
     finally { for (const messageId of this.#stopTypingByMessage.keys()) this.#stopTyping(messageId); }
@@ -88,7 +88,7 @@ export class DiscordAdapter {
       const discordMessageId = await this.options.gateway.send({ channelId: context.channelId, ...(typeof record.threadId === "string" ? { threadId: record.threadId } : {}), ...(typeof record.messageId === "string" ? { messageId: record.messageId } : {}) }, outbound, envelope.id, signal);
       this.#pruneOutboundTraces(this.options.clock.now());
       const action = typeof payload.action === "object" && payload.action !== null ? payload.action as Record<string, unknown> : undefined;
-      this.#outboundTraceByDiscordMessage.set(discordMessageId, { ...(typeof action?.id === "string" ? { actionId: action.id } : {}), ...(envelope.correlationId === undefined ? {} : { correlationId: envelope.correlationId }), hop: envelope.hop, expiresAt: new Date(envelope.expiresAt) });
+      this.#outboundTraceByDiscordMessage.set(discordMessageId, { ...(typeof action?.id === "string" ? { actionId: action.id } : {}), ...(envelope.correlationId === undefined ? {} : { correlationId: envelope.correlationId }), expiresAt: new Date(envelope.expiresAt) });
       if (envelope.correlationId !== undefined) await this.options.conversationRepository?.registerOutbound(this.options.agentId, discordMessageId, envelope.correlationId, typeof record.messageId === "string" ? record.messageId : undefined, typeof action?.id === "string" ? action.id : undefined);
       if (typeof record.messageId === "string") this.#stopTyping(record.messageId);
       (this.options.logger ?? noopLogger).log("info", "discord.message_delivered", { agentId: this.options.agentId, messageId: envelope.id, discordMessageId, channelId: context.channelId });

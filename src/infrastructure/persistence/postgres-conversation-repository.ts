@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 
 import type { ConversationTransportRepository } from "../ui/discord-adapter.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -18,6 +18,11 @@ export class PostgresConversationRepository implements ConversationTransportRepo
     const correlationId = row.correlationId ?? row.conversationId;
     if (correlationId === null) return undefined;
     return { correlationId, ...(row.conversationId === null ? {} : { conversationId: row.conversationId }) };
+  }
+
+  async expireStale(agentId: string, ttlMs: number, now = new Date()): Promise<void> {
+    await this.database.db.update(conversations).set({ status: "abandoned", abandonedReason: "idle_timeout", completedAt: now, updatedAt: now })
+      .where(and(eq(conversations.agentId, agentId), eq(conversations.status, "active"), lt(conversations.lastActivityAt, new Date(now.getTime() - ttlMs))));
   }
 
   async registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void> {

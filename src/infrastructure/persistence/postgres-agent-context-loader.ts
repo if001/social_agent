@@ -11,6 +11,7 @@ import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentFamilies, agentRuns, agents, agentStates, conversations, events, observationGateDecisions, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
+import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
 
 type AgentRow = {
@@ -34,6 +35,7 @@ export type PostgresAgentContextLoaderOptions = {
   readonly predictionRepository?: PredictionRepository;
   readonly retrievalService?: RetrievalService;
   readonly retrievalLimit?: number;
+  readonly conversationTtlMs?: number;
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
 };
@@ -94,9 +96,9 @@ function previousDesire(row: PreviousDesireRow | undefined): PreviousDesire | un
 function transport(event: DomainEvent): AgentCoreInput["run"]["transport"] {
   const value = event.payload.transport;
   if (typeof value !== "object" || value === null) return undefined;
-  const hop = "hop" in value ? value.hop : undefined; const expiresAt = "expiresAt" in value ? value.expiresAt : undefined; const replyTo = "replyTo" in value ? value.replyTo : undefined;
-  if (typeof hop !== "number" || !Number.isInteger(hop) || typeof expiresAt !== "string") return undefined;
-  return { hop, expiresAt, ...(typeof replyTo === "string" ? { replyTo } : {}) };
+  const expiresAt = "expiresAt" in value ? value.expiresAt : undefined; const replyTo = "replyTo" in value ? value.replyTo : undefined;
+  if (typeof expiresAt !== "string") return undefined;
+  return { expiresAt, ...(typeof replyTo === "string" ? { replyTo } : {}) };
 }
 
 export function observationFromEvent(event: DomainEvent): Observation {
@@ -133,6 +135,8 @@ export class PostgresAgentContextLoader {
   constructor(private readonly options: PostgresAgentContextLoaderOptions) { this.#builder = new ContextBuilder(options.logger); }
 
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
+    const now = new Date(event.occurredAt);
+    await new PostgresConversationRepository(this.options.database).expireStale(event.agentId, this.options.conversationTtlMs ?? 86_400_000, now);
     const auditedObservation = observationFromEvent(event);
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({

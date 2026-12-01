@@ -3,7 +3,7 @@ import type { IdGenerator, MemoryEmbedding } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { AgentStateRepository } from "./postgres.js";
 import type { PostgresUnitOfWork } from "./postgres.js";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { agentRuns, concernActivities, conversationGoalCompositions, conversationMessages, conversations, events, eventSubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
 
 export type CommitEventInput = {
@@ -25,7 +25,7 @@ export type CommitEventInput = {
   readonly memoryWebEvidence?: readonly { readonly memoryId: string; readonly snapshotIds: readonly string[] }[];
   readonly toolExecutions?: readonly (ToolExecutionRecord & { readonly id: string })[];
   readonly outbox: readonly MessageEnvelope[];
-  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned"; readonly externalMessageId?: string; readonly parentExternalMessageId?: string };
+  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned"; readonly externalMessageId?: string; readonly parentExternalMessageId?: string; readonly counterpartSubjectId?: string; readonly outboundTurn?: boolean; readonly burstTurn?: boolean; readonly replyCooldownUntil?: Date; readonly burstTurns?: number; readonly burstCooldownMs?: number; readonly maxTurns?: number; readonly abandonedReason?: string };
 };
 
 export type FailedEventInput = Omit<CommitEventInput, "stateValues" | "changes" | "memoryIntents" | "memoryWebEvidence" | "outbox"> & { readonly failureReason: string };
@@ -47,8 +47,13 @@ export class PostgresEventTransaction {
       await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
       if (input.conversation !== undefined) {
         const completedAt = input.conversation.status === "active" ? null : new Date();
-        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status, startedEventId: input.event.id, lastEventId: input.event.id, completedAt })
-          .onConflictDoUpdate({ target: conversations.id, set: { status: input.conversation.status, lastEventId: input.event.id, completedAt, updatedAt: new Date() } });
+        const burstTurns = input.conversation.burstTurns ?? 5;
+        const maxTurns = input.conversation.maxTurns ?? 15;
+        const now = new Date();
+        const outboundIncrement = input.conversation.outboundTurn === true ? 1 : 0;
+        const burstIncrement = input.conversation.burstTurn === true ? 1 : 0;
+        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: input.conversation.counterpartSubjectId }), outboundTurnCount: outboundIncrement, burstTurnCount: burstIncrement, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.abandonedReason === undefined ? {} : { abandonedReason: input.conversation.abandonedReason }), lastActivityAt: now, startedEventId: input.event.id, lastEventId: input.event.id, completedAt })
+          .onConflictDoUpdate({ target: conversations.id, set: { status: sql`case when ${conversations.status} = 'active' and ${conversations.outboundTurnCount} + ${outboundIncrement} >= ${maxTurns} then 'abandoned' else ${input.conversation.status} end`, lastEventId: input.event.id, completedAt, updatedAt: now, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: sql`coalesce(${conversations.counterpartSubjectId}, ${input.conversation.counterpartSubjectId})` }), outboundTurnCount: sql`${conversations.outboundTurnCount} + ${outboundIncrement}`, burstTurnCount: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then 0 else ${conversations.burstTurnCount} + ${burstIncrement} end`, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.burstCooldownMs === undefined || burstIncrement === 0 ? {} : { burstCooldownUntil: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then ${new Date(now.getTime() + input.conversation.burstCooldownMs)} else ${conversations.burstCooldownUntil} end` }), lastActivityAt: now, abandonedReason: sql`case when ${conversations.status} = 'active' and ${conversations.outboundTurnCount} + ${outboundIncrement} >= ${maxTurns} then 'turn_limit' else ${input.conversation.abandonedReason ?? null} end` } });
         await client.update(conversationMessages).set({ conversationId: input.conversation.id }).where(and(eq(conversationMessages.agentId, input.event.agentId), eq(conversationMessages.correlationId, input.conversation.correlationId), isNull(conversationMessages.conversationId)));
         if (input.conversation.externalMessageId !== undefined) await client.insert(conversationMessages).values({ agentId: input.event.agentId, externalMessageId: input.conversation.externalMessageId, parentExternalMessageId: input.conversation.parentExternalMessageId ?? null, parentKnown: true, conversationId: input.conversation.id, correlationId: input.conversation.correlationId, direction: "inbound", eventId: input.event.id, runId: input.run.id }).onConflictDoNothing();
       }

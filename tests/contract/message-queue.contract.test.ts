@@ -27,6 +27,17 @@ describe("MessageQueue contract", () => {
     await eventually(() => { expect(received).toEqual(["for-a"]); });
   });
 
+  it("FR-127: skips a future message and still processes due messages", async () => {
+    let now = new Date("2026-01-02T03:04:05.000Z");
+    const queue = new AddressedFileQueue(root, { now: () => now }); const received: string[] = [];
+    subscriptions.push(queue.subscribe("a", (message) => { received.push(message.id); return Promise.resolve(); }, controller.signal));
+    await queue.publish(messageFixture({ id: "future", destination: "a", availableAt: "2026-01-03T03:04:04.500Z" }));
+    await queue.publish(messageFixture({ id: "due", destination: "a" }));
+    await eventually(() => { expect(received).toEqual(["due"]); });
+    now = new Date("2026-01-03T03:04:04.600Z");
+    await eventually(() => { expect(received).toEqual(["due", "future"]); });
+  });
+
   it("NFR-10: allows only one concurrent claim", async () => {
     const queue = new AddressedFileQueue(root, { now: fixedNow }); let calls = 0;
     const handler = async (): Promise<void> => { calls += 1; await new Promise((resolve) => setTimeout(resolve, 20)); };

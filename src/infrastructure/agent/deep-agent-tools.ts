@@ -68,7 +68,7 @@ export const DeepAgentToolRunContextSchema = z.object({
   maxToolCalls: z.number().int().nonnegative(),
   signal: z.custom<AbortSignal>((value) => value instanceof AbortSignal),
   collector: z.instanceof(ToolExecutionCollector),
-  transport: z.object({ hop: z.number().int().nonnegative(), expiresAt: z.string(), replyTo: z.string().optional() }).optional(),
+  transport: z.object({ expiresAt: z.string(), replyTo: z.string().optional() }).optional(),
   concernDueFocusId: z.string().min(1).optional(),
   concernDueEvidenceMemoryIds: z.array(z.string().min(1)).max(16).optional()
 });
@@ -145,7 +145,7 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
       return JSON.stringify({ ok: false, errorCode: "REPEATED_INPUT", error, requiredNextStep: "Use the result already returned in this Run, change the input or Tool if new information is needed, or return the final Action." });
     }
     try {
-      const transport = context.transport === undefined ? undefined : { hop: context.transport.hop, expiresAt: context.transport.expiresAt, ...(context.transport.replyTo === undefined ? {} : { replyTo: context.transport.replyTo }) };
+      const transport = context.transport === undefined ? undefined : { expiresAt: context.transport.expiresAt, ...(context.transport.replyTo === undefined ? {} : { replyTo: context.transport.replyTo }) };
       const result = await registry.execute(name, rawInput, { agentId: context.agentId, runId: context.runId, eventId: context.eventId, toolCallId: callId, idempotencyKey: `${context.runId}:${callId}`, ...(transport === undefined ? {} : { transport }), ...(context.eventTargetKind === "concern-due" && context.collector.concernDueFocusId !== undefined ? { concernDue: { focusConcernId: context.collector.concernDueFocusId, evidenceMemoryIds: context.collector.concernDueEvidenceMemoryIds ?? [] } } : {}) }, context.signal);
       const finishedAt = now().toISOString();
       if (result.ok) {

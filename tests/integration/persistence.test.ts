@@ -400,10 +400,10 @@ describeDatabase("PostgreSQL persistence", () => {
       persona: { version: 1, identity: { displayName: "Agent A" }, communication: { language: "ja", firstPerson: "僕", tone: ["明るい"], responseStyle: [], avoid: [] } },
       retrievalService: { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "formation-memory", kind: "semantic", content: "以前、展示記録の変質を気にしていた。", occurredAt: fixtureInstant, matchedBy: ["keyword"] as const, finalRank: 1 }]) },
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
-      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxHops: 4, maxAttempts: 3 }
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
-    const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { hop: 2, expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
-    expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { hop: 2, replyTo: "discord:a" } });
+    const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
+    expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { replyTo: "discord:a" } });
     expect(input.currentSelf.agentId).toBe("a");
     expect(input.currentSelf.disposition).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", disposition: "Careful learner", selfStory: "Growing continuously", commitments: ["Care"] });
@@ -914,7 +914,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["context-boundary-run"]), embedding: new FakeEmbeddingProvider({}), tools,
       budget: { maxTokens: 6_000, maxMemories: 1, maxSocialContexts: 1 },
-      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxHops: 4, maxAttempts: 3 }
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), (event) => loader.load(event), new SequenceIdGenerator(["context-boundary-mood-change", "context-boundary-state-change"]), () => new Date(fixtureInstant));
     const runtime = new AgentRuntime({
@@ -1268,10 +1268,15 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = agentCoreInputFixture(); input.run = { runId: "conversation-run", eventId: "conversation-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] }; input.conversation = { goal: "失敗差が時間帯と実行者のどちらに由来するか確かめる", mode: "inquiry", status: "candidate" };
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     const message = messageFixture({ id: "conversation-message", destination: "agent:a" });
-    const event = { id: "conversation-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "conversation-1", payload: { text: "時間帯で違うと思う", senderKind: "peer", addressing: "observed", replyContext: { channelId: "channel", messageId: "discord-inbound-1", referencedMessageId: "discord-parent-1" } } };
+    const event = { id: "conversation-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "conversation-1", payload: { text: "時間帯で違うと思う", senderKind: "peer", addressing: "observed", subjectId: "agent:b", replyContext: { channelId: "channel", messageId: "discord-inbound-1", referencedMessageId: "discord-parent-1" } } };
     const result = { output: { desire: { focus: "差の原因", intention: "ask" as const }, action: { type: "respond" as const, content: "実行者の差は切り分けた？" } }, toolExecutions: [] };
     const composition = { source: "observed" as const, input: { text: "時間帯で違うと思う", peerName: "aka", self: { disposition: "Careful learner", story: "Growing continuously" }, mood: { updatedAt: fixtureInstant, levels: {} }, concerns: [], memories: [] }, reason: "原因の帰属が気になった", goal: input.conversation.goal, modelCalls: 1, retrievalCount: 1 };
     await expect(persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-outbox", destination: "discord", payload: { type: "agent-response", text: "実行者の差は切り分けた？", replyContext: { channelId: "channel", messageId: "discord-inbound-1" } } })], [], { decision: "engage", reason: "原因の帰属が気になった", modelCalls: 1, retrievalCount: 1 }, false, composition)).resolves.toBe("committed");
+    const counters = (await pool.query<{ outbound_turn_count: number; burst_turn_count: number; reply_cooldown_until: Date | null; last_activity_at: Date | null }>("SELECT outbound_turn_count,burst_turn_count,reply_cooldown_until,last_activity_at FROM conversations WHERE id='a:conversation-1'")).rows[0];
+    expect(counters).toMatchObject({ outbound_turn_count: 1, burst_turn_count: 1 });
+    expect(counters?.reply_cooldown_until).toBeInstanceOf(Date);
+    expect(counters?.last_activity_at).toBeInstanceOf(Date);
+    await expect(persistence.conversationCooldown(event)).resolves.toBeInstanceOf(Date);
     const repository = new PostgresConversationRepository(createRuntimeDatabase(pool));
     await repository.registerOutbound("a", "discord-outbound-1", "conversation-1", "discord-inbound-1", "conversation-run");
     await expect(new PostgresConversationRepository(createRuntimeDatabase(pool)).resolve("a", "discord-outbound-1")).resolves.toEqual({ correlationId: "conversation-1", conversationId: "a:conversation-1" });
@@ -1284,7 +1289,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
     const seedVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
     const seedInput = agentCoreInputFixture(); seedInput.run = { runId: "conversation-seed-run", eventId: "conversation-seed-event", agentId: "a", occurredAt: fixtureInstant }; seedInput.currentSelf = { ...seedInput.currentSelf, agentId: "a", version: seedVersion }; seedInput.state = { ...seedInput.state, agentId: "a", concerns: [] }; seedInput.conversation = { goal: "独り言への反応から相手の見方を確かめる", mode: "know-peer", status: "candidate" };
-    const seedEvent = { ...event, id: "conversation-seed-event", correlationId: "autonomous-correlation-1", payload: { ...event.payload, replyContext: { channelId: "channel", messageId: "discord-seed-inbound-1" } } };
+    const seedEvent = { ...event, id: "conversation-seed-event", correlationId: "autonomous-correlation-1", payload: { ...event.payload, subjectId: "agent:c", replyContext: { channelId: "channel", messageId: "discord-seed-inbound-1" } } };
     await expect(persistence.commit(messageFixture({ id: "conversation-seed-message", destination: "agent:a" }), seedEvent, seedInput, { output: { desire: { focus: "相手の見方", intention: "ask" }, action: { type: "respond", content: "どこが一番変だと思った？" } }, toolExecutions: [] }, { state: seedInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-seed-outbox", destination: "discord", payload: { type: "agent-response", text: "どこが一番変だと思った？", replyContext: { channelId: "channel", messageId: "discord-seed-inbound-1" } } })])).resolves.toBe("committed");
     await expect(repository.resolve("a", "discord-monologue-1")).resolves.toEqual({ correlationId: "autonomous-correlation-1", conversationId: "a:autonomous-correlation-1" });
     const seedCloseVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
@@ -1312,7 +1317,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
     const refuseVersion = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
     const refuseInput = agentCoreInputFixture(); refuseInput.run = { runId: "conversation-refuse-run", eventId: "conversation-refuse-event", agentId: "a", occurredAt: fixtureInstant }; refuseInput.currentSelf = { ...refuseInput.currentSelf, agentId: "a", version: refuseVersion }; refuseInput.state = { ...refuseInput.state, agentId: "a" }; refuseInput.conversation = { goal: "境界を明確に断る", mode: "share", status: "candidate" };
-    const refuseEvent = { ...event, id: "conversation-refuse-event", correlationId: "conversation-refuse" };
+    const refuseEvent = { ...event, id: "conversation-refuse-event", correlationId: "conversation-refuse", payload: { ...event.payload, subjectId: "agent:d" } };
     await expect(persistence.commit(messageFixture({ id: "conversation-refuse-message", destination: "agent:a" }), refuseEvent, refuseInput, { output: { desire: { focus: "境界", intention: "avoid" }, action: { type: "respond", content: "それは引き受けない。" } }, toolExecutions: [] }, { state: refuseInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-refuse-outbox", destination: "discord", payload: { type: "agent-response", text: "それは引き受けない。", replyContext: { channelId: "channel", messageId: "discord-inbound-refuse" } } })])).resolves.toBe("committed");
     expect((await pool.query<{ goal: string; status: string }>("SELECT goal,status FROM conversations WHERE id='a:conversation-refuse'")).rows).toEqual([{ goal: "境界を明確に断る", status: "active" }]);
 
@@ -1322,6 +1327,35 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(persistence.commit(messageFixture({ id: "conversation-channel-message", destination: "agent:a" }), channelEvent, channelInput, { output: { desire: { focus: "自分の発見", intention: "express" }, action: { type: "respond", recipient: "channel", content: "この差、妙だな。" } }, toolExecutions: [] }, { state: channelInput.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-channel-outbox", destination: "discord", payload: { type: "agent-response", text: "この差、妙だな。", replyContext: { channelId: "channel" } } })])).resolves.toBe("committed");
     expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:conversation-channel'")).rowCount).toBe(0);
     await setConcerns("a", []);
+  });
+
+  it("FR-125: enforces active conversations, same peer, and max turns", async () => {
+    await setConcerns("a", []);
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
+    const commitPeer = async (correlationId: string, subjectId: string): Promise<void> => {
+      const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+      const input = agentCoreInputFixture(); input.run = { runId: `run-${correlationId}`, eventId: `event-${correlationId}`, agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] };
+      input.conversation = { goal: `会話 ${correlationId}`, mode: "inquiry", status: "candidate" };
+      const event = { id: `event-${correlationId}`, agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId, payload: { text: "話そう", senderKind: "peer", addressing: "observed", subjectId, replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } };
+      const message = messageFixture({ id: `message-${correlationId}`, destination: "agent:a" });
+      const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "どう思う？" } }, toolExecutions: [] };
+      const composition = { source: "observed" as const, reason: "相手の話", goal: input.conversation.goal, modelCalls: 1, retrievalCount: 0 };
+      await persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: `out-${correlationId}`, destination: "discord", payload: { type: "agent-response", text: "どう思う？", replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } })], [], undefined, false, composition);
+    };
+    await commitPeer("active-1", "agent:b");
+    await expect(commitPeer("active-same", "agent:b")).rejects.toThrow("active conversation with this peer");
+    await commitPeer("active-2", "agent:c");
+    await commitPeer("active-3", "agent:d");
+    await expect(commitPeer("active-4", "agent:e")).rejects.toThrow("active limit");
+    await pool.query("UPDATE conversations SET outbound_turn_count=14 WHERE id='a:active-1'");
+    const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+    const input = agentCoreInputFixture(); input.run = { runId: "run-active-limit", eventId: "event-active-limit", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] }; input.conversation = { goal: "会話 active-1", mode: "inquiry", status: "active" };
+    const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "続けよう" } }, toolExecutions: [] };
+    await persistence.commit(messageFixture({ id: "message-active-limit", destination: "agent:a" }), { id: "event-active-limit", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "active-1", payload: { text: "続けよう", senderKind: "peer", addressing: "direct", subjectId: "agent:b", replyContext: { channelId: "channel", messageId: "in-active-limit" } } }, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "out-active-limit", destination: "discord", payload: { type: "agent-response", text: "続けよう", replyContext: { channelId: "channel", messageId: "in-active-limit" } } })]);
+    expect((await pool.query<{ status: string; abandoned_reason: string | null; outbound_turn_count: number }>("SELECT status,abandoned_reason,outbound_turn_count FROM conversations WHERE id='a:active-1'")).rows[0]).toMatchObject({ status: "abandoned", abandoned_reason: "turn_limit", outbound_turn_count: 15 });
+    await pool.query("UPDATE conversations SET last_activity_at=now()-interval '25 hours' WHERE id='a:active-2'");
+    await new PostgresConversationRepository(createRuntimeDatabase(pool)).expireStale("a", 86_400_000);
+    expect((await pool.query<{ status: string; abandoned_reason: string | null }>("SELECT status,abandoned_reason FROM conversations WHERE id='a:active-2'")).rows[0]).toEqual({ status: "abandoned", abandoned_reason: "idle_timeout" });
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {

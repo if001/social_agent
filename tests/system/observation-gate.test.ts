@@ -10,7 +10,7 @@ import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import type { AgentCoreInput, MessageEnvelope } from "../../src/domain/contracts.js";
 import type { ExperienceIntegrationInput } from "../../src/application/experience-integration.js";
 
-const observed: MessageEnvelope = { id: "message-observed", destination: "shiro", source: "discord:aka", sentAt: "2026-11-21T00:00:00.000Z", availableAt: "2026-11-21T00:00:00.000Z", expiresAt: "2026-11-22T00:00:00.000Z", attempt: 0, hop: 0, payload: { type: "message-received", text: "今日はこの話、もう飽きた", senderKind: "peer", addressing: "observed", actorId: "discord-aka", peerName: "aka", sourceType: "discord", sourceId: "channel" } };
+const observed: MessageEnvelope = { id: "message-observed", destination: "shiro", source: "discord:aka", sentAt: "2026-11-21T00:00:00.000Z", availableAt: "2026-11-21T00:00:00.000Z", expiresAt: "2026-11-22T00:00:00.000Z", attempt: 0, payload: { type: "message-received", text: "今日はこの話、もう飽きた", senderKind: "peer", addressing: "observed", actorId: "discord-aka", peerName: "aka", sourceType: "discord", sourceId: "channel" } };
 const successfulComposer = () => new ConversationGoalComposer({ load: () => Promise.resolve({ text: "投稿", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "投稿の意味を確かめる", mode: "inquiry" as const }) });
 
 describe("peer observed Observation Gate", () => {
@@ -142,12 +142,12 @@ describe("peer observed Observation Gate", () => {
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
     const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-peer-direct-question", "outbox-peer-direct-question"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal);
-    await consume?.({ ...observed, id: "message-peer-direct-question", hop: 2, payload: { ...observed.payload, text: "その差は何が原因だと思う？", addressing: "direct", replyContext: { channelId: "channel", messageId: "discord-peer-question" } } });
+    await consume?.({ ...observed, id: "message-peer-direct-question", payload: { ...observed.payload, text: "その差は何が原因だと思う？", addressing: "direct", replyContext: { channelId: "channel", messageId: "discord-peer-question" } } });
     const pending = await persistence.pendingOutbox(10);
     expect(run).toHaveBeenCalledTimes(1);
     expect(persistence.ignoredObservations).toHaveLength(0);
     expect(pending).toHaveLength(1);
-    expect(pending[0]?.envelope).toMatchObject({ destination: "discord", hop: 3, payload: { type: "agent-response", text: "その差は測定方法の違いかもしれない。", replyContext: { channelId: "channel", messageId: "discord-peer-question" } } });
+    expect(pending[0]?.envelope).toMatchObject({ destination: "discord", payload: { type: "agent-response", text: "その差は測定方法の違いかもしれない。", replyContext: { channelId: "channel", messageId: "discord-peer-question" } } });
     expect(pending[0]?.envelope.payload).not.toHaveProperty("peer");
     expect(enqueued).toHaveLength(1);
   });

@@ -5,7 +5,7 @@ export const fixtureAgentId = "agent-a";
 
 export const messageFixture = (overrides: Partial<MessageEnvelope> = {}): MessageEnvelope => ({
   id: "message-1", destination: fixtureAgentId, source: "terminal", sentAt: fixtureInstant,
-  availableAt: fixtureInstant, expiresAt: "2026-01-03T03:04:05.000Z", attempt: 0, hop: 0, payload: {}, ...overrides
+  availableAt: fixtureInstant, expiresAt: "2026-01-03T03:04:05.000Z", attempt: 0, payload: {}, ...overrides
 });
 
 export const agentCoreInputFixture = (): AgentCoreInput => ({
@@ -15,5 +15,5 @@ export const agentCoreInputFixture = (): AgentCoreInput => ({
   currentSelf: { agentId: fixtureAgentId, identity: "A thoughtful agent", disposition: "Curious, calm, and honest", selfStory: "I learn through experience", commitments: ["Keep promises"], version: 0 },
   state: { agentId: fixtureAgentId, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "concern-1", focus: "Understand", motiveKinds: ["curiosity"], status: "active" }], relationships: [], updatedAt: fixtureInstant },
   memories: [], memoryRetrievalTrace: [], availableTools: [], runtimeConstraints: ["Respect system boundaries"],
-  limits: { deadlineMs: 30_000, maxSteps: 8, maxToolCalls: 4, maxHops: 4, maxAttempts: 3 }
+  limits: { deadlineMs: 30_000, maxSteps: 8, maxToolCalls: 4, maxAttempts: 3 }
 });
