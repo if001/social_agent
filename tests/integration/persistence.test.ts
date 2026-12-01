@@ -1353,6 +1353,9 @@ describeDatabase("PostgreSQL persistence", () => {
     const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "続けよう" } }, toolExecutions: [] };
     await persistence.commit(messageFixture({ id: "message-active-limit", destination: "agent:a" }), { id: "event-active-limit", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "active-1", payload: { text: "続けよう", senderKind: "peer", addressing: "direct", subjectId: "agent:b", replyContext: { channelId: "channel", messageId: "in-active-limit" } } }, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "out-active-limit", destination: "discord", payload: { type: "agent-response", text: "続けよう", replyContext: { channelId: "channel", messageId: "in-active-limit" } } })]);
     expect((await pool.query<{ status: string; abandoned_reason: string | null; outbound_turn_count: number }>("SELECT status,abandoned_reason,outbound_turn_count FROM conversations WHERE id='a:active-1'")).rows[0]).toMatchObject({ status: "abandoned", abandoned_reason: "turn_limit", outbound_turn_count: 15 });
+    await pool.query("UPDATE conversations SET last_activity_at=now()-interval '25 hours' WHERE id='a:active-2'");
+    await new PostgresConversationRepository(createRuntimeDatabase(pool)).expireStale("a", 86_400_000);
+    expect((await pool.query<{ status: string; abandoned_reason: string | null }>("SELECT status,abandoned_reason FROM conversations WHERE id='a:active-2'")).rows[0]).toEqual({ status: "abandoned", abandoned_reason: "idle_timeout" });
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {

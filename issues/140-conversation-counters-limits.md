@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-01
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-94, FR-125, FR-127, NFR-10]
@@ -163,18 +163,27 @@ human 会話には適用しない。
   MessageEnvelope の parse で旧 `hop` を拒否しない。
 - Conversation は Agent ごとに独立し、A/B の terminal 状態を共有しない。
 
+## 実装メモ（完了）
+
+- hop / maxHops / RUNTIME_MAX_HOPS を全廃した。
+- Conversation に counter / cooldown / counterpart / TTL を追加した。
+- maxTurns 15、burst 5/30分、active 3、24時間 TTL、同一 peer active 1 を実装した。
+- cooldown は inbound Queue の `availableAt` で Agent Core 前に遅延する。
+- 設定は `PEER_*` 環境変数から注入する。
+- レビュー: `docs/work/reviews/2026-12-01-issue-140.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-140-1: `message.hop` / `RUNTIME_MAX_HOPS` / `maxHops` がコード・設定・test・docs から削除される。
-- [ ] AC-140-2: migration で turn / burst / TTL 列が追加され、既存 row の `last_activity_at` が backfill される。
-- [ ] AC-140-3: outbound だけで turn が増え、inbound / outbound で burst が増える。
-- [ ] AC-140-4: maxTurns 到達で `abandoned` になり、理由が保存される。
-- [ ] AC-140-5: 5件ごとに30分 burst cooldown が設定され、30分後に継続できる。
-- [ ] AC-140-6: 24時間無活動で `abandoned` になり、再開対象から外れる。
-- [ ] AC-140-7: active 3 件 / 同一 peer active 1 件の制約が同一 transaction で守られる。
-- [ ] AC-140-8: peer direct の inbound が cooldown 中なら Agent Core 前に遅延され、他の due message は処理される。
-- [ ] AC-140-9: 設定値が環境変数で上書きできる。
-- [ ] AC-140-10: `tsc` / unit / integration / system / trace が通る。
+- [x] AC-140-1: `message.hop` / `RUNTIME_MAX_HOPS` / `maxHops` がコード・設定・test・docs から削除される。
+- [x] AC-140-2: migration で turn / burst / TTL 列が追加され、既存 row の `last_activity_at` が backfill される。
+- [x] AC-140-3: outbound だけで turn が増え、inbound / outbound で burst が増える。
+- [x] AC-140-4: maxTurns 到達で `abandoned` になり、理由が保存される。
+- [x] AC-140-5: 5件ごとに30分 burst cooldown が設定され、30分後に継続できる。
+- [x] AC-140-6: 24時間無活動で `abandoned` になり、再開対象から外れる。
+- [x] AC-140-7: active 3 件 / 同一 peer active 1 件の制約が同一 transaction で守られる。
+- [x] AC-140-8: peer direct の inbound が cooldown 中なら Agent Core 前に遅延され、他の due message は処理される。
+- [x] AC-140-9: 設定値が環境変数で上書きできる。
+- [x] AC-140-10: `tsc` / unit / integration / system / trace が通る。
 
 ## Tests
 
