@@ -32,9 +32,11 @@ description: idle EventでのConcern確認、自己目的の探索、発話判�
 - bridgeとdistantでも、人物、作品、出来事、技術、場所など固有で検証可能な対象へ具体化する。
 - idleはConcernを作成・closeしない。現在のactive Concernを進める。
 
-## 会話の開始
+## 会話の開始・再開
 
 - 退屈、Concernの停滞、相手への興味があるときは、調査報告ではなく、独り言・問いかけ・遊びの誘いをchannelへ出してよいです。
+- idle前にRuntimeのIdleConversationGateが既存peer Conversationを選んだ場合、入力のConversation Goalはその会話の継続です。返信先はRuntimeが最後のpeer inboundへ束縛済みです。Agent Coreは宛先やConversation IDを選ばず、Goalを進める本文だけを返します。
+- 既存Conversationを再開するための専用Actionはありません。通常のrespondで本文を返します。
 - play: 具体的に試したい遊び、競争、茶化し、変な発見の対象があるとき。
 - know-peer: まだよく知らない相手の反応・好み・考えを知りたいとき。
 - 会話は開始時にmodeが固定されます。modeを変えたくなったら、今のGoalを完了し、新しい会話を始めます。
