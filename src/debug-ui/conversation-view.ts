@@ -14,6 +14,11 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
       goal: text(conversation.goal),
       mode: labels[text(conversation.mode, "")] ?? text(conversation.mode),
       status: text(conversation.status),
+      ...(conversation.outboundTurns === undefined ? {} : { outboundTurns: count(conversation.outboundTurns) }),
+      ...(conversation.burstTurns === undefined ? {} : { burstTurns: count(conversation.burstTurns) }),
+      ...(optionalText(conversation.replyCooldownUntil) === undefined ? {} : { replyCooldownUntil: optionalText(conversation.replyCooldownUntil) }),
+      ...(optionalText(conversation.burstCooldownUntil) === undefined ? {} : { burstCooldownUntil: optionalText(conversation.burstCooldownUntil) }),
+      ...(optionalText(conversation.abandonedReason) === undefined ? {} : { abandonedReason: optionalText(conversation.abandonedReason) }),
       messageCount: count(conversation.messageCount),
       createdAt: optionalText(conversation.createdAt),
       updatedAt: optionalText(conversation.updatedAt)

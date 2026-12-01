@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+
+import { IdleConversationGate, type IdleConversationModel } from "../../src/application/idle-conversation-gate.js";
+import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
+
+const candidate = { peerName: "aka", goal: "続きを確かめる", mode: "inquiry" as const, lastInbound: "どう思う？", lastOutbound: "まだ考える", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
+const peers = [{ agentId: "aka", displayName: "aka", discordUserId: "discord-aka", channelId: "channel" }];
+const model = (decision: unknown): IdleConversationModel => ({ decide: () => Promise.resolve(decision as never) });
+
+describe("IdleConversationGate", () => {
+  it("FR-126: resolves a resume candidate by index", async () => {
+    const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 1, reason: "続きがある" }));
+    await expect(gate.decide(agentCoreInputFixture(), [candidate], peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "resume" }, candidate });
+  });
+
+  it("FR-126: rejects an out-of-range resume index", async () => {
+    const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 2, reason: "続きがある" }));
+    await expect(gate.decide(agentCoreInputFixture(), [candidate], peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "ignore" } });
+  });
+
+  it("FR-126: resolves an initiate peer by display name", async () => {
+    const gate = new IdleConversationGate(model({ decision: "initiate", peerName: "aka", reason: "話したい" }));
+    await expect(gate.decide(agentCoreInputFixture(), [], peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "initiate" }, peer: peers[0] });
+  });
+});
