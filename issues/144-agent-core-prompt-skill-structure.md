@@ -101,7 +101,9 @@ system prompt には、全 Event に共通する判断原則だけを残す。
 - system prompt から、idle/social skill と重複する未返信・自律的な脱線の指示を削除した。
 - 私的略語の言い換え、指示語の明確化、長文分割を追加した。
 - 後処理補正は追加していない。
-- 未完了: 変更後の実出力50件の再計測（AC-144-8）。
+- `scripts/measure-output-style.ts` と `pnpm run output:measure` を追加した。
+- baseline（変更前50件）: 平均295文字、7文、1文43文字、120文字超50/50。
+- 未完了: 次回 bot 起動後に `pnpm run output:measure 50` で再計測する（AC-144-8）。
 
 ## 実装メモ（追加）
 

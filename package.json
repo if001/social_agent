@@ -58,7 +58,8 @@
     "runtime:reset": "node --env-file=.env --import tsx src/reset-runtime.ts",
     "db:migrate:culture": "node --env-file=.env --import tsx scripts/migrate-culture-stance.ts",
     "conversation:backfill": "node --env-file=.env --import tsx scripts/backfill-conversation-counters.ts",
-    "conversation:normalize": "node --env-file=.env --import tsx scripts/normalize-conversation-state.ts"
+    "conversation:normalize": "node --env-file=.env --import tsx scripts/normalize-conversation-state.ts",
+    "output:measure": "node --env-file=.env --import tsx scripts/measure-output-style.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
