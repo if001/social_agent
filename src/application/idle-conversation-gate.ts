@@ -14,7 +14,8 @@ export const ResumableConversationSchema = z.object({
   burstRemaining: z.number().int().nonnegative(),
   cooldownUntil: z.string().optional(),
   burstCooldownUntil: z.string().optional(),
-  replyTo: z.string().optional()
+  replyTo: z.string().optional(),
+  peerAgentId: z.string().optional()
 }).strict();
 export type ResumableConversation = z.infer<typeof ResumableConversationSchema>;
 
