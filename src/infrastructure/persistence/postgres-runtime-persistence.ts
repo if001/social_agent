@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, like, lte, lt, sql } from "drizzle-orm";
 import { errorLogContext } from "../../observability/logger.js";
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
@@ -8,7 +8,7 @@ import { DomainError, type AgentCoreInput, type AgentRunResult, type DomainEvent
 import { PostgresEventTransaction } from "./event-transaction.js";
 import { PostgresUnitOfWork } from "./postgres.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { conversations, messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
+import { conversationMessages, conversations, messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
 import type { ObservationGateAudit } from "../../application/observation-gate.js";
 import type { ConversationGoalCompositionAudit } from "../../application/conversation-goal.js";
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
@@ -16,6 +16,7 @@ import { conversationKey } from "./conversation-key.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConversationTransition } from "../../application/conversation-lifecycle.js";
+import type { ResumableConversation } from "../../application/idle-conversation-gate.js";
 
 type RuntimeInputLoader = (event: DomainEvent) => Promise<AgentCoreInput | RuntimeExecutionInput>;
 const concernLifecycle = new ConcernLifecycleService();
@@ -51,6 +52,22 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
+  async resumableConversations(event: DomainEvent): Promise<readonly ResumableConversation[]> {
+    const now = this.now();
+    const cutoff = new Date(now.getTime() - this.peerConversation.resumeTtlMs);
+    const rows = await this.database.db.select({ id: conversations.id, goal: conversations.goal, mode: conversations.mode, counterpart: conversations.counterpartSubjectId, lastActivityAt: conversations.lastActivityAt, outbound: conversations.outboundTurnCount, burst: conversations.burstTurnCount, reply: conversations.replyCooldownUntil, burstCooldown: conversations.burstCooldownUntil })
+      .from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%"), gt(conversations.lastActivityAt, cutoff), lt(conversations.outboundTurnCount, this.peerConversation.maxTurns))).orderBy(desc(conversations.lastActivityAt)).limit(12);
+    const candidates: ResumableConversation[] = [];
+    for (const row of rows) {
+      const last = (await this.database.db.select({ direction: conversationMessages.direction }).from(conversationMessages).where(eq(conversationMessages.conversationId, row.id)).orderBy(desc(conversationMessages.createdAt)).limit(1))[0];
+      if (last?.direction !== "inbound") continue;
+      const cooldown = [row.reply, row.burstCooldown].filter((value): value is Date => value instanceof Date && value.getTime() > now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0];
+      if (cooldown !== undefined) continue;
+      candidates.push({ peerName: row.counterpart?.slice("agent:".length) ?? "peer", goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", lastInbound: "", lastOutbound: "", lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.outbound, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst) });
+      if (candidates.length >= 3) break;
+    }
+    return candidates;
+  }
   async conversationCooldown(event: DomainEvent): Promise<Date | undefined> {
     const correlationId = event.correlationId ?? event.id;
     const row = (await this.database.db.select({ status: conversations.status, counterpart: conversations.counterpartSubjectId, reply: conversations.replyCooldownUntil, burst: conversations.burstCooldownUntil })
