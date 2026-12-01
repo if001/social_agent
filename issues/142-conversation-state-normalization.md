@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-125, FR-126]
@@ -104,17 +104,18 @@ TTL・turn_limit → 同一 peer の重複 → active 3 超過、の順に適用
 - 本番 DB の dry-run: 158 targets（manual 40 / idle_timeout 109 / counter_reset 9）。
 - 本番 DB への `--apply` はまだ実行していない。人が実行する。
 - 実装済み: dry-run、正規化 plan、no drizzle SQL、tsc/lint/unit。
-- 未確認: test DB での apply / 冪等性、本番 apply 後の不変条件。
+- 本番 `--apply` 実行後の再 dry-run: 0 targets。
+- 適用後の不変条件: active は aka / shiro 各1件、stale 0、burst 5以上 0、同一 peer 重複 0、outbound counter 不一致 0。
 
 ## Acceptance criteria
 
 - [x] AC-142-1: dry-run が対象件数と理由別件数を表示し、DBを変更しない。
-- [ ] AC-142-2: `--apply` が transaction で適用され、再実行しても件数が増えない。
-- [ ] AC-142-3: 24時間超の active が `abandoned` / `idle_timeout` になる。
-- [ ] AC-142-4: 同一 peer の active が最新1件だけ残る。
-- [ ] AC-142-5: active peer が Agent ごとに3件以下になる。
-- [ ] AC-142-6: active の `burst_turn_count` が0〜4になる。
-- [ ] AC-142-7: `outbound_turn_count` が outbound message 数と一致する。
+- [x] AC-142-2: `--apply` が transaction で適用され、再実行しても件数が増えない。
+- [x] AC-142-3: 24時間超の active が `abandoned` / `idle_timeout` になる。
+- [x] AC-142-4: 同一 peer の active が最新1件だけ残る。
+- [x] AC-142-5: active peer が Agent ごとに3件以下になる。
+- [x] AC-142-6: active の `burst_turn_count` が0〜4になる。
+- [x] AC-142-7: `outbound_turn_count` が outbound message 数と一致する。
 - [x] AC-142-8: `drizzle/` に手書き SQL を追加していない。
 - [x] AC-142-9: `tsc` / lint / 対象 Integration test が通る。
 
