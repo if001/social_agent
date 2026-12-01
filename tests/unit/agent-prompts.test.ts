@@ -34,7 +34,7 @@ describe("Agent prompts", () => {
   });
 
   it("FR-67: treats no reply as time for autonomous action and permits consecutive speech", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("自分の新たな発見、感情、Concern、関心から続けて話しかけてよく");
+    expect(idleSkill).toContain("自分の新たな発見、感情、Concern、関心から続けて話しかけてよい");
     expect(idleSkill).toContain("idleごとに自分で選んだ行為または考えを必ず発話します");
     expect(idleSkill + lifecycleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
     expect(lifecycleSkill).toContain("active Concernは一件だけ");
@@ -95,11 +95,13 @@ describe("Agent prompts", () => {
   });
 
   it("FR-17: keeps user-facing content concise, concrete, and separate from internal state", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("ユーザーへ実際に届ける文章だけ");
+    expect(completeAgentCoreSystemPrompt).toContain("外部へ実際に届ける文章だけ");
     expect(completeAgentCoreSystemPrompt).toContain("内部情報や管理情報を開示しません");
-    expect(completeAgentCoreSystemPrompt).toContain("1〜3文程度");
-    expect(completeAgentCoreSystemPrompt).toContain("具体的な結果だけ");
+    expect(completeAgentCoreSystemPrompt).toContain("2文以内・120文字以内");
+    expect(completeAgentCoreSystemPrompt).toContain("詳細は必要最小限");
     expect(completeAgentCoreSystemPrompt).toContain("入力とTool結果にない事実を作りません");
+    expect(socialMessageSkill).toContain("2文以内・120文字以内");
+    expect(idleSkill).toContain("2文以内・120文字以内");
   });
 
   it("FR-7: treats the user as a person to know without turning conversation into a profile checklist", () => {

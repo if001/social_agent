@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-94, NFR-10]
@@ -92,15 +92,26 @@ system prompt には、全 Event に共通する判断原則だけを残す。
 - 2行目標を hard validation にしない。内容を壊すため、prompt / skill の優先順位で直す。
 - 変更後に直近出力を再評価し、平均文字数・文数・1文長を比較する。
 
+## 実装メモ（実装中）
+
+- 外部発話の既定を2文・120文字に変更した。
+- 長文例外を明示依頼・レポート目的に限定した。
+- `social-message` / `idle` に同じ長さ規則を追加した。
+- `AgentContent` と harness の content description に長さ契約を追加した。
+- system prompt から、idle/social skill と重複する未返信・自律的な脱線の指示を削除した。
+- 私的略語の言い換え、指示語の明確化、長文分割を追加した。
+- 後処理補正は追加していない。
+- 未完了: 変更後の実出力50件の再計測（AC-144-8）。
+
 ## Acceptance criteria
 
-- [ ] AC-144-1: system prompt と skill の重複指示が整理され、正本が一箇所になる。
-- [ ] AC-144-2: 2文・120文字の既定長が全外部発話に適用される。
-- [ ] AC-144-3: 長文の例外条件が明示される。
-- [ ] AC-144-4: peer / idle 再開でも同じ長さ目標が適用される。
-- [ ] AC-144-5: 私的略語・曖昧な指示語・長文の分割指示が追加される。
-- [ ] AC-144-6: 後処理補正を実装していない。
-- [ ] AC-144-7: prompt phrase test と関連 skill test が通る。
+- [x] AC-144-1: system prompt と skill の重複指示が整理され、正本が一箇所になる。
+- [x] AC-144-2: 2文・120文字の既定長が全外部発話に適用される。
+- [x] AC-144-3: 長文の例外条件が明示される。
+- [x] AC-144-4: peer / idle 再開でも同じ長さ目標が適用される。
+- [x] AC-144-5: 私的略語・曖昧な指示語・長文の分割指示が追加される。
+- [x] AC-144-6: 後処理補正を実装していない。
+- [x] AC-144-7: prompt phrase test と関連 skill test が通る。
 - [ ] AC-144-8: 変更後の出力平均が 計測可能な形で記録される。
 
 ## Tests
