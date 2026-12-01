@@ -1331,6 +1331,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-125: enforces active conversations, same peer, and max turns", async () => {
     await setConcerns("a", []);
+    await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     const commitPeer = async (correlationId: string, subjectId: string): Promise<void> => {
       const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
