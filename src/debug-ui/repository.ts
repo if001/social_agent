@@ -81,6 +81,7 @@ export type EventTrace = {
   readonly concernActivities: readonly Record<string, unknown>[];
   readonly observationGate: Record<string, unknown> | undefined;
   readonly conversationGoalComposition: Record<string, unknown> | undefined;
+  readonly conversationRouteDecision: Record<string, unknown> | undefined;
 };
 
 export class DebugUiRepository {
@@ -125,7 +126,7 @@ export class DebugUiRepository {
         WHERE c.agent_id=$1 ORDER BY ca.occurred_at DESC,ca.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT b.id,b.status,b.impact_reason AS "impactReason",b.failure_reason AS "failureReason",b.next_due_at AS "nextDueAt",b.claimed_at AS "claimedAt",b.consumed_at AS "consumedAt",b.created_at AS "createdAt",b.updated_at AS "updatedAt",c.focus AS "focusConcern",COUNT(m.memory_id)::integer AS "memoryCount" FROM concern_reevaluation_batches b LEFT JOIN concerns c ON c.id=b.focus_concern_id LEFT JOIN concern_reevaluation_batch_memories m ON m.batch_id=b.id WHERE b.agent_id=$1 GROUP BY b.id,c.focus ORDER BY b.updated_at DESC,b.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT event_id AS "eventId",decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE agent_id=$1 ORDER BY created_at DESC LIMIT 20`, [agentId]),
-      this.query<QueryResultRow>(`SELECT c.id,c.goal,c.mode,c.status,c.outbound_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.abandoned_reason AS "abandonedReason",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.completed_at AS "completedAt",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.external_message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id AND cm.agent_id=c.agent_id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
+      this.query<QueryResultRow>(`SELECT c.id,c.goal,c.mode,c.status,c.counterpart_subject_id AS "counterpart",c.outbound_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.abandoned_reason AS "abandonedReason",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.completed_at AS "completedAt",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.external_message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id AND cm.agent_id=c.agent_id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`WITH RECURSIVE seed_messages AS (
           SELECT external_message_id AS message_id
           FROM conversation_messages
@@ -191,7 +192,7 @@ export class DebugUiRepository {
     const runs = await this.query<QueryResultRow>(`SELECT id,agent_id AS "agentId",event_id AS "eventId",input_state_version AS "inputStateVersion",input_snapshot AS "inputSnapshot",result,failure_reason AS "failureReason",started_at AS "startedAt",finished_at AS "finishedAt"
       FROM agent_runs WHERE agent_id=$1 AND event_id=$2 ORDER BY started_at DESC,id DESC LIMIT 1`, [agentId, eventId]);
     const run = runs[0]; const runId = typeof run?.id === "string" ? run.id : undefined;
-    const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, compositions] = await Promise.all([
+    const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, compositions, routeDecisions] = await Promise.all([
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool,input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
       this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
@@ -212,12 +213,14 @@ export class DebugUiRepository {
         LEFT JOIN events source_event ON source_event.id=ca.event_id AND source_event.agent_id=c.agent_id
         WHERE c.agent_id=$1 AND (ca.event_id=$2 OR ($3::text IS NOT NULL AND ca.run_id=$3)) ORDER BY ca.occurred_at,ca.id`, [agentId, eventId, runId ?? null]),
       this.query<QueryResultRow>(`SELECT decision,reason,input,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM observation_gate_decisions WHERE event_id=$1`, [eventId]),
-      this.query<QueryResultRow>(`SELECT source,input,reason,goal,mode,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_goal_compositions WHERE event_id=$1`, [eventId])
+      this.query<QueryResultRow>(`SELECT source,input,reason,goal,mode,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_goal_compositions WHERE event_id=$1`, [eventId]),
+      this.query<QueryResultRow>(`SELECT decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE event_id=$1`, [eventId])
     ]);
     const observationGate = gates[0] as Record<string, unknown> | undefined;
     const conversationGoalComposition = compositions[0] as Record<string, unknown> | undefined;
+    const conversationRouteDecision = routeDecisions[0] as Record<string, unknown> | undefined;
     const predictionEvaluations = predictions.flatMap((prediction) => { const output: unknown = prediction.output; return typeof output === "object" && output !== null && Array.isArray((output as Record<string, unknown>).predictionEvaluations) ? (output as Record<string, unknown>).predictionEvaluations as Record<string, unknown>[] : []; });
-    return { event: observationGate === undefined && conversationGoalComposition === undefined ? event : { ...event, ...(observationGate === undefined ? {} : { observationGate }), ...(conversationGoalComposition === undefined ? {} : { conversationGoalComposition }) }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationGoalComposition };
+    return { event: observationGate === undefined && conversationGoalComposition === undefined ? event : { ...event, ...(observationGate === undefined ? {} : { observationGate }), ...(conversationGoalComposition === undefined ? {} : { conversationGoalComposition }) }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationGoalComposition, conversationRouteDecision };
   }
 
   async getRun(agentId: string, runId: string): Promise<RunDetail | undefined> {

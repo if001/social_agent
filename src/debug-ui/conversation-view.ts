@@ -14,6 +14,8 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
       goal: text(conversation.goal),
       mode: labels[text(conversation.mode, "")] ?? text(conversation.mode),
       status: text(conversation.status),
+      ...(optionalText(conversation.counterpart) === undefined ? {} : { counterpart: optionalText(conversation.counterpart) }),
+      ...(optionalText(conversation.lastActivityAt) === undefined ? {} : { lastActivityAt: optionalText(conversation.lastActivityAt) }),
       ...(conversation.outboundTurns === undefined ? {} : { outboundTurns: count(conversation.outboundTurns) }),
       ...(conversation.burstTurns === undefined ? {} : { burstTurns: count(conversation.burstTurns) }),
       ...(optionalText(conversation.replyCooldownUntil) === undefined ? {} : { replyCooldownUntil: optionalText(conversation.replyCooldownUntil) }),
