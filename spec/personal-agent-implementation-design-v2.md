@@ -360,7 +360,7 @@ Experience Integration後には、同一Agentのactive Concernだけを対象に
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。 ConversationはAgentごとに独立した`active | completed | abandoned`とcounterを持ち、pausedを持たない。peer会話はAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst対象外。idleではAgent Core前のIdleConversationGateがID-free候補から`ignore | initiate | resume`を選び、resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ保存済みGoal / modeで継続する。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -538,7 +538,7 @@ type AgentCoreInput = {
     eventId: string;
     agentId: string;
     occurredAt: string;
-    transport?: { hop: number; expiresAt: string; replyTo?: string };
+    transport?: { expiresAt: string; replyTo?: string };
   };
   observation: Observation;
   previousAssessment?: {
@@ -897,7 +897,7 @@ Agent B:
   「Aから聞いた情報」としてMemoryへ保存する
 ```
 
-これにより、A自身が経験したことと、BがAから聞いたことを区別できる。`agent_send` Toolは、送信元、hop、TTL、provenanceを保持し、受信側ではExternal Eventとして扱う。
+これにより、A自身が経験したことと、BがAから聞いたことを区別できる。`agent_send` Toolは、送信元、TTL、provenanceを保持し、受信側ではExternal Eventとして扱う。
 
 複数bot間の差異を維持しやすい。
 

@@ -299,7 +299,7 @@ TaskはToolによって作成、参照、取消、更新できる。期限が来
 
 - C-09：他者や集団との関係認識を、subjectIdと自然言語のdescriptionを持つRelationshipとして保持する。
 
-Relationshipは、Agentが他者や集団との関係をどのように認識しているかを表す軽量な現在状態である。
+Relationshipは、Agentが他者や集団との関係をどのように認識しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundと保存済みConversation Goalを使う。
 
 ```ts
 type Relationship = {
@@ -615,7 +615,7 @@ Action:
 
 - C-17：自律性は定期実行ではなくRuntime発のEventで起動し、Tool利用と外部発話を独立に判断する。
 
-Agentはユーザー入力がなくても、Event sourceを契機にDesireを活性化し、Tool利用と外部発話をそれぞれ独立して判断する。Tool利用の有無にかかわらず、応答、質問、共有、拒否や非実行の表明、または今回は発話しない選択ができる。`idle` は対話製品として各Eventで必ず `respond` を配送する。`concern-due` はexperience batchの意味的impactが`reconsider`となった時だけ、Runtime束縛済みの一件のConcernを`deactivate`で再検討し、`closed`なら`create`で次を作る内部Eventであり、外部発話を必要としない。未返信や連投回避は、idleの発話やConcernの減衰・終了を正当化しない。
+Agentはユーザー入力がなくても、Event sourceを契機にDesireを活性化し、Tool利用と外部発話をそれぞれ独立して判断する。Tool利用の有無にかかわらず、応答、質問、共有、拒否や非実行の表明、または今回は発話しない選択ができる。`idle` は対話製品として各Eventで必ず `respond` を配送する。`concern-due` はexperience batchの意味的impactが`reconsider`となった時だけ、Runtime束縛済みの一件のConcernを`deactivate`で再検討し、`closed`なら`create`で次を作る内部Eventであり、外部発話を必要としない。未返信や連投回避は、idleの発話やConcernの減衰・終了を正当化しない。idleはAgent Core前のIdleConversationGateで、active peer ConversationのID-free候補から`ignore | initiate | resume`を選べる。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldown、Agentごとのoutbound turn 15、active 3、24時間TTLで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。human会話はturn / burst対象外。hopは使わない。
 
 代表的なEvent sourceは、ユーザーまたは他AgentからのMessage、一定期間の無活動、再検討が必要と判断されたexperience batch、ToolやScheduled Taskの結果、定期Reflectionの完了、起動・停止・権限変更などのSystem Eventである。Concernそのものの時刻到来はEvent sourceにしない。
 
@@ -702,6 +702,12 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 文化は、答えを固定した設定ではない。開かれた問いとして保持し、各AgentのstanceはSelfの`cultureStance`としてデータマイグレーションで追加する。現在はReflectionで変更せず、将来の更新は別の経路で扱う。同じテーマを共有しながら、stanceが異なることが個体差になる。
 
 文化はデータマイグレーションによる投入のみとし、Reflectionは文化の種と`cultureStance`を変更しない。会話で得た文化の解釈は、通常のMemoryとして増える。文化テーマは、Goal Composer / Observation Gate / Peer Initiation Gate、および`ConcernLifecycle.create`が、play / know-peerや次のConcernの具体的な対象として参照できる。現在のConcern、Mood、経験が、そのテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。
+
+## 25.2 Conversation の継続
+
+- C-73：ConversationはAgentごとに`active | completed | abandoned`の状態を持ち、未完了のままidleから再開できる。peer会話はAgentごとのoutbound turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst上限の対象外とする。
+
+ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のinbound messageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前のinbound Queueで遅延する。hopは使わない。
 
 ## 26. 非目標
 
