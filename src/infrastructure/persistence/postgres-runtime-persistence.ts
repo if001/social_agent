@@ -8,7 +8,7 @@ import { DomainError, type AgentCoreInput, type AgentRunResult, type DomainEvent
 import { PostgresEventTransaction } from "./event-transaction.js";
 import { PostgresUnitOfWork } from "./postgres.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
+import { conversations, messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
 import type { ObservationGateAudit } from "../../application/observation-gate.js";
 import type { ConversationGoalCompositionAudit } from "../../application/conversation-goal.js";
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
@@ -34,9 +34,12 @@ function auditObservation(input: AgentCoreInput, event: DomainEvent): unknown {
   };
 }
 
+type PeerConversationSettings = { readonly maxTurns: number; readonly maxActive: number; readonly resumeTtlMs: number; readonly replyCooldownMs: number; readonly burstTurns: number; readonly burstCooldownMs: number };
+const defaultPeerConversation: PeerConversationSettings = { maxTurns: 15, maxActive: 3, resumeTtlMs: 86_400_000, replyCooldownMs: 60_000, burstTurns: 5, burstCooldownMs: 1_800_000 };
+
 export class PostgresRuntimePersistence implements RuntimePersistence {
   readonly #transaction: PostgresEventTransaction;
-  constructor(private readonly database: RuntimeDatabase, private readonly inputLoader: RuntimeInputLoader, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly agentId?: string, private readonly correlationTtlMs = 7 * 86_400_000, private readonly rateWindowRetentionMs = 3_600_000, private readonly concernEmbeddings?: MemoryEmbeddingPreparer) { this.#transaction = new PostgresEventTransaction(new PostgresUnitOfWork(database.native), ids, now); }
+  constructor(private readonly database: RuntimeDatabase, private readonly inputLoader: RuntimeInputLoader, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly agentId?: string, private readonly correlationTtlMs = 7 * 86_400_000, private readonly rateWindowRetentionMs = 3_600_000, private readonly concernEmbeddings?: MemoryEmbeddingPreparer, private readonly peerConversation: PeerConversationSettings = defaultPeerConversation) { this.#transaction = new PostgresEventTransaction(new PostgresUnitOfWork(database.native), ids, now); }
 
   async hasReceipt(destination: string, messageId: string): Promise<boolean> {
     return (await this.database.db.select({ messageId: messageReceipts.messageId }).from(messageReceipts).where(and(
@@ -48,6 +51,15 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
+  async conversationCooldown(event: DomainEvent): Promise<Date | undefined> {
+    const correlationId = event.correlationId ?? event.id;
+    const row = (await this.database.db.select({ status: conversations.status, counterpart: conversations.counterpartSubjectId, reply: conversations.replyCooldownUntil, burst: conversations.burstCooldownUntil })
+      .from(conversations).where(eq(conversations.id, conversationKey(event.agentId, correlationId))).limit(1))[0];
+    if (row === undefined || row.status !== "active" || row.counterpart === null || !row.counterpart.startsWith("agent:")) return undefined;
+    const now = this.now().getTime();
+    const candidates = [row.reply, row.burst].filter((value): value is Date => value instanceof Date && value.getTime() > now);
+    return candidates.sort((a, b) => a.getTime() - b.getTime())[0];
+  }
   async authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void> {
     await this.database.transaction(async (tx) => {
       await tx.delete(runtimeCorrelations).where(lt(runtimeCorrelations.createdAt, new Date(Date.now() - this.correlationTtlMs)));
@@ -103,7 +115,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const outboundTurn = response && (event.payload.senderKind === "peer" || peerDelivery);
     const now = this.now();
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, outboundTurn, burstTurn: true, burstTurns: 5, burstCooldownMs: 1_800_000, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + 60_000) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, outboundTurn, burstTurn: true, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,

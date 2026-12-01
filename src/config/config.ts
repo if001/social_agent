@@ -75,6 +75,12 @@ const ConfigSchema = z.object({
   AGENT_GRAPH_RECURSION_LIMIT: z.coerce.number().int().min(32).max(2_000).default(256),
   RUNTIME_CORRELATION_TTL_MS: z.coerce.number().int().positive().default(604_800_000),
   RUNTIME_RATE_WINDOW_RETENTION_MS: z.coerce.number().int().positive().default(3_600_000),
+  PEER_CONVERSATION_MAX_TURNS: z.coerce.number().int().positive().default(15),
+  PEER_CONVERSATION_MAX_ACTIVE: z.coerce.number().int().positive().default(3),
+  PEER_CONVERSATION_RESUME_TTL_MS: z.coerce.number().int().positive().default(86_400_000),
+  PEER_REPLY_COOLDOWN_MS: z.coerce.number().int().positive().default(60_000),
+  PEER_CONVERSATION_BURST_TURNS: z.coerce.number().int().positive().default(5),
+  PEER_CONVERSATION_BURST_COOLDOWN_MS: z.coerce.number().int().positive().default(1_800_000),
   ...SchedulerTimingsSchema.shape,
   OUTBOX_INTERVAL_MS: z.coerce.number().int().positive().default(1_000)
 }).superRefine((value, context) => {
@@ -109,6 +115,14 @@ export type AppConfig = {
   readonly agentGraphRecursionLimit: number;
   readonly runtimeCorrelationTtlMs: number;
   readonly runtimeRateWindowRetentionMs: number;
+  readonly peerConversation: {
+    readonly maxTurns: number;
+    readonly maxActive: number;
+    readonly resumeTtlMs: number;
+    readonly replyCooldownMs: number;
+    readonly burstTurns: number;
+    readonly burstCooldownMs: number;
+  };
   readonly schedulerTimings: SchedulerTimings;
   readonly outboxIntervalMs: number;
 };
@@ -178,6 +192,14 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
     agentGraphRecursionLimit: value.AGENT_GRAPH_RECURSION_LIMIT,
     runtimeCorrelationTtlMs: value.RUNTIME_CORRELATION_TTL_MS,
     runtimeRateWindowRetentionMs: value.RUNTIME_RATE_WINDOW_RETENTION_MS,
+    peerConversation: {
+      maxTurns: value.PEER_CONVERSATION_MAX_TURNS,
+      maxActive: value.PEER_CONVERSATION_MAX_ACTIVE,
+      resumeTtlMs: value.PEER_CONVERSATION_RESUME_TTL_MS,
+      replyCooldownMs: value.PEER_REPLY_COOLDOWN_MS,
+      burstTurns: value.PEER_CONVERSATION_BURST_TURNS,
+      burstCooldownMs: value.PEER_CONVERSATION_BURST_COOLDOWN_MS
+    },
     schedulerTimings: parseSchedulerTimings(value),
     outboxIntervalMs: value.OUTBOX_INTERVAL_MS
   };

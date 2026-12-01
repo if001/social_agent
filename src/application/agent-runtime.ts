@@ -40,6 +40,7 @@ export interface RuntimePersistence {
   pendingOutbox(limit: number): Promise<readonly PendingOutput[]>;
   markOutboxSent(id: string): Promise<void>;
   authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void>;
+  conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
 }
 
 export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
@@ -123,6 +124,12 @@ export class AgentRuntime {
     const subjectId = this.options.subjects?.resolve(typeof eventPayload.actorId === "string" ? { id: eventPayload.actorId, type: eventPayload.actorType === "human" || eventPayload.actorType === "agent" ? eventPayload.actorType : "unknown" } : undefined);
     const event: DomainEvent = { id: this.options.ids.next(), agentId: message.destination, kind, occurredAt: payload.type === "time-event" && payload.scheduledFor !== undefined ? payload.scheduledFor : this.options.now().toISOString(), payload: { ...eventPayload, ...(subjectId === undefined ? {} : { subjectId }) }, causationId: actionCause, correlationId: inheritedCorrelation };
     logger.log("info", "event.created", { eventId: event.id, eventKind: event.kind, correlationId: inheritedCorrelation });
+    const cooldownUntil = event.kind === "message-received" && event.payload.senderKind === "peer" ? await this.options.persistence.conversationCooldown?.(event) : undefined;
+    if (cooldownUntil !== undefined && cooldownUntil.getTime() > now.getTime()) {
+      await this.options.queue.publish({ ...message, availableAt: cooldownUntil.toISOString() });
+      logger.log("info", "message.cooldown_deferred", { eventId: event.id, availableAt: cooldownUntil.toISOString() });
+      return;
+    }
     await this.options.persistence.authorizeInbound(event, message.id, this.options.maxEventsPerMinute ?? 60);
     const observationGate = this.options.observationGate;
     const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed";

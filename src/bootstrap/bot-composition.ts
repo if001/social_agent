@@ -127,7 +127,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     limits, logger,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
-  const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding);
+  const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding, config.peerConversation);
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
   const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger, culture));
   const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat, logger));

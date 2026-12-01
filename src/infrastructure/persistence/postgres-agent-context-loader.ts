@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
@@ -133,6 +133,9 @@ export class PostgresAgentContextLoader {
   constructor(private readonly options: PostgresAgentContextLoaderOptions) { this.#builder = new ContextBuilder(options.logger); }
 
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
+    const now = new Date(event.occurredAt);
+    await this.options.database.db.update(conversations).set({ status: "abandoned", abandonedReason: "idle_timeout", completedAt: now, updatedAt: now })
+      .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), lt(conversations.lastActivityAt, new Date(now.getTime() - 86_400_000))));
     const auditedObservation = observationFromEvent(event);
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({
