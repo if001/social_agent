@@ -103,6 +103,12 @@ system prompt には、全 Event に共通する判断原則だけを残す。
 - 後処理補正は追加していない。
 - 未完了: 変更後の実出力50件の再計測（AC-144-8）。
 
+## 実装メモ（追加）
+
+- レビュー記録: `docs/work/reviews/2026-12-02-issue-144.md`。
+- 実出力の再計測は、次回 bot 起動後に50件を対象に行う。
+- 変更前 baseline: 平均295文字 / 7文 / 1文43文字。
+
 ## Acceptance criteria
 
 - [x] AC-144-1: system prompt と skill の重複指示が整理され、正本が一箇所になる。
