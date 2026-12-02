@@ -783,7 +783,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect((new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"))).load("experience-projection-reflection", agentId)).resolves.toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })] });
   });
 
-  it("FR-24, FR-25, FR-95: leaves deactivate to ConcernLifecycle and applies only progress in Experience Integration", async () => {
+  it("FR-24, FR-25, FR-95: leaves deactivate to ConcernLifecycle", async () => {
     const agentId = "experience-focus-agent";
     const eventId = "experience-focus-event";
     const runId = "experience-focus-run";
@@ -795,10 +795,10 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
     const result = { output: { desire: { focus: "比較", intention: "verify" as const }, action: { type: "no-external-action" as const, reason: "finished" } }, toolExecutions: [] };
     await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,$6,$6)", [runId, agentId, eventId, input, result, fixtureInstant]);
-    const request = { integrationId: "experience-focus-integration", agentId, sourceEvent: { id: eventId, agentId, kind: "internal" as const, occurredAt: fixtureInstant, payload: {} }, sourceRunId: runId, input, result, focusConcern: { concernId: "experience-focus-concern", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const request = { integrationId: "experience-focus-integration", agentId, sourceEvent: { id: eventId, agentId, kind: "internal" as const, occurredAt: fixtureInstant, payload: {} }, sourceRunId: runId, input, result };
     const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["experience-focus-state-change"]), () => new Date(fixtureInstant));
     await repository.begin(request);
-    await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [], focusConcern: { outcome: "deactivate" } });
+    await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [] });
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "active" }]);
     expect((await pool.query("SELECT kind FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([]);
     const lifecycle = new ConcernLifecycle(new PostgresConcernDeactivationRepository(createRuntimeDatabase(pool)), {
@@ -807,7 +807,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(lifecycle.deactivate({ agentId, trigger: "post-event", eventId, runId, now: fixtureInstant, experience: { summary: "比較を終えた", facts: [] } }, new AbortController().signal)).resolves.toEqual({ closed: true, concernId: "experience-focus-concern", reason: "stagnant" });
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "inactive" }]);
     expect((await pool.query("SELECT kind,reason,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", reason: "stagnant", event_id: eventId, run_id: runId }]);
-    expect((await pool.query<{ input: { focusConcern: { concernId: string } } }>("SELECT input FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toMatchObject({ input: { focusConcern: { concernId: "experience-focus-concern" } } });
+    expect((await pool.query<{ input: unknown }>("SELECT input FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toEqual({ input: {} });
   });
 
   it("NFR-8: rolls back Event Experience and Projection together when Projection persistence fails", async () => {

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-95, FR-94]
@@ -74,15 +74,23 @@ Experience Integration の保存後、通常 Event では毎回
 - concern-due / concern-formation の lifecycle 変更
 - UI の大規模変更
 
+## 実装メモ（完了）
+
+- focusConcern の schema / prompt / LLM call / repository 保存を削除した。
+- 通常 Event 後に ConcernLifecycle.deactivate review を1回呼ぶ。
+- review は keep / close のみで、close 時だけ create する。
+- concern-due / concern-formation の二重 review を避ける。
+- レビュー: `docs/work/reviews/2026-12-02-issue-153.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-153-1: focusConcern の schema / prompt / LLM call / repository 保存が削除される。
-- [ ] AC-153-2: Experience Integration が focusConcern を要求・保存しない。
-- [ ] AC-153-3: review input に Event / 経験 / Desire / Memory が入る。
-- [ ] AC-153-4: review の decision は keep / close のみ。
-- [ ] AC-153-5: close 時だけ create する。
-- [ ] AC-153-6: concern-due / concern-formation で二重 review しない。
-- [ ] AC-153-7: 関連 test / tsc / lint が通る。
+- [x] AC-153-1: focusConcern の schema / prompt / LLM call / repository 保存が削除される。
+- [x] AC-153-2: Experience Integration が focusConcern を要求・保存しない。
+- [x] AC-153-3: review input に Event / 経験 / Desire / Memory が入る。
+- [x] AC-153-4: review の decision は keep / close のみ。
+- [x] AC-153-5: close 時だけ create する。
+- [x] AC-153-6: concern-due / concern-formation で二重 review しない。
+- [x] AC-153-7: 関連 test / tsc / lint が通る。
 
 ## Tests
 

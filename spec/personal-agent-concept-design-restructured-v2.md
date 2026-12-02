@@ -265,7 +265,7 @@ Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から、今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent CoreはConcernを作成・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが唯一のactive Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、deactivate → createで次のConcernを作る。`concern_propose` / `derive`は持たない。Event後のExperience Integrationは、RuntimeがそのEventでFocusした現在Concernについて、得られた経験から進展・実質的な満足・明確な価値喪失だけを更新できる。検索失敗、情報不足、一時的なFeelingだけでinactive化しない。Reflectionは既存Concernを横断的に整理し、遅延した満足・価値喪失を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残す。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent CoreはConcernを作成・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが唯一のactive Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、deactivate → createで次のConcernを作る。通常EventではExperience Integration後にConcernLifecycle.deactivateのreviewを1回呼び、Event経験・Desire・Memoryとsignalsからkeep / closeを決める。`concern_propose` / `derive`は持たない。Event後のExperience Integrationは、RuntimeがそのEventでFocusした現在Concernについて、得られた経験からConcernLifecycle.deactivateのreviewを起動できる。検索失敗、情報不足、一時的なFeelingだけでinactive化しない。Reflectionは既存Concernを横断的に整理し、遅延した満足・価値喪失を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残す。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -576,7 +576,7 @@ Desire / Action
         ↓
 Result / New Experience
         ↓
-Experience Integration（Memory / Relationship / Focus Concern） / Reflection
+Experience Integration（Memory / Relationship / Concern review） / Reflection
         ↓
 loop
 ```

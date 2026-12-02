@@ -7,17 +7,13 @@ import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/por
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { errorLogContext } from "../../observability/logger.js";
 import { AgentStateRepository } from "./postgres.js";
-import { ConcernRepository } from "./concern-repository.js";
-import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConcernReevaluationSource } from "../../application/concern-reevaluation.js";
 import { AgentCoreInputSchema, AgentRunResultSchema, ConversationModeSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, concernActivities, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, stateChanges } from "./schema.js";
+import { agentRuns, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, stateChanges } from "./schema.js";
 
 type PendingIntegrationRow = { id: string; agent_id: string; source_event_id: string; source_run_id: string; kind: DomainEvent["kind"]; occurred_at: Date; observation: Record<string, unknown>; input_snapshot: unknown; result: Record<string, unknown>; integration_input: unknown };
-const FocusConcernInputSchema = z.object({ concernId: z.string().min(1), focus: z.string().min(1), motiveKinds: z.array(z.string()).max(3) }).strict();
-const concernLifecycle = new ConcernLifecycleService();
 const LegacyPeerActionSchema = z.object({
   type: z.literal("respond"),
   content: z.string().trim().min(1).max(6_000).optional(),
@@ -101,7 +97,7 @@ export function parseDecisionInput(value: unknown) {
 export class PostgresExperienceIntegrationRepository implements ExperienceIntegrationRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly embedding?: MemoryEmbeddingPreparer, private readonly subjects?: CanonicalSubjectResolver) {}
   async begin(input: ExperienceIntegrationInput): Promise<"created" | "duplicate"> {
-    const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: input.focusConcern === undefined ? {} : { focusConcern: input.focusConcern } }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
+    const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: {} }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
     return result.length === 1 ? "created" : "duplicate";
   }
   async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void> {
@@ -115,9 +111,6 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       if (row === undefined) throw new Error("Agent state is unavailable for Experience Integration");
       const relationships = Array.isArray(row.relationships) ? row.relationships as { subjectId: string; description: string }[] : [];
       let nextRelationships = relationships;
-      const concernRepository = new ConcernRepository(client);
-      const currentConcerns = await concernRepository.list(input.agentId);
-      const concernActivitiesToWrite: { readonly concernId: string; readonly kind: "progressed" }[] = [];
       const changes: { target: string; operation: string; before: unknown; after: unknown }[] = [];
       const actor = sourceActor(input.sourceEvent);
       const subjectId = this.subjects?.resolve(actor);
@@ -133,15 +126,6 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
         } else if (relationship.description !== undefined && (relationship.currentDescription === undefined || relationship.currentDescription === current?.description)) {
           nextRelationships = [...relationships.filter((value) => value.subjectId !== subjectId), { subjectId, description: relationship.description }];
           changes.push({ target: "relationships", operation: relationship.operation, before, after: nextRelationships });
-        }
-      }
-      if (input.focusConcern !== undefined && output.focusConcern?.outcome === "progress") {
-        const applied = concernLifecycle.applyOutcome(currentConcerns, input.focusConcern.concernId);
-        if (applied !== undefined) {
-          const before = currentConcerns.find((concern) => concern.id === applied.activity.concernId);
-          if (before === undefined) throw new Error("Applied Concern activity must reference an existing Concern");
-          concernActivitiesToWrite.push({ concernId: applied.activity.concernId, kind: "progressed" });
-          changes.push({ target: "concerns", operation: "progress", before, after: applied.concerns.find((concern) => concern.id === before.id) });
         }
       }
       if (nextRelationships !== relationships) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships });
@@ -162,22 +146,13 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
         if (applied.operation !== "no-op" && applied.memoryId !== undefined) writtenMemoryIds.push(applied.memoryId);
         failedIntent = undefined; failedOptions = undefined;
       }
-      if (concernActivitiesToWrite.length > 0) await client.insert(concernActivities).values(concernActivitiesToWrite.map((activity, index) => ({
-        id: `experience-integration:${input.integrationId}:${String(index)}:${activity.kind}:${activity.concernId}`,
-        concernId: activity.concernId,
-        kind: activity.kind,
-        eventId: input.sourceEvent.id,
-        runId: input.sourceRunId,
-        evidenceMemoryIds: writtenMemoryIds,
-        occurredAt: this.now()
-      }))).onConflictDoNothing();
       const subjectsForExperience = subjectId === undefined ? [] : [subjectId];
       const vector = experienceEmbedding?.vector === undefined ? null : [...experienceEmbedding.vector];
       const status = experienceEmbedding?.status ?? "pending";
       await client.insert(eventExperiences).values({ eventId: input.sourceEvent.id, agentId: input.agentId, integrationId: input.integrationId, summary: output.experience.summary, facts: output.experience.facts, subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt) }).onConflictDoNothing();
       if (subjectsForExperience.length > 0) await client.insert(eventSubjects).values(subjectsForExperience.map((subjectId) => ({ eventId: input.sourceEvent.id, subjectId }))).onConflictDoNothing();
       await client.insert(eventProjections).values({ eventId: input.sourceEvent.id, agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date() }).onConflictDoUpdate({ target: eventProjections.eventId, set: { agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date(), updatedAt: new Date() } });
-      await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds, stateChanges: changes.map(({ target, operation }) => ({ target, operation })), ...(concernActivitiesToWrite.length === 0 ? {} : { concernActivities: concernActivitiesToWrite }) }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
+      await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds, stateChanges: changes.map(({ target, operation }) => ({ target, operation })) }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
     }); } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, input.agentId, failedOptions, error, this.now()); throw error; }
   }
   async reevaluationSource(input: ExperienceIntegrationInput): Promise<ConcernReevaluationSource | undefined> {
@@ -225,9 +200,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
   }
   #restorePending(rows: readonly PendingIntegrationRow[]): readonly ExperienceIntegrationInput[] {
     return rows.map((row) => {
-      const input = typeof row.integration_input === "object" && row.integration_input !== null ? row.integration_input as Record<string, unknown> : {};
-      const focus = FocusConcernInputSchema.safeParse(input.focusConcern);
-      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(normalizeLegacyRunResult(row.result)), ...(focus.success ? { focusConcern: focus.data } : {}) };
+      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(normalizeLegacyRunResult(row.result)) };
     });
   }
   async #inputs(statuses: readonly string[], ids?: readonly string[], agentId?: string): Promise<PendingIntegrationRow[]> {

@@ -25,16 +25,10 @@ export const ExperienceIntegrationMemoryCandidateSchema = z.object({
   perspective: MemoryPerspectiveSchema
 }).strict().describe("Experience Integrationが提案する短い再利用用Memory候補。content、target、perspectiveだけを返す。理由、根拠、ID、保存先、次の行動計画は返さない");
 
-/** The Runtime binds the target; the model never receives or returns its ID. */
-export const FocusConcernOutcomeSchema = z.object({
-  outcome: z.enum(["unchanged", "progress", "deactivate"]).describe("今回の確定経験による現在active Concernの変化。進展ならprogress、現在の自分をもう動かさない時にdeactivate reviewへ回す候補としてdeactivateを選ぶ。検索失敗・情報不足・一時的なFeelingだけではdeactivateにしない")
-}).strict().describe("Runtimeが束縛した現在active ConcernへのIDなしの判断");
-
 export const ExperienceIntegrationOutputSchema = z.object({
   experience: EventExperienceSchema.describe("今回のEventで確定した出来事・選択・結果。長期Memoryを作らない場合でも必ず形成する"),
   memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([]).describe("長期に再利用する経験候補。候補がなければ空配列を返す。各候補はcontent、target、perspectiveだけで、根拠Event、subject、更新対象はRuntimeがsource Eventから解決する"),
-  relationship: RelationshipCandidateSchema.optional().describe("今回のactorとの関係候補。現在の関係だけを短く書き、個別出来事・履歴・IDは出さない。Runtimeがactorと現在本文から対象を解決する"),
-  focusConcern: FocusConcernOutcomeSchema.optional().describe("入力にfocusConcernがある時だけ、その一件への変化を判断する。入力にない時は出さない")
+  relationship: RelationshipCandidateSchema.optional().describe("今回のactorとの関係候補。現在の関係だけを短く書き、個別出来事・履歴・IDは出さない。Runtimeがactorと現在本文から対象を解決する")
 }).strict().describe("応答commit後のExperience Integration出力。Selfと、Runtimeが束縛していないConcernは扱わない");
 export type ExperienceIntegrationOutput = z.infer<typeof ExperienceIntegrationOutputSchema>;
 
@@ -45,8 +39,6 @@ export type ExperienceIntegrationInput = {
   readonly sourceRunId: string;
   readonly input: AgentCoreInput;
   readonly result: AgentRunResult;
-  /** Runtime-only association. Its ID is never exposed to the model. */
-  readonly focusConcern?: { readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly string[] };
 };
 
 export interface ExperienceIntegrationModel {
@@ -94,16 +86,17 @@ export class ExperienceIntegration {
         }
       }
       if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
-      if (input.focusConcern === undefined && output.focusConcern !== undefined) output = { ...output, focusConcern: undefined };
       await this.repository.apply(input, output);
       applied = true;
-      if (input.focusConcern !== undefined && output.focusConcern?.outcome === "deactivate" && this.concernLifecycle !== undefined) {
+      const targetKind = typeof input.sourceEvent.payload.targetKind === "string" ? input.sourceEvent.payload.targetKind : undefined;
+      if (this.concernLifecycle !== undefined && targetKind !== "concern-due" && targetKind !== "concern-formation") {
         const closed = await this.concernLifecycle.deactivate({
           agentId: input.agentId,
-          concernId: input.focusConcern.concernId,
           trigger: "post-event",
           observation: input.input.observation,
           experience: output.experience,
+          currentDesire: input.result.output.desire,
+          createdMemories: output.memories.map(({ content }) => ({ content })),
           eventId: input.sourceEvent.id,
           runId: input.sourceRunId,
           now: input.sourceEvent.occurredAt
