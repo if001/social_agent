@@ -74,6 +74,7 @@ describe("domain contracts", () => {
       agent: { id: "agent", identity: "Agent", initialDisposition: "初期傾向", raisonDetre: "守るもの", selfNarrative: "自己理解", selfContinuity: "継続性" }
     });
     expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], selfStory: "自己理解\n継続性" });
+    expect(initialSelfFromConfig({ ...config, agent: { ...config.agent, selfStory: "明示的な自己理解" } })).toMatchObject({ selfStory: "明示的な自己理解" });
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
   });

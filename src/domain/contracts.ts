@@ -218,7 +218,8 @@ export const InitialSelfConfigSchema = z.object({
     initialDisposition: NaturalLanguage,
     raisonDetre: NaturalLanguage.optional(),
     selfNarrative: NaturalLanguage,
-    selfContinuity: NaturalLanguage
+    selfContinuity: NaturalLanguage,
+    selfStory: CurrentSelfStorySchema.optional()
   }).strict(),
   initialState: z.object({
     mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
@@ -236,7 +237,7 @@ export function initialSelfFromConfig(config: InitialSelfConfig): Self {
   return SelfSchema.parse({
     identity: config.agent.identity,
     disposition: [config.family.sharedDisposition, config.agent.initialDisposition].join("\n"),
-    selfStory: [config.agent.selfNarrative, config.agent.selfContinuity].join("\n"),
+    selfStory: config.agent.selfStory ?? [config.agent.selfNarrative, config.agent.selfContinuity].join("\n"),
     commitments: config.agent.raisonDetre === undefined ? [] : [config.agent.raisonDetre]
   });
 }
