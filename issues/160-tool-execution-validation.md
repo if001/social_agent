@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: fix
 plan: []
 requirements: [NFR-8, FR-15]
@@ -34,6 +34,12 @@ commit / recordFailure 全体を失敗させていた。
 - valid な Tool execution は従来どおり保存する
 - 元の Agent 結果 / failure を落とさない
 - Persistence に optional Logger を追加
+
+## 実装メモ（完了）
+
+- 不正 Tool execution を除外し、structured log に理由を残す。
+- valid な Tool execution は保存する。
+- レビュー: `docs/work/reviews/2026-12-02-issue-160.md`。
 
 ## Acceptance criteria
 

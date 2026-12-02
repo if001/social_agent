@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, like, lte, lt, sql } from "drizzle-orm";
-import { errorLogContext } from "../../observability/logger.js";
+import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
 import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
@@ -40,7 +40,7 @@ const defaultPeerConversation: PeerConversationSettings = { maxTurns: 15, maxAct
 
 export class PostgresRuntimePersistence implements RuntimePersistence {
   readonly #transaction: PostgresEventTransaction;
-  constructor(private readonly database: RuntimeDatabase, private readonly inputLoader: RuntimeInputLoader, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly agentId?: string, private readonly correlationTtlMs = 7 * 86_400_000, private readonly rateWindowRetentionMs = 3_600_000, private readonly concernEmbeddings?: MemoryEmbeddingPreparer, private readonly peerConversation: PeerConversationSettings = defaultPeerConversation) { this.#transaction = new PostgresEventTransaction(new PostgresUnitOfWork(database.native), ids, now); }
+  constructor(private readonly database: RuntimeDatabase, private readonly inputLoader: RuntimeInputLoader, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly agentId?: string, private readonly correlationTtlMs = 7 * 86_400_000, private readonly rateWindowRetentionMs = 3_600_000, private readonly concernEmbeddings?: MemoryEmbeddingPreparer, private readonly peerConversation: PeerConversationSettings = defaultPeerConversation, private readonly logger: Logger = noopLogger) { this.#transaction = new PostgresEventTransaction(new PostgresUnitOfWork(database.native), ids, now); }
 
   async hasReceipt(destination: string, messageId: string): Promise<boolean> {
     return (await this.database.db.select({ messageId: messageReceipts.messageId }).from(messageReceipts).where(and(
@@ -113,7 +113,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     });
   }
   async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: ConversationRouteAudit): Promise<"committed" | "duplicate"> {
-    const validatedTools = this.#validateTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
+    const validatedTools = this.#validTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;
     const focusedConcerns = focusId === undefined ? [] : [{ ...concernLifecycle.focus(focusId), eventId: event.id }];
@@ -184,7 +184,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   }
 
   async recordFailure(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, error: unknown, toolExecutions: readonly ToolExecutionRecord[], observationGate?: ObservationGateAudit): Promise<void> {
-    const validatedTools = this.#validateTools(input, toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
+    const validatedTools = this.#validTools(input, toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     await this.#transaction.recordFailure({
       destination: message.destination, messageId: message.id,
       event: { id: event.id, agentId: event.agentId, kind: event.kind, observation: auditObservation(input, event), source: message.source, occurredAt: new Date(event.occurredAt), ...(event.causationId === undefined ? {} : { causationId: event.causationId }), ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }) },
@@ -208,9 +208,16 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     await this.database.db.update(outboxMessages).set({ status: "sent", sentAt: new Date() }).where(eq(outboxMessages.id, id));
   }
 
-  #validateTools(input: AgentCoreInput, executions: readonly ToolExecutionRecord[]): readonly ToolExecutionRecord[] {
+  #validTools(input: AgentCoreInput, executions: readonly ToolExecutionRecord[]): readonly ToolExecutionRecord[] {
     const allowed = new Set(input.availableTools.map(({ name }) => name));
-    for (const execution of executions) if (execution.runId !== input.run.runId || execution.eventId !== input.run.eventId || !allowed.has(execution.name)) throw new DomainError("VALIDATION", "Tool execution does not belong to this run or is not allowed");
-    return executions;
+    const valid: ToolExecutionRecord[] = [];
+    const rejected: { readonly callId: string; readonly name: string; readonly runId: string; readonly eventId: string; readonly reason: "run" | "event" | "tool" }[] = [];
+    for (const execution of executions) {
+      const reason = execution.runId !== input.run.runId ? "run" : execution.eventId !== input.run.eventId ? "event" : !allowed.has(execution.name) ? "tool" : undefined;
+      if (reason === undefined) valid.push(execution);
+      else rejected.push({ callId: execution.callId, name: execution.name, runId: execution.runId, eventId: execution.eventId, reason });
+    }
+    if (rejected.length > 0) this.logger.log("warn", "runtime.tool_execution_rejected", { agentId: input.run.agentId, runId: input.run.runId, eventId: input.run.eventId, rejected: JSON.stringify(rejected) });
+    return valid;
   }
 }
