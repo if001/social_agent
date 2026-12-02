@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: fix
 plan: []
 requirements: [FR-76, FR-88, FR-94]
@@ -36,9 +36,15 @@ Observation Gate は「allowlist peer の、自分宛てではない投稿」だ
 - owner / channel / guild allowlist の変更
 - Idle Conversation Gate
 
+## 実装メモ（完了）
+
+- `ObservationGate.decide` を `isObservedPeer` の内側へ移動した。
+- direct human mention / direct peer reply は Gate を bypass する。
+- レビュー: `docs/work/reviews/2026-12-02-issue-155.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-155-1: direct human message では ObservationGate.decide が呼ばれない。
-- [ ] AC-155-2: Gate が ignore を返す設定でも direct mention は Agent Core に到達する。
-- [ ] AC-155-3: observed peer では従来どおり Gate が呼ばれる。
-- [ ] AC-155-4: test / tsc / lint が通る。
+- [x] AC-155-1: direct human message では ObservationGate.decide が呼ばれない。
+- [x] AC-155-2: Gate が ignore を返す設定でも direct mention は Agent Core に到達する。
+- [x] AC-155-3: observed peer では従来どおり Gate が呼ばれる。
+- [x] AC-155-4: test / tsc / lint が通る。

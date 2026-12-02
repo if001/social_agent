@@ -134,16 +134,16 @@ export class AgentRuntime {
     await this.options.persistence.authorizeInbound(event, message.id, this.options.maxEventsPerMinute ?? 60);
     const observationGate = this.options.observationGate;
     const isObservedPeer = event.payload.senderKind === "peer" && event.payload.addressing === "observed";
-    if (isObservedPeer && observationGate === undefined) {
-      const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-      await this.options.persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "Observation Gateが設定されていないため、通常投稿から会話を開始しない", modelCalls: 0, retrievalCount: 0, failureReason: "Observation Gate is not configured" }, subject === undefined ? [] : [subject]);
-      logger.log("warn", "observation_gate.not_configured", { eventId: event.id });
-      return;
-    }
-    if (isObservedPeer && !await this.options.persistence.claimObservationGate(message.destination, message.id)) { logger.log("info", "observation_gate.duplicate_skipped"); return; }
-    const configuredObservationGate = observationGate;
-    const gate = configuredObservationGate === undefined ? undefined : await configuredObservationGate.decide(event, signal);
-    if (gate !== undefined) {
+    let gate: ObservationGateAudit | undefined;
+    if (isObservedPeer) {
+      if (observationGate === undefined) {
+        const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+        await this.options.persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "Observation Gateが設定されていないため、通常投稿から会話を開始しない", modelCalls: 0, retrievalCount: 0, failureReason: "Observation Gate is not configured" }, subject === undefined ? [] : [subject]);
+        logger.log("warn", "observation_gate.not_configured", { eventId: event.id });
+        return;
+      }
+      if (!await this.options.persistence.claimObservationGate(message.destination, message.id)) { logger.log("info", "observation_gate.duplicate_skipped"); return; }
+      gate = await observationGate.decide(event, signal);
       logger.log("info", "observation_gate.completed", { eventId: event.id, decision: gate.decision, modelCalls: gate.modelCalls, retrievalCount: gate.retrievalCount, ...(gate.failureReason === undefined ? {} : { failureReason: gate.failureReason }) });
       if (gate.decision === "ignore") {
         const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;

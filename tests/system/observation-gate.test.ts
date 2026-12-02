@@ -27,6 +27,23 @@ describe("peer observed Observation Gate", () => {
     expect(persistence.ignoredObservations).toMatchObject([{ gate: { decision: "ignore", failureReason: "Observation Gate is not configured" } }]);
   });
 
+  it("FR-76, FR-94: bypasses Observation Gate for a human direct mention", async () => {
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
+    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "返答", intention: "express" as const }, action: { type: "respond" as const, content: "返答" } }, toolExecutions: [] }));
+    const decide = vi.fn(() => Promise.resolve({ decision: "ignore" as const, reason: "対象外" }));
+    const gate = new ObservationGate({ load: () => Promise.reject(new Error("must not load")) }, { decide });
+    let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
+    const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, observationGate: gate, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-human-mention", "outbox-human-mention"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const human = { ...observed, id: "message-human-mention", payload: { ...observed.payload, text: "<@bot> こんにちは", senderKind: "human" as const, addressing: "direct" as const, actorId: "owner" } };
+
+    await runtime.start(new AbortController().signal); await consume?.(human);
+    expect(decide).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await persistence.pendingOutbox(10)).toHaveLength(1);
+    expect(persistence.ignoredObservations).toEqual([]);
+  });
+
   it("FR-13, FR-94: starts after one Goal repair succeeds and passes the Goal to Agent Core", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "投稿の意味", intention: "express" as const }, action: { type: "respond" as const, content: "そこが気になる" } }, toolExecutions: [] }));
