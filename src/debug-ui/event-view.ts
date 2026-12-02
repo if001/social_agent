@@ -4,7 +4,6 @@ type Detail = Readonly<Record<string, unknown>>;
 function rows(value: unknown): readonly Row[] { return Array.isArray(value) ? value.filter((item): item is Row => typeof item === "object" && item !== null) : []; }
 function text(value: unknown, fallback = "—"): string { return typeof value === "string" && value.trim() !== "" ? value : fallback; }
 function count(value: unknown): number { return typeof value === "number" && Number.isFinite(value) ? value : 0; }
-function same(left: unknown, right: unknown): boolean { return JSON.stringify(left ?? null) === JSON.stringify(right ?? null); }
 
 export function selectedConcernView(detail: Detail, snapshot: Row | undefined): Row | undefined {
   const focused = rows(detail.concernActivities).find((activity) => activity.kind === "focused");
@@ -43,30 +42,21 @@ export function moodChanges(detail: Detail): readonly Row[] {
   return changes;
 }
 
-export function eventStateChangeView(detail: Detail): Row {
-  const activities = rows(detail.concernActivities);
-  const stateChanges = rows(detail.stateChanges);
-  const progressUnchanged = stateChanges.some((change) => change.target === "concerns" && change.operation === "progress" && same(change.before, change.after));
-  const grouped = new Map<string, { concernId: string; focus: string; status: string; activities: Row[] }>();
-  for (const activity of activities) {
-    const concernId = text(activity.concernId);
-    const existing = grouped.get(concernId) ?? { concernId, focus: text(activity.focus), status: text(activity.status), activities: [] };
-    existing.activities.push({ kind: text(activity.kind), at: activity.occurredAt, reason: activity.reason, direction: activity.direction, previousCloseReason: activity.previousCloseReason, ...(activity.kind === "progressed" && progressUnchanged ? { note: "内容変更なし（進展マーカー）" } : {}) });
-    grouped.set(concernId, existing);
-  }
-  const memoryOperations = rows(detail.memoryMutations).reduce<Record<string, number>>((counts, mutation) => { const operation = text(mutation.operation); counts[operation] = (counts[operation] ?? 0) + 1; return counts; }, {});
-  return {
-    mood: moodChanges(detail),
-    concerns: [...grouped.values()],
-    memory: { total: rows(detail.memoryMutations).length, byOperation: memoryOperations },
-    otherStateChanges: stateChanges.filter((change) => change.target !== "mood" && change.target !== "concerns").length
-  };
+export function eventCommitView(detail: Detail): Row {
+  const focused = rows(detail.concernActivities).filter((activity) => activity.kind === "focused").map((activity) => ({ id: text(activity.concernId), focus: text(activity.focus), at: activity.occurredAt }));
+  return { mood: moodChanges(detail), focusedConcerns: focused, outboxCreated: rows(detail.outbox).length };
 }
 
 export function eventPostProcessView(detail: Detail): Row {
+  const activities = rows(detail.concernActivities);
+  const concernLifecycle = activities.filter((activity) => ["deactivated", "created", "derived", "reviewed"].includes(text(activity.kind))).map((activity) => ({ kind: text(activity.kind), concernId: text(activity.concernId), focus: text(activity.focus), reason: activity.reason, previousCloseReason: activity.previousCloseReason, at: activity.occurredAt }));
+  const progressed = activities.filter((activity) => activity.kind === "progressed").map((activity) => ({ concernId: text(activity.concernId), focus: text(activity.focus), at: activity.occurredAt }));
+  const relationshipChanges = rows(detail.stateChanges).filter((change) => change.target === "relationships").length;
+  const memoryOperations = rows(detail.memoryMutations).reduce<Record<string, number>>((counts, mutation) => { const operation = text(mutation.operation); counts[operation] = (counts[operation] ?? 0) + 1; return counts; }, {});
   return {
+    concernLifecycle,
+    experienceIntegration: { runs: rows(detail.experienceIntegrations).map((item) => ({ status: text(item.status), applied: item.applied, failureReason: item.failureReason })), progressed, memory: { total: rows(detail.memoryMutations).length, byOperation: memoryOperations }, relationshipChanges },
     delivery: rows(detail.outbox).map((item) => ({ status: text(item.status), attempt: count(item.attempt), destination: text((item.envelope as Row | undefined)?.destination) })),
-    experienceIntegration: rows(detail.experienceIntegrations).map((item) => ({ status: text(item.status), applied: item.applied, failureReason: item.failureReason })),
     derivedEvents: rows(detail.derivedEvents).map((item) => ({ event: text(item.kind), summary: text((item.observation as Row | undefined)?.summary), status: text(item.status) })),
     predictions: rows(detail.predictions).map((item) => ({ id: text(item.id), createdAt: item.createdAt })),
     predictionEvaluations: rows(detail.predictionEvaluations),
@@ -75,4 +65,4 @@ export function eventPostProcessView(detail: Detail): Row {
   };
 }
 
-export const eventViewScript = [rows, text, count, same, moodChanges, selectedConcernView, eventDecisionView, eventStateChangeView, eventPostProcessView].map((fn) => fn.toString()).join("\n");
+export const eventViewScript = [rows, text, count, moodChanges, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");

@@ -156,15 +156,25 @@ Event を選ぶと、次の5セクションを表示する。
 
 #### 4. Commit / State 変化
 
-- State・Concern・Memory の変更
+同期 commit の内容だけを表示する。
+
+- Mood の差分
+- focused Concern
+- Outbox 作成件数
 
 #### 5. Core後処理
 
-- 5-1. 配送
+- 5-1. ConcernLifecycle
+  - deactivated / created / derived / reviewed
 - 5-2. Experience Integration
-- 5-3. 派生 Event
-- 5-4. 予測 / G3
-- 5-5. Scheduled Task
+  - status / progressed / Memory / Relationship
+- 5-3. 配送
+- 5-4. 派生 Event
+- 5-5. 予測 / G3
+- 5-6. Scheduled Task
+
+Concern の deactivate / create は Experience Integration ではなく、
+commit 後の ConcernLifecycle が行う。
 
 ## 5. 表示規則
 
@@ -189,17 +199,17 @@ Event を選ぶと、次の5セクションを表示する。
 
 ### 5.2 State / Concern / Memory
 
+Step4 では同期 commit の Mood / focused Concern だけを表示する。
+commit 後の ConcernLifecycle / Experience Integration は Step5 に表示する。
+
 - Mood
   - 変化した感情だけ `before → after (+delta)`
 - Concern
-  - Concern ごとに group 化
-  - `focused` / `progressed` / `reviewed` などを時系列表示
-  - `progress` の before / after が同じ場合は
-    「内容変更なし（進展マーカー）」と表示
+  - focused は Step4
+  - progressed は Experience Integration
+  - deactivated / created / derived / reviewed は ConcernLifecycle
 - Memory
   - operation 別の件数
-- その他の state change
-  - 詳細に表示
 
 `concernActivities` は「選ばれた Concern の一覧」ではない。
 同じ Concern に対する `focused` と `progressed` が並ぶことがある。

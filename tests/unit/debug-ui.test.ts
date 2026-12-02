@@ -8,7 +8,7 @@ import { concernDueOutcome, concernLineage } from "../../src/debug-ui/concern-re
 import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-health.js";
 import { conversationCompositionSummary, conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 import { debugPage } from "../../src/debug-ui/page.js";
-import { eventDecisionView, eventPostProcessView, eventStateChangeView } from "../../src/debug-ui/event-view.js";
+import { eventCommitView, eventDecisionView, eventPostProcessView } from "../../src/debug-ui/event-view.js";
 
 async function request(server: Server, url: string): Promise<{ readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }> {
   return new Promise((resolve) => {
@@ -205,7 +205,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("data-link");
     expect(page).toContain("function conversationTree");
     expect(page).toContain("function eventDecisionView");
-    expect(page).toContain("function eventStateChangeView");
+    expect(page).toContain("function eventCommitView");
     expect(page).toContain("function eventPostProcessView");
     expect(page).toContain("1. Event 発生");
     expect(page).toContain("2. Agent Core 前処理");
@@ -273,11 +273,14 @@ describe("Agent Debug UI", () => {
     const snapshot = { state: { concerns: [{ id: "concern-1", focus: "穴の二層モデルを確かめたい", status: "active" }] } };
     const run = { result: { assessment: { feeling: [{ emotion: "relief", intensity: 3 }] }, output: { desire: { focus: "確認", intention: "verify" }, action: { type: "respond", content: "了解" } } }, failureReason: undefined };
     expect(eventDecisionView({ ...detail, run }, snapshot)).toMatchObject({ selectedConcern: { id: "concern-1" }, feeling: [{ emotion: "relief", intensity: 3 }], action: { type: "respond" } });
-    const changes = eventStateChangeView({ ...detail, run });
-    expect(changes.mood).toEqual([{ emotion: "joy", before: 2, after: 5, delta: 3 }]);
-    expect(changes.concerns).toEqual([expect.objectContaining({ concernId: "concern-1", activities: [expect.objectContaining({ kind: "focused" }), expect.objectContaining({ kind: "progressed", note: "内容変更なし（進展マーカー）" })] })]);
-    expect(changes.memory).toEqual({ total: 2, byOperation: { create: 1, update: 1 } });
-    expect(eventPostProcessView({ ...detail, run })).toMatchObject({ delivery: [{ status: "sent", destination: "discord" }], experienceIntegration: [{ status: "completed" }] });
+    const commit = eventCommitView({ ...detail, run });
+    expect(commit.mood).toEqual([{ emotion: "joy", before: 2, after: 5, delta: 3 }]);
+    expect(commit.focusedConcerns).toEqual([expect.objectContaining({ id: "concern-1" })]);
+    expect(commit.outboxCreated).toBe(1);
+    const post = eventPostProcessView({ ...detail, run });
+    expect(post.concernLifecycle).toEqual([]);
+    expect(post.experienceIntegration).toMatchObject({ progressed: [expect.objectContaining({ concernId: "concern-1" })], memory: { total: 2, byOperation: { create: 1, update: 1 } } });
+    expect(post.delivery).toEqual([{ status: "sent", attempt: 0, destination: "discord" }]);
   });
 
 });
