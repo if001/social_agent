@@ -74,109 +74,115 @@ Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条
 
 ## 4. 画面構成
 
-### 4.0 ページ
-
-URL ベースで4ページに分ける。
+### 4.0 ページとルーティング
 
 ```text
-/agents/:agentId/timeline
-  Event タイムライン。kind / status filter、Event 詳細への遷移。
-
-/agents/:agentId/events/:eventId
-  Event 詳細。5ステップの処理フロー、前後 Event 移動。
-
-/agents/:agentId/conversations
-  Conversation 一覧、Conversation Tree、Idle Conversation Gate 履歴。
-
-/agents/:agentId/state
-  Self / Mood / Concern / Relationship / Reflection / Memory batch / Evidence resolution。
+/                          Agent 選択
+/agents/:id/timeline       Event タイムライン
+/agents/:id/events/:eventId Event 詳細
+/agents/:id/conversations  Conversation 一覧・Tree・Idle Gate
+/agents/:id/state          Self / State / Reflection
 ```
 
-`/` は Agent 選択。`/agents/:agentId` は timeline として扱う。
-History API により、browser back / reload でも同じページへ戻る。
+History API を使い、back / reload でも同じページへ戻る。
+`/agents/:id` は timeline として扱う。
 
-### 4.1 ヘッダー
+ヘッダー:
 
 - Agent 選択
+- Timeline / Conversations / State の nav
 - 更新
-- 最終更新時刻 / エラー
+- 最終更新 / error
 
-### 4.2 処理フロー
+### 4.1 Timeline
 
-画面上部に5段階のフローを表示する。
+- kind / status filter
+- Event 一覧
+  - 発生時刻
+  - Event kind
+  - source
+  - 概要
+  - Desire / Action
+  - 状態
+- 行クリックで Event 詳細へ
+- 上部に4段階の処理フローを表示
+  1. Event 発生
+  2. Agent Core 前処理
+  3. Agent Core（Tool・評価・Action・Commit）
+  4. Core後処理
 
-```text
-1. Event 発生
-2. Agent Core 前処理
-3. Agent Core
-4. Core後処理
-```
+### 4.2 Event 詳細
 
-各段階はクリック可能で、Event 詳細の対応 section へスクロールする。
-
-### 4.3 Agent overview
-
-Event を選ぶ前、または Event 詳細の外側で、次を表示する。
-
-- 現在の Self / State
-- 現在の Concern
-- Conversations
-  - status / Goal / mode / turn / burst / cooldown / counterpart
-- Idle Conversation Gate の判断
-- Conversation Tree
-- 予約されたタスク
-- Memory（直近）
-- Concern Activity
-- Event trace 外の更新
-- Reflection / Reflector attempts / Memory batch / Evidence resolution
-
-### 4.4 Event 詳細
-
-Event を選ぶと、次の5セクションを表示する。
+4ステップで表示する。
 
 #### 1. Event 発生
 
-- Event の役割・Concern 経路
-- 発火した Event
-- 発話者 / 処理担当
-- 状態
+- 1-1. Event の役割・Concern 経路
+- 1-2. 発火した Event
 
 #### 2. Agent Core 前処理
 
-- 受信 / Observation Gate
-- Conversation Goal Composer
-- Idle Conversation Gate
-- 判断入力（Run 開始時の保存断面）
+- 2-1. 受信 / Observation Gate
+- 2-2. Conversation Goal Composer
+- 2-3. Idle Conversation Gate
+- 2-4. 判断入力（Run 開始時の保存断面）
 
 #### 3. Agent Core
 
 - 3-1. Tool 実行
 - 3-2. 評価・Desire・Action
+  - Selected Concern
+  - Feeling
+  - Desire
+  - Action
 - 3-3. Commit（内部処理）
   - status
-  - run ID
+  - Run ID
   - Outbox 作成数
   - Mood / focused Concern の即時結果
 
 #### 4. Core後処理
 
 - 4-1. ConcernLifecycle
-  - deactivated / created / derived / reviewed
 - 4-2. Experience Integration
-  - status / progressed / Memory / Relationship
 - 4-3. 配送
 - 4-4. 派生 Event
 - 4-5. 予測 / G3
 - 4-6. Scheduled Task
 
-Concern の deactivate / create は Experience Integration ではなく、
-commit 後の ConcernLifecycle が行う。
+Event header に At a glance と前後 Event 移動を置く。
+
+### 4.3 Conversations
+
+- Conversation 一覧
+  - Goal / mode / status / turn / burst / counterpart
+- Conversation Tree
+  - reply 親子
+  - 親不明 root
+  - message から Event 詳細へ
+- Idle Conversation Gate の判断履歴
+
+### 4.4 State
+
+- Self / Mood
+- active Concern
+- Relationship
+- Reflection
+- Reflector attempts
+- Memory batch
+- Evidence resolution
 
 ## 5. 表示規則
 
-### 5.1 Agent Core の判断
+### 5.1 Summary と詳細
 
-カード「評価・Desire・Action」は、Agent Core の出力だけを表示する。
+- summary は日本語ラベルと表で表示する
+- raw JSON は各カードの「詳細を表示」にだけ置く
+- status / failure は badge / color で表示する
+
+### 5.2 Agent Core の判断
+
+`3-2. 評価・Desire・Action` は Agent Core の出力だけを表示する。
 
 - Selected Concern
   - `focused` activity の Concern
@@ -186,55 +192,40 @@ commit 後の ConcernLifecycle が行う。
 - Action
 - failureReason
 
-次は表示しない。
+`state_changes` の target / operation、budget、Tool 一覧はここに混ぜない。
 
-- `state_changes` の target / operation
-- budget / model calls
-- Tool 実行一覧
-- raw JSON（詳細にだけ残す）
+### 5.3 Commit と Core後処理
 
-### 5.2 State / Concern / Memory
+Step3 の `3-3. Commit` は同期 commit の結果だけを表示する。
 
-Step3 の末尾では同期 commit の Mood / focused Concern / Outbox 作成だけを表示する。
-commit 後の ConcernLifecycle / Experience Integration は Step4 に表示する。
+- event status
+- Run ID
+- Outbox 作成数
+- Mood / focused Concern の即時結果
 
-- Mood
-  - 変化した感情だけ `before → after (+delta)`
-- Concern
-  - focused は Step3 の Commit
-  - progressed は Step4 の Experience Integration
-  - deactivated / created / derived / reviewed は Step4 の ConcernLifecycle
-- Memory
-  - operation 別の件数
+commit 後の処理は Step4 に表示する。
+
+- `focused` は同期 commit
+- `progressed` は Experience Integration
+- `deactivated` / `created` / `derived` / `reviewed` は ConcernLifecycle
+- 配送・派生Event・予測/G3・Scheduled Task は個別のサブカード
+
+Concern の deactivate / create は Experience Integration ではない。
+
+### 5.4 Concern activity
 
 `concernActivities` は「選ばれた Concern の一覧」ではない。
-同じ Concern に対する `focused` と `progressed` が並ぶことがある。
+同じ Concern に `focused` と `progressed` が並ぶことがある。
 
-### 5.3 Core後処理
-
-- 配送
-  - status / attempt / destination
-- Experience Integration
-  - status / applied / failureReason
-- 派生 Event
-  - event / summary / status
-- 予測 / G3
-  - predictions / evaluations / G3 tasks
-- Scheduled Task
-  - instruction / executeAt / status / failureReason
-
-Experience Integration は Core後処理の一部であり、Core後処理全体ではない。
-
-### 5.4 詳細表示
-
-raw JSON は各カードの「詳細を表示」にだけ置く。
-summary には人間が読める日本語ラベルを置く。
+- `focused`: その Run で中心にした Concern
+- `progressed`: Experience Integration が進展と判断
+- `deactivated` / `created`: ConcernLifecycle の結果
 
 ## 6. Conversation 表示
 
 - Conversation は Agent 所有の Goal / mode / status / counter / cooldown を表示する。
 - Conversation Tree は Discord の reply 親子を表示する。
-- 親が保存前・取得範囲外・削除済みの message は「親不明 root」とする。
+- 親が保存前・取得範囲外・削除済みの message は「親不明root」とする。
 - 返信が続いた rally だけを表示する。
 - Idle Conversation Gate の `ignore | initiate | resume` を表示する。
 
@@ -253,9 +244,10 @@ summary には人間が読める日本語ラベルを置く。
   - query が SELECT のみ
   - Agent ownership filter
   - HTML escape
-  - Event detail の decision / state changes / post-process
-  - Conversation Tree / Idle Gate 表示
-  - flow section と上部フローの対応
+  - Event の decision / commit / post-process
+  - Conversation Tree / Idle Gate / 親不明root
+  - 4ページ shell と routing
+  - summary helper の定義
 - page script の構文チェック
 - `tsc` / `eslint`
 
@@ -266,3 +258,9 @@ summary には人間が読める日本語ラベルを置く。
 - ADR-9
 - [Issue 145](issues/145-debug-ui-event-decision-changes-following.md)
 - [Issue 146](issues/146-debug-ui-event-flow-alignment.md)
+- [Issue 147](issues/147-debug-ui-redesign.md)
+- [Issue 148](issues/148-debug-ui-commit-vs-post-process.md)
+- [Issue 149](issues/149-debug-ui-merge-commit-step.md)
+- [Issue 150](issues/150-debug-ui-human-readable-summaries.md)
+- [Issue 151](issues/151-debug-ui-summary-helpers.md)
+- [Issue 152](issues/152-debug-ui-event-purpose-helper.md)
