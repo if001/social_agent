@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [NFR-12]
@@ -102,14 +102,22 @@ requires: agent
 - `#145` の decision / changes / post-process view を再利用する。
 - page test の文言・番号を更新する。
 
+## 実装メモ（完了）
+
+- 上部フローを5段階に統一した。
+- `flowSection` で Event 詳細を5セクションにまとめた。
+- 上部フローの `data-stage` から対応 section へスクロールする。
+- カード番号を段階番号へ統一した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-146.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-146-1: 上部フローが5段階になる。
-- [ ] AC-146-2: 上部フローと Event 詳細の見出しが一致する。
-- [ ] AC-146-3: 上部フローをクリックすると対応 section へスクロールする。
-- [ ] AC-146-4: Event 詳細が5つの flow section にまとまる。
-- [ ] AC-146-5: 既存の判断・変化・後処理の表示内容を維持する。
-- [ ] AC-146-6: page test / tsc / lint が通る。
+- [x] AC-146-1: 上部フローが5段階になる。
+- [x] AC-146-2: 上部フローと Event 詳細の見出しが一致する。
+- [x] AC-146-3: 上部フローをクリックすると対応 section へスクロールする。
+- [x] AC-146-4: Event 詳細が5つの flow section にまとまる。
+- [x] AC-146-5: 既存の判断・変化・後処理の表示内容を維持する。
+- [x] AC-146-6: page test / tsc / lint が通る。
 
 ## Tests
 
