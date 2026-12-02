@@ -104,6 +104,7 @@ deactivate / create は ConcernLifecycle の post-commit 処理である。
 
 - Step4 を同期 commit（Mood / focused Concern / Outbox 作成）に限定した。
 - Step5 に ConcernLifecycle と Experience Integration を分離した。
+- deactivate / create は ConcernLifecycle が実行し、Experience Integration の `deactivate` outcome からも呼ばれる。
 - progressed は Experience Integration、deactivated / created は ConcernLifecycle に表示する。
 - レビュー: `docs/work/reviews/2026-12-02-issue-148.md`。
 

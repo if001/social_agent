@@ -210,7 +210,10 @@ commit 後の処理は Step4 に表示する。
 - `deactivated` / `created` / `derived` / `reviewed` は ConcernLifecycle
 - 配送・派生Event・予測/G3・Scheduled Task は個別のサブカード
 
-Concern の deactivate / create は Experience Integration ではない。
+Concern の deactivate / create は ConcernLifecycle が実行する。
+Experience Integration は `focusConcern.outcome = deactivate` を返した場合に
+ConcernLifecycle.deactivate を呼び、closed なら create する。
+`concern-due` も同じ ConcernLifecycle を通る。
 
 ### 5.4 Concern activity
 
