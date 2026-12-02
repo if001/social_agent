@@ -50,12 +50,11 @@ export function eventCommitView(detail: Detail): Row {
 export function eventPostProcessView(detail: Detail): Row {
   const activities = rows(detail.concernActivities);
   const concernLifecycle = activities.filter((activity) => ["deactivated", "created", "derived", "reviewed"].includes(text(activity.kind))).map((activity) => ({ kind: text(activity.kind), concernId: text(activity.concernId), focus: text(activity.focus), reason: activity.reason, previousCloseReason: activity.previousCloseReason, at: activity.occurredAt }));
-  const progressed = activities.filter((activity) => activity.kind === "progressed").map((activity) => ({ concernId: text(activity.concernId), focus: text(activity.focus), at: activity.occurredAt }));
   const relationshipChanges = rows(detail.stateChanges).filter((change) => change.target === "relationships").length;
   const memoryOperations = rows(detail.memoryMutations).reduce<Record<string, number>>((counts, mutation) => { const operation = text(mutation.operation); counts[operation] = (counts[operation] ?? 0) + 1; return counts; }, {});
   return {
     concernLifecycle,
-    experienceIntegration: { runs: rows(detail.experienceIntegrations).map((item) => ({ status: text(item.status), applied: item.applied, failureReason: item.failureReason })), progressed, memory: { total: rows(detail.memoryMutations).length, byOperation: memoryOperations }, relationshipChanges },
+    experienceIntegration: { runs: rows(detail.experienceIntegrations).map((item) => ({ status: text(item.status), applied: item.applied, failureReason: item.failureReason })), memory: { total: rows(detail.memoryMutations).length, byOperation: memoryOperations }, relationshipChanges },
     delivery: rows(detail.outbox).map((item) => ({ status: text(item.status), attempt: count(item.attempt), destination: text((item.envelope as Row | undefined)?.destination) })),
     derivedEvents: rows(detail.derivedEvents).map((item) => ({ event: text(item.kind), summary: text((item.observation as Row | undefined)?.summary), status: text(item.status) })),
     predictions: rows(detail.predictions).map((item) => ({ id: text(item.id), createdAt: item.createdAt })),

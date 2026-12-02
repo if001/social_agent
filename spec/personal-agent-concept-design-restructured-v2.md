@@ -108,7 +108,7 @@ Shared Dispositionは、そのAgent群に共通する「種類としての性質
 次回も自発探索を選びやすくなる
 ```
 
-このように、経験はMemory、Mood、Relationship、Self Story、Dispositionへ反映され、将来の意味解釈と行動を変える。各EventのMemory・Relationship反映は応答commit後のExperience Integrationが担う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。今回FocusしたConcernについては、そのEventで得た結果により進展・明確な満足・明確な価値喪失、又は継続期間が長く進展がなく退屈・反復がある場合だけ同じ境界で更新できる。複数の経験をまとめたSelf・Concernの長期反映はReflectionが担う。
+このように、経験はMemory、Mood、Relationship、Self Story、Dispositionへ反映され、将来の意味解釈と行動を変える。各EventのMemory・Relationship反映は応答commit後のExperience Integrationが担う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。今回FocusしたConcernについては、そのEventで得た結果が明確な満足・価値喪失を示す場合、又は継続期間が長く退屈・反復がある場合だけ同じ境界でdeactivate reviewへ回せる。複数の経験をまとめたSelf・Concernの長期反映はReflectionが担う。
 
 ## 4. Disposition
 
@@ -581,7 +581,7 @@ Experience Integration（Memory / Relationship / Concern review） / Reflection
 loop
 ```
 
-Agent CoreはLLMを中心とする。Observationの解釈、Desireの生成、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。単一EventからのRelationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Desire / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。RuntimeがそのEventでFocusした最大1件のConcernも、ここで進展・明確な満足・明確な価値喪失、又は継続期間が長く進展がなく退屈・反復がある場合だけ更新できる。複数経験をまたぐSelf Story、Concernの長期更新はReflectionとConcern Eventの責務である。
+Agent CoreはLLMを中心とする。Observationの解釈、Desireの生成、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。単一EventからのRelationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Desire / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。RuntimeがそのEventでFocusした最大1件のConcernも、ここで明確な満足・価値喪失、又は継続期間が長く退屈・反復がある場合だけdeactivate reviewへ回せる。複数経験をまたぐSelf Story、Concernの長期更新はReflectionとConcern Eventの責務である。
 
 Feelingは、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価として、Agent Coreが最終Actionと同じ構造化出力で確定する。Event Assessmentを独立した別のLLM callとして必須にしない。Runtimeは出力のうちFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。Experience Integrationのschema・provider・保存失敗は、既にcommitしたActionやoutboxを失敗にしない。
 

@@ -110,7 +110,7 @@ export const CurrentConcernFocusSchema = ConcernFocusSchema;
 export const ConcernCloseReasonSchema = z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale", "reset"]);
 export type ConcernCloseReason = z.infer<typeof ConcernCloseReasonSchema>;
 
-export const ConcernActivityKindSchema = z.enum(["baseline", "created", "derived", "reviewed", "focused", "progressed", "deactivated", "presented"]);
+export const ConcernActivityKindSchema = z.enum(["baseline", "created", "derived", "reviewed", "focused", "deactivated", "presented"]);
 export type ConcernActivityKind = z.infer<typeof ConcernActivityKindSchema>;
 
 /**

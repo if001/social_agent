@@ -206,7 +206,6 @@ Step3 の `3-3. Commit` は同期 commit の結果だけを表示する。
 commit 後の処理は Step4 に表示する。
 
 - `focused` は同期 commit
-- `progressed` は Experience Integration
 - `deactivated` / `created` / `derived` / `reviewed` は ConcernLifecycle
 - 配送・派生Event・予測/G3・Scheduled Task は個別のサブカード
 
@@ -217,10 +216,9 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 ### 5.4 Concern activity
 
 `concernActivities` は「選ばれた Concern の一覧」ではない。
-同じ Concern に `focused` と `progressed` が並ぶことがある。
+
 
 - `focused`: その Run で中心にした Concern
-- `progressed`: Experience Integration が進展と判断
 - `deactivated` / `created`: ConcernLifecycle の結果
 
 ## 6. Conversation 表示

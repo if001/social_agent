@@ -7,9 +7,6 @@ const concern: Concern = { id: "c1", focus: "菌糸ネットワークと計算�
 const signals: ConcernReviewSignals = {
   activeForDays: 40,
   createdAt: "2026-01-01T00:00:00.000Z",
-  lastProgressAt: "2026-01-20T00:00:00.000Z",
-  progressCount: 1,
-  focusCountSinceProgress: 8,
   recentFeelings: { boredom: 3, frustration: 1, restlessness: 1 },
   recentDesires: { avoid: 2, rest: 1, play: 0 },
   recentFailures: 2,
