@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [NFR-12]
@@ -104,18 +104,27 @@ URL ベースで4ページに分割する。
 - 既存 page test を新構成へ更新する。
 - 旧 Debug UI の1ページ構成は残さない。
 
+## 実装メモ（完了）
+
+- `page.ts` を shell + browser router に作り直した。
+- `/agents/:id/timeline` / `events/:eventId` / `conversations` / `state` を追加した。
+- Event 詳細を5ステップにし、前後 Event 移動を追加した。
+- Conversations / State を独立ページにした。
+- raw JSON は details にだけ残した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-147.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-147-1: `/agents/:id/timeline` が表示できる。
-- [ ] AC-147-2: Timeline から Event 詳細へ遷移できる。
-- [ ] AC-147-3: `/agents/:id/events/:eventId` が Deep link で表示できる。
-- [ ] AC-147-4: Event 詳細が5ステップで表示される。
-- [ ] AC-147-5: `/agents/:id/conversations` で Conversation Tree を確認できる。
-- [ ] AC-147-6: `/agents/:id/state` で State と maintenance を確認できる。
-- [ ] AC-147-7: 前後 Event 移動と browser back / reload が機能する。
-- [ ] AC-147-8: raw JSON は details にだけ表示される。
-- [ ] AC-147-9: 読み取り専用・Agent ownership・HTML escape を維持する。
-- [ ] AC-147-10: page / server / unit test、tsc、lint が通る。
+- [x] AC-147-1: `/agents/:id/timeline` が表示できる。
+- [x] AC-147-2: Timeline から Event 詳細へ遷移できる。
+- [x] AC-147-3: `/agents/:id/events/:eventId` が Deep link で表示できる。
+- [x] AC-147-4: Event 詳細が5ステップで表示される。
+- [x] AC-147-5: `/agents/:id/conversations` で Conversation Tree を確認できる。
+- [x] AC-147-6: `/agents/:id/state` で State と maintenance を確認できる。
+- [x] AC-147-7: 前後 Event 移動と browser back / reload が機能する。
+- [x] AC-147-8: raw JSON は details にだけ表示される。
+- [x] AC-147-9: 読み取り専用・Agent ownership・HTML escape を維持する。
+- [x] AC-147-10: page / server / unit test、tsc、lint が通る。
 
 ## Tests
 

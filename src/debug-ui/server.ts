@@ -12,7 +12,7 @@ export function createDebugUiServer(repository: DebugUiRepository): Server {
       try {
         if (request.method !== "GET") { response.writeHead(405).end("Method Not Allowed"); return; }
         const url = new URL(request.url ?? "/", "http://localhost");
-        if (url.pathname === "/") { response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(debugPage); return; }
+        if (url.pathname === "/" || url.pathname.startsWith("/agents/")) { response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(debugPage); return; }
         if (url.pathname === "/api/agents") { const value = await repository.listAgents(); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
         if (parts[0] !== "api" || parts[1] !== "agents" || parts[2] === undefined) { response.writeHead(404).end("Not Found"); return; }
