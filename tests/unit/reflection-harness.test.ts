@@ -77,9 +77,9 @@ describe("structured Reflection model", () => {
 
   it("FR-42: keeps the Relationship skill to durable current state only", () => {
     const text = skill("reflection-relationship");
-    expect(text).toContain("現在の関係の型");
-    expect(text).toContain("人物プロフィール");
-    expect(text).toContain("Feeling");
+    expect(text).toContain("人物像");
+    expect(text).toContain("約束");
+    expect(text).toContain("Task名");
   });
 
   it("FR-71: gives each Memory Event batch an independent stable tool idempotency scope", () => {

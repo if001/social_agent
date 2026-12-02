@@ -6,12 +6,11 @@ import type { CanonicalSubjectResolver } from "../../application/canonical-subje
 import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { errorLogContext } from "../../observability/logger.js";
-import { AgentStateRepository } from "./postgres.js";
 import type { ConcernReevaluationSource } from "../../application/concern-reevaluation.js";
 import { AgentCoreInputSchema, AgentRunResultSchema, ConversationModeSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, stateChanges } from "./schema.js";
+import { agentRuns, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations } from "./schema.js";
 
 type PendingIntegrationRow = { id: string; agent_id: string; source_event_id: string; source_run_id: string; kind: DomainEvent["kind"]; occurred_at: Date; observation: Record<string, unknown>; input_snapshot: unknown; result: Record<string, unknown>; integration_input: unknown };
 const LegacyPeerActionSchema = z.object({
@@ -106,30 +105,8 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
     const experienceEmbedding = embedding === undefined ? undefined : await embedding.prepareMemory(experienceContent(output.experience));
     let failedIntent: MemoryIntent | undefined; let failedOptions: MemoryWriteOptions | undefined;
     try { await this.database.transaction(async (client) => {
-      const stateRepository = new AgentStateRepository(client);
-      const row = await stateRepository.find<{ version: number; relationships: unknown }>(input.agentId);
-      if (row === undefined) throw new Error("Agent state is unavailable for Experience Integration");
-      const relationships = Array.isArray(row.relationships) ? row.relationships as { subjectId: string; description: string }[] : [];
-      let nextRelationships = relationships;
-      const changes: { target: string; operation: string; before: unknown; after: unknown }[] = [];
       const actor = sourceActor(input.sourceEvent);
       const subjectId = this.subjects?.resolve(actor);
-      if (output.relationship !== undefined && subjectId !== undefined) {
-        const before = relationships;
-        const relationship = output.relationship;
-        const current = relationships.find((value) => value.subjectId === subjectId);
-        if (relationship.operation === "remove") {
-          if (current !== undefined && relationship.currentDescription === current.description) {
-            nextRelationships = relationships.filter((value) => value.subjectId !== subjectId);
-            changes.push({ target: "relationships", operation: relationship.operation, before, after: nextRelationships });
-          }
-        } else if (relationship.description !== undefined && (relationship.currentDescription === undefined || relationship.currentDescription === current?.description)) {
-          nextRelationships = [...relationships.filter((value) => value.subjectId !== subjectId), { subjectId, description: relationship.description }];
-          changes.push({ target: "relationships", operation: relationship.operation, before, after: nextRelationships });
-        }
-      }
-      if (nextRelationships !== relationships) await stateRepository.update(input.agentId, row.version, { relationships: nextRelationships });
-      if (changes.length > 0) await client.insert(stateChanges).values(changes.map((change) => ({ id: this.ids.next(), runId: input.sourceRunId, target: change.target, operation: change.operation, before: change.before, after: change.after, evidenceIds: [input.sourceEvent.id] })));
       const memory = new MemoryWriteService(client, this.ids, this.now); const subjects = memorySubjectsForIntegration(input, output.memories, this.subjects, actor);
       const writtenMemoryIds: string[] = [];
       for (const [index, candidate] of output.memories.entries()) {
@@ -152,7 +129,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       await client.insert(eventExperiences).values({ eventId: input.sourceEvent.id, agentId: input.agentId, integrationId: input.integrationId, summary: output.experience.summary, facts: output.experience.facts, subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt) }).onConflictDoNothing();
       if (subjectsForExperience.length > 0) await client.insert(eventSubjects).values(subjectsForExperience.map((subjectId) => ({ eventId: input.sourceEvent.id, subjectId }))).onConflictDoNothing();
       await client.insert(eventProjections).values({ eventId: input.sourceEvent.id, agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date() }).onConflictDoUpdate({ target: eventProjections.eventId, set: { agentId: input.agentId, kind: input.sourceEvent.kind, content: experienceContent(output.experience), subjects: subjectsForExperience, occurredAt: new Date(input.sourceEvent.occurredAt), contentHash: experienceHash(output.experience), embedding: vector, embeddingModel: experienceEmbedding?.model ?? null, embeddingDimension: experienceEmbedding?.dimension ?? null, embeddingStatus: status, embeddingError: experienceEmbedding?.error ?? null, embeddingLastAttemptAt: new Date(), updatedAt: new Date() } });
-      await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds, stateChanges: changes.map(({ target, operation }) => ({ target, operation })) }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
+      await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
     }); } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, input.agentId, failedOptions, error, this.now()); throw error; }
   }
   async reevaluationSource(input: ExperienceIntegrationInput): Promise<ConcernReevaluationSource | undefined> {

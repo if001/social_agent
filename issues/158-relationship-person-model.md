@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-6, FR-41]
@@ -51,12 +51,20 @@ Relationship は、Agent から見た相手の人物像と現在の関係理解�
 - Agent自身の行動計画
 - 未確認の断定
 
+## 実装メモ（完了）
+
+- EI の Relationship 更新を削除し、Reflection relationship に集約した。
+- Relationship を人物像・400文字へ変更した。
+- 既存 Relationship を削除し、config 初期値と手書き seed へ戻した。
+- 自動生成は調査文脈が強く不適切だったため、seed を採用した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-158.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-158-1: EI が Relationship を更新しない。
-- [ ] AC-158-2: Reflection relationship の制約が人物像になっている。
-- [ ] AC-158-3: description 上限が400文字。
-- [ ] AC-158-4: 既存 Relationship を削除できる。
-- [ ] AC-158-5: peer は config 初期値へ戻る。
-- [ ] AC-158-6: user-main の人物像を Memory から生成して確認する。
-- [ ] AC-158-7: test / tsc / lint が通る。
+- [x] AC-158-1: EI が Relationship を更新しない。
+- [x] AC-158-2: Reflection relationship の制約が人物像になっている。
+- [x] AC-158-3: description 上限が400文字。
+- [x] AC-158-4: 既存 Relationship を削除できる。
+- [x] AC-158-5: peer は config 初期値へ戻る。
+- [x] AC-158-6: user-main の人物像を Memory から生成して確認する。
+- [x] AC-158-7: test / tsc / lint が通る。

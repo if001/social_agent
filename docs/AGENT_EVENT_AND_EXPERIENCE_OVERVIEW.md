@@ -126,10 +126,10 @@ sequenceDiagram
     M-->>R: Feeling + Desire + Action
     R->>O: Action・監査・配送を初回 commit
     R->>X: commit 済み結果と同じ Context
-    X-->>R: MemoryIntent、Relationship の候補と Concern review
+    X-->>R: MemoryIntent と Concern review
 ```
 
-入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で Feeling / Desire / Action を一貫して決める。Runtimeは構造化Feelingを減衰・累積してMoodへ反映する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemory、Relationshipを作り、通常EventではConcernLifecycleのreviewを1回呼ぶ。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
+入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で Feeling / Desire / Action を一貫して決める。Runtimeは構造化Feelingを減衰・累積してMoodへ反映する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemoryを作り、通常EventではConcernLifecycleのreviewを1回呼ぶ。RelationshipはReflectionが複数 Memory から人物像として更新する。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
 
 ### どの状態がいつ変わるか
 
@@ -138,7 +138,7 @@ sequenceDiagram
 | Feeling / Desire / Action | 今回だけ確定する | 変更しない | 直接の Action は決めない |
 | Conversation Memory | Experience Integration が候補を判断する | MemoryWriteService が適用する | Formation / Reconciliation で整理する |
 | Mood | Runtime が今回Feelingを減衰・累積して更新する | 変更しない | 変更しない |
-| Relationship | Experience Integration が候補を反映できる | 変更しない | 複数経験を根拠に長期的に更新できる |
+| Relationship | 変更しない | 変更しない | 複数経験を根拠に人物像として長期的に更新できる |
 | Concern | Event種別のcreate / focus。Experience IntegrationはFocus 1件だけを即時更新できる | 変更しない | 既存Concernを横断的に統合・具体化・遅延closeする。createはしない |
 | Self（Disposition / Self Story / Commitments） | 直接変更しない | 変更しない | 複数経験と Memory 根拠に基づいて更新できる |
 
