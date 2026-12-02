@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-6]
@@ -21,6 +21,12 @@ aka の user に関する Memory から、aka 視点の人物像 seed を追加�
 - `config/initial-self/aka.yaml` に `subjectId: user-main` を追加
 - Relationship を config 初期値へ再適用
 - 400文字以内、人物像のみ
+
+## 実装メモ（完了）
+
+- aka の config に user-main の人物像を追加した。
+- DB へ適用し、再 dry-run 0件を確認した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-159.md`。
 
 ## Acceptance criteria
 
