@@ -204,6 +204,10 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("popstate");
     expect(page).toContain("data-link");
     expect(page).toContain("function conversationTree");
+    expect(page).toContain("function h(value)");
+    expect(page).toContain("function kv(label,value)");
+    expect(page).toContain("function hpanel(title,summaryHtml");
+    expect(page).toContain("function empty(text)");
     expect(page).toContain("function eventDecisionView");
     expect(page).toContain("function eventCommitView");
     expect(page).toContain("function eventPostProcessView");

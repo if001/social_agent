@@ -20,6 +20,11 @@ function display(value){return Array.isArray(value)?value.map(display):value&&ty
 function pre(value){return '<pre>'+escapeHtml(JSON.stringify(display(value),null,2)??'—')+'</pre>'}
 function details(label,value){return '<details><summary>'+escapeHtml(label)+'</summary>'+pre(value)+'</details>'}
 function panel(title,summary,detail,wide=false){return '<section class="panel '+(wide?'wide':'')+'"><h2>'+escapeHtml(title)+'</h2>'+pre(summary)+(detail===undefined?'':details('詳細を表示',detail))+'</section>'}
+function h(value){return escapeHtml(value??'—')}
+function kv(label,value){return '<div class="kv"><b>'+h(label)+'</b><span>'+h(value)+'</span></div>'}
+function chip(label,value){return '<span class="chip">'+h(label)+': '+h(value)+'</span>'}
+function hpanel(title,summaryHtml,detail,wide=false){return '<section class="panel '+(wide?'wide':'')+'"><h2>'+escapeHtml(title)+'</h2>'+summaryHtml+(detail===undefined?'':details('詳細を表示',detail))+'</section>'}
+function empty(text){return '<p class="muted">'+escapeHtml(text||'なし')+'</p>'}
 const el=id=>document.getElementById(id);
 const api=async path=>{const r=await fetch(path);if(!r.ok)throw new Error(await r.text());return r.json()};
 const s={agentId:null,overview:null,events:null,filterKind:'all',filterStatus:'all'};
