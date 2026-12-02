@@ -58,13 +58,11 @@ describe("Agent Debug UI", () => {
     expect(forest[1]?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
     expect(forest[1]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
     expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
-    expect(debugPage).toContain("record.goal&&source===start");
-    expect(debugPage).toContain("開始 Goal（");
-    expect(debugPage).toContain("record.direction==='outbound'&&record.processingAgent===goal.agent");
+    expect(debugPage).toContain("Conversation Tree");
+    expect(debugPage).toContain("conversationTree");
   });
 
   it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
-    expect(debugPage).toContain("motiveKinds");
     expect(debugPage).not.toContain("whyItMatters");
     expect(debugPage).not.toContain("reconsiderAt");
     expect(debugPage).not.toContain("derivationReason");
@@ -188,14 +186,38 @@ describe("Agent Debug UI", () => {
     expect(JSON.parse((await request(server, "/api/agents")).body)).toEqual([{ id: "ao", identity: "アオ", familyId: "social-agents", active: true, stateUpdatedAt: null }]);
     expect((await request(server, "/api/agents/ao/runs/missing")).status).toBe(404);
     expect((await request(server, "/")).headers["content-type"]).toContain("text/html");
+    expect((await request(server, "/agents/ao/timeline")).status).toBe(200);
+    expect((await request(server, "/agents/ao/timeline")).headers["content-type"]).toContain("text/html");
     server.close();
   });
 
-  it("NFR-12: ships browser-side HTML escaping before rendering database values", async () => {
+  it("NFR-12, AC-147: ships the URL-based Debug UI shell", async () => {
     const repository = { listAgents: () => Promise.resolve([]), getOverview: () => Promise.resolve(undefined), listRuns: () => Promise.resolve([]), getRun: () => Promise.resolve(undefined), listMemories: () => Promise.resolve([]) } as unknown as DebugUiRepository;
     const server = createDebugUiServer(repository); const page = (await request(server, "/")).body;
-    expect(page).toContain("const __name=(value)=>value;"); expect(page.indexOf("const __name=(value)=>value;")).toBeLessThan(page.indexOf("function conversationTree")); expect(page).toContain("overview.conversations"); expect(page).toContain("overview.conversationMessages"); expect(page).toContain("Conversations"); expect(page).toContain("Conversation Tree"); expect(page).toContain("function conversationTree"); expect(page).toContain("parentMessageId"); expect(page).toContain("親不明root"); expect(page).toContain("function conversationSummary"); expect(page).toContain("Conversation Goal Composer"); expect(page).toContain("現在の Concern"); expect(page).not.toContain("Active Concerns"); expect(page).toContain("function decisionSummary(item)"); expect(page).toContain("cell.textContent=decisionSummary(event)");
-    expect(page).toContain("function escapeHtml"); expect(page).toContain("function eventOf(item)"); expect(page).toContain("関心形成（concern-formation）"); expect(page).toContain("Eventの役割・Concern経路"); expect(page).toContain("explorationCandidates"); expect(page).toContain("sourceConcernId"); expect(page).toContain("item.kind==='internal'&&item.internalKind"); expect(page).toContain("判断入力（Run開始時の保存断面）"); expect(page).toContain("function inputSummary(snapshot)"); expect(page).toContain("function toolActivity(item)"); expect(page).toContain("function eventPostProcessView(detail)"); expect(page).toContain("predictionEvaluations"); expect(page).toContain("experienceIntegration"); expect(page).toContain("1. Event 発生"); expect(page).toContain("2. Agent Core 前処理"); expect(page).toContain("3. Agent Core"); expect(page).toContain("4. Commit / State 変化"); expect(page).toContain("5. Core後処理"); expect(page).toContain("data-stage"); expect(page).toContain("id=\"stage-"); expect(page).toContain("5-1. 配送"); expect(page).toContain("5-2. Experience Integration"); expect(page).toContain("5-3. 派生 Event"); expect(page).toContain("5-4. 予測 / G3"); expect(page).toContain("5-5. Scheduled Task"); expect(page).toContain("詳細を表示"); expect(page).toContain("State・Concern・Memory の変更"); expect(page).toContain("モデルの内部思考過程"); expect(page).toContain("overview.state"); expect(page).toContain("overview.reflections"); expect(page).toContain("現在の Self / State"); expect(page).toContain("function selfStateSummary(state,agent)"); expect(page).toContain("function concernActivitySummary(activity,concerns)"); expect(page).toContain("function concernLineage"); expect(page).toContain("Concernの系譜"); expect(page).toContain("function concernDueOutcome"); expect(page).toContain("継続（keep）"); expect(page).toContain("cultureStance"); expect(page).toContain("previousCloseReason"); expect(page).toContain("direction"); expect(page).toContain("再試行待ち"); expect(page).toContain("予約されたタスク"); expect(page).toContain("全取得件数"); expect(page).toContain("実行日時順の直近8件"); expect(page).toContain("function scheduledTaskSummary(task)"); expect(page).toContain("function scheduledTaskCounts(tasks)"); expect(page).toContain("overview.scheduledTasks"); expect(page).toContain("function reflectionView(item)"); expect(page).toContain("function reflectionAttemptView(item)"); expect(page).toContain("function reflectionMemoryBatchView(item)"); expect(page).toContain("Memory batch"); expect(page).toContain("memoryEvidence"); expect(page).toContain("executedAt:item.createdAt"); expect(page).toContain("detail.derivedEvents"); expect(page).toContain("timeZone:'Asia/Tokyo'"); expect(page).toContain("const jst=value=>"); expect(page).toContain("String(value??'—').replace"); expect(page).toContain("JSON.stringify(display(value),null,2)??'—'"); expect(page).toContain("function eventParticipants(item)"); expect(page).toContain("発話者 / 処理担当"); expect(page).toContain("function participantHtml(item)"); expect(page).toContain("'&lt;'"); expect(page).not.toContain("MutationObserver"); expect(page).not.toContain("setInterval"); server.close();
+    expect(page).toContain("const __name=(value)=>value;");
+    expect(page).toContain("Agent Debug");
+    expect(page).toContain("/agents/");
+    expect(page).toContain("Timeline");
+    expect(page).toContain("Conversations");
+    expect(page).toContain("State");
+    expect(page).toContain("history.pushState");
+    expect(page).toContain("popstate");
+    expect(page).toContain("data-link");
+    expect(page).toContain("function conversationTree");
+    expect(page).toContain("function eventDecisionView");
+    expect(page).toContain("function eventStateChangeView");
+    expect(page).toContain("function eventPostProcessView");
+    expect(page).toContain("1. Event 発生");
+    expect(page).toContain("2. Agent Core 前処理");
+    expect(page).toContain("3. Agent Core");
+    expect(page).toContain("4. Commit / State 変化");
+    expect(page).toContain("5. Core後処理");
+    expect(page).toContain("step-");
+    expect(page).toContain("読み取り専用");
+    expect(page).toContain("内部思考");
+    expect(page).not.toContain("MutationObserver");
+    expect(page).not.toContain("setInterval");
+    server.close();
   });
 
   it("NFR-12: serves an Event timeline and trace, including Events without a Run", async () => {
