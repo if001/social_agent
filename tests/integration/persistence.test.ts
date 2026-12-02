@@ -1402,6 +1402,20 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(second.claimObservationGate("agent:a", "gate-claim-message")).resolves.toBe(true);
   });
 
+  it("NFR-8: drops a Tool execution from another run instead of failing the record", async () => {
+    const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+    const input = agentCoreInputFixture();
+    input.run = { runId: "failed-filter-run", eventId: "failed-filter-event", agentId: "a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a" };
+    input.availableTools = [{ name: "lookup", description: "Lookup", inputSchema: {} }];
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator(["failed-filter-tool-record"]), () => new Date(fixtureInstant));
+    const message = messageFixture({ id: "failed-filter-message", destination: "agent:a" });
+    const event = { id: "failed-filter-event", agentId: "a", kind: "user-message" as const, occurredAt: fixtureInstant, payload: { text: "hello" } };
+    await persistence.recordFailure(message, event, input, new Error("invalid final output"), [{ callId: "tool-1", runId: "foreign-run", eventId: "foreign-event", name: "lookup", input: { q: "x" }, ok: true, result: { answer: 1 }, startedAt: fixtureInstant, finishedAt: fixtureInstant }]);
+    expect((await pool.query<{ failure_reason: string }>("SELECT failure_reason FROM agent_runs WHERE id='failed-filter-run'")).rows[0]?.failure_reason).toContain("invalid final output");
+    expect((await pool.query("SELECT 1 FROM tool_executions WHERE run_id='failed-filter-run'")).rowCount).toBe(0);
+  });
+
   it("FR-15, NFR-8: records Tool side effects when final Agent output fails without marking the message complete", async () => {
     const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
     const input = agentCoreInputFixture();
