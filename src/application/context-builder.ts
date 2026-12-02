@@ -30,7 +30,7 @@ export class ContextBuilder {
   build(source: ContextSource, budget: ContextBudget): AgentCoreInput {
     if (source.currentSelf.agentId !== source.run.agentId || source.state.agentId !== source.run.agentId) throw new Error("Context owner mismatch");
     if (source.predictionContext !== undefined && source.predictionContext.agentId !== source.run.agentId) throw new Error("Prediction context owner mismatch");
-    const currentSelf = { ...source.currentSelf, identity: text(source.currentSelf.identity, 300), disposition: text(source.currentSelf.disposition, 1_200), selfStory: text(source.currentSelf.selfStory, 1_000), commitments: texts(source.currentSelf.commitments, 12, 400) };
+    const currentSelf = { ...source.currentSelf, identity: text(source.currentSelf.identity, 300), disposition: text(source.currentSelf.disposition, 1_200), selfStory: text(source.currentSelf.selfStory, 600), commitments: texts(source.currentSelf.commitments, 12, 400) };
     // A single active Concern is a compact, always-present action orientation.
     // Historical concerns remain Runtime state and never enter an Agent Core turn.
     const activeConcern = source.state.concerns.find(({ status }) => status === "active");

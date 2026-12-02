@@ -21,6 +21,7 @@
     "concern:remove-progressed": "node --env-file=.env --import tsx scripts/remove-progressed-concern-activities.ts",
     "concern:migrate:single-active": "node --env-file=.env --import tsx scripts/migrate-concerns-single-active.ts",
     "concern:migrate:single-active:test": "node --env-file=.env.db.test --import tsx scripts/migrate-concerns-single-active.ts --allow-runtime-url",
+    "self-story:reset": "node --env-file=.env --import tsx scripts/reset-self-story.ts",
     "reflection:tools:backfill": "node --env-file=.env --import tsx scripts/backfill-reflection-tool-executions.ts",
     "db:grant:reflection-tools": "node --env-file=.env --import tsx scripts/grant-reflection-tool-executions.ts",
     "db:rebaseline:app-schema": "node --import tsx scripts/rebaseline-drizzle-app-schema.ts",

@@ -41,7 +41,7 @@ describe("embedding and context", () => {
     expect(result.observation.summary).toHaveLength(1_000);
     expect(result.observation.facts).toHaveLength(8);
     expect(result.observation.content).toBeUndefined();
-    expect(result.currentSelf.selfStory).toHaveLength(1_000);
+    expect(result.currentSelf.selfStory).toHaveLength(600);
     expect(result.currentSelf.commitments).toHaveLength(12);
   });
 
