@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-6]
@@ -34,10 +34,17 @@ requires: human
 - 作業ログ、Task名、ファイル名、channel名、日付、ID、
   現在のConcern、一時的なMood / Desire、commitmentsの重複を含めない
 
+## 実装メモ（完了）
+
+- config に明示的な `selfStory` を追加した。
+- 3 Agent の seed を設定し、DB へ再適用した。
+- 未指定時は従来の `selfNarrative + selfContinuity` へ fallback する。
+- レビュー: `docs/work/reviews/2026-12-02-issue-157.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-157-1: `selfStory` を config から読める。
-- [ ] AC-157-2: `selfStory` がある場合は連結値より優先される。
-- [ ] AC-157-3: 3 Agent の YAML に seed がある。
-- [ ] AC-157-4: DB の self_story が新しい seed と一致する。
-- [ ] AC-157-5: test / tsc / lint が通る。
+- [x] AC-157-1: `selfStory` を config から読める。
+- [x] AC-157-2: `selfStory` がある場合は連結値より優先される。
+- [x] AC-157-3: 3 Agent の YAML に seed がある。
+- [x] AC-157-4: DB の self_story が新しい seed と一致する。
+- [x] AC-157-5: test / tsc / lint が通る。
