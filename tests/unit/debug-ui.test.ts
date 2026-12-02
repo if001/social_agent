@@ -210,8 +210,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("1. Event 発生");
     expect(page).toContain("2. Agent Core 前処理");
     expect(page).toContain("3. Agent Core");
-    expect(page).toContain("4. Commit / State 変化");
-    expect(page).toContain("5. Core後処理");
+    expect(page).toContain("4. Core後処理");
+    expect(page).toContain("3-3. Commit（内部処理）");
     expect(page).toContain("step-");
     expect(page).toContain("読み取り専用");
     expect(page).toContain("内部思考");

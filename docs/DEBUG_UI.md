@@ -109,8 +109,7 @@ History API により、browser back / reload でも同じページへ戻る。
 1. Event 発生
 2. Agent Core 前処理
 3. Agent Core
-4. Commit / State 変化
-5. Core後処理
+4. Core後処理
 ```
 
 各段階はクリック可能で、Event 詳細の対応 section へスクロールする。
@@ -151,27 +150,24 @@ Event を選ぶと、次の5セクションを表示する。
 
 #### 3. Agent Core
 
-- Tool 実行
-- 評価・Desire・Action
+- 3-1. Tool 実行
+- 3-2. 評価・Desire・Action
+- 3-3. Commit（内部処理）
+  - status
+  - run ID
+  - Outbox 作成数
+  - Mood / focused Concern の即時結果
 
-#### 4. Commit / State 変化
+#### 4. Core後処理
 
-同期 commit の内容だけを表示する。
-
-- Mood の差分
-- focused Concern
-- Outbox 作成件数
-
-#### 5. Core後処理
-
-- 5-1. ConcernLifecycle
+- 4-1. ConcernLifecycle
   - deactivated / created / derived / reviewed
-- 5-2. Experience Integration
+- 4-2. Experience Integration
   - status / progressed / Memory / Relationship
-- 5-3. 配送
-- 5-4. 派生 Event
-- 5-5. 予測 / G3
-- 5-6. Scheduled Task
+- 4-3. 配送
+- 4-4. 派生 Event
+- 4-5. 予測 / G3
+- 4-6. Scheduled Task
 
 Concern の deactivate / create は Experience Integration ではなく、
 commit 後の ConcernLifecycle が行う。
@@ -199,15 +195,15 @@ commit 後の ConcernLifecycle が行う。
 
 ### 5.2 State / Concern / Memory
 
-Step4 では同期 commit の Mood / focused Concern だけを表示する。
-commit 後の ConcernLifecycle / Experience Integration は Step5 に表示する。
+Step3 の末尾では同期 commit の Mood / focused Concern / Outbox 作成だけを表示する。
+commit 後の ConcernLifecycle / Experience Integration は Step4 に表示する。
 
 - Mood
   - 変化した感情だけ `before → after (+delta)`
 - Concern
-  - focused は Step4
-  - progressed は Experience Integration
-  - deactivated / created / derived / reviewed は ConcernLifecycle
+  - focused は Step3 の Commit
+  - progressed は Step4 の Experience Integration
+  - deactivated / created / derived / reviewed は Step4 の ConcernLifecycle
 - Memory
   - operation 別の件数
 
