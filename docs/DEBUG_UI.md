@@ -74,6 +74,27 @@ Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条
 
 ## 4. 画面構成
 
+### 4.0 ページ
+
+URL ベースで4ページに分ける。
+
+```text
+/agents/:agentId/timeline
+  Event タイムライン。kind / status filter、Event 詳細への遷移。
+
+/agents/:agentId/events/:eventId
+  Event 詳細。5ステップの処理フロー、前後 Event 移動。
+
+/agents/:agentId/conversations
+  Conversation 一覧、Conversation Tree、Idle Conversation Gate 履歴。
+
+/agents/:agentId/state
+  Self / Mood / Concern / Relationship / Reflection / Memory batch / Evidence resolution。
+```
+
+`/` は Agent 選択。`/agents/:agentId` は timeline として扱う。
+History API により、browser back / reload でも同じページへ戻る。
+
 ### 4.1 ヘッダー
 
 - Agent 選択
