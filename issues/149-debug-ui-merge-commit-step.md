@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [NFR-12]
@@ -52,13 +52,20 @@ Agent Core の結果を永続化する内部境界であり、独立した大き
 - DB schema 変更
 - Commit の監査データ削除
 
+## 実装メモ（完了）
+
+- Event 詳細を4段階にした。
+- Step3 の末尾に Commit 結果を追加した。
+- Step4 を Core後処理にし、4-1〜4-6 に再番号化した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-149.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-149-1: Event 詳細が4段階になる。
-- [ ] AC-149-2: Step3 に Commit 結果が表示される。
-- [ ] AC-149-3: Step4 が Core後処理になる。
-- [ ] AC-149-4: Timeline のフローが4段階になる。
-- [ ] AC-149-5: test / tsc / lint が通る。
+- [x] AC-149-1: Event 詳細が4段階になる。
+- [x] AC-149-2: Step3 に Commit 結果が表示される。
+- [x] AC-149-3: Step4 が Core後処理になる。
+- [x] AC-149-4: Timeline のフローが4段階になる。
+- [x] AC-149-5: test / tsc / lint が通る。
 
 ## Tests
 
