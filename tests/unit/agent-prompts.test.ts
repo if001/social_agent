@@ -101,7 +101,9 @@ describe("Agent prompts", () => {
     expect(completeAgentCoreSystemPrompt).toContain("詳細は必要最小限");
     expect(completeAgentCoreSystemPrompt).toContain("入力とTool結果にない事実を作りません");
     expect(socialMessageSkill).toContain("2文以内・120文字以内");
+    expect(socialMessageSkill).toContain("句点を最大2つ");
     expect(idleSkill).toContain("2文以内・120文字以内");
+    expect(idleSkill).toContain("句点を最大2つ");
   });
 
   it("FR-7: treats the user as a person to know without turning conversation into a profile checklist", () => {
