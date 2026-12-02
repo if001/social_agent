@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: fix
 plan: []
 requirements: [NFR-12, FR-94]
@@ -100,14 +100,21 @@ deactivate / create は ConcernLifecycle の post-commit 処理である。
 - `outbox` は作成件数を Step4、配送状態を Step5-3。
 - 既存の #145 view test を更新する。
 
+## 実装メモ（完了）
+
+- Step4 を同期 commit（Mood / focused Concern / Outbox 作成）に限定した。
+- Step5 に ConcernLifecycle と Experience Integration を分離した。
+- progressed は Experience Integration、deactivated / created は ConcernLifecycle に表示する。
+- レビュー: `docs/work/reviews/2026-12-02-issue-148.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-148-1: Step4 に focused Concern と Mood だけが表示される。
-- [ ] AC-148-2: progressed が Step5 の Experience Integration に表示される。
-- [ ] AC-148-3: deactivated / created / derived / reviewed が Step5 の ConcernLifecycle に表示される。
-- [ ] AC-148-4: ConcernLifecycle と Experience Integration が別サブカードになる。
-- [ ] AC-148-5: Step4 に progress / deactivate / activate が混在しない。
-- [ ] AC-148-6: test / tsc / lint が通る。
+- [x] AC-148-1: Step4 に focused Concern と Mood だけが表示される。
+- [x] AC-148-2: progressed が Step5 の Experience Integration に表示される。
+- [x] AC-148-3: deactivated / created / derived / reviewed が Step5 の ConcernLifecycle に表示される。
+- [x] AC-148-4: ConcernLifecycle と Experience Integration が別サブカードになる。
+- [x] AC-148-5: Step4 に progress / deactivate / activate が混在しない。
+- [x] AC-148-6: test / tsc / lint が通る。
 
 ## Tests
 
