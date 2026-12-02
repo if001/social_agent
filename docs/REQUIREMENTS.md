@@ -124,7 +124,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 ## R2. Self、State、Memory
 
-- FR-6：Current Selfはidentity、disposition、selfStory、commitmentsを持つ。identityは600文字、dispositionは800文字、selfStoryは現在の自己理解・継続する役割・現在の変化だけを600文字以内で表す。commitmentsは守るもの・続ける関係・譲らないことを各400文字以内、最大12件で表す。出来事の時系列と調査結果はMemory、実行時刻と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは各Self fieldへ残さない。（C-01, C-02, C-05, C-21）
+- FR-6：Current Selfはidentity、disposition、selfStory、commitmentsを持つ。identityは600文字、dispositionは800文字、selfStoryは現在の自己理解・継続する役割・現在の変化だけを2〜4文・600文字以内の現在形で表す。Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desire、commitmentsの重複を含めない。commitmentsは守るもの・続ける関係・譲らないことを各400文字以内、最大12件で表す。出来事の時系列と調査結果はMemory、実行時刻と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは各Self fieldへ残さない。（C-01, C-02, C-05, C-21）
 - FR-7：Current Stateは任意のmood、concerns、relationshipsを持つ。Concernは履歴を含めて保持するが、Agentごとに`active`は高々一件とする。（C-06, C-07, C-09, C-12, C-21）
 - FR-8：Concernは感情、価値、関係、約束、未完了課題、感情的なしこりから生じ、複数Eventにわたって現在も「気に掛けている」関心・動機である。未解決課題や疑問文だけに限らない。一件には一つの関心・動機の核だけを保持する。`focus`は意味・keyword検索の対象、`motiveKinds`はその対象が残る向きを表す離散属性とする。出来事・発見・根拠・会話経緯はMemory / Event Experience、今回だけの行為はDesire、実行日時・詳細手順はScheduled Task、長期に守る原則・役割・約束はCommitment、相手との安定した前提はRelationshipを正本とし、Concern本文へ履歴として複製しない。旧契約で保存されたactive Concernは、IDをLLMへ渡さず一件ずつ`keep | normalize`し、同じ関心の核を現行writer契約へ収束させられる。分割・作成・終了は行わない。（C-06）
 - FR-9：FeelingはEvent内の短期反応とし、`joy`、`sadness`、`anger`、`surprise`、`anxiety`、`vigilance`、`boredom`、`relief`、`pride`、`curiosity`から異なる1〜3件を選び、各々を強度1〜5で返す。MoodはRuntimeだけが現在のMoodと今回のFeelingから減衰・累積して算出する構造化ベクトルであり、LLMは直接更新・提案・記述しない。Agentごと・感情ごとの半減期、加算係数、上限値は初期Self設定で定め、変更は以後の更新だけへ反映する。Feeling履歴の再計算や自由文Moodは持たない。（C-07, C-15）

@@ -47,7 +47,7 @@ export const ReflectionModelOutputSchema = z.object({
   relationshipChanges: z.array(ReflectionRelationshipChangeSchema).max(4).describe("現在Stateのrelationshipsへ適用する変更。関係が変わらなければ空配列"),
   selfIdentity: CurrentSelfIdentitySchema.optional().describe("全Eventで使う『自分は誰か』の現在表現。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfDisposition: CurrentDispositionSchema.optional().describe("全Eventで使う、価値を感じやすい対象と意味づけの傾向。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
-  selfStory: CurrentSelfStorySchema.optional().describe("全Eventで使う、経験から形成された現在の自己理解。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
+  selfStory: CurrentSelfStorySchema.optional().describe("全Eventで使う、経験から形成された現在の自己理解。現在の自己理解・継続する役割・現在の変化だけを2〜4文の現在形で書く。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desire、commitmentsの重複を書かない。十分なMemory根拠で変化した場合だけ、完全な新しい値を指定する"),
   selfCommitments: CurrentCommitmentsSchema.optional().describe("全Eventで守るもの、続ける関係、譲らないこと。十分なMemory根拠で変化した場合だけ、完全な配列を指定する"),
   evidenceMemoryIds: z.array(z.string().min(1)).max(16).describe("Self変更をRuntimeが検証するための根拠Memory ID。Selfを変更しない場合は空配列")
 }).strict().superRefine((value, context) => {
@@ -73,6 +73,7 @@ export const reflectionSystemPrompt = `あなたはAgentの経験を、次回以
 - Concern: 入力にある既存Concernの重複整理、具体化、終了判定だけを行う。一件には一つの持続する関心または動機の核だけを残す。未返信や件数を理由に終了しない。既存Concernが長大でも関心が続くなら、その核を短くupsertする。新規Concernの作成はconcern-formation、派生はconcern-dueの責務であり、Reflectionではcreateしない
 - Relationship: 特定の相手との関係が実際に変化した場合だけ書く
 - Self: 全EventのContextを変える長期変化。変更する場合は全fieldと入力Memory IDを揃える
+- selfStory: 現在の自己理解・継続する役割・現在の変化だけを2〜4文の現在形で書く。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desire、commitmentsの重複を書かない。履歴を追記せず、現在形へ書き直す
 
 制約:
 - 入力にない事実、ID、日時、関係を作らない

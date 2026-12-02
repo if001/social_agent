@@ -45,6 +45,9 @@ describe("domain contracts", () => {
     expect(properties.identity?.description).toContain("自分が誰であるか");
     expect(properties.disposition?.description).toContain("価値を感じやすい");
     expect(properties.selfStory?.description).toContain("現在の自己理解");
+    expect(properties.selfStory?.description).toContain("2〜4文");
+    expect(properties.selfStory?.description).toContain("Task名");
+    expect(properties.selfStory).toMatchObject({ maxLength: 600 });
     expect(properties.commitments?.description).toContain("守りたいもの");
     expect(properties.commitments).toMatchObject({ maxItems: 12 });
     expect(properties.commitments?.items).toMatchObject({ maxLength: 400 });

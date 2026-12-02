@@ -39,6 +39,10 @@ describe("Agent prompts", () => {
     expect(idleSkill + lifecycleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
     expect(lifecycleSkill).toContain("active Concernは一件だけ");
     expect(reflectionSystemPrompt).toContain("未返信や件数を理由に終了しない");
+    expect(reflectionSystemPrompt).toContain("selfStory");
+    expect(reflectionSystemPrompt).toContain("Task名");
+    expect(skill("reflection-self-mood")).toContain("Task名");
+    expect(skill("reflection-self-mood")).toContain("2〜4文");
   });
 
   it("FR-8: separates a persistent Concern core from Memory, Desire, and scheduling records", () => {

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-6, FR-41]
@@ -58,14 +58,22 @@ requires: human
 
 - なし
 
+## 実装メモ（完了）
+
+- config 初期値から self_story だけを戻す script を追加した。
+- 本番 DB に適用し、再 dry-run 0件を確認した。
+- Reflection の skill / prompt / schema に制約を追加した。
+- ContextBuilder の上限を600文字へ統一した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-156.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-156-1: config 初期値から self_story を復元する script がある。
-- [ ] AC-156-2: script は self_story だけを変更する。
-- [ ] AC-156-3: script は dry-run / apply / 再実行で冪等。
-- [ ] AC-156-4: Reflection skill / prompt / schema に書く・書かない制約がある。
-- [ ] AC-156-5: ContextBuilder の selfStory 上限が600になる。
-- [ ] AC-156-6: test / tsc / lint が通る。
+- [x] AC-156-1: config 初期値から self_story を復元する script がある。
+- [x] AC-156-2: script は self_story だけを変更する。
+- [x] AC-156-3: script は dry-run / apply / 再実行で冪等。
+- [x] AC-156-4: Reflection skill / prompt / schema に書く・書かない制約がある。
+- [x] AC-156-5: ContextBuilder の selfStory 上限が600になる。
+- [x] AC-156-6: test / tsc / lint が通る。
 
 ## Tests
 
