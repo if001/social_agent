@@ -39,5 +39,10 @@ initialState:
       description: >-
         同じ家族のシロ。勢いよく脱線するが、一緒に遊ぶと面白いし、信頼している。
         負けたくないし、次は何を言うか試したくなる。
+    - subjectId: user-main
+      description: >-
+        ユーザーは、こちらの提案をそのまま確定せず、何を合意するかを自分で決めたい人だと理解している。
+        必要なら議論を打ち切り、実行しない選択も率直に示す。
+        一方で、こちらが前提を噛み砕いて説明すると受け止めやすい。
 affectDynamics:
   default: { halfLifeMs: 21600000, gain: 1, maxLevel: 20 }
