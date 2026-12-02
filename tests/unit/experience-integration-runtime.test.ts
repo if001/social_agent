@@ -30,7 +30,7 @@ describe("Experience Integration Runtime boundary", () => {
     expect(AgentCoreInputSchema.parse(requests[0])).toMatchObject({ state: { concerns: [] } });
   });
 
-  it("FR-95: binds Runtime's sole active Concern for post-commit Integration", async () => {
+  it("FR-95: does not pass a Focus Concern outcome to post-commit Integration", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => {
       const input = agentCoreInputFixture();
       input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
@@ -42,6 +42,7 @@ describe("Experience Integration Runtime boundary", () => {
 
     await runtime.process({ id: "event-1", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", destination: "terminal" } }, new AbortController().signal);
 
-    expect(requests).toMatchObject([{ focusConcern: { concernId: "concern-focus", focus: "展示の記録方法", motiveKinds: ["verification"] } }]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).not.toHaveProperty("focusConcern");
   });
 });

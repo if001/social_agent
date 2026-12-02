@@ -6,14 +6,18 @@ import { toModelRecordView } from "./model-record-view.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
-export const concernDeactivationSystemPrompt = "現在のAgentの唯一のConcernを続けるか閉じるかを、指定されたfunction toolで返す。decisionはkeep又はclose。closeのときはcloseReasonをsatisfied、abandoned、superseded、stagnant、bored、staleから一つ選ぶ。activeForDays、lastProgressAt、progressCount、focusCountSinceProgress、boredom・frustration・restlessnessの反復、avoid・rest・playの反復、同じ方法の失敗、新しいMemoryの不在、Commitmentを意味として読む。frustrationはanger、restlessnessはanxietyの代理指標である。長く続き、進展がなく、退屈・回避・反復があるならclose。進展がある、Commitmentに紐づく、明確な次の一手があるならkeep。単発の一時的なFeelingだけではcloseしない。reasonは現在のConcernと根拠の関係を短く説明し、ID、status操作、次の手順を書かない。";
+export const concernDeactivationSystemPrompt = "現在のAgentの唯一のConcernを続けるか閉じるかを、指定されたfunction toolで返す。decisionはkeep又はclose。closeのときはcloseReasonをsatisfied、abandoned、superseded、stagnant、bored、staleから一つ選ぶ。今回のobservation・experience・currentDesire・createdMemoriesと、activeForDays、lastProgressAt、progressCount、focusCountSinceProgress、boredom・frustration・restlessnessの反復、avoid・rest・playの反復、同じ方法の失敗、新しいMemoryの不在、Commitmentを意味として読む。frustrationはanger、restlessnessはanxietyの代理指標である。今回の会話で疑問が解決し、現在のConcernがもう自分を動かさないならclose。長く続き、進展がなく、退屈・回避・反復があるならclose。進展がある、Commitmentに紐づく、明確な次の一手があるならkeep。単発の一時的なFeelingだけではcloseしない。reasonは現在のConcernと根拠の関係を短く説明し、ID、status操作、次の手順を書かない。";
 
 const repairPrompt = `${concernDeactivationSystemPrompt} 直前の出力はschema検証に失敗した。新しい意味判断をせず、固定inputと直前出力だけを使い、同じschemaに適合するdecision、reason、必要ならcloseReasonを返す。`;
 
 export function concernReviewModelInput(input: ConcernReviewInput): unknown {
   return toModelRecordView({
     concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds },
-    signals: input.signals
+    signals: input.signals,
+    ...(input.observation === undefined ? {} : { observation: input.observation }),
+    ...(input.experience === undefined ? {} : { experience: input.experience }),
+    ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
+    ...(input.createdMemories === undefined ? {} : { createdMemories: input.createdMemories })
   });
 }
 

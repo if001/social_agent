@@ -12,7 +12,7 @@ flowchart LR
     I --> A[MainAgent が appraisal<br/>Feeling / Desire / Action]
     A --> C[初回 commit<br/>Action・監査・Outbox]
     C --> X[Experience Integration<br/>小さな経験保存判断]
-    X --> S[短中期の更新候補<br/>Memory / Relationship / Focus Concern]
+    X --> S[短中期の更新候補<br/>Memory / Relationship / Concern review]
     C --> P[G1/G2<br/>次の発話を予測]
     P --> PE[次の direct message-received で<br/>予測誤差を評価]
     S --> N[次の Event の入力]
@@ -53,7 +53,7 @@ flowchart TD
 | `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、前回の評価・欲求、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
 | `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の進展 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
 | `concern-formation` | Self、Memory、Relationship、背景経験、探索候補 | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
-| `concern-due` | Runtimeが束縛したFocus Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
+| `concern-due` | Runtimeが束縛したactive Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
 | `scheduled-task` | 予約内容と時刻 | 通常 Loop の Action / Outbox / 監査 | 約束・予約を実行する |
 | `memory-update` | 決定済みの MemoryIntent と RAG 候補 | Conversation Memory の create / update / no-op | LLM を呼ばず記憶だけを安全に適用する |
 | `prediction-g3` | G1/G2 が示した要調査の仮説 | 仮説の支持・反証・判断不能、MainAgent 向け調査結果 | 意図・信念・関係など深い層を調べる |
@@ -126,10 +126,10 @@ sequenceDiagram
     M-->>R: Feeling + Desire + Action
     R->>O: Action・監査・配送を初回 commit
     R->>X: commit 済み結果と同じ Context
-    X-->>R: MemoryIntent、Relationship、Focus Concern の候補
+    X-->>R: MemoryIntent、Relationship の候補と Concern review
 ```
 
-入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で Feeling / Desire / Action を一貫して決める。Runtimeは構造化Feelingを減衰・累積してMoodへ反映する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemory、Relationship、Focus Concernの候補を作る。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
+入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で Feeling / Desire / Action を一貫して決める。Runtimeは構造化Feelingを減衰・累積してMoodへ反映する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemory、Relationshipを作り、通常EventではConcernLifecycleのreviewを1回呼ぶ。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
 
 ### どの状態がいつ変わるか
 

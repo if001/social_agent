@@ -5,7 +5,6 @@ import type { MemoryUpdateHandler } from "./memory-update.js";
 import type { ExperienceIntegrationSink } from "./experience-integration.js";
 import { AgentStatePatchService, type AgentStatePatchResult } from "./agent-state-patch.js";
 import { DomainError, type AffectDynamics, type AgentAction, type AgentCoreInput, type AgentRunResult, type CurrentAgentState, type DomainEvent, type MessageEnvelope, type ToolExecutionRecord } from "../domain/contracts.js";
-import { focusedConcernForIntegration } from "./focus-concern.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 import type { CanonicalSubjectResolver } from "./canonical-subject.js";
 import type { ObservationGate, ObservationGateAudit } from "./observation-gate.js";
@@ -319,8 +318,7 @@ export class AgentRuntime {
       } catch (error) { logger.log("warn", "concern_lifecycle.after_commit_failed", { ...errorLogContext(error) }); }
     }
     if (committed === "committed" && this.options.experienceIntegration !== undefined) {
-      const focus = focusedConcernForIntegration(result, persistentState.concerns);
-      try { await this.options.experienceIntegration.enqueue({ agentId: event.agentId, sourceEvent: event, sourceRunId: input.run.runId, input, result, ...(focus === undefined ? {} : { focusConcern: { concernId: focus.id, focus: focus.focus, motiveKinds: focus.motiveKinds } }) }); }
+      try { await this.options.experienceIntegration.enqueue({ agentId: event.agentId, sourceEvent: event, sourceRunId: input.run.runId, input, result }); }
       catch (error) { logger.log("warn", "experience_integration.enqueue_failed_after_commit", { ...errorLogContext(error) }); }
     }
     if (committed === "committed" && this.options.prediction !== undefined) {

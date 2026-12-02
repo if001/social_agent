@@ -11,7 +11,6 @@ export type ConcernReconciliationChange =
  */
 export class ConcernLifecycleService {
   focus(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "focused" }; }
-  progress(concernId: string): ConcernLifecycleActivity { return { concernId, kind: "progressed" }; }
 
   reconcile(current: readonly Concern[], changes: readonly ConcernReconciliationChange[]): { readonly concerns: readonly Concern[]; readonly activities: readonly ConcernLifecycleActivity[] } {
     const values = new Map(current.map((value) => [value.id, value]));
@@ -25,9 +24,5 @@ export class ConcernLifecycleService {
     return { concerns: [...values.values()], activities };
   }
 
-  applyOutcome(current: readonly Concern[], concernId: string): { readonly concerns: readonly Concern[]; readonly activity: ConcernLifecycleActivity } | undefined {
-    const focus = current.find((concern) => concern.id === concernId && concern.status === "active");
-    if (focus === undefined) return undefined;
-    return { concerns: current, activity: { concernId: focus.id, kind: "progressed" } };
-  }
+
 }

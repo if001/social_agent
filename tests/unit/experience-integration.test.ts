@@ -1,7 +1,7 @@
 import { EventExperienceSchema, ExperienceIntegration, ExperienceIntegrationOutputSchema, memorySubjectsForIntegration, type ExperienceIntegrationOutput } from "../../src/application/experience-integration.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
 import { z } from "zod";
-import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, focusConcernIntegrationSystemPrompt, memoryIntegrationSystemPrompt, relationshipIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
+import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, memoryIntegrationSystemPrompt, relationshipIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
 import { projectExperienceEvidenceForModel } from "../../src/infrastructure/agent/tool-result-model-view.js";
 import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
@@ -129,18 +129,11 @@ describe("ExperienceIntegration", () => {
     expect(memoryIntegrationSystemPrompt).toContain("Goalやmodeをそのまま複写せず");
   });
 
-  it("FR-95: permits only an ID-free Focus Concern outcome when Runtime supplied a Focus", () => {
-    const output = ExperienceIntegrationOutputSchema.parse({ experience: { summary: "展示の記録を比較した", facts: ["二つの記録方式を確認した"] }, memories: [], focusConcern: { outcome: "progress" } });
-    expect(output.focusConcern).toEqual({ outcome: "progress" });
-    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の記録を比較した", facts: [] }, memories: [], focusConcern: { outcome: "deactivate", concernId: "foreign-id" } }).success).toBe(false);
-    for (const phrase of ["focusConcern", "ID", "検索失敗", "unchanged"]) expect(focusConcernIntegrationSystemPrompt).toContain(phrase);
-  });
-
-  it("FR-95: discards a Focus Concern judgement when Runtime did not bind a Focus", async () => {
-    const request = input(); const applied: unknown[] = [];
-    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, { integrate: () => Promise.resolve({ experience: { summary: "展示を確認した", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } }) });
-    await integration.process(request, new AbortController().signal);
-    expect(applied).toMatchObject([{ focusConcern: undefined }]);
+  it("FR-95: does not expose a Focus Concern outcome", () => {
+    const output = ExperienceIntegrationOutputSchema.parse({ experience: { summary: "展示の記録を比較した", facts: ["二つの記録方式を確認した"] }, memories: [] });
+    expect(output).not.toHaveProperty("focusConcern");
+    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の記録を比較した", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } }).success).toBe(false);
+    expect(experienceIntegrationSystemPrompt).not.toContain("focusConcern");
   });
 
   it("FR-82: describes every Relationship candidate field as durable current state", () => {
@@ -178,7 +171,7 @@ describe("ExperienceIntegration", () => {
   });
 
   it("FR-121: asks ConcernLifecycle.deactivate to review, then creates only when closed", async () => {
-    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const request = { ...input() };
     const applied: unknown[] = [];
     const deactivated: unknown[] = [];
     const created: unknown[] = [];
@@ -187,26 +180,26 @@ describe("ExperienceIntegration", () => {
       apply: (_input, output) => { applied.push(output); return Promise.resolve(); },
       fail: () => Promise.resolve()
     }, {
-      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [], focusConcern: { outcome: "deactivate" } })
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, memories: [] })
     }, undefined, undefined, {
       create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
       deactivate: (value: unknown) => { deactivated.push(value); return Promise.resolve({ closed: true as const, concernId: "current", reason: "stagnant" as const }); }
     } as never);
     await integration.process(request, new AbortController().signal);
-    expect(applied).toMatchObject([{ focusConcern: { outcome: "deactivate" } }]);
-    expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, concernId: "current", trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] } })]);
+    expect(applied).toHaveLength(1);
+    expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, currentDesire: { focus: "会話", intention: "connect" } })]);
     expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId })]);
   });
 
   it("FR-121: does not mark an already-applied integration as failed when lifecycle review fails", async () => {
-    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const request = { ...input() };
     const failed: unknown[] = [];
     const integration = new ExperienceIntegration({
       begin: () => Promise.resolve("created" as const),
       apply: () => Promise.resolve(),
       fail: (value) => { failed.push(value); return Promise.resolve(); }
     }, {
-      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } })
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [] })
     }, undefined, undefined, {
       create: () => Promise.reject(new Error("not used")),
       deactivate: () => Promise.reject(new Error("review timeout"))
@@ -216,14 +209,14 @@ describe("ExperienceIntegration", () => {
   });
 
   it("FR-121: does not create a successor when deactivate review keeps the Concern", async () => {
-    const request = { ...input(), focusConcern: { concernId: "current", focus: "展示記録の差", motiveKinds: ["verification"] } };
+    const request = { ...input() };
     const created: unknown[] = [];
     const integration = new ExperienceIntegration({
       begin: () => Promise.resolve("created" as const),
       apply: () => Promise.resolve(),
       fail: () => Promise.resolve()
     }, {
-      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [], focusConcern: { outcome: "deactivate" } })
+      integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [] })
     }, undefined, undefined, {
       create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
       deactivate: () => Promise.resolve({ closed: false as const, reason: "まだ続ける" })
@@ -273,7 +266,7 @@ describe("ExperienceIntegration", () => {
     expect(applied[0]?.relationship).toBeUndefined();
   });
 
-  it("FR-82, FR-95: states the Relationship and Focus Concern output boundary explicitly", () => {
+  it("FR-82: states the Relationship and repair boundary explicitly", () => {
     for (const phrase of ["upsert|remove", "reasonは必須", "ID", "Concern"]) expect(relationshipIntegrationSystemPrompt).toContain(phrase);
     for (const phrase of ["許可されていないfield", "memories", "JSON object"]) expect(experienceIntegrationRepairInstruction).toContain(phrase);
   });

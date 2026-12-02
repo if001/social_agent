@@ -46,6 +46,10 @@ export type ConcernReviewInput = {
   readonly agentId: string;
   readonly concern: Concern;
   readonly signals: ConcernReviewSignals;
+  readonly observation?: Observation;
+  readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly currentDesire?: { readonly focus: string; readonly intention: string };
+  readonly createdMemories?: readonly { readonly content: string }[];
 };
 
 export interface ConcernReviewer {
@@ -58,6 +62,8 @@ export type DeactivateInput = {
   readonly now: string;
   readonly observation?: Observation;
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
+  readonly currentDesire?: { readonly focus: string; readonly intention: string };
+  readonly createdMemories?: readonly { readonly content: string }[];
   readonly explicitReason?: ConcernCloseReason;
   readonly evidenceMemoryIds?: readonly string[];
   /** Expected active Concern; protects retries from closing a newer successor. */
@@ -124,7 +130,7 @@ export class ConcernLifecycle {
     }
 
     const signals = await this.repository.loadSignals(input.agentId, concern, input.now);
-    const review = await this.reviewer.review({ agentId: input.agentId, concern, signals }, signal);
+    const review = await this.reviewer.review({ agentId: input.agentId, concern, signals, ...(input.observation === undefined ? {} : { observation: input.observation }), ...(input.experience === undefined ? {} : { experience: input.experience }), ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }), ...(input.createdMemories === undefined ? {} : { createdMemories: input.createdMemories }) }, signal);
     if (review.decision === "keep") return { closed: false, reason: review.reason };
 
     await this.repository.close({

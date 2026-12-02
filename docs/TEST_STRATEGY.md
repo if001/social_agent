@@ -145,7 +145,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-23 | Unit, System, Evaluation | `tests/unit/agent-state-patch.test.ts`, `tests/unit/domain-contracts.test.ts`, `tests/system/invalid-output.test.ts` | Patch 対象の限定 |
 | FR-24 | Unit, Integration, System | `tests/unit/concern-reevaluation.test.ts`, `tests/integration/persistence.test.ts`, `tests/unit/scheduler.test.ts`, `tests/system/tool-loop.test.ts` | Concern lifecycle commit、experience batch、集約claim |
 | FR-25 | Unit, Integration, System | `tests/unit/concern-lifecycle.test.ts`, `tests/unit/agent-prompts.test.ts`, `tests/unit/scheduler.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 共通lifecycle境界、Activity監査、状態遷移 |
-| FR-95 | Unit, Integration, System | `tests/unit/experience-integration.test.ts`, `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Focus Concern 1件の即時遷移、create / deactivate重複拒否、Action commit非巻戻し |
+| FR-95 | Unit, Integration, System | `tests/unit/experience-integration.test.ts`, `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Event後のdeactivate review 1回、keep / close、close時だけcreate、Action commit非巻戻し |
 | FR-121 | Unit, Integration | `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts` | create / deactivate の active 0 前提、active 0 許容、one-active |
 | FR-122 | Unit | `tests/unit/concern-lifecycle.test.ts` | selectPolicy → generateWithPolicy の2回呼び出し、policy と focus の非連動 |
 | FR-123 | Unit | `tests/unit/concern-lifecycle.test.ts` | deactivate の停滞・退屈・反復シグナルと close reason |
