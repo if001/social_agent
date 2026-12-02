@@ -1,7 +1,7 @@
 import { EventExperienceSchema, ExperienceIntegration, ExperienceIntegrationOutputSchema, memorySubjectsForIntegration, type ExperienceIntegrationOutput } from "../../src/application/experience-integration.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
 import { z } from "zod";
-import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, memoryIntegrationSystemPrompt, relationshipIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
+import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, memoryIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
 import { projectExperienceEvidenceForModel } from "../../src/infrastructure/agent/tool-result-model-view.js";
 import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
@@ -125,7 +125,6 @@ describe("ExperienceIntegration", () => {
     const view = experienceIntegrationModelInput(request);
     expect(view.memory).toMatchObject({ conversation: { goal: "資料の結論を分けた根拠を確かめる", mode: "inquiry" } });
     expect(view.eventExperience).not.toHaveProperty("conversation");
-    expect(view.relationship).not.toHaveProperty("conversation");
     expect(memoryIntegrationSystemPrompt).toContain("Goalやmodeをそのまま複写せず");
   });
 
@@ -136,38 +135,22 @@ describe("ExperienceIntegration", () => {
     expect(experienceIntegrationSystemPrompt).not.toContain("focusConcern");
   });
 
-  it("FR-82: describes every Relationship candidate field as durable current state", () => {
-    const schema = z.toJSONSchema(ExperienceIntegrationOutputSchema);
-    const relationship = (schema.properties as Record<string, Record<string, unknown>>).relationship;
-    const properties = relationship?.properties as Record<string, Record<string, unknown>>;
-    expect(properties.operation?.description).toContain("持続的な関係");
-    expect(properties.currentDescription?.description).toContain("現在のRelationship本文");
-    expect(properties.description?.description).toContain("現在の関係の型");
-    expect(properties.reason?.description).toContain("持続的な変化");
-    expect(experienceIntegrationSystemPrompt).toContain("現在の関係の型");
-    expect(experienceIntegrationSystemPrompt).toContain("人物プロフィール");
+  it("FR-82: rejects a Relationship output", () => {
+    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の予定を確認した", facts: [] }, memories: [], relationship: { operation: "upsert", description: "人物像" } }).success).toBe(false);
+    expect(experienceIntegrationSystemPrompt).not.toContain("relationship");
   });
 
-  it("FR-82, FR-95, NFR-8: rejects legacy Concern status and incomplete Relationship output", () => {
-    const invalid = ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "update", description: "展示の話題を共有する相手" }, concernStatus: "satisfied" });
-    expect(invalid.success).toBe(false);
-    if (invalid.success) return;
-    expect(invalid.error.issues.some((issue) => issue.path.join(".") === "relationship.operation")).toBe(true);
-    expect(invalid.error.issues.some((issue) => issue.path.join(".") === "relationship.reason")).toBe(true);
-    expect(invalid.error.issues.some((issue) => issue.path.length === 0 && issue.message.includes("concernStatus"))).toBe(true);
-  });
-
-  it("FR-82, NFR-8: rejects Event audit fields and a Relationship target supplied by the model", () => {
+  it("FR-82, NFR-8: rejects Event audit fields and legacy Concern status", () => {
     const invalid = ExperienceIntegrationOutputSchema.safeParse({
       experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"], occurredAt: "2026-11-25T00:00:00.000Z", kind: "user-message" },
       memories: [],
-      relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "今後も展示の話題を共有する前提が生じた", target: "user-main" }
+      concernStatus: "satisfied"
     });
     expect(invalid.success).toBe(false);
     if (invalid.success) return;
     expect(invalid.error.issues.some((issue) => issue.path.join(".") === "experience" && issue.message.includes("occurredAt"))).toBe(true);
     expect(invalid.error.issues.some((issue) => issue.path.join(".") === "experience" && issue.message.includes("kind"))).toBe(true);
-    expect(invalid.error.issues.some((issue) => issue.path.join(".") === "relationship" && issue.message.includes("target"))).toBe(true);
+    expect(invalid.error.issues.some((issue) => issue.path.length === 0 && issue.message.includes("concernStatus"))).toBe(true);
   });
 
   it("FR-121: asks ConcernLifecycle.deactivate to review, then creates only when closed", async () => {
@@ -225,50 +208,9 @@ describe("ExperienceIntegration", () => {
     expect(created).toEqual([]);
   });
 
-  it("FR-82, NFR-8: repairs an invalid Relationship and legacy Concern status before applying", async () => {
-    const request = input(); const applied: unknown[] = []; const repairs: unknown[] = [];
-    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, {
-      integrate: () => Promise.resolve({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "update", description: "展示の話題を共有する相手" }, concernStatus: "satisfied" } as never),
-      repair: (_input, issues) => { repairs.push(issues); return Promise.resolve({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "展示の予定を繰り返し話し、今後も共有する前提が生じた" } }); }
-    }, createCanonicalSubjectResolver(["user-1"]));
-    await integration.process(request, new AbortController().signal);
-    expect(repairs).toHaveLength(1);
-    expect(JSON.stringify(repairs[0])).toContain("concernStatus");
-    expect(applied).toEqual([expect.objectContaining({ relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "展示の予定を繰り返し話し、今後も共有する前提が生じた" } })]);
-  });
-
-  it("FR-82, NFR-8: repairs audit fields and a Relationship target before applying", async () => {
-    const request = input(); const applied: unknown[] = []; const repairs: unknown[] = [];
-    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, {
-      integrate: () => Promise.resolve({
-        experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"], occurredAt: "2026-11-25T00:00:00.000Z", kind: "user-message" },
-        memories: [],
-        relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "今後も展示の話題を共有する前提が生じた", target: "user-main" }
-      } as never),
-      repair: (_input, issues) => { repairs.push(issues); return Promise.resolve({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "今後も展示の話題を共有する前提が生じた" } }); }
-    }, createCanonicalSubjectResolver(["user-1"]));
-    await integration.process(request, new AbortController().signal);
-    expect(repairs).toHaveLength(1);
-    expect(JSON.stringify(repairs[0])).toContain("occurredAt");
-    expect(JSON.stringify(repairs[0])).toContain("target");
-    expect(applied).toEqual([expect.objectContaining({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, relationship: { operation: "upsert", description: "展示の話題を共有する相手", reason: "今後も展示の話題を共有する前提が生じた" } })]);
-  });
-
-  it("FR-82, NFR-8: keeps the Event Experience when repeated repair cannot shorten an optional Relationship", async () => {
-    const request = input(); const applied: ExperienceIntegrationOutput[] = [];
-    const tooLong = "関係の説明".repeat(101);
-    const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, {
-      integrate: () => Promise.resolve({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "upsert", description: tooLong, reason: "関係が変化した" } } as never),
-      repair: () => Promise.resolve({ experience: { summary: "ユーザーが展示の予定を話した", facts: ["週末に展示へ行く予定がある"] }, memories: [], relationship: { operation: "upsert", description: tooLong, reason: "関係が変化した" } } as never)
-    }, createCanonicalSubjectResolver(["user-1"]));
-    await integration.process(request, new AbortController().signal);
-    expect(applied[0]?.experience.summary).toBe("ユーザーが展示の予定を話した");
-    expect(applied[0]?.relationship).toBeUndefined();
-  });
-
-  it("FR-82: states the Relationship and repair boundary explicitly", () => {
-    for (const phrase of ["upsert|remove", "reasonは必須", "ID", "Concern"]) expect(relationshipIntegrationSystemPrompt).toContain(phrase);
-    for (const phrase of ["許可されていないfield", "memories", "JSON object"]) expect(experienceIntegrationRepairInstruction).toContain(phrase);
+  it("FR-82: rejects a Relationship output", () => {
+    expect(ExperienceIntegrationOutputSchema.safeParse({ experience: { summary: "展示の予定を確認した", facts: [] }, memories: [], relationship: { operation: "upsert", description: "人物像" } }).success).toBe(false);
+    expect(experienceIntegrationSystemPrompt).not.toContain("relationship");
   });
 
   it("FR-9, FR-82: leaves Mood to Runtime and rejects a Mood candidate", () => {

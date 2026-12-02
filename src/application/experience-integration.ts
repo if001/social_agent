@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { IdGenerator } from "./ports.js";
 import type { CanonicalSubjectResolver } from "./canonical-subject.js";
 import type { AgentCoreInput, AgentRunResult, DomainEvent, MemoryIntent } from "../domain/contracts.js";
-import { CurrentRelationshipDescriptionSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema } from "../domain/contracts.js";
+import { MemoryIntentTargetSchema, MemoryPerspectiveSchema } from "../domain/contracts.js";
 import type { ConcernReevaluation, ConcernReevaluationSource } from "./concern-reevaluation.js";
 import type { ConcernLifecycle } from "./concern-deactivation.js";
 
@@ -11,13 +11,6 @@ export const EventExperienceSchema = z.object({
   summary: z.string().trim().min(1).max(800).describe("確定した今回のEventで起きたこと・選択・結果を1〜2文で要約する。起動理由、Feeling、Desire、未確認の推測は書かない"),
   facts: z.array(z.string().trim().min(1).max(240)).max(4).describe("summaryと重複しない、今回のEventで確認できた具体的事実。固定のtrigger reasonやTool失敗そのものは書かない")
 }).strict().describe("commit後に形成する、Reflectionと検索のためのEvent固有経験");
-
-export const RelationshipCandidateSchema = z.object({
-  operation: z.enum(["upsert", "remove"]).describe("今回のactorとの持続的な関係を現在状態として更新するならupsert、根拠を失った既存Relationshipを消すならremove"),
-  currentDescription: CurrentRelationshipDescriptionSchema.optional().describe("更新または削除の対象を示す現在のRelationship本文。ID、出来事の履歴、人物プロフィールは書かない"),
-  description: CurrentRelationshipDescriptionSchema.optional().describe("upsert後の現在の関係の型、安定した会話前提、未解決の約束だけを表す本文。個別Event、Concern、Feeling、応答方針は書かない"),
-  reason: z.string().trim().min(1).max(800).describe("今回の確定Eventが、なぜ関係の持続的な変化を示すかを短く書く。人物プロフィールや次の行動計画は書かない")
-}).strict();
 
 export const ExperienceIntegrationMemoryCandidateSchema = z.object({
   content: z.string().trim().min(1).max(800).describe("将来の判断で再利用できる、今回の経験の具体的な要点を1〜2文で書く。会話やTool本文の複写、未確認の推測、実行手順は書かない"),
@@ -28,8 +21,7 @@ export const ExperienceIntegrationMemoryCandidateSchema = z.object({
 export const ExperienceIntegrationOutputSchema = z.object({
   experience: EventExperienceSchema.describe("今回のEventで確定した出来事・選択・結果。長期Memoryを作らない場合でも必ず形成する"),
   memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([]).describe("長期に再利用する経験候補。候補がなければ空配列を返す。各候補はcontent、target、perspectiveだけで、根拠Event、subject、更新対象はRuntimeがsource Eventから解決する"),
-  relationship: RelationshipCandidateSchema.optional().describe("今回のactorとの関係候補。現在の関係だけを短く書き、個別出来事・履歴・IDは出さない。Runtimeがactorと現在本文から対象を解決する")
-}).strict().describe("応答commit後のExperience Integration出力。Selfと、Runtimeが束縛していないConcernは扱わない");
+}).strict().describe("応答commit後のExperience Integration出力。Self、Relationshipと、Runtimeが束縛していないConcernは扱わない");
 export type ExperienceIntegrationOutput = z.infer<typeof ExperienceIntegrationOutputSchema>;
 
 export type ExperienceIntegrationInput = {
@@ -79,13 +71,8 @@ export class ExperienceIntegration {
         const repaired = await this.model.repair(input, first.error.issues, signal);
         const parsed = ExperienceIntegrationOutputSchema.safeParse(repaired);
         if (parsed.success) output = parsed.data;
-        else {
-          const relationshipOnly = withoutInvalidRelationship(repaired, parsed.error.issues);
-          if (relationshipOnly === undefined) throw parsed.error;
-          output = relationshipOnly;
-        }
+        else throw parsed.error;
       }
-      if (output.relationship !== undefined && this.subjects.resolve(input.input.observation.actor) === undefined) output = { ...output, relationship: undefined };
       await this.repository.apply(input, output);
       applied = true;
       const targetKind = typeof input.sourceEvent.payload.targetKind === "string" ? input.sourceEvent.payload.targetKind : undefined;
@@ -131,15 +118,6 @@ export class ExperienceIntegration {
 
 /** A Relationship is optional. Never discard the durable Event Experience merely
  * because a repeated repair still cannot express that optional current state. */
-function withoutInvalidRelationship(raw: unknown, issues: readonly z.core.$ZodIssue[]): ExperienceIntegrationOutput | undefined {
-  if (typeof raw !== "object" || raw === null || !Object.prototype.hasOwnProperty.call(raw, "relationship")) return undefined;
-  if (issues.some((issue) => issue.path[0] !== "relationship")) return undefined;
-  const rest = { ...(raw as Record<string, unknown>) };
-  delete rest.relationship;
-  const parsed = ExperienceIntegrationOutputSchema.safeParse(rest);
-  return parsed.success ? parsed.data : undefined;
-}
-
 export interface ExperienceIntegrationSink {
   enqueue(input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void>;
   enqueueAndWait?(input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void>;

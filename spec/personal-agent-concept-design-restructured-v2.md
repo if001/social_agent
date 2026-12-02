@@ -108,7 +108,7 @@ Shared Dispositionは、そのAgent群に共通する「種類としての性質
 次回も自発探索を選びやすくなる
 ```
 
-このように、経験はMemory、Mood、Relationship、Self Story、Dispositionへ反映され、将来の意味解釈と行動を変える。各EventのMemory・Relationship反映は応答commit後のExperience Integrationが担う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。今回FocusしたConcernについては、そのEventで得た結果が明確な満足・価値喪失を示す場合、又は継続期間が長く退屈・反復がある場合だけ同じ境界でdeactivate reviewへ回せる。複数の経験をまとめたSelf・Concernの長期反映はReflectionが担う。
+このように、経験はMemory、Mood、Relationship、Self Story、Dispositionへ反映され、将来の意味解釈と行動を変える。各EventのMemory反映は応答commit後のExperience Integrationが担い、RelationshipはReflectionが複数Memoryから人物像として更新する。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。今回FocusしたConcernについては、そのEventで得た結果が明確な満足・価値喪失を示す場合、又は継続期間が長く退屈・反復がある場合だけ同じ境界でdeactivate reviewへ回せる。複数の経験をまとめたSelf・Concernの長期反映はReflectionが担う。
 
 ## 4. Disposition
 
@@ -299,7 +299,7 @@ TaskはToolによって作成、参照、取消、更新できる。期限が来
 
 - C-09：他者や集団との関係認識を、subjectIdと自然言語のdescriptionを持つRelationshipとして保持する。
 
-Relationshipは、Agentが他者や集団との関係をどのように認識しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundと保存済みConversation Goalを使う。
+Relationshipは、Agentが他者や集団をどのような人物・集団として理解しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundと保存済みConversation Goalを使う。関係の型・未解決の約束・Taskの一覧ではなく、価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で保持する。
 
 ```ts
 type Relationship = {
