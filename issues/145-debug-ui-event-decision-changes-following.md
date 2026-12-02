@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [NFR-12, FR-94]
@@ -101,16 +101,25 @@ summary は人間が読める日本語ラベルにする。
 - raw JSON は details に残し、summary には出さない。
 - 既存の `followingSummary` を参照する test / page 文言を更新する。
 
+## 実装メモ（完了）
+
+- `src/debug-ui/event-view.ts` に表示用 pure function を分離した。
+- カード4に Selected Concern を追加し、state changes / budget / tool を外した。
+- カード5を Mood / Concern timeline / Memory に整理した。
+- カード6を5つのサブカードへ分割した。
+- raw JSON は詳細に残した。
+- レビュー: `docs/work/reviews/2026-12-02-issue-145.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-145-1: カード4に Selected Concern が表示される。
-- [ ] AC-145-2: カード4から state change / budget / tool の raw 表示が外れる。
-- [ ] AC-145-3: カード5の Mood が変化した感情だけ before → after で表示される。
-- [ ] AC-145-4: カード5の Concern が Concern ごとに activity timeline で表示される。
-- [ ] AC-145-5: before/after が同じ progress が「内容変更なし」と表示される。
-- [ ] AC-145-6: カード6が配送 / Integration / 派生Event / 予測G3 / Scheduled に分割される。
-- [ ] AC-145-7: raw JSON は詳細にだけ残る。
-- [ ] AC-145-8: Unit test と `tsc` / lint が通る。
+- [x] AC-145-1: カード4に Selected Concern が表示される。
+- [x] AC-145-2: カード4から state change / budget / tool の raw 表示が外れる。
+- [x] AC-145-3: カード5の Mood が変化した感情だけ before → after で表示される。
+- [x] AC-145-4: カード5の Concern が Concern ごとに activity timeline で表示される。
+- [x] AC-145-5: before/after が同じ progress が「内容変更なし」と表示される。
+- [x] AC-145-6: カード6が配送 / Integration / 派生Event / 予測G3 / Scheduled に分割される。
+- [x] AC-145-7: raw JSON は詳細にだけ残る。
+- [x] AC-145-8: Unit test と `tsc` / lint が通る。
 
 ## Tests
 
