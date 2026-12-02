@@ -74,7 +74,7 @@ describe("Agent Debug UI", () => {
   });
 
   it("FR-25: summarizes lifecycle activity and active/inactive counts without a threshold", () => {
-    expect(concernLifecycleHealth([{ id: "active", status: "active" }, { id: "past-a", status: "inactive" }, { id: "past-b", status: "inactive" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }, { kind: "deactivated" }])).toEqual({ current: { total: 3, active: 1, inactive: 2 }, activities: { created: 2, derived: 1, focused: 1, progressed: 0, reviewed: 1, deactivated: 1 } });
+    expect(concernLifecycleHealth([{ id: "active", status: "active" }, { id: "past-a", status: "inactive" }, { id: "past-b", status: "inactive" }], [{ kind: "created" }, { kind: "created" }, { kind: "derived" }, { kind: "focused" }, { kind: "reviewed" }, { kind: "deactivated" }])).toEqual({ current: { total: 3, active: 1, inactive: 2 }, activities: { created: 2, derived: 1, focused: 1, reviewed: 1, deactivated: 1 } });
   });
 
   it("NFR-12: renders Concern lifecycle and concern-due outcomes from durable Event and Activity fixtures", () => {
@@ -265,7 +265,6 @@ describe("Agent Debug UI", () => {
     const detail = {
       concernActivities: [
         { concernId: "concern-1", kind: "focused", focus: "穴の二層モデルを確かめたい", status: "active", occurredAt: "2026-12-02T08:57:43.000Z" },
-        { concernId: "concern-1", kind: "progressed", focus: "穴の二層モデルを確かめたい", status: "active", occurredAt: "2026-12-02T08:58:12.000Z" }
       ],
       stateChanges: [
         { target: "mood", operation: "set", before: { levels: { joy: 2, relief: 4 } }, after: { levels: { joy: 5, relief: 4 } }, evidenceIds: [] },
@@ -285,7 +284,7 @@ describe("Agent Debug UI", () => {
     expect(commit.outboxCreated).toBe(1);
     const post = eventPostProcessView({ ...detail, run });
     expect(post.concernLifecycle).toEqual([]);
-    expect(post.experienceIntegration).toMatchObject({ progressed: [expect.objectContaining({ concernId: "concern-1" })], memory: { total: 2, byOperation: { create: 1, update: 1 } } });
+    expect(post.experienceIntegration).toMatchObject({ memory: { total: 2, byOperation: { create: 1, update: 1 } } });
     expect(post.delivery).toEqual([{ status: "sent", attempt: 0, destination: "discord" }]);
   });
 

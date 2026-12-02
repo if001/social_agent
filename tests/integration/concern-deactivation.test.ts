@@ -34,13 +34,13 @@ describeDatabase("Concern deactivation persistence", () => {
   });
 
 
-  it("FR-123: collects Concern-scoped progress, review, memory and Mood boredom signals", async () => {
+  it("FR-123: collects Concern-scoped review, memory and Mood boredom signals", async () => {
     await database.admin.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at,updated_at) VALUES ('c2','a','菌糸ネットワークの比較','[\"curiosity\"]','active','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')");
-    await database.admin.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('ca1','c2','progressed','2026-01-10T00:00:00.000Z'),('ca2','c2','focused','2026-01-11T00:00:00.000Z'),('ca3','c2','presented','2026-01-12T00:00:00.000Z')");
+    await database.admin.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('ca2','c2','focused','2026-01-11T00:00:00.000Z'),('ca3','c2','presented','2026-01-12T00:00:00.000Z')");
     await database.admin.query("INSERT INTO memories(id,agent_id,kind,content,perspective,occurred_at) VALUES ('m2','a','episodic','菌糸ネットワークの比較を続けた','self','2026-01-20T00:00:00.000Z')");
     await database.admin.query("UPDATE agent_states SET mood_vector='{\"updatedAt\":\"2026-01-01T00:00:00.000Z\",\"levels\":{\"boredom\":75}}'::jsonb WHERE agent_id='a'");
     const signals = await repository.loadSignals("a", { id: "c2", focus: "菌糸ネットワークの比較", motiveKinds: ["curiosity"], status: "active" }, "2026-02-01T00:00:00.000Z");
-    expect(signals).toMatchObject({ progressCount: 1, focusCountSinceProgress: 1, reviewCount: 1, newMemoryCount: 1, sameThemeRepeats: 1, recentFeelings: { boredom: 3 } });
+    expect(signals).toMatchObject({ reviewCount: 1, newMemoryCount: 1, sameThemeRepeats: 1, recentFeelings: { boredom: 3 } });
   });
   it("FR-123: close is idempotent for an already inactive Concern", async () => {
     await expect(repository.close({ agentId: "a", concernId: "c1", reason: "stagnant", now: "2026-02-10T00:00:01.000Z" })).resolves.toBeUndefined();

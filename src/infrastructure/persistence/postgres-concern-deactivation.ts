@@ -38,9 +38,6 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     const createdAt = concernRow?.createdAt ?? nowDate;
 
     const activities = await this.database.db.select({ kind: concernActivities.kind, occurredAt: concernActivities.occurredAt }).from(concernActivities).where(eq(concernActivities.concernId, concern.id)).orderBy(asc(concernActivities.occurredAt));
-    const progress = activities.filter(({ kind }) => kind === "progressed");
-    const lastProgress = progress.at(-1)?.occurredAt;
-    const focusSince = activities.filter(({ kind, occurredAt }) => kind === "focused" && (lastProgress === undefined || occurredAt > lastProgress));
     const reviews = activities.filter(({ kind }) => kind === "presented" || kind === "reviewed");
     const lastReview = reviews.at(-1);
 
@@ -72,7 +69,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     }
     const sameApproachRepeats = [...approachCounts.values()].reduce((total, count) => total + Math.max(0, count - 1), 0);
 
-    const since = lastProgress ?? createdAt;
+    const since = createdAt;
     const recentMemories = await this.database.db.select({ content: memories.content, occurredAt: memories.occurredAt }).from(memories).where(and(eq(memories.agentId, agentId), sql`${memories.occurredAt} >= ${since}`)).orderBy(desc(memories.occurredAt)).limit(50);
     const themeTokens = concern.focus.split(/[\s、。・/]+/u).filter((token) => token.length >= 2);
     const sameThemeRepeats = themeTokens.length === 0 ? 0 : recentMemories.filter(({ content }) => themeTokens.some((token) => content.includes(token))).length;
@@ -89,9 +86,6 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     return {
       activeForDays: daysBetween(createdAt, nowDate),
       createdAt: createdAt.toISOString(),
-      ...(lastProgress === undefined ? {} : { lastProgressAt: lastProgress.toISOString() }),
-      progressCount: progress.length,
-      focusCountSinceProgress: focusSince.length,
       recentFeelings: { boredom, frustration, restlessness },
       recentDesires: { avoid, rest, play },
       recentFailures,

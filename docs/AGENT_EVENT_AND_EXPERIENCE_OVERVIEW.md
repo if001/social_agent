@@ -51,7 +51,7 @@ flowchart TD
 | Event | 主な入力 | 主な出力・更新 | ねらい |
 |---|---|---|---|
 | `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、前回の評価・欲求、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
-| `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の進展 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
+| `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の継続・終了 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
 | `concern-formation` | Self、Memory、Relationship、背景経験、探索候補 | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
 | `concern-due` | Runtimeが束縛したactive Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
 | `scheduled-task` | 予約内容と時刻 | 通常 Loop の Action / Outbox / 監査 | 約束・予約を実行する |
@@ -171,7 +171,7 @@ flowchart LR
 flowchart TD
     EV[Event と観測] --> J[今回の判断・Action]
     J --> RES[相手の反応 / Tool 結果 / 成否]
-    RES --> RE[Recent Experiences<br/>直近の試行・進展・失敗]
+    RES --> RE[Recent Experiences<br/>直近の試行・経験・失敗]
     RES --> MI[MemoryIntent]
     MI --> MW[MemoryWriteService]
     MW --> CM[Conversation Memory]

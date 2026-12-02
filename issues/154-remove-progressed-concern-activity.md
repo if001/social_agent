@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-02
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-25, FR-95, FR-123]
@@ -68,15 +68,22 @@ progress を review の判断に使わない方針のため、概念ごと削除
 - 既存 `progressed` 行の削除後、review は observation / experience /
   currentDesire / createdMemories / signals（progress以外）で判断する
 
+## 実装メモ（完了）
+
+- `progressed` を型・signals・prompt・Reflection・Runtime・Debug UI から削除した。
+- 既存行は `deactivated` ではなく削除する。
+- 本番適用は `pnpm run concern:remove-progressed -- --apply` を人が実行する。
+- レビュー: `docs/work/reviews/2026-12-02-issue-154.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-154-1: `progressed` がコード上の Concern Activity 種別から消える。
-- [ ] AC-154-2: review signals から progress 項目が消える。
-- [ ] AC-154-3: review prompt から progress 記述が消える。
-- [ ] AC-154-4: Reflection / Runtime / Debug UI に progressed 参照がない。
-- [ ] AC-154-5: 既存 progressed を削除する冪等 script がある。
-- [ ] AC-154-6: 本番削除は人が実行する。
-- [ ] AC-154-7: test / tsc / lint が通る。
+- [x] AC-154-1: `progressed` がコード上の Concern Activity 種別から消える。
+- [x] AC-154-2: review signals から progress 項目が消える。
+- [x] AC-154-3: review prompt から progress 記述が消える。
+- [x] AC-154-4: Reflection / Runtime / Debug UI に progressed 参照がない。
+- [x] AC-154-5: 既存 progressed を削除する冪等 script がある。
+- [x] AC-154-6: 本番削除は人が実行する。
+- [x] AC-154-7: test / tsc / lint が通る。
 
 ## Tests
 

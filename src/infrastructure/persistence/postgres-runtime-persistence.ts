@@ -117,7 +117,6 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;
     const focusedConcerns = focusId === undefined ? [] : [{ ...concernLifecycle.focus(focusId), eventId: event.id }];
-    const progressedConcerns: readonly { readonly concernId: string; readonly kind: "progressed"; readonly eventId: string }[] = [];
     const correlationId = event.correlationId ?? event.id;
     const conversationId = conversationKey(event.agentId, correlationId);
     const isSocial = event.kind === "message-received";
@@ -160,7 +159,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       run: { id: input.run.runId, inputStateVersion: input.currentSelf.version, inputSnapshot: decisionInputSnapshot(input), startedAt: new Date(input.run.occurredAt), result: { ...result, memoryRetrievalTrace: input.memoryRetrievalTrace } },
       stateValues: { mood: update.state.mood, relationships: update.state.relationships },
       changes: update.changes.map((change) => ({ ...change, id: this.ids.next(), reason: "AgentTurn patch", evidenceIds: [change.eventId] })),
-      concernActivities: [...update.concernActivities, ...focusedConcerns, ...progressedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),
+      concernActivities: [...update.concernActivities, ...focusedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),
       toolExecutions: validatedTools,
       outbox: outgoing,
       ...(conversation === undefined ? {} : { conversation }),

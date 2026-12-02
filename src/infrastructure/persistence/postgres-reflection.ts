@@ -606,7 +606,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
 
   async #isStale(concern: Concern, agentId: string, now: Date, reflectionId: string): Promise<boolean> {
     const client = this.database.db;
-    const lastMeaningful = (await client.select({ occurredAt: concernActivities.occurredAt }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), inArray(concernActivities.kind, ["baseline", "created", "derived", "reviewed", "focused", "progressed", "deactivated"]))).orderBy(desc(concernActivities.occurredAt)).limit(1))[0]?.occurredAt;
+    const lastMeaningful = (await client.select({ occurredAt: concernActivities.occurredAt }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), inArray(concernActivities.kind, ["baseline", "created", "derived", "reviewed", "focused", "deactivated"]))).orderBy(desc(concernActivities.occurredAt)).limit(1))[0]?.occurredAt;
     if (lastMeaningful === undefined) return false;
     if (now.getTime() - lastMeaningful.getTime() < this.concernLifecycle.staleAfterMs) return false;
     const presentations = await client.select({ reflectionId: concernActivities.reflectionId }).from(concernActivities).innerJoin(concernRecords, eq(concernRecords.id, concernActivities.concernId)).where(and(eq(concernRecords.agentId, agentId), eq(concernActivities.concernId, concern.id), eq(concernActivities.kind, "presented"), isNotNull(concernActivities.reflectionId), gte(concernActivities.occurredAt, lastMeaningful)));
