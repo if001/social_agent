@@ -155,7 +155,7 @@ Event header に At a glance と前後 Event 移動を置く。
 ### 4.3 Conversations
 
 - Conversation Tree
-  - 両側の Goal
+  - メッセージ位置の Goal（Goal が変わった箇所）
   - 返信スレッド
   - 10スレッドごとのページング
 - active の内訳
