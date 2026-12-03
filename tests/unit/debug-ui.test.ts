@@ -59,6 +59,9 @@ describe("Agent Debug UI", () => {
     expect(forest[1]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
     expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
     expect(debugPage).toContain("Conversation Tree");
+    expect(debugPage).toContain("data-tree-page");
+    expect(debugPage).toContain("tree-goal");
+    expect(debugPage).toContain("active peer");
     expect(debugPage).toContain("conversationTree");
   });
 

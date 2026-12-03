@@ -154,12 +154,18 @@ Event header に At a glance と前後 Event 移動を置く。
 
 ### 4.3 Conversations
 
-- Conversation 一覧
-  - Goal / mode / status / turn / burst / counterpart
+- Conversation Tree
+  - 両側の Goal
+  - 返信スレッド
+  - 10スレッドごとのページング
+- active の内訳
+  - peer / human
 - Conversation Tree
   - reply 親子
+  - 両側の Goal
   - 親不明 root
   - message から Event 詳細へ
+  - 10スレッドごとのページング
 - Idle Conversation Gate の判断履歴
 
 ### 4.4 State
