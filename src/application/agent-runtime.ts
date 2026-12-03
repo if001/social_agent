@@ -42,6 +42,7 @@ export interface RuntimePersistence {
   authorizeInbound(event: DomainEvent, messageId: string, maxEventsPerMinute: number): Promise<void>;
   conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
+  activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
 }
 
 export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
@@ -207,8 +208,10 @@ export class AgentRuntime {
     if (event.payload.targetKind === "idle" && input.conversation === undefined && this.options.idleConversationGate !== undefined && this.options.persistence.resumableConversations !== undefined) {
       try {
         const candidates = await this.options.persistence.resumableConversations(event);
+        const activePeerIds = this.options.persistence.activePeerAgentIds === undefined ? [] : await this.options.persistence.activePeerAgentIds(event);
+        const idlePeers = (this.options.peers ?? []).filter(({ agentId }) => !activePeerIds.includes(agentId));
         const views = candidates.map((candidate) => ({ peerName: (this.options.peers ?? []).find(({ agentId }) => agentId === candidate.peerAgentId)?.displayName ?? candidate.peerName, goal: candidate.goal, mode: candidate.mode, lastInbound: candidate.lastInbound, lastOutbound: candidate.lastOutbound, lastActivityAt: candidate.lastActivityAt, remainingTurns: candidate.remainingTurns, burstRemaining: candidate.burstRemaining, ...(candidate.cooldownUntil === undefined ? {} : { cooldownUntil: candidate.cooldownUntil }), ...(candidate.burstCooldownUntil === undefined ? {} : { burstCooldownUntil: candidate.burstCooldownUntil }) }));
-        const routed = await this.options.idleConversationGate.decide(input, views, this.options.peers ?? [], signal);
+        const routed = await this.options.idleConversationGate.decide(input, views, idlePeers, signal);
         const original = routed.decision.decision === "resume" ? candidates[routed.decision.candidateIndex - 1] : undefined;
         if (routed.candidate !== undefined && original !== undefined) {
           input = { ...input, conversation: { goal: routed.candidate.goal, mode: routed.candidate.mode, status: "active", counterpart: routed.candidate.peerName } };

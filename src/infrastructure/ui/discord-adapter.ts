@@ -48,11 +48,27 @@ export class DiscordAdapter {
       const trace = this.#outboundTrace(message.referencedMessageId, now);
       const liveOnlyContinuation = this.options.conversationRepository === undefined && trace !== undefined;
       const continuation = persistedConversation !== undefined || liveOnlyContinuation;
-      if ((message.isBot && (message.authorId === this.options.botUserId || peer === undefined)) || (!message.isBot && ((!mentioned && !continuation) || !this.options.ownerIds.has(message.authorId))) || !this.options.channelIds.has(message.channelId) || (message.guildId !== undefined && !this.options.guildIds.has(message.guildId)) || this.#seen.has(message.id)) return;
+      const logger = this.options.logger ?? noopLogger;
+      if (message.isBot) logger.log("info", "discord.peer_message_seen", { agentId: this.options.agentId, discordMessageId: message.id, authorId: message.authorId, channelId: message.channelId, guildId: message.guildId, referencedMessageId: message.referencedMessageId, peerFound: peer !== undefined });
+      let rejection: string | undefined;
+      if (message.isBot) {
+        if (message.authorId === this.options.botUserId) rejection = "self";
+        else if (peer === undefined) rejection = "unknown-peer";
+      } else {
+        if (!mentioned && !continuation) rejection = "no-mention-or-continuation";
+        else if (!this.options.ownerIds.has(message.authorId)) rejection = "not-owner";
+      }
+      if (rejection === undefined && !this.options.channelIds.has(message.channelId)) rejection = "channel";
+      if (rejection === undefined && message.guildId !== undefined && !this.options.guildIds.has(message.guildId)) rejection = "guild";
+      if (rejection === undefined && this.#seen.has(message.id)) rejection = "duplicate";
+      if (rejection !== undefined) {
+        if (message.isBot) logger.log("warn", "discord.peer_message_rejected", { agentId: this.options.agentId, discordMessageId: message.id, authorId: message.authorId, channelId: message.channelId, guildId: message.guildId, peerFound: peer !== undefined, reason: rejection });
+        return;
+      }
       const addressing = mentioned || continuation ? "direct" as const : "observed" as const;
       const content = message.content.replace(mention, " ").replace(/\s+/gu, " ").trim() || "メンションされました";
       this.#seen.add(message.id);
-      (this.options.logger ?? noopLogger).log("info", "discord.message_accepted", { agentId: this.options.agentId, discordMessageId: message.id, channelId: message.channelId, senderKind: message.isBot ? "peer" : "human", addressing });
+      logger.log("info", "discord.message_accepted", { agentId: this.options.agentId, discordMessageId: message.id, channelId: message.channelId, senderKind: message.isBot ? "peer" : "human", addressing });
       const continuationTrace = persistedConversation !== undefined || this.options.conversationRepository === undefined ? trace : undefined;
       const causationId = continuationTrace?.actionId;
       const replyToOwnPost = continuationTrace !== undefined || continuation;
