@@ -19,6 +19,16 @@ describe("idle conversation resume", () => {
     expect(pending[0]?.envelope.payload).toMatchObject({ replyContext: { channelId: "channel", messageId: "inbound-1" } });
   });
 
+  it("FR-125: excludes a peer with an active Conversation from idle initiate candidates", async () => {
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run = { ...input.run, eventId: event.id, agentId: event.agentId }; input.observation = { ...input.observation, eventId: event.id, content: event.payload }; return input; });
+    Object.assign(persistence, { resumableConversations: () => Promise.resolve([]), activePeerAgentIds: () => Promise.resolve(["aka"]) });
+    const seen: unknown[] = [];
+    const gate = new IdleConversationGate({ decide: (_input, _candidates, peers) => { seen.push(peers); return Promise.resolve({ decision: "ignore" as const, reason: "active peer を除外" }); } });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, persistence, harness: new ScriptedAgentHarness([{ desire: { focus: "共有", intention: "express" }, action: { type: "respond", content: "共有する" } }]), ids: new SequenceIdGenerator(["out-active-peer"]), now: () => new Date("2026-01-01T00:00:00Z"), idleConversationGate: gate, peers: [{ agentId: "aka", displayName: "aka", discordUserId: "discord-aka", channelId: "channel" }] });
+    await expect(runtime.process({ id: "idle-active-peer", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", destination: "terminal" } }, new AbortController().signal)).resolves.toEqual({ type: "respond", content: "共有する" });
+    expect(seen).toEqual([[]]);
+  });
+
   it("FR-126: leaves normal channel response available when the idle gate ignores", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run = { ...input.run, eventId: event.id, agentId: event.agentId }; input.observation = { ...input.observation, eventId: event.id, content: event.payload }; return input; });
     Object.assign(persistence, { resumableConversations: () => Promise.resolve([]) });

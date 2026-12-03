@@ -1344,7 +1344,8 @@ describeDatabase("PostgreSQL persistence", () => {
       await persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: `out-${correlationId}`, destination: "discord", payload: { type: "agent-response", text: "どう思う？", replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } })], [], undefined, false, composition);
     };
     await commitPeer("active-1", "agent:b");
-    await expect(commitPeer("active-same", "agent:b")).rejects.toThrow("active conversation with this peer");
+    await expect(commitPeer("active-same", "agent:b")).resolves.toBeUndefined();
+    expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:active-same'")).rowCount).toBe(0);
     await commitPeer("active-2", "agent:c");
     await commitPeer("active-3", "agent:d");
     await expect(commitPeer("active-4", "agent:e")).rejects.toThrow("active limit");

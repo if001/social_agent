@@ -52,6 +52,12 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
+  async activePeerAgentIds(event: DomainEvent): Promise<readonly string[]> {
+    const rows = await this.database.db.select({ counterpart: conversations.counterpartSubjectId }).from(conversations)
+      .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
+    return rows.flatMap(({ counterpart }) => counterpart === null ? [] : [counterpart.slice("agent:".length)]);
+  }
+
   async resumableConversations(event: DomainEvent): Promise<readonly ResumableConversation[]> {
     const now = this.now();
     const cutoff = new Date(now.getTime() - this.peerConversation.resumeTtlMs);
@@ -142,12 +148,17 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const eventSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const counterpartSubjectId = eventSubjectId ?? (outgoingPeerAgentId === undefined ? undefined : `agent:${outgoingPeerAgentId}`);
     const now = this.now();
+    let skipNewConversation = false;
     if (conversationGoal !== undefined && !existingConversation && peerConversation) {
       const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
-      if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
-      if (counterpartSubjectId !== undefined && active.some((row) => row.counterpart === counterpartSubjectId)) throw new DomainError("VALIDATION", "An active conversation with this peer already exists");
+      const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId);
+      if (samePeer !== undefined && event.payload.addressing === "observed") skipNewConversation = true;
+      else {
+        if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
+        if (samePeer !== undefined) throw new DomainError("VALIDATION", "An active conversation with this peer already exists");
+      }
     }
-    const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
+    const conversation = conversationGoal !== undefined && !skipNewConversation && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
       ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
