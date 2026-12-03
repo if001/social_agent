@@ -26,6 +26,8 @@ prompt だけでなく、生成前の入力に具体物が不足している。
 ## Dependencies
 
 - なし
+- 実装: Issue 173 / 174
+- 検証: Issue 175
 
 ## Scope
 
