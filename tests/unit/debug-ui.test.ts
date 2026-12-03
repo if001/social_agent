@@ -61,6 +61,7 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("Conversation Tree");
     expect(debugPage).toContain("data-tree-page");
     expect(debugPage).toContain("tree-goal");
+    expect(debugPage).toContain("depth>0&&entries.length>0");
     expect(debugPage).toContain("active peer");
     expect(debugPage).toContain("conversationTree");
   });
