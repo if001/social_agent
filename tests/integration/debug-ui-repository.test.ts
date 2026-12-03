@@ -28,7 +28,7 @@ describeDatabase("Debug UI repository", () => {
 
   afterAll(async () => { await database.close(); });
 
-  it("NFR-12: attaches each Conversation Goal to the response message, not the inbound root", async () => {
+  it("FR-94, NFR-12: attaches each Conversation Goal to the response message, not the inbound root", async () => {
     const at = new Date("2026-12-03T13:00:00.000Z");
     await database.pool.query("INSERT INTO conversations(id,agent_id,goal,mode,status,counterpart_subject_id,started_event_id,last_event_id,last_activity_at) VALUES ('debug-agent:goal-conversation','debug-agent','current goal','inquiry','active','agent:peer',NULL,NULL,$1)", [at]);
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('goal-root','debug-agent','message-received','{\"summary\":\"root\"}','test','completed',$1),('goal-reply-1','debug-agent','message-received','{\"summary\":\"reply\"}','test','completed',$1)", [at]);
