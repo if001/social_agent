@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-03
-status: created
+status: done
 type: fix
 plan: []
 requirements: [NFR-12]
@@ -29,6 +29,12 @@ Timeline で確認できない。
 - Status filter を実際の Event status から生成
 - `ignored` を「無視」と表示
 - 回帰 test を追加
+
+## 実装メモ（完了）
+
+- Event 取得上限を500件に拡大した。
+- Status filter を実際の status から生成し、無視を追加した。
+- レビュー: `docs/work/reviews/2026-12-03-issue-163.md`。
 
 ## Acceptance criteria
 
