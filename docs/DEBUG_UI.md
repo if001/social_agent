@@ -96,8 +96,8 @@ History API を使い、back / reload でも同じページへ戻る。
 
 ### 4.1 Timeline
 
-- kind / status filter
-- Event 一覧
+- kind / status filter（無視を含む）
+- Event 一覧（直近500件）
   - 発生時刻
   - Event kind
   - source

@@ -162,7 +162,7 @@ describe("Agent Debug UI", () => {
     await repository.getEventTrace("ao", "event-1");
     await repository.listTraceGaps("ao", 0);
     expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
-    expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.values).toEqual(["ao", 100]);
+    expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.values).toEqual(["ao", 500]);
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("e.kind<>'tool-result'");
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("observation_gate_decisions");
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("THEN 'ignored'");
@@ -221,6 +221,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("4. Core後処理");
     expect(page).toContain("3-3. Commit（内部処理）");
     expect(page).toContain("item.name||item.tool");
+    expect(page).toContain("status==='ignored'");
+    expect(page).toContain("events?limit=500");
     expect(page).toContain("step-");
     expect(page).toContain("読み取り専用");
     expect(page).toContain("内部思考");

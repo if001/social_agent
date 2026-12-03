@@ -171,7 +171,7 @@ export class DebugUiRepository {
   }
 
   async listEvents(agentId: string, limit = 50): Promise<readonly EventListItem[]> {
-    const bounded = Math.min(Math.max(limit, 1), 100);
+    const bounded = Math.min(Math.max(limit, 1), 500);
     return this.query<EventListItem & QueryResultRow>(`SELECT e.id,e.agent_id AS "agentId",e.kind,
       CASE WHEN e.kind='internal' THEN e.observation#>>'{content,targetKind}' ELSE NULL END AS "internalKind",
       e.observation,e.source,e.causation_id AS "causationId",e.correlation_id AS "correlationId",CASE WHEN g.decision='ignore' THEN 'ignored' ELSE e.status END AS status,e.occurred_at AS "occurredAt",
