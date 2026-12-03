@@ -148,18 +148,18 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const eventSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const counterpartSubjectId = eventSubjectId ?? (outgoingPeerAgentId === undefined ? undefined : `agent:${outgoingPeerAgentId}`);
     const now = this.now();
-    let skipNewConversation = false;
+    let reusedPeerConversation: { readonly id: string; readonly goal: string; readonly mode: string } | undefined;
     if (conversationGoal !== undefined && !existingConversation && peerConversation) {
-      const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
+      const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
       const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId);
-      if (samePeer !== undefined && event.payload.addressing === "observed") skipNewConversation = true;
+      if (samePeer !== undefined && event.kind === "message-received") reusedPeerConversation = samePeer;
       else {
         if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
         if (samePeer !== undefined) throw new DomainError("VALIDATION", "An active conversation with this peer already exists");
       }
     }
-    const conversation = conversationGoal !== undefined && !skipNewConversation && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: conversationId, correlationId, goal: conversationGoal, mode: input.conversation?.mode ?? "inquiry", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+    const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
+      ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: reusedPeerConversation?.goal ?? conversationGoal, mode: (reusedPeerConversation?.mode ?? input.conversation?.mode ?? "inquiry") as "inquiry" | "share" | "play" | "know-peer", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,

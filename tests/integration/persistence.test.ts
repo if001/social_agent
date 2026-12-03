@@ -1333,11 +1333,11 @@ describeDatabase("PostgreSQL persistence", () => {
     await setConcerns("a", []);
     await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
-    const commitPeer = async (correlationId: string, subjectId: string): Promise<void> => {
+    const commitPeer = async (correlationId: string, subjectId: string, addressing: "observed" | "direct" = "observed"): Promise<void> => {
       const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
       const input = agentCoreInputFixture(); input.run = { runId: `run-${correlationId}`, eventId: `event-${correlationId}`, agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] };
       input.conversation = { goal: `会話 ${correlationId}`, mode: "inquiry", status: "candidate" };
-      const event = { id: `event-${correlationId}`, agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId, payload: { text: "話そう", senderKind: "peer", addressing: "observed", subjectId, replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } };
+      const event = { id: `event-${correlationId}`, agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId, payload: { text: "話そう", senderKind: "peer", addressing, subjectId, replyContext: { channelId: "channel", messageId: `in-${correlationId}` } } };
       const message = messageFixture({ id: `message-${correlationId}`, destination: "agent:a" });
       const result = { output: { desire: { focus: "会話", intention: "ask" as const }, action: { type: "respond" as const, content: "どう思う？" } }, toolExecutions: [] };
       const composition = { source: "observed" as const, reason: "相手の話", goal: input.conversation.goal, modelCalls: 1, retrievalCount: 0 };
@@ -1346,6 +1346,8 @@ describeDatabase("PostgreSQL persistence", () => {
     await commitPeer("active-1", "agent:b");
     await expect(commitPeer("active-same", "agent:b")).resolves.toBeUndefined();
     expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:active-same'")).rowCount).toBe(0);
+    await expect(commitPeer("active-direct", "agent:b", "direct")).resolves.toBeUndefined();
+    expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:active-direct'")).rowCount).toBe(0);
     await commitPeer("active-2", "agent:c");
     await commitPeer("active-3", "agent:d");
     await expect(commitPeer("active-4", "agent:e")).rejects.toThrow("active limit");
