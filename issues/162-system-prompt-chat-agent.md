@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-03
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-85, FR-90]
@@ -34,14 +34,20 @@ requires: human
 - human direct は user-message、peer は social-message
 - skill は分ける。human と peer で返信義務・Goal・観測経路が異なるため
 
+## 実装メモ（完了）
+
+- human direct は user-message、peer は social-message に分けた。
+- core prompt を共通規則中心に短縮し、主要語を定義した。
+- レビュー: `docs/work/reviews/2026-12-03-issue-162.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-162-1: message-received で user-message と social-message が案内される。
-- [ ] AC-162-2: user-message に chat 応答の判断基準・禁止事項・不明時の扱いがある。
-- [ ] AC-162-3: core prompt から未説明のプロジェクト語が減る。
-- [ ] AC-162-4: idle など主要語に短い定義がある。
-- [ ] AC-162-5: 重複する規則が整理される。
-- [ ] AC-162-6: test / tsc / lint が通る。
+- [x] AC-162-1: message-received で user-message と social-message が案内される。
+- [x] AC-162-2: user-message に chat 応答の判断基準・禁止事項・不明時の扱いがある。
+- [x] AC-162-3: core prompt から未説明のプロジェクト語が減る。
+- [x] AC-162-4: idle など主要語に短い定義がある。
+- [x] AC-162-5: 重複する規則が整理される。
+- [x] AC-162-6: test / tsc / lint が通る。
 
 ## Tests
 

@@ -5,6 +5,8 @@ description: 一つの経験batchに基づくConcern再評価（deactivate → c
 
 # concern-due
 
+concern-due = 長期的な関心を見直す内部イベント。deactivate review = 関心を閉じるか確認する処理。create = 次の関心を作る処理。
+
 使うToolの目安: concern_due_focus, self_get, interaction_context_get, memory_search, relationship_search
 
 - Event入力のFocus Concernと経験要約で、現在のConcernを続けるか、`ConcernLifecycle.deactivate`のreviewへ回すかを判断する。`concern_due_focus`は補助的に読み直す任意Toolであり、呼ばなくてもdeactivate候補又はno-opを判断できる。Concernをユーザー向けの未完了タスクとして扱わない。

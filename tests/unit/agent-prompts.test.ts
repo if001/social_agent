@@ -10,11 +10,12 @@ import { createSkillsMiddleware, FilesystemBackend, listSkills, type createDeepA
 
 const skill = (name: string): string => readFileSync(join(process.cwd(), "skills", name, "SKILL.md"), "utf8");
 const socialMessageSkill = skill("social-message");
+const userMessageSkill = skill("user-message");
 const idleSkill = skill("idle");
 const lifecycleSkill = skill("concern-lifecycle");
 const dueSkill = skill("concern-due");
 const scheduledTaskSkill = skill("scheduled-task");
-const socialPrompt = completeAgentCoreSystemPrompt + socialMessageSkill + idleSkill + lifecycleSkill;
+const socialPrompt = completeAgentCoreSystemPrompt + socialMessageSkill + userMessageSkill + idleSkill + lifecycleSkill;
 
 describe("Agent prompts", () => {
   it("FR-26, FR-27: gives idle exploration modes concrete and distinct behavior", () => {
@@ -25,9 +26,9 @@ describe("Agent prompts", () => {
   });
 
   it("FR-66: lets autonomous Events introduce a topic from the Agent's own state", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("話題選択の前提ではありません");
-    expect(completeAgentCoreSystemPrompt).toContain("唐突な話題転換も許容します");
-    expect(completeAgentCoreSystemPrompt).toContain("ユーザーに有用そうというだけで話題を選びません");
+    expect(idleSkill).toContain("話題選択の前提ではありません");
+    expect(idleSkill).toContain("唐突な話題転換も許容します");
+    expect(idleSkill).toContain("ユーザーに有用そうというだけで話題を選びません");
     expect(idleSkill).toContain("接続を必須にしません");
     expect(idleSkill).toContain("なぜ今の自分に気になるか");
     expect(idleSkill).toContain("self_getでDisposition、Self Story、Commitments、Moodを確認");
@@ -60,7 +61,7 @@ describe("Agent prompts", () => {
     expect(idleSkill).not.toContain("idleごとにinteraction_context_getを使い");
     expect(idleSkill).toContain("retrieval_searchで会話MemoryまたはBackground Experienceを必要に応じて確かめます");
     expect(idleSkill).toContain("背景経験は自分の過去として扱い");
-    expect(completeAgentCoreSystemPrompt).toContain("Agent自身が知りたい具体的な不確かさ");
+    expect(idleSkill).toContain("Agent自身が知りたい具体的な不確かさ");
   });
 
   it("C-06, C-11: keeps Desire and Concern guidance on their current small contracts", () => {
@@ -75,9 +76,9 @@ describe("Agent prompts", () => {
   });
 
   it("C-17, C-14: makes autonomous speech a self-motivated utterance rather than a research report", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("自分自身のDesireを満たす");
-    expect(completeAgentCoreSystemPrompt).toContain("独り言、仮説、感情、反論、途中経過");
-    expect(completeAgentCoreSystemPrompt).toContain("既知Memoryにないユーザー属性や生活型を推測しません");
+    expect(idleSkill).toContain("自分自身のDesireを満たす");
+    expect(idleSkill).toContain("独り言、仮説、感情、反論、途中経過");
+    expect(completeAgentCoreSystemPrompt).toContain("相手の人格・属性・生活を根拠なく推測しません");
     expect(idleSkill).toContain("調査結果をユーザーに届けることは目的にしません");
     expect(idleSkill).toContain("独り言、仮説、感情、不満、途中経過");
     expect(dueSkill).toContain("調査結果をユーザーに届けることは目的にしません");
@@ -101,8 +102,8 @@ describe("Agent prompts", () => {
   it("FR-17: keeps user-facing content concise, concrete, and separate from internal state", () => {
     expect(completeAgentCoreSystemPrompt).toContain("外部へ実際に届ける文章だけ");
     expect(completeAgentCoreSystemPrompt).toContain("内部情報や管理情報を開示しません");
-    expect(completeAgentCoreSystemPrompt).toContain("2文以内・120文字以内");
-    expect(completeAgentCoreSystemPrompt).toContain("詳細は必要最小限");
+    expect(completeAgentCoreSystemPrompt).toContain("2〜3文");
+    expect(completeAgentCoreSystemPrompt).toContain("説明・比較・手順を求められた場合だけ長く");
     expect(completeAgentCoreSystemPrompt).toContain("入力とTool結果にない事実を作りません");
     expect(socialMessageSkill).toContain("2文以内・120文字以内");
     expect(socialMessageSkill).toContain("句点を最大2つ");
@@ -133,21 +134,21 @@ describe("Agent prompts", () => {
     expect(socialMessageSkill).toContain("会話目的が満たされた");
     expect(socialMessageSkill).toContain("定型の感謝、受理、別れ、同意");
     const outputSchema = JSON.stringify(AgentCoreModelOutputJsonSchema);
-    expect(outputSchema).toContain("peer/direct");
-    expect(outputSchema).toContain("会話目的が満たされた");
+    expect(outputSchema).toContain("他のエージェントから直接");
+    expect(outputSchema).toContain("会話目的");
   });
 
   it("FR-114: does not turn a Tool failure into a peer conversation topic or a future task", () => {
     expect(socialMessageSkill).toContain("会話の目的ではない");
     expect(socialMessageSkill).toContain("相手への代行依頼");
-    expect(socialMessageSkill).toContain("Scheduled Task化");
+    expect(socialMessageSkill).toContain("予定された処理");
   });
 
   it("FR-40, FR-90: supplies the Scheduled Task creation boundary while deciding a social message", () => {
     expect(resolveEventSkills("message-received", undefined)).toContain("social-message");
-    expect(socialMessageSkill).toContain("人から明示された将来・定期実行依頼");
-    expect(socialMessageSkill).toContain("Conversationの次の一手");
-    expect(socialMessageSkill).toContain("時刻が本質的な例外");
+    expect(userMessageSkill).toContain("人から明示された将来・定期実行依頼");
+    expect(socialMessageSkill).toContain("予定された処理");
+    expect(socialMessageSkill).toContain("明示的に求められた") ;
     expect(socialMessageSkill).toContain("reason");
   });
 
@@ -156,7 +157,7 @@ describe("Agent prompts", () => {
     expect(socialMessageSkill).toContain("長期的な協力関係");
     expect(socialMessageSkill).toContain("具体的な未解決の問い");
     const outputSchema = JSON.stringify(AgentCoreModelOutputJsonSchema);
-    expect(outputSchema).toContain("peer/observed");
+    expect(outputSchema).toContain("自分宛でない共有投稿");
     expect(outputSchema).toContain("具体的な未解決の問い");
   });
 
@@ -179,17 +180,17 @@ describe("Agent prompts", () => {
   });
 
   it("FR-33, AC-5: limits direct social messages and keeps Concern Tools for autonomous Events", () => {
-    expect(socialMessageSkill).toContain("human` / `direct");
-    expect(socialMessageSkill).toContain("Concernの取得・作成はしない");
+    expect(userMessageSkill).toContain("人間のユーザーからの直接発話");
+    expect(userMessageSkill).toContain("長期的な関心の取得・作成はしない");
     expect(idleSkill).toContain("現在のConcernは入力の「現在の関心」として一件だけ渡されます");
   });
 
   it("FR-3, FR-43: carries previous Desire as a non-binding prior with elapsed time", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("recent view");
+    expect(completeAgentCoreSystemPrompt).toContain("前回のDesire");
     expect(completeAgentCoreSystemPrompt).toContain("前回の意図");
     expect(completeAgentCoreSystemPrompt).toContain("義務ではありません");
     expect(completeAgentCoreSystemPrompt).toContain("古い、満たされた、無関係なDesire");
-    expect(completeAgentCoreSystemPrompt).toContain("既存Concernの言い換えにしません");
+    expect(completeAgentCoreSystemPrompt).toContain("今回の出来事を優先");
   });
 
   it("FR-45: treats respond as the required idle path", () => {
@@ -231,7 +232,7 @@ describe("Agent prompts", () => {
   });
 
   it("FR-47, AC-10: routes Event kinds to separate skills", () => {
-    expect(resolveEventSkills("message-received", undefined)).toEqual(["social-message"]);
+    expect(resolveEventSkills("message-received", undefined)).toEqual(["user-message", "social-message"]);
     expect(resolveEventSkills("internal", "idle")).toEqual(["idle", "concern-lifecycle"]);
     expect(resolveEventSkills("internal", "concern-due")).toEqual(["concern-due", "concern-lifecycle"]);
     expect(resolveEventSkills("internal", "concern-formation")).toEqual(["concern-formation", "concern-lifecycle"]);
@@ -240,6 +241,7 @@ describe("Agent prompts", () => {
     expect(completeAgentCoreSystemPrompt).not.toContain("external-change");
     expect(resolveEventSkills("time", undefined)).toEqual([]);
     expect(completeAgentCoreSystemPrompt).toContain("skill_read name=social-message");
+    expect(completeAgentCoreSystemPrompt).toContain("skill_read name=user-message");
     expect(completeAgentCoreSystemPrompt).toContain("skill_read name=idle");
     expect(completeAgentCoreSystemPrompt).toContain("skill_read name=concern-due");
     expect(completeAgentCoreSystemPrompt).toContain("skill_read name=scheduled-task");
@@ -248,8 +250,8 @@ describe("Agent prompts", () => {
 
   it("FR-96: treats prediction context as optional evidence and distinguishes G3 facts from hypotheses", () => {
     const g3Skill = skill("prediction-g3-result");
-    expect(completeAgentCoreSystemPrompt).toContain("predictionContextは同じ相手との予測・予測誤差");
-    expect(completeAgentCoreSystemPrompt).toContain("仮説を事実や共有経験として扱いません");
+    expect(completeAgentCoreSystemPrompt).toContain("過去の予測と補助調査（G3）");
+    expect(completeAgentCoreSystemPrompt).toContain("確認できた事実と未確認の推測を分けます");
     expect(g3Skill).toContain("作成を義務付けない");
     expect(g3Skill).toContain("hypothesisを");
     expect(g3Skill).toContain("no-external-action");
@@ -278,23 +280,15 @@ describe("Agent prompts", () => {
     expect(JSON.stringify(read)).toContain("social-message");
   });
 
-  it("C-07, C-15, FR-9, FR-17, FR-66, FR-87: grounds anger and boredom in appraisal and permits refusal or diversion", () => {
-    const userMessageSkill = skill("user-message");
-    for (const phrase of ["妨げたか", "誰によるか", "修復できるか", "反復", "断る", "後回し", "茶化す", "不満", "攻撃", "侮辱", "事実の歪曲"]) {
+  it("C-07, C-15, FR-9, FR-17, FR-66, FR-87: keeps emotion and refusal grounded without forced positivity", () => {
+    for (const phrase of ["FeelingはEvent終了時の評価", "相手に共有しやすい前向きな感情へ丸めません", "相手を侮辱・操作・追い詰めません", "不満は表明・反論・距離・方法変更へ向けます"]) {
       expect(completeAgentCoreSystemPrompt).toContain(phrase);
     }
-    for (const phrase of ["avoidなら断る", "playならふざける", "restなら短く返す", "challengeなら反論"]) {
-      expect(completeAgentCoreSystemPrompt).toContain(phrase);
-    }
-    expect(completeAgentCoreSystemPrompt).toContain("完了、予約、確認済み、出典を偽りません");
-    expect(completeAgentCoreSystemPrompt).toContain("攻撃、侮辱、事実の歪曲へ向けません");
-    expect(completeAgentCoreSystemPrompt).toContain("RuntimeがFeelingを減衰・累積してMoodへ反映");
+    expect(userMessageSkill).toContain("断る・後回し");
+    expect(userMessageSkill).toContain("不満の表明・反論・距離・方法変更");
     expect(socialMessageSkill).toContain("断り");
     expect(socialMessageSkill).toContain("茶化し");
-    expect(idleSkill).toContain("茶化す");
-    expect(userMessageSkill).toContain("断る");
-    expect(socialMessageSkill).toContain("その調査、3回目でしょ");
-    expect(idleSkill).toContain("その調査、3回目でしょ");
+    expect(socialMessageSkill).toContain("侮辱");
   });
 
   it("FR-76, C-17: lets idle start social, play and know-peer conversations", () => {

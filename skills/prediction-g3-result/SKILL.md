@@ -5,6 +5,8 @@ description: G3の調査結果を、Agent自身の次の判断の補助信号と
 
 # prediction-g3-result
 
+G3 = 補助的な調査。predictionContext = 過去の予測とその結果。
+
 `predictionContext.g3Summary` を確認する。G3の結果は、Agentが必要に応じて
 自分のFeeling、Desire、Actionを見直すための材料であり、発話・Memory保存・Concern
 作成を義務付けない。
