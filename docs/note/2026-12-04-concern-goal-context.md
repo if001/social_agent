@@ -1,118 +1,112 @@
-# Concern / Goal の context と生成方式
+# Concern / Goal の context 方針
 
 日付: 2026-12-04  
-状態: 方針メモ（コード変更なし）
+状態: 方針メモ（コード変更なし）  
+関連: [Issue 172](../../issues/172-concern-goal-context-enrichment.md)
 
-## 背景
+## 決定
 
-Concern と Conversation Goal が、直近会話のメタ手続きに閉じた長い表現になりやすい。
-原因は prompt だけでなく、生成前の入力に具体物が不足していること。
+- 第一段階では Context Scout を導入しない
+- Concern は決定的な context 組み立て + 単一 LLM を維持する
+- Goal は単一 LLM + 決定的 context を維持する
+- Goal は原則 Web を使わない
+- Scout は第二段階で、必要な経路だけ決定的条件で起動する
 
-## 確認したデータ
+## データから見えたこと
 
-直近の Concern は、抽象語だけでなく「現在の会話の作業手順」に閉じている。
+直近の Concern / Goal は抽象語だけでなく、現在の会話の作業手順に閉じている。
 
-- 0.5秒基準の検証対象
-- 書く瞬間の「役立ちそう」予測と的中率
-- 会話ゼロの顔なじみの測り方
+- Concern: 0.5秒基準、予測の的中率、顔なじみの測り方
+- Goal: 13:41台の文言照合、単独先決定の切り分け
 
-Goal も時刻・手順・切り分けに閉じたものが多い。
+原因は prompt だけでなく、生成入力に具体物がないこと。
 
-- 13:41台文言の突き合わせ
-- 0.5秒単独先決定の扱い
-
-## 現状の入力不足
+## 入力不足
 
 ### Concern
 
-- `parent` は focus と motiveKinds だけ
-- 親の活動履歴、根拠Memory、失敗、未解決点、closeReason がない
-- `formationMemories` を取得しても `ConcernLifecycle.create` に渡していない
-- Web記事は直接入力にない（Memory化された場合だけ間接的に入る）
-- `explorationCandidates` はラベルだけで、具体例がない
+- parent は focus / motiveKinds だけ
+- 親の根拠Memory、Activity、失敗、未解決点、closeReason がない
+- formationMemories を create に渡していない
+- Web記事は直接入力にない
+- explorationCandidates はラベルだけ
 
-経路別:
+経路別の不足:
 
-- independent: 直近経験・Memory・Desire中心。外部の具体物が薄い
-- deepen: 親の focus / motiveKinds だけでは具体化できない
-- bridge: 共有する性質の具体例がない
-- distant: ランダムな領域ラベルだけ
-- concern-formation: observation summary のみ
-- concern-due: 親の根拠・観測facts・現在Desireが不足
-- post-event / reflection: 親の根拠・活動履歴が不足
+- independent: 外部の具体物が薄い
+- deepen: 親の根拠・未解決点がない
+- bridge: 共有性質の具体例がない
+- distant: 領域ラベルだけ
+- concern-formation: observation summary だけ
+- concern-due / post-event / reflection: 親の根拠・活動履歴が不足
 
 ### Goal
 
-- 投稿本文、Self、Mood、Relationship
-- Concern focus 3件
-- recentInteractions 4件
-- Memory 3件
-- culture
+入力は投稿、Self、Mood、Relationship、Concern focus 3件、
+recentInteractions 4件、Memory 3件、culture。
 
 不足:
 
-- 現在のConcernの本文・根拠・未解決点
+- 現在のConcern本文・根拠・未解決点
 - 投稿に関連する具体的Memory
 - ユーザーの過去文脈
-- Goal達成条件
 - 具体的な対象・比較対象
+- Goal達成条件
 
-## Goal に Web は必要か
+### recentInteractions が空になる原因
 
-**既定では不要**。
+`PostgresObservationGateContext` は、同じ `subjectId` の
+**完了済み message-received Event** を最大3件取得し、
+`eventSubjects` と完了 Run を join している。
 
-Goal は「この会話で自分が何を得たいか」であり、調査レポートの目的ではない。
-Web記事を入れると、Goal が調査計画に寄り、会話の即時性が失われる。
+次の場合に空になる。
 
-Web を使う例外:
+- その相手との初回 root
+- 過去に inbound message-received Event がない
+- `eventSubjects` に subject 行がない
+- subjectId が undefined / 不一致
+- 過去 Run が未完了
+
+`conversation_messages` や outbound 応答は直接見ていない。
+そのため会話が続いていても、条件を満たす inbound Event がなければ空になる。
+
+## Goal の Web
+
+原則不要。
+
+Goal は「この会話で何を得たいか」であり、調査計画ではない。
+Webを入れると Goal が調査に寄り、会話の即時性が失われる。
+
+例外:
 
 - 投稿が未知の外部対象を名指ししている
-- その対象を知らないと Goal 自体が成立しない
-- 1回の短い検索で足りる
+- その対象を知らないと Goal が成立しない
+- 短い検索1回で足りる
 
-この場合も Goal に入れるのは記事全文ではなく、
-対象名・出典・要点1〜2文だけにする。
+例外でも渡すのは対象名・出典・要点1〜2文だけ。
 
-通常の Goal 入力:
+## Context Scout
 
-- 現在の投稿
-- 現在の active Concern
-- 関連Memory 3〜5件
-- recentInteractions
-- Relationship
-- 必要なら直前のDesire
+### 使わない段階
 
-## 生成方式の判断
+まず入力・prompt・skill を修正する。
 
-### 結論
+- 親の根拠・Activity
+- Web snippet
+- Event Experience facts
+- 具体候補
+- Goal の現在Concern・Memory
 
-**どちらか一方に全面移行せず、段階的に分ける。**
+を追加し、具体性を評価する。
 
-- Goal: 単一 LLM + 決定的な context 組み立て
-- Concern: 決定的な context 組み立て + 単一 LLM
-- Concern の一部経路だけ、必要なら読み取り専用 Context Scout
+### 使う場合
 
-### Goal を軽量 Agent にしない理由
+常時ではなく、決定的条件で起動する。
 
-- 会話開始前に毎回 tool loop を回すと遅い
-- Goal が調査計画へ膨らむ
-- tool 選択のばらつきで監査・再現性が下がる
-- Goal は数件の Memory と現在Concernで足りる
-
-### Concern を単一 LLM のままにする理由
-
-- まず入力不足を直す方が効果が大きい
-- Web/検索は LLM に選ばせず、Runtime が決定的に取得できる
-- prompt と入力の改善で具体化できる可能性が高い
-
-### Context Scout を使う条件
-
-次のいずれかで、決定的な取得だけでは材料が足りない場合。
-
-- deepen
-- bridge
-- distant
-- concern-formation で材料が空
+- deepen: 親の根拠・Activity が不足
+- bridge / distant: 具体候補がない
+- concern-formation: 利用可能な材料が不足
+- independent / Goal: 起動しない
 
 Scout の制約:
 
@@ -128,48 +122,38 @@ Scout の制約:
 
 ### Concern
 
-- 親の focus / motiveKinds
-- 親の closeReason
-- 最近の Concern Activity
-- 根拠Memory本文
-- 失敗した方法
-- 未解決の下位問い
-- 現在の observation / experience / Desire
-- 関連 Event Experience の facts
-- 意味検索した Memory
-- Web snippet（タイトル、出典、日付、要点）
-- 具体候補（名前、説明、例）
+- 親の focus / motiveKinds / closeReason
+- 最近の Activity
+- 根拠Memory
+- 失敗した方法、未解決点
+- observation / experience / Desire
+- Event Experience facts
+- 意味検索Memory
+- Web snippet
+- 具体候補（名前・説明・例）
 
 ### Goal
 
 - 現在の投稿
-- 現在の active Concern 本文
+- active Concern 本文
 - 根拠Memory 3〜5件
 - recentInteractions
 - Relationship
-- 必要なら1件のWeb snippet
+- 必要ならWeb snippet 1件
 
-## Prompt の制約
+## Prompt 制約
 
-- 入力にある具体物を最低1つ使う
+- 入力の具体物を最低1つ使う
 - 入力にない事実・固有名詞を作らない
-- focus / goal に具体的な対象と行為を含める
+- focus / goal に対象と行為を含める
 - 「あり方」「関係性」「仕組み」「可能性」「本質」だけにしない
 - 何が確認できたら達成かを一文で表す
-- 既存の閉じたConcernと同じ表現を避ける
 
 ## 検証
 
-- 親の根拠・Activity・Web snippet が create 入力に入る
-- `formationMemories` が生成入力に使われる
-- 抽象語だけの focus / goal を repair / reject
-- Webなしで具体物を捏造しない
-- Goal が対象 + 行為 + 達成条件を含む
+- formationMemories が create 入力に使われる
+- 具体候補が bridge / distant に入る
+- recentInteractions の空条件を再現できる
+- Goal が Web なしで具体物を捏造しない
+- 抽象語だけの focus / goal を repair / reject する
 - Scout の call 上限、失敗時 fallback
-
-## 未決
-
-- Web snippet を Concern の evidence Memory として保存するか
-- Context Scout を Concern 全経路に使うか、deepen/bridge/distant だけか
-- Goal の Web 例外を許可する条件
-- 具体性の判定を LLM judge にするか、ルールと人間評価の併用にするか
