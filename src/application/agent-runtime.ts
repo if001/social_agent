@@ -43,6 +43,7 @@ export interface RuntimePersistence {
   conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
+  activeConversation?(event: DomainEvent): Promise<{ readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
 }
 
 export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
@@ -187,6 +188,14 @@ export class AgentRuntime {
       ? (() => { const coreInput = { ...loaded }; Reflect.deleteProperty(coreInput, "persistentState"); return coreInput; })()
       : loaded;
     const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
+    if (input.conversation === undefined && event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
+      try {
+        const active = await this.options.persistence.activeConversation(event);
+        if (active !== undefined) input = { ...input, conversation: { goal: active.goal, mode: active.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+      } catch (error) {
+        eventLogger.log("warn", "active_conversation.lookup_failed", { ...errorLogContext(error) });
+      }
+    }
     let conversationGoalAudit: ConversationGoalCompositionAudit | undefined;
     const socialStart = event.kind === "message-received" && (observationGate?.decision === "engage" || event.payload.addressing === "direct");
     if (input.conversation === undefined && socialStart) {

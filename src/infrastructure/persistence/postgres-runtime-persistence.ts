@@ -52,6 +52,13 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
+  async activeConversation(event: DomainEvent): Promise<{ readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined> {
+    const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+    if (subjectId === undefined) return undefined;
+    const row = (await this.database.db.select({ goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).limit(1))[0];
+    return row === undefined ? undefined : { goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer" };
+  }
+
   async activePeerAgentIds(event: DomainEvent): Promise<readonly string[]> {
     const rows = await this.database.db.select({ counterpart: conversations.counterpartSubjectId }).from(conversations)
       .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));

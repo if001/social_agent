@@ -144,13 +144,13 @@ export class DebugUiRepository {
         )
         SELECT cm.external_message_id AS "messageId",cm.parent_external_message_id AS "parentMessageId",cm.parent_known AS "parentKnown",cm.conversation_id AS "conversationId",cm.correlation_id AS "correlationId",cm.direction,cm.event_id AS "eventId",cm.run_id AS "runId",r.event_id AS "sourceEventId",cm.created_at AS "createdAt",cm.agent_id AS "processingAgent",
         e.observation#>>'{content,subjectId}' AS "speakerId",COALESCE(e.observation->>'summary',r.result#>>'{output,action,content}','') AS text,
-        c.goal,c.mode,c.status AS "conversationStatus",c.started_event_id AS "startedEventId",cgc.reason AS "composerReason"
+        CASE WHEN cm.direction='outbound' THEN cgc.goal ELSE NULL END AS goal,c.mode,c.status AS "conversationStatus",c.started_event_id AS "startedEventId",cgc.reason AS "composerReason"
         FROM conversation_messages cm
         JOIN (SELECT message_id FROM reply_thread LIMIT 500) tree ON tree.message_id=cm.external_message_id
         LEFT JOIN events e ON e.id=cm.event_id AND e.agent_id=cm.agent_id
         LEFT JOIN agent_runs r ON r.id=cm.run_id AND r.agent_id=cm.agent_id
         LEFT JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=cm.agent_id
-        LEFT JOIN conversation_goal_compositions cgc ON cgc.event_id=c.started_event_id
+        LEFT JOIN conversation_goal_compositions cgc ON cgc.event_id=COALESCE(r.event_id,c.started_event_id)
         ORDER BY cm.created_at DESC,cm.external_message_id DESC LIMIT 500`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* lifecycle activity totals */ COUNT(*) FILTER (WHERE ca.kind='created')::integer AS created,COUNT(*) FILTER (WHERE ca.kind='derived')::integer AS derived,COUNT(*) FILTER (WHERE ca.kind='focused')::integer AS focused,COUNT(*) FILTER (WHERE ca.kind='reviewed')::integer AS reviewed FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* dormant active Concerns */ c.id,c.focus,c.motive_kinds AS "motiveKinds",c.created_at AS "createdAt",MAX(ca.occurred_at) FILTER (WHERE ca.kind IN ('focused','reviewed')) AS "lastMeaningfulAt",MAX(ca.occurred_at) AS "lastActivityAt" FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.status='active' GROUP BY c.id ORDER BY "lastMeaningfulAt" NULLS FIRST,c.created_at,c.id LIMIT 50`, [agentId]),

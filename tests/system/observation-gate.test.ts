@@ -27,6 +27,22 @@ describe("peer observed Observation Gate", () => {
     expect(persistence.ignoredObservations).toMatchObject([{ gate: { decision: "ignore", failureReason: "Observation Gate is not configured" } }]);
   });
 
+  it("FR-125: attaches an active peer Conversation before Agent Core", async () => {
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
+    Object.assign(persistence, { activeConversation: () => Promise.resolve({ goal: "既存の会話Goal", mode: "inquiry" as const }) });
+    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "続き", intention: "express" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }));
+    const compose = vi.fn(() => Promise.resolve({ goal: "新しいGoal", mode: "inquiry" as const }));
+    const composer = new ConversationGoalComposer({ load: () => Promise.reject(new Error("must not load")) }, { compose });
+    let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
+    const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, conversationGoalComposer: composer, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "agent:aka" } };
+    await runtime.start(new AbortController().signal); await consume?.(peerEvent);
+    expect(compose).not.toHaveBeenCalled();
+    const runInputs = run.mock.calls as unknown as readonly [AgentCoreInput][];
+    expect(runInputs[0]?.[0].conversation).toEqual({ goal: "既存の会話Goal", mode: "inquiry", status: "active", counterpart: "aka" });
+  });
+
   it("FR-76, FR-94: bypasses Observation Gate for a human direct mention", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "返答", intention: "express" as const }, action: { type: "respond" as const, content: "返答" } }, toolExecutions: [] }));
