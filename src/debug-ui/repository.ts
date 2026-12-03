@@ -107,7 +107,7 @@ export class DebugUiRepository {
     const agent = agents[0];
     if (agent === undefined) return undefined;
     const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, conversationRouteDecisions, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
-      this.query<QueryResultRow>(`SELECT mood,relationships,version,culture_stance AS "cultureStance",updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
+      this.query<QueryResultRow>(`SELECT mood_vector AS mood,relationships,version,culture_stance AS "cultureStance",updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,focus,motive_kinds AS "motiveKinds",status,version,created_at AS "createdAt",updated_at AS "updatedAt" FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,execute_at AS "executeAt",instruction,status,attempt,source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",execution_event_id AS "executionEventId",failure_reason AS "failureReason",updated_at AS "updatedAt" FROM scheduled_tasks WHERE agent_id=$1 ORDER BY execute_at DESC,id LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,kind,reason,next_due_at AS "nextDueAt",lease_until AS "leaseUntil",updated_at AS "updatedAt" FROM autonomous_schedules WHERE agent_id=$1 ORDER BY next_due_at,id LIMIT 100`, [agentId]),
@@ -194,7 +194,7 @@ export class DebugUiRepository {
     const run = runs[0]; const runId = typeof run?.id === "string" ? run.id : undefined;
     const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, compositions, routeDecisions] = await Promise.all([
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
-      runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool,input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
+      runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool AS "name",input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
       this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT p.id,p.source_run_id AS "sourceRunId",p.output,p.created_at AS "createdAt" FROM prediction_records p LEFT JOIN agent_runs r ON r.id=p.source_run_id LEFT JOIN events e ON e.id=r.event_id WHERE COALESCE(e.agent_id,p.agent_id)=$1 AND COALESCE(e.id,p.source_event_id)=$2 ORDER BY p.created_at,p.id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT id,source_prediction_id AS "sourcePredictionId",status,input,output,failure_reason AS "failureReason",created_at AS "createdAt",completed_at AS "completedAt" FROM g3_tasks WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
@@ -232,7 +232,7 @@ export class DebugUiRepository {
     if (run === undefined) return undefined;
     const [stateChanges, toolExecutions, concernActivities] = await Promise.all([
       this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
-      this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool,input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
+      this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool AS "name",input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
       this.query<QueryResultRow>(`SELECT ca.concern_id AS "concernId",ca.kind,ca.reason,ca.direction,ca.previous_close_reason AS "previousCloseReason",ca.source_concern_id AS "sourceConcernId",ca.event_id AS "eventId",ca.run_id AS "runId",ca.reflection_id AS "reflectionId",ca.evidence_memory_ids AS "evidenceMemoryIds",ca.occurred_at AS "occurredAt",
         c.focus,c.motive_kinds AS "motiveKinds",c.status,source_concern.focus AS "sourceConcernFocus",
         CASE WHEN source_event.kind='internal' THEN source_event.observation#>>'{content,targetKind}' ELSE source_event.kind END AS "eventKind",

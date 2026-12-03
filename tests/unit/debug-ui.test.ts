@@ -141,6 +141,8 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.values).toEqual(["ao", 100]);
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.sql).toContain("e.observation#>>'{content,targetKind}'");
     expect(overview?.state).toEqual({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] });
+    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).toContain("mood_vector AS mood");
+    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).not.toContain("SELECT mood,");
     expect(overview?.concernActivities).toEqual([expect.objectContaining({
       kind: "derived", focus: "子の関心", sourceConcernFocus: "親の関心", eventKind: "concern-due", evidenceMemoryIds: ["memory-1"]
     })]);
@@ -218,12 +220,26 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("3. Agent Core");
     expect(page).toContain("4. Core後処理");
     expect(page).toContain("3-3. Commit（内部処理）");
+    expect(page).toContain("item.name||item.tool");
     expect(page).toContain("step-");
     expect(page).toContain("読み取り専用");
     expect(page).toContain("内部思考");
     expect(page).not.toContain("MutationObserver");
     expect(page).not.toContain("setInterval");
     server.close();
+  });
+
+  it("NFR-12: maps the Tool execution column to name", async () => {
+    const calls: string[] = [];
+    const repository = new DebugUiRepository(<T>(sql: string) => {
+      calls.push(sql);
+      if (sql.includes("FROM events")) return Promise.resolve([{ id: "event-1", kind: "internal", observation: {}, source: "scheduler" }] as T[]);
+      if (sql.includes("FROM agent_runs")) return Promise.resolve([{ id: "run-1" }] as T[]);
+      if (sql.includes("FROM tool_executions")) return Promise.resolve([{ id: "tool-1", name: "self_get", ok: true }] as T[]);
+      return Promise.resolve([]);
+    });
+    await repository.getEventTrace("ao", "event-1");
+    expect(calls.find((sql) => sql.includes("FROM tool_executions"))).toContain('tool AS "name"');
   });
 
   it("NFR-12: serves an Event timeline and trace, including Events without a Run", async () => {
