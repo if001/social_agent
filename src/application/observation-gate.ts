@@ -20,6 +20,8 @@ export const ObservationGateDecisionSchema = z.discriminatedUnion("decision", [
 ]);
 export type ObservationGateDecision = z.infer<typeof ObservationGateDecisionSchema>;
 
+export type SocialAddressee = "self" | "user" | "peer" | "channel" | "unknown";
+export type SocialReplyTo = { readonly speakerName: string; readonly addressedTo: SocialAddressee };
 export type ObservationGateInput = {
   readonly text: string;
   readonly peerName: string;
@@ -29,6 +31,8 @@ export type ObservationGateInput = {
   readonly mood: Mood;
   readonly relationship?: string;
   readonly concerns: readonly string[];
+  readonly addressedTo?: SocialAddressee;
+  readonly replyTo?: SocialReplyTo;
   readonly activeConcern?: { readonly focus: string; readonly motiveKinds: readonly string[]; readonly evidence: readonly string[] };
   readonly memories: readonly string[];
   /** A small, chronological interaction window for this counterpart only.

@@ -1455,8 +1455,8 @@ describeDatabase("PostgreSQL persistence", () => {
     }
     const retrieval = { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "hidden-memory-id", kind: "episodic", content: "以前akaと出典について言い合った", occurredAt: fixtureInstant, matchedBy: ["subject" as const], finalRank: 1 }]) };
     const context = new PostgresObservationGateContext(createRuntimeDatabase(pool), retrieval);
-    const input = await context.load({ id: "hidden-event-id", agentId: "b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "噂の出典がまた変わった", senderKind: "peer", addressing: "observed", peerName: "aka", subjectId: "agent:aka" } }, new AbortController().signal);
-    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", self: { disposition: "気ままで好奇心が強い", story: "食い違いを見つけると首を突っ込みたくなる" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
+    const input = await context.load({ id: "hidden-event-id", agentId: "b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "噂の出典がまた変わった", senderKind: "peer", addressing: "observed", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, subjectId: "agent:aka" } }, new AbortController().signal);
+    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, self: { disposition: "気ままで好奇心が強い", story: "食い違いを見つけると首を突っ込みたくなる" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
     expect(input.recentInteractions).toEqual([
       { speaker: "counterpart", content: "akaの観測投稿" },
       { speaker: "self", content: "前に自分が言ったこと" },

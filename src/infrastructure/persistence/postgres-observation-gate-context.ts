@@ -78,6 +78,9 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
         return content === undefined || content.trim() === "" ? [] : [{ speaker: direction === "outbound" ? "self" as const : "counterpart" as const, content: bounded(content, 240) }];
       });
     const recentInteractions = (conversationInteractions.length > 0 ? conversationInteractions : eventInteractions).slice(-4);
-    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { disposition: bounded(currentState.disposition, 240), story: bounded(currentState.selfStory, 320) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
+    const addressedTo = typeof event.payload.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(event.payload.addressedTo) ? event.payload.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" : undefined;
+    const rawReplyTo = typeof event.payload.replyTo === "object" && event.payload.replyTo !== null ? event.payload.replyTo as Record<string, unknown> : undefined;
+    const replyTo = rawReplyTo !== undefined && typeof rawReplyTo.speakerName === "string" && typeof rawReplyTo.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(rawReplyTo.addressedTo) ? { speakerName: bounded(rawReplyTo.speakerName, 120), addressedTo: rawReplyTo.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" } : undefined;
+    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { disposition: bounded(currentState.disposition, 240), story: bounded(currentState.selfStory, 320) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(addressedTo === undefined ? {} : { addressedTo }), ...(replyTo === undefined ? {} : { replyTo }), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
   }
 }

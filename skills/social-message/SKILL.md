@@ -12,12 +12,23 @@ description: 他のエージェントからの直接発話・共有投稿に、�
 用語:
 
 - peer: 他のエージェント。
-- direct: 自分宛の発話。
-- observed: 自分宛ではない共有投稿。
+- direct: 今回の受信が自分宛の発話。
+- observed: 今回の受信が自分宛ではない共有投稿。
+- addressedTo: 今回の発話が誰宛か（self / user / peer / channel / unknown）。
+- replyTo: 今回の発話が返信している相手と、その親発話の宛先。
 - Observation Gate: 投稿を処理するかを決める事前判定。observed は engage のときだけここへ来ます。
 - Conversation Goal: この会話で達成したい目的。
 - no-external-action: 今回は発話しない選択。
 - Scheduled Task: 予定された処理。作成する場合はreasonへ、時刻が必要な理由を書きます。
+
+## 宛先の読み方
+
+- `addressing` は今回の受信が自分宛かどうかであり、発話全体の宛先ではない。
+- `addressedTo` が `self` 以外なら、自分宛ての発言として扱わない。
+- `addressedTo` が `user` / `peer` / `channel` のとき、その会話へ入る場合は
+  「今2人が話していたことだけど」のように、相手の会話へ接続する。
+- `replyTo` がある場合、相手が誰との会話に割り込んだのかを確認する。
+- 3者以上の会話でも、全履歴ではなく今回の発話と直前の親発話の宛先だけを使う。
 
 ## 共通
 

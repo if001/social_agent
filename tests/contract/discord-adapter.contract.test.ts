@@ -23,6 +23,21 @@ describe("Discord UI adapter contract", () => {
     const messages: Array<{ payload: Record<string, unknown> }> = []; const consumeController = new AbortController(); const consuming = queue.subscribe("agent-a", (message) => { messages.push(message); if (messages.length === 3) consumeController.abort(); return Promise.resolve(); }, consumeController.signal); await consuming;
     expect(messages).toMatchObject([{ id: "discord:42", replyTo: "discord", payload: { type: "message-received", senderKind: "human", addressing: "direct", text: "hello", replyContext: { channelId: "channel", threadId: "thread", messageId: "42" } } }, { id: "discord:43", payload: { type: "message-received", senderKind: "peer", addressing: "direct", text: "from peer" } }, { id: "discord:44", payload: { type: "message-received", senderKind: "peer", addressing: "observed", text: "thinking aloud" } }]); controller.abort(); await inbound; await scope.close();
   });
+  it("FR-90: carries the current addressee and parent addressee without IDs", async () => {
+    const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway();
+    const adapter = new DiscordAdapter({ gateway, queue, clock: new FixedClock(new Date("2026-01-01T00:00:00Z")), ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), peerDiscordUserIds: new Set(["bot-b"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]) }); const controller = new AbortController(); const inbound = adapter.startInbound(controller.signal);
+    const base = { guildId: "guild", channelId: "channel", content: "本文", createdAt: new Date("2026-01-01T00:00:00Z") };
+    await gateway.receive({ ...base, id: "peer-normal", authorId: "bot-b", isBot: true, mentionedUserIds: ["owner"] });
+    await gateway.receive({ ...base, id: "peer-reply", authorId: "bot-b", isBot: true, referencedMessageId: "bot-a-message", referencedMessage: { authorId: "bot-a", isBot: true, mentionedUserIds: ["owner"] } });
+    const received: MessageEnvelope[] = []; const consume = new AbortController(); await queue.subscribe("agent-a", (message) => { received.push(message); if (received.length === 2) consume.abort(); return Promise.resolve(); }, consume.signal);
+    expect(received[0]?.payload).toMatchObject({ addressedTo: "user", senderKind: "peer" });
+    expect(received[0]?.payload).not.toHaveProperty("replyTo");
+    expect(received[1]?.payload).toMatchObject({ addressedTo: "self", replyTo: { speakerName: "自分", addressedTo: "user" } });
+    const social = received.map(({ payload }) => ({ addressedTo: "addressedTo" in payload ? payload.addressedTo : undefined, replyTo: "replyTo" in payload ? payload.replyTo : undefined }));
+    expect(JSON.stringify(social)).not.toContain("bot-a");
+    expect(JSON.stringify(social)).not.toContain("bot-b");
+    controller.abort(); await inbound; await scope.close();
+  });
   it("FR-94: routes a persisted human or peer reply directly to its Conversation without requiring a mention", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway();
     const repository = { resolve: (_agentId: string, messageId: string) => Promise.resolve(messageId === "own-output" ? { correlationId: "conversation-1", conversationId: "conversation-1" } : messageId === "persisted-monologue" ? { correlationId: "monologue-correlation" } : undefined), registerOutbound: () => Promise.resolve() };

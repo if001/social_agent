@@ -8,7 +8,30 @@ export class DiscordJsGateway implements DiscordGateway {
   constructor(private readonly token: string, private readonly logger: Logger = noopLogger) {}
   async start(handler: (message: DiscordInboundMessage) => Promise<void>, signal: AbortSignal): Promise<void> {
     this.logger.log("info", "discord.gateway_login_started");
-    void this.#client.on(Events.MessageCreate, (message) => { void handler({ id: message.id, authorId: message.author.id, isBot: message.author.bot, ...(message.guildId === null ? {} : { guildId: message.guildId }), channelId: message.channel.isThread() ? message.channel.parentId ?? message.channelId : message.channelId, ...(message.channel.isThread() ? { threadId: message.channelId } : {}), ...(message.reference?.messageId === undefined ? {} : { referencedMessageId: message.reference.messageId }), content: message.content, createdAt: message.createdAt }).catch((error: unknown) => { this.logger.log("error", "discord.message_handler_failed", { discordMessageId: message.id, channelId: message.channelId, ...errorLogContext(error) }); }); });
+    void this.#client.on(Events.MessageCreate, (message) => {
+      void (async () => {
+        const referenced = message.reference?.messageId === undefined
+          ? undefined
+          : await message.fetchReference().catch(() => undefined);
+        await handler({
+          id: message.id,
+          authorId: message.author.id,
+          isBot: message.author.bot,
+          ...(message.guildId === null ? {} : { guildId: message.guildId }),
+          channelId: message.channel.isThread() ? message.channel.parentId ?? message.channelId : message.channelId,
+          ...(message.channel.isThread() ? { threadId: message.channelId } : {}),
+          ...(message.reference?.messageId === undefined ? {} : { referencedMessageId: message.reference.messageId }),
+          mentionedUserIds: [...message.mentions.users.keys()],
+          ...(referenced === undefined ? {} : { referencedMessage: {
+            authorId: referenced.author.id,
+            isBot: referenced.author.bot,
+            mentionedUserIds: [...referenced.mentions.users.keys()],
+          } }),
+          content: message.content,
+          createdAt: message.createdAt
+        });
+      })().catch((error: unknown) => { this.logger.log("error", "discord.message_handler_failed", { discordMessageId: message.id, channelId: message.channelId, ...errorLogContext(error) }); });
+    });
     await this.#client.login(this.token);
     this.logger.log("info", "discord.gateway_ready", { botUserId: this.#client.user?.id });
     if (signal.aborted) { await this.#client.destroy(); return; }

@@ -3,8 +3,26 @@ import type { MessageEnvelope } from "../../domain/contracts.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { AgentPeer } from "../../config/agent-peers.js";
 
-export type DiscordInboundMessage = { readonly id: string; readonly authorId: string; readonly isBot: boolean; readonly guildId?: string; readonly channelId: string; readonly threadId?: string; readonly referencedMessageId?: string; readonly content: string; readonly createdAt: Date };
+export type DiscordInboundMessage = {
+  readonly id: string;
+  readonly authorId: string;
+  readonly isBot: boolean;
+  readonly guildId?: string;
+  readonly channelId: string;
+  readonly threadId?: string;
+  readonly referencedMessageId?: string;
+  readonly mentionedUserIds?: readonly string[];
+  readonly referencedMessage?: {
+    readonly authorId: string;
+    readonly isBot: boolean;
+    readonly mentionedUserIds?: readonly string[];
+    readonly referencedAuthorId?: string;
+  };
+  readonly content: string;
+  readonly createdAt: Date;
+};
 export type DiscordReplyContext = { readonly channelId: string; readonly threadId?: string; readonly messageId?: string; /** Parent Discord message for an inbound reply. It is transport audit metadata, never model context. */ readonly referencedMessageId?: string };
+export type SocialAddressee = "self" | "user" | "peer" | "channel" | "unknown";
 export interface DiscordGateway {
   start(handler: (message: DiscordInboundMessage) => Promise<void>, signal: AbortSignal): Promise<void>;
   startTyping(context: DiscordReplyContext, signal: AbortSignal): Promise<() => void>;
@@ -38,6 +56,27 @@ export class DiscordAdapter {
     this.#pruneOutboundTraces(now);
     return messageId === undefined ? undefined : this.#outboundTraceByDiscordMessage.get(messageId);
   }
+  #addressee(message: Pick<DiscordInboundMessage, "authorId" | "isBot" | "mentionedUserIds"> & { readonly referencedAuthorId?: string }, referencedAuthorId?: string): SocialAddressee {
+    const mentions = message.mentionedUserIds ?? [];
+    const pointedAtSelf = mentions.includes(this.options.botUserId) || referencedAuthorId === this.options.botUserId || message.referencedAuthorId === this.options.botUserId;
+    if (pointedAtSelf) return "self";
+    if (mentions.some((id) => this.options.ownerIds.has(id))) return "user";
+    if (mentions.some((id) => this.#peer(id) !== undefined)) return "peer";
+    return "channel";
+  }
+
+  #speakerName(authorId: string, isBot: boolean): string {
+    if (authorId === this.options.botUserId) return "自分";
+    if (!isBot && this.options.ownerIds.has(authorId)) return "ユーザー";
+    return this.#peer(authorId)?.displayName ?? "相手";
+  }
+
+  #socialContext(message: DiscordInboundMessage): { readonly addressedTo: SocialAddressee; readonly replyTo?: { readonly speakerName: string; readonly addressedTo: SocialAddressee } } {
+    const addressedTo = this.#addressee(message, message.referencedMessage?.authorId);
+    const parent = message.referencedMessage;
+    return { addressedTo, ...(parent === undefined ? {} : { replyTo: { speakerName: this.#speakerName(parent.authorId, parent.isBot), addressedTo: this.#addressee({ authorId: parent.authorId, isBot: parent.isBot, mentionedUserIds: parent.mentionedUserIds ?? [], ...(parent.referencedAuthorId === undefined ? {} : { referencedAuthorId: parent.referencedAuthorId }) }) } }) };
+  }
+
   async startInbound(signal: AbortSignal): Promise<void> {
     try { await this.options.gateway.start(async (message) => {
       const mention = new RegExp(`<@!?${escapeRegExp(this.options.botUserId)}>`, "gu");
@@ -80,7 +119,7 @@ export class DiscordAdapter {
       } catch (error) {
         if (addressing === "direct") (this.options.logger ?? noopLogger).log("warn", "discord.typing_start_failed", { agentId: this.options.agentId, discordMessageId: message.id, error: error instanceof Error ? error.message : String(error) });
       }
-      try { await this.options.queue.publish({ id: `discord:${message.id}`, destination: this.options.agentId, source: this.#destination, replyTo: this.#destination, ...(causationId === undefined ? {} : { causationId }), ...(persistedConversation !== undefined ? { correlationId: persistedConversation.correlationId } : replyToOwnPost && continuationTrace?.correlationId !== undefined ? { correlationId: continuationTrace.correlationId } : {}), sentAt: message.createdAt.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, payload: { type: "message-received", text: content, senderKind: message.isBot ? "peer" : "human", addressing, actorId: message.authorId, ...(peer === undefined ? {} : { peerName: peer.displayName }), sourceType: "discord", sourceId: message.channelId, ...(causationId === undefined ? {} : { resultOfActionId: causationId }), replyContext } }); }
+      try { await this.options.queue.publish({ id: `discord:${message.id}`, destination: this.options.agentId, source: this.#destination, replyTo: this.#destination, ...(causationId === undefined ? {} : { causationId }), ...(persistedConversation !== undefined ? { correlationId: persistedConversation.correlationId } : replyToOwnPost && continuationTrace?.correlationId !== undefined ? { correlationId: continuationTrace.correlationId } : {}), sentAt: message.createdAt.toISOString(), availableAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString(), attempt: 0, payload: { type: "message-received", text: content, senderKind: message.isBot ? "peer" : "human", addressing, actorId: message.authorId, ...(peer === undefined ? {} : { peerName: peer.displayName }), ...this.#socialContext(message), sourceType: "discord", sourceId: message.channelId, ...(causationId === undefined ? {} : { resultOfActionId: causationId }), replyContext } }); }
       catch (error) { this.#stopTyping(message.id); throw error; }
     }, signal); }
     finally { for (const messageId of this.#stopTypingByMessage.keys()) this.#stopTyping(messageId); }

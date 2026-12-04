@@ -120,7 +120,13 @@ export function observationFromEvent(event: DomainEvent): Observation {
 export function modelObservationForAgentCore(value: Observation): Observation {
   const semanticContent = typeof value.content === "object" && value.content !== null
     ? (() => { const raw = value.content as Record<string, unknown>;
-      if (value.kind === "message-received" && (raw.senderKind === "human" || raw.senderKind === "peer") && (raw.addressing === "direct" || raw.addressing === "observed")) return { senderKind: raw.senderKind, addressing: raw.addressing, ...(raw.senderKind === "peer" && typeof raw.peerName === "string" ? { peerName: raw.peerName } : {}) };
+      if (value.kind === "message-received" && (raw.senderKind === "human" || raw.senderKind === "peer") && (raw.addressing === "direct" || raw.addressing === "observed")) return {
+        senderKind: raw.senderKind,
+        addressing: raw.addressing,
+        ...(raw.senderKind === "peer" && typeof raw.peerName === "string" ? { peerName: raw.peerName } : {}),
+        ...(typeof raw.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(raw.addressedTo) ? { addressedTo: raw.addressedTo } : {}),
+        ...(typeof raw.replyTo === "object" && raw.replyTo !== null && typeof (raw.replyTo as Record<string, unknown>).speakerName === "string" && typeof (raw.replyTo as Record<string, unknown>).addressedTo === "string" ? { replyTo: { speakerName: (raw.replyTo as Record<string, unknown>).speakerName, addressedTo: (raw.replyTo as Record<string, unknown>).addressedTo } } : {})
+      };
       return value.source?.type === "scheduler" && typeof raw.targetKind === "string" ? { targetKind: raw.targetKind } : undefined;
     })()
     : undefined;
