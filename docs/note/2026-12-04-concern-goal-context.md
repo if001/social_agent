@@ -1,159 +1,252 @@
-# Concern / Goal の context 方針
+# Concern / Goal の context 設計
 
 日付: 2026-12-04  
-状態: 方針メモ（コード変更なし）  
+状態: 設計ベース（コード変更なし）  
 関連: [Issue 172](../../issues/172-concern-goal-context-enrichment.md)
 
 ## 決定
 
-- 第一段階では Context Scout を導入しない
 - Concern は決定的な context 組み立て + 単一 LLM を維持する
 - Goal は単一 LLM + 決定的 context を維持する
 - Goal は原則 Web を使わない
-- Scout は第二段階で、必要な経路だけ決定的条件で起動する
+- Context Scout / 軽量 Agent は現時点では導入しない
+- 保存済み記事は Concern の「関心の種」として使う
+- 記事検索は既存の `WebArchive.search`（RAG）を使う
+- `web_list` は使わない
 
-## データから見えたこと
-
-直近の Concern / Goal は抽象語だけでなく、現在の会話の作業手順に閉じている。
-
-- Concern: 0.5秒基準、予測の的中率、顔なじみの測り方
-- Goal: 13:41台の文言照合、単独先決定の切り分け
-
-原因は prompt だけでなく、生成入力に具体物がないこと。
-
-## 入力不足
-
-### Concern
+## Concern の入力不足
 
 - parent は focus / motiveKinds だけ
 - 親の根拠Memory、Activity、失敗、未解決点、closeReason がない
-- formationMemories を create に渡していない
-- Web記事は直接入力にない
+- formationMemories の受け渡しがなかった
 - explorationCandidates はラベルだけ
+- 外部記事を関心の種として使う経路がない
 
-経路別の不足:
+### recentInteractions
 
-- independent: 外部の具体物が薄い
-- deepen: 親の根拠・未解決点がない
-- bridge: 共有性質の具体例がない
-- distant: 領域ラベルだけ
-- concern-formation: observation summary だけ
-- concern-due / post-event / reflection: 親の根拠・活動履歴が不足
+`PostgresObservationGateContext` は同じ subjectId の完了済み
+message-received Event だけを見ていた。
 
-### Goal
+空になる条件:
 
-入力は投稿、Self、Mood、Relationship、Concern focus 3件、
-recentInteractions 4件、Memory 3件、culture。
-
-不足:
-
-- 現在のConcern本文・根拠・未解決点
-- 投稿に関連する具体的Memory
-- ユーザーの過去文脈
-- 具体的な対象・比較対象
-- Goal達成条件
-
-### recentInteractions が空になる原因
-
-`PostgresObservationGateContext` は、同じ `subjectId` の
-**完了済み message-received Event** を最大3件取得し、
-`eventSubjects` と完了 Run を join している。
-
-次の場合に空になる。
-
-- その相手との初回 root
-- 過去に inbound message-received Event がない
-- `eventSubjects` に subject 行がない
+- 初回 root
+- inbound Event がない
+- eventSubjects 行がない
 - subjectId が undefined / 不一致
 - 過去 Run が未完了
 
-`conversation_messages` や outbound 応答は直接見ていない。
-そのため会話が続いていても、条件を満たす inbound Event がなければ空になる。
+現在は Conversation Message からも構成する。
 
-## Goal の Web
+## 保存済み記事を関心の種にする
 
-原則不要。
+### 目的
 
-Goal は「この会話で何を得たいか」であり、調査計画ではない。
-Webを入れると Goal が調査に寄り、会話の即時性が失われる。
+Web 情報で Concern を補強するのではない。
+一度見た記事を出発点に、自分が何に引っかかり、何を知りたいかを
+Concern として形成する。
 
-例外:
+記事は Concern の根拠ではなく、関心の対象である。
 
-- 投稿が未知の外部対象を名指ししている
-- その対象を知らないと Goal が成立しない
-- 短い検索1回で足りる
+### 入力
 
-例外でも渡すのは対象名・出典・要点1〜2文だけ。
+```ts
+type SeenArticle = {
+  title: string;
+  source: string;
+  fetchedAt: string;
+  summary: string;
+};
+```
 
-## Context Scout
+- `web_snapshots.summary` を使う
+- 本文全体は渡さない
+- snapshot ID は Runtime だけが保持する
+- 複数記事を詰め合わせず、1記事だけ渡す
+- `fetched_by_agent_id` では限定しない
+  - 他の bot が参照した保存記事でもよい
 
-### 使わない段階
+### 検索
 
-まず入力・prompt・skill を修正する。
+既存の `WebArchive.search` をそのまま使う。
 
-- 親の根拠・Activity
-- Web snippet
-- Event Experience facts
-- 具体候補
-- Goal の現在Concern・Memory
+- `web_snapshots` の pgvector + keyword RAG
+- 新しい検索・ランキング・SQL は追加しない
+- `web_list` / `web_page` は使わない
+- 新規 Web 取得はしない
+- `processing_status = 'ready'` の記事だけ
 
-を追加し、具体性を評価する。
+## policy ごとの記事選択
 
-### 使う場合
+| policy | 記事選択 |
+|---|---|
+| independent | Self / Desire / Memory を query にして RAG |
+| bridge | parent と移る先候補を query にして RAG |
+| distant | ランダムな explorationCandidates を query にして RAG |
+| deepen | 記事検索をしない |
 
-常時ではなく、決定的条件で起動する。
+### independent
 
-- deepen: 親の根拠・Activity が不足
-- bridge / distant: 具体候補がない
-- concern-formation: 利用可能な材料が不足
-- independent / Goal: 起動しない
+```text
+Self / Desire / Memory
+  ↓ WebArchive.search
+保存済み記事1件
+  ↓
+記事の具体的な主張・事実を一つ選ぶ
+  ↓
+自分が何を知りたい・確かめたいかを focus にする
+```
 
-Scout の制約:
+記事の要約は作らない。
 
-- 読み取り専用
-- 最大2〜3 Tool call
-- Webは最大1ページ、要約のみ
-- 書込み・schedule・delivery toolは渡さない
-- 取得できなければ現在の context で生成
-- 取得事実と未確認情報を分離
-- 最終出力にIDを出さない
+### bridge
 
-## 注入する context
+bridge は「親と似た記事を探す」のではなく、
+**移る先の記事を探し、親との共有性質を generator が見つける**。
 
-### Concern
+```text
+親 Concern:
+  「記録が残らないことと、黙っていることを区別する」
 
-- 親の focus / motiveKinds / closeReason
-- 最近の Activity
-- 根拠Memory
-- 失敗した方法、未解決点
-- observation / experience / Desire
-- Event Experience facts
-- 意味検索Memory
-- Web snippet
-- 具体候補（名前・説明・例）
+移る先候補:
+  「量子測定」
 
-### Goal
+RAG で見つけた記事:
+  「観測行為が確率結果を変える」
+
+共有性質:
+  「観測が対象を変える」
+
+bridge 後の Concern:
+  「観測行為が結果を変えるなら、
+   自分の記録も観測方法で変わらないか」
+```
+
+query は `parent.focus + explorationCandidates の先頭2〜3件`。
+記事が見つからなければ、記事なしで静的な候補を使う。
+bridge でランダム記事は使わない。
+
+### distant
+
+ランダムな `explorationCandidates` を query にして既存 RAG で検索する。
+新しい `ORDER BY random()` のような検索ロジックは追加しない。
+
+### deepen
+
+記事を使わない。
+親の根拠Memory、Activity、closeReason、未解決点を深める。
+
+## 接続位置
+
+```text
+ConcernLifecycleCreate.create
+  ├─ loadParent
+  ├─ loadContext
+  ├─ policySelector.select
+  ├─ SeenArticleProvider.select
+  │    └─ 既存 WebArchive.search
+  ├─ generator.generate（seenArticle 付き）
+  └─ insertActive
+```
+
+- Concern 作成の制御は `ConcernLifecycleCreate` に集約する
+- Repository は DB context の読み込みと保存だけにする
+- WebArchive の検索を Repository に持たせない
+- policy selector には記事を渡さない
+  - 記事を見て policy が変わらないようにする
+
+## SeenArticleProvider
+
+```ts
+interface SeenArticleProvider {
+  select(input: {
+    policy: "independent" | "bridge" | "distant";
+    query: string;
+    limit: number;
+  }, signal: AbortSignal): Promise<SeenArticle | undefined>;
+}
+```
+
+実装は既存 `WebArchive.search` を呼ぶだけの adapter にする。
+検索結果のうち1件を選び、summary を `SeenArticle` にする。
+
+- 失敗・0件: `undefined`
+- 生成は継続する
+- タイムアウトしても Concern 作成を止めない
+
+## Prompt
+
+### independent
+
+```text
+これは保存済み記事です。
+要約を作らない。
+記事の具体的な主張・事実を一つ選び、
+自分が何に引っかかり、何を知りたいのかを focus にする。
+```
+
+### bridge
+
+```text
+親 Concern と記事の間に、一つの共有する性質を見つける。
+記事の領域へ移るが、記事の要約はしない。
+共有性質を具体対象として focus にする。
+```
+
+### distant
+
+```text
+親 Concern から離れる。
+記事の具体対象を出発点にし、記事の要約はしない。
+```
+
+## 記事の利用履歴
+
+```text
+concern_web_evidence
+  concern_id
+  snapshot_id
+  role = "seed"
+  created_at
+```
+
+用途:
+
+- 同じ記事を何度も種にしない
+- どの記事からどの Concern が生まれたか追う
+- 他 bot が参照した記事も利用できる
+- 記事を後から削除しても由来を監査できる
+
+## Goal
+
+Goal は会話の即時目的であり、記事 RAG は使わない。
+
+入力:
 
 - 現在の投稿
 - active Concern 本文
 - 根拠Memory 3〜5件
 - recentInteractions
 - Relationship
-- 必要ならWeb snippet 1件
 
-## Prompt 制約
+記事を使う例外は、投稿が未知の外部対象を名指しし、
+記事を知らないと Goal が成立しない場合だけ。
 
-- 入力の具体物を最低1つ使う
-- 入力にない事実・固有名詞を作らない
-- focus / goal に対象と行為を含める
-- 「あり方」「関係性」「仕組み」「可能性」「本質」だけにしない
-- 何が確認できたら達成かを一文で表す
+## 実装時の注意
+
+- `webSnippets` ではなく `seenArticle` とする
+- `webSnippets` の既存入力口は `seenArticle` へ置き換える
+- `web_list` は使わない
+- `WebArchive.search` の既存 RAG を再利用する
+- `fetched_by_agent_id` で絞らない
+- Context Scout は追加しない
+- Goal に記事 RAG を追加しない
 
 ## 検証
 
-- formationMemories が create 入力に使われる
-- 具体候補が bridge / distant に入る
-- recentInteractions の空条件を再現できる
-- Goal が Web なしで具体物を捏造しない
-- 抽象語だけの focus / goal を repair / reject する
-- Scout の call 上限、失敗時 fallback
+- independent / bridge / distant だけ記事が渡る
+- deepen では記事が渡らない
+- `web_list` を呼ばない
+- 他 bot が参照した記事も選べる
+- 記事の要約ではなく関心が focus になる
+- 同じ記事を種として再利用しない
+- 記事0件・RAG失敗でも Concern 作成が継続する
