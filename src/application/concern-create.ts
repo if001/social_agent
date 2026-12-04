@@ -40,7 +40,7 @@ export type ConcernCreationContext = {
   readonly currentDesire?: AgentDesire;
   readonly memories: readonly { readonly content: string }[];
   readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
-  readonly webSnippets?: readonly { readonly title: string; readonly source: string; readonly summary: string }[];
+  readonly seenArticle?: SeenArticle;
   readonly parentDetails?: {
     readonly closeReason?: ConcernCloseReason;
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];
@@ -58,6 +58,18 @@ export type ConcernPolicyInput = ConcernCreationContext & {
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
 };
+
+export type SeenArticle = {
+  readonly title: string;
+  readonly source: string;
+  readonly fetchedAt: string;
+  readonly summary: string;
+};
+export type SeenArticleSelection = SeenArticle & { readonly snapshotId: string };
+
+export interface SeenArticleProvider {
+  select(input: { readonly query: string; readonly limit: number }, signal: AbortSignal): Promise<SeenArticleSelection | undefined>;
+}
 
 export type ConcernGenerationInput = ConcernPolicyInput & { readonly policy: CreationPolicy };
 
@@ -79,7 +91,6 @@ export type CreateConcernInput = {
   readonly currentDesire?: AgentDesire;
   /** Memory already retrieved for this create call; avoids a second retrieval. */
   readonly contextMemories?: readonly { readonly content: string }[];
-  readonly webSnippets?: readonly { readonly title: string; readonly source: string; readonly summary: string }[];
   readonly eventId?: string;
   readonly runId?: string;
   readonly reflectionId?: string;
@@ -103,6 +114,7 @@ export interface ConcernCreationRepository {
     readonly eventId?: string;
     readonly runId?: string;
     readonly reflectionId?: string;
+    readonly seenArticleSnapshotId?: string;
     readonly now: string;
   }): Promise<Concern>;
 }
@@ -111,7 +123,9 @@ export class ConcernLifecycleCreate {
   constructor(
     private readonly repository: ConcernCreationRepository,
     private readonly policySelector: ConcernPolicySelector,
-    private readonly generator: ConcernGenerator
+    private readonly generator: ConcernGenerator,
+    private readonly seenArticleProvider?: SeenArticleProvider,
+    private readonly random: () => number = Math.random
   ) {}
 
   async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
@@ -128,7 +142,12 @@ export class ConcernLifecycleCreate {
       ...(input.observation === undefined ? {} : { observation: input.observation })
     };
     const decision = await this.policySelector.select(policyInput, signal);
-    const candidate = await this.generator.generate({ ...policyInput, policy: decision.policy }, signal);
+    const seenArticle = await this.#selectSeenArticle(decision.policy, policyInput, signal);
+    const candidate = await this.generator.generate({
+      ...policyInput,
+      policy: decision.policy,
+      ...(seenArticle === undefined ? {} : { seenArticle: { title: seenArticle.title, source: seenArticle.source, fetchedAt: seenArticle.fetchedAt, summary: seenArticle.summary } })
+    }, signal);
     return this.repository.insertActive({
       agentId: input.agentId,
       candidate,
@@ -138,7 +157,36 @@ export class ConcernLifecycleCreate {
       ...(input.previousCloseReason === undefined ? {} : { previousCloseReason: input.previousCloseReason }),
       ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
       ...(input.runId === undefined ? {} : { runId: input.runId }),
-      ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
+      ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
+      ...(seenArticle === undefined ? {} : { seenArticleSnapshotId: seenArticle.snapshotId })
     });
+  }
+
+  async #selectSeenArticle(policy: CreationPolicy, input: ConcernPolicyInput, signal: AbortSignal): Promise<SeenArticleSelection | undefined> {
+    if (this.seenArticleProvider === undefined || policy === "deepen") return undefined;
+    const query = policy === "bridge"
+      ? [input.parent?.focus, ...input.explorationCandidates.slice(0, 3)].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ")
+      : policy === "distant"
+        ? this.#randomCandidates(input.explorationCandidates, 2).join(" ")
+        : [input.self.selfStory, input.currentDesire?.focus, input.memories[0]?.content].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
+    if (query === "") return undefined;
+    try {
+      return await this.seenArticleProvider.select({ query, limit: 3 }, signal);
+    } catch {
+      return undefined;
+    }
+  }
+
+  #randomCandidates(values: readonly string[], count: number): readonly string[] {
+    const copy = [...values];
+    for (let index = copy.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(this.random() * (index + 1));
+      const current = copy[index];
+      const other = copy[swap];
+      if (current === undefined || other === undefined) continue;
+      copy[index] = other;
+      copy[swap] = current;
+    }
+    return copy.slice(0, count);
   }
 }

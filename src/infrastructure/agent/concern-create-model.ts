@@ -13,10 +13,10 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
   const instruction = policy === "deepen"
     ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。"
     : policy === "bridge"
-      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。"
+      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
       : policy === "distant"
-        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。"
-        : "親のない独立した関心を、Self・Mood・Desire・Memory・cultureから作る。";
+        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。seenArticleがある場合、記事の具体対象を出発点にし、記事の要約はしない。"
+        : "親のない独立した関心を、Self・Mood・Desire・Memory・cultureから作る。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
   return `${generationBase} ${instruction}`;
 }
 
@@ -33,7 +33,7 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
     memories: input.memories.slice(0, 8),
     ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }),
-    ...(input.webSnippets === undefined ? {} : { webSnippets: input.webSnippets.slice(0, 3) }),
+    ...(input.seenArticle === undefined ? {} : { seenArticle: input.seenArticle }),
     ...(input.culture === undefined ? {} : { culture: input.culture }),
     explorationCandidates: input.explorationCandidates,
     ...(input.experience === undefined ? {} : { experience: input.experience }),

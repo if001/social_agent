@@ -6,7 +6,7 @@ import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidat
 import type { CultureModelView } from "../../application/culture-view.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, agents, concerns, concernActivities, eventExperiences, memories } from "./schema.js";
+import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, memories } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -83,14 +83,13 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
       explorationCandidateDetails,
-      ...(input.webSnippets === undefined ? {} : { webSnippets: input.webSnippets }),
       ...(parentDetails === undefined ? {} : { parentDetails }),
       ...(this.options.culture === undefined ? {} : { culture: this.options.culture }),
       explorationCandidates
     };
   }
 
-  async insertActive(input: { readonly agentId: string; readonly candidate: ConcernCandidate; readonly parent?: Concern; readonly policy: CreationPolicy; readonly previousCloseReason?: ConcernCloseReason; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<Concern> {
+  async insertActive(input: { readonly agentId: string; readonly candidate: ConcernCandidate; readonly parent?: Concern; readonly policy: CreationPolicy; readonly previousCloseReason?: ConcernCloseReason; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly seenArticleSnapshotId?: string; readonly now: string }): Promise<Concern> {
     const id = randomUUID();
     const at = new Date(input.now);
     await this.database.transaction(async (transaction) => {
@@ -109,6 +108,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
         evidenceMemoryIds: [...(input.candidate.evidenceMemoryIds ?? [])],
         occurredAt: at
       });
+      if (input.seenArticleSnapshotId !== undefined) await transaction.insert(concernWebEvidence).values({ concernId: id, snapshotId: input.seenArticleSnapshotId, role: "seed", createdAt: at });
     });
     return { id, focus: input.candidate.focus, motiveKinds: input.candidate.motiveKinds, status: "active" };
   }

@@ -15,8 +15,8 @@ describeDatabase("Concern creation persistence", () => {
     database = createIntegrationDatabase();
     await database.prepare();
     await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('family','Family','Curious','Help')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('a','family','Agent A','Calm'),('b','family','Agent B','Bold')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ('a','Careful learner','Growing continuously','[]','[]','Calm'),('b','Bold learner','Growing continuously','[]','[]','Bold')");
+    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('a','family','Agent A','Calm'),('b','family','Agent B','Bold'),('c','family','Agent C','Quiet')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ('a','Careful learner','Growing continuously','[]','[]','Calm'),('b','Bold learner','Growing continuously','[]','[]','Bold'),('c','Quiet learner','Growing continuously','[]','[]','Quiet')");
     repository = new PostgresConcernCreationRepository(createRuntimeDatabase(database.pool));
   });
 
@@ -31,6 +31,12 @@ describeDatabase("Concern creation persistence", () => {
     expect(activity).toMatchObject({ kind: "created", direction: "distant", reason: "文化と経験から" });
   });
 
+
+  it("FR-26: records the saved article used as the Concern seed", async () => {
+    const concern = await repository.insertActive({ agentId: "c", candidate: { focus: "保存記事の問い", motiveKinds: ["curiosity"], reason: "記事から" }, policy: "independent", seenArticleSnapshotId: "snapshot-seed", now: "2026-02-10T00:00:03.000Z" });
+    const evidence = (await database.pool.query<{ snapshot_id: string; role: string }>("SELECT snapshot_id,role FROM concern_web_evidence WHERE concern_id=$1", [concern.id])).rows;
+    expect(evidence).toEqual([{ snapshot_id: "snapshot-seed", role: "seed" }]);
+  });
 
   it("FR-121, FR-122: records a derived Activity with the parent and previous close reason without closing the parent", async () => {
     await database.admin.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('p1','b','菌糸ネットワーク','[\"curiosity\"]','inactive')");

@@ -63,6 +63,7 @@ import { noopLogger, type Logger } from "../observability/logger.js";
 import { createFileTools } from "../infrastructure/tools/file-tools.js";
 import { createSkillTools } from "../infrastructure/tools/skill-tools.js";
 import { createWebTools } from "../infrastructure/tools/web-tools.js";
+import { WebArchiveSeenArticleProvider } from "../infrastructure/agent/web-archive-seen-article-provider.js";
 import { createScheduledTaskTools } from "../infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../infrastructure/tools/agent-context-tools.js";
 
@@ -113,7 +114,8 @@ export function createBotComposition(options: BotCompositionOptions) {
     new ConcernLifecycleCreate(
       new PostgresConcernCreationRepository(database, { ...(culture === undefined ? {} : { culture }), explorationDomains: config.explorationDomains }),
       createOllamaConcernPolicySelector(config.chat, logger),
-      createOllamaConcernGenerator(config.chat, logger)
+      createOllamaConcernGenerator(config.chat, logger),
+      new WebArchiveSeenArticleProvider(webArchive)
     )
   );
   const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation, concernLifecycle), ids);

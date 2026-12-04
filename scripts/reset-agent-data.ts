@@ -42,6 +42,7 @@ const tables = [
   "app.concern_reevaluation_batches",
   "app.concern_reevaluation_signal_sources",
   "app.concern_reevaluation_signals",
+  "app.concern_web_evidence",
   "app.concern_activities",
   "app.concerns",
   "app.conversation_goal_compositions",

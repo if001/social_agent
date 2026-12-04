@@ -15,7 +15,7 @@ const input: ConcernPolicyInput = {
   parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
   parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "菌糸の比較を続けた" }] },
   explorationCandidateDetails: [{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }],
-  webSnippets: [{ title: "古代都市の比較", source: "example.test", summary: "都市計画の比較研究" }],
+  seenArticle: { title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" },
   previousCloseReason: "stagnant"
 };
 
@@ -29,7 +29,7 @@ describe("concern create model", () => {
     expect(view.explorationCandidates).toEqual(["古代の都市"]);
     expect(view.parentDetails).toMatchObject({ closeReason: "stagnant", evidenceMemories: [{ content: "菌糸の比較を続けた" }] });
     expect(view.explorationCandidateDetails).toEqual([{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }]);
-    expect(view.webSnippets).toEqual([{ title: "古代都市の比較", source: "example.test", summary: "都市計画の比較研究" }]);
+    expect(view.seenArticle).toEqual({ title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" });
   });
 
   it("FR-122: generator input carries the selected policy", () => {

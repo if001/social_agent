@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ConcernLifecycleCreate, type ConcernCreationContext, type ConcernGenerationInput, type ConcernPolicyInput } from "../../src/application/concern-create.js";
+import { ConcernLifecycleCreate, type ConcernCreationContext, type ConcernGenerationInput, type ConcernPolicyInput, type SeenArticleProvider } from "../../src/application/concern-create.js";
 import type { Concern } from "../../src/domain/contracts.js";
 
 const context: ConcernCreationContext = {
@@ -12,7 +12,7 @@ const context: ConcernCreationContext = {
 };
 const parent: Concern = { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" };
 
-function setup(overrides: { readonly parent?: Concern; readonly policy?: "independent" | "deepen" | "bridge" | "distant"; readonly focus?: string } = {}) {
+function setup(overrides: { readonly parent?: Concern; readonly policy?: "independent" | "deepen" | "bridge" | "distant"; readonly focus?: string; readonly provider?: SeenArticleProvider; readonly random?: () => number } = {}) {
   const insertActive = vi.fn((input: { readonly candidate: { readonly focus: string; readonly motiveKinds: Concern["motiveKinds"] }; readonly policy: string; readonly parent?: Concern }) => Promise.resolve({ id: "new", focus: input.candidate.focus, motiveKinds: input.candidate.motiveKinds, status: "active" as const }));
   const repository = {
     loadParent: vi.fn(() => Promise.resolve(overrides.parent)),
@@ -23,7 +23,7 @@ function setup(overrides: { readonly parent?: Concern; readonly policy?: "indepe
   let generationInput: ConcernGenerationInput | undefined;
   const policySelector = { select: vi.fn((input: ConcernPolicyInput) => { policyInput = input; return Promise.resolve({ policy: overrides.policy ?? "independent", reason: "方針" }); }) };
   const generator = { generate: vi.fn((input: ConcernGenerationInput) => { generationInput = input; return Promise.resolve({ focus: overrides.focus ?? "新しい対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], reason: "候補" }); }) };
-  return { service: new ConcernLifecycleCreate(repository, policySelector, generator), insertActive, policySelector, generator, policyInput: () => policyInput, generationInput: () => generationInput };
+  return { service: new ConcernLifecycleCreate(repository, policySelector, generator, overrides.provider, overrides.random), insertActive, policySelector, generator, policyInput: () => policyInput, generationInput: () => generationInput };
 }
 
 describe("ConcernLifecycleCreate", () => {
@@ -57,6 +57,44 @@ describe("ConcernLifecycleCreate", () => {
     const service = new ConcernLifecycleCreate({ loadParent: vi.fn(), loadContext, insertActive: vi.fn(() => Promise.resolve({ id: "new", focus: "具体対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], status: "active" as const })) }, { select: () => Promise.resolve({ policy: "independent", reason: "方針" }) }, { generate: (input) => Promise.resolve({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "候補" }) });
     await service.create({ agentId: "a", trigger: "concern-formation", contextMemories: [{ content: "形成用Memory" }], now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
     expect(loadContext).toHaveBeenCalledWith("a", expect.objectContaining({ contextMemories: [{ content: "形成用Memory" }] }), undefined);
+  });
+
+  it("FR-26: passes one saved article to the generator and records its snapshot", async () => {
+    const select = vi.fn(() => Promise.resolve({ snapshotId: "snapshot-1", title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" }));
+    const { service, insertActive, generationInput } = setup({ provider: { select } });
+    await service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(select).toHaveBeenCalledWith({ query: expect.stringContaining("静かに育ててきた"), limit: 3 }, expect.any(AbortSignal));
+    expect(generationInput()?.seenArticle).toEqual({ title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" });
+    expect(insertActive).toHaveBeenCalledWith(expect.objectContaining({ seenArticleSnapshotId: "snapshot-1" }));
+  });
+
+  it("FR-26: does not select an article for deepen", async () => {
+    const select = vi.fn(() => Promise.resolve(undefined));
+    const { service, generationInput } = setup({ parent, policy: "deepen", provider: { select } });
+    await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(select).not.toHaveBeenCalled();
+    expect(generationInput()?.seenArticle).toBeUndefined();
+  });
+
+  it("FR-28: uses parent and exploration candidates as the bridge query", async () => {
+    const select = vi.fn(() => Promise.resolve(undefined));
+    const { service } = setup({ parent, policy: "bridge", provider: { select } });
+    await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(select).toHaveBeenCalledWith({ query: expect.stringContaining("菌糸ネットワーク 古代の都市"), limit: 3 }, expect.any(AbortSignal));
+  });
+
+  it("FR-28: uses a random exploration candidate for distant", async () => {
+    const select = vi.fn(() => Promise.resolve(undefined));
+    const { service } = setup({ parent, policy: "distant", provider: { select }, random: () => 0 });
+    await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(select).toHaveBeenCalledWith({ query: "古代の都市", limit: 3 }, expect.any(AbortSignal));
+  });
+
+  it("FR-26: continues generation when article selection fails", async () => {
+    const select = vi.fn(() => Promise.reject(new Error("archive unavailable")));
+    const { service, insertActive } = setup({ provider: { select } });
+    await expect(service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal)).resolves.toMatchObject({ id: "new" });
+    expect(insertActive).toHaveBeenCalled();
   });
 
   it("FR-121: fails when the requested parent does not exist", async () => {

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-04
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-26, FR-28]
@@ -112,16 +112,25 @@ loadContext
 - `webSnippets` の既存 test / model input を `seenArticle` に更新する
 - migration を追加する
 
+## 実装メモ（完了）
+
+- `SeenArticle` / `SeenArticleProvider` を application に追加した。
+- `WebArchiveSeenArticleProvider` は既存 `WebArchive.search` の adapter にした。
+- `ConcernLifecycleCreate` が policy 選択後に provider を呼ぶ。
+- independent / bridge / distant のみ記事を渡し、deepen では渡さない。
+- `concern_web_evidence` と migration `0072_concern_web_evidence.sql` を追加した。
+- レビュー: `docs/work/reviews/2026-12-04-issue-176.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-176-1: independent / bridge / distant で保存済み記事が generator に渡る。
-- [ ] AC-176-2: deepen では記事が渡らない。
-- [ ] AC-176-3: 既存 `WebArchive.search` だけを使い、`web_list` を呼ばない。
-- [ ] AC-176-4: `fetched_by_agent_id` で記事を限定しない。
-- [ ] AC-176-5: 記事0件・RAG失敗でも Concern 生成が継続する。
-- [ ] AC-176-6: 記事は summary と1件だけ渡す。
-- [ ] AC-176-7: 記事を種にした Concern の evidence を保存する。
-- [ ] AC-176-8: Concern 作成の制御が ConcernLifecycleCreate に集約される。
+- [x] AC-176-1: independent / bridge / distant で保存済み記事が generator に渡る。
+- [x] AC-176-2: deepen では記事が渡らない。
+- [x] AC-176-3: 既存 `WebArchive.search` だけを使い、`web_list` を呼ばない。
+- [x] AC-176-4: `fetched_by_agent_id` で記事を限定しない。
+- [x] AC-176-5: 記事0件・RAG失敗でも Concern 生成が継続する。
+- [x] AC-176-6: 記事は summary と1件だけ渡す。
+- [x] AC-176-7: 記事を種にした Concern の evidence を保存する。
+- [x] AC-176-8: Concern 作成の制御が ConcernLifecycleCreate に集約される。
 
 ## Tests
 
