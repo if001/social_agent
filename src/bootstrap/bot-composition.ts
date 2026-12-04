@@ -115,7 +115,9 @@ export function createBotComposition(options: BotCompositionOptions) {
       new PostgresConcernCreationRepository(database, { ...(culture === undefined ? {} : { culture }), explorationDomains: config.explorationDomains }),
       createOllamaConcernPolicySelector(config.chat, logger),
       createOllamaConcernGenerator(config.chat, logger),
-      new WebArchiveSeenArticleProvider(webArchive)
+      new WebArchiveSeenArticleProvider(webArchive),
+      Math.random,
+      logger
     )
   );
   const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation, concernLifecycle), ids);

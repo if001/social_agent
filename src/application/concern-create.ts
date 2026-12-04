@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isAbstractOnly } from "./concreteness.js";
+import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 
 import type { CultureModelView } from "./culture-view.js";
 
@@ -125,7 +126,8 @@ export class ConcernLifecycleCreate {
     private readonly policySelector: ConcernPolicySelector,
     private readonly generator: ConcernGenerator,
     private readonly seenArticleProvider?: SeenArticleProvider,
-    private readonly random: () => number = Math.random
+    private readonly random: () => number = Math.random,
+    private readonly logger: Logger = noopLogger
   ) {}
 
   async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
@@ -164,6 +166,7 @@ export class ConcernLifecycleCreate {
 
   async #selectSeenArticle(policy: CreationPolicy, input: ConcernPolicyInput, signal: AbortSignal): Promise<SeenArticleSelection | undefined> {
     if (this.seenArticleProvider === undefined || policy === "deepen") return undefined;
+    if (policy === "independent" ? input.parent !== undefined : input.parent === undefined) return undefined;
     const query = policy === "bridge"
       ? [input.parent?.focus, ...input.explorationCandidates.slice(0, 3)].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ")
       : policy === "distant"
@@ -171,8 +174,12 @@ export class ConcernLifecycleCreate {
         : [input.self.selfStory, input.currentDesire?.focus, input.memories[0]?.content].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
     if (query === "") return undefined;
     try {
-      return await this.seenArticleProvider.select({ query, limit: 3 }, signal);
-    } catch {
+      const article = await this.seenArticleProvider.select({ query, limit: 3 }, signal);
+      if (article === undefined) this.logger.log("info", "concern_article.not_found", { agentId: input.agentId, policy });
+      else this.logger.log("info", "concern_article.selected", { agentId: input.agentId, policy, snapshotId: article.snapshotId });
+      return article;
+    } catch (error) {
+      this.logger.log("warn", "concern_article.selection_failed", { agentId: input.agentId, policy, ...errorLogContext(error) });
       return undefined;
     }
   }

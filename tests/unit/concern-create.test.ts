@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ConcernLifecycleCreate, type ConcernCreationContext, type ConcernGenerationInput, type ConcernPolicyInput, type SeenArticleProvider } from "../../src/application/concern-create.js";
+import type { Logger } from "../../src/observability/logger.js";
 import type { Concern } from "../../src/domain/contracts.js";
 
 const context: ConcernCreationContext = {
@@ -12,7 +13,7 @@ const context: ConcernCreationContext = {
 };
 const parent: Concern = { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" };
 
-function setup(overrides: { readonly parent?: Concern; readonly policy?: "independent" | "deepen" | "bridge" | "distant"; readonly focus?: string; readonly provider?: SeenArticleProvider; readonly random?: () => number } = {}) {
+function setup(overrides: { readonly parent?: Concern; readonly policy?: "independent" | "deepen" | "bridge" | "distant"; readonly focus?: string; readonly provider?: SeenArticleProvider; readonly random?: () => number; readonly logger?: Logger } = {}) {
   const insertActive = vi.fn((input: { readonly candidate: { readonly focus: string; readonly motiveKinds: Concern["motiveKinds"] }; readonly policy: string; readonly parent?: Concern }) => Promise.resolve({ id: "new", focus: input.candidate.focus, motiveKinds: input.candidate.motiveKinds, status: "active" as const }));
   const repository = {
     loadParent: vi.fn(() => Promise.resolve(overrides.parent)),
@@ -23,7 +24,7 @@ function setup(overrides: { readonly parent?: Concern; readonly policy?: "indepe
   let generationInput: ConcernGenerationInput | undefined;
   const policySelector = { select: vi.fn((input: ConcernPolicyInput) => { policyInput = input; return Promise.resolve({ policy: overrides.policy ?? "independent", reason: "方針" }); }) };
   const generator = { generate: vi.fn((input: ConcernGenerationInput) => { generationInput = input; return Promise.resolve({ focus: overrides.focus ?? "新しい対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], reason: "候補" }); }) };
-  return { service: new ConcernLifecycleCreate(repository, policySelector, generator, overrides.provider, overrides.random), insertActive, policySelector, generator, policyInput: () => policyInput, generationInput: () => generationInput };
+  return { service: new ConcernLifecycleCreate(repository, policySelector, generator, overrides.provider, overrides.random, overrides.logger), insertActive, policySelector, generator, policyInput: () => policyInput, generationInput: () => generationInput };
 }
 
 describe("ConcernLifecycleCreate", () => {
@@ -94,6 +95,22 @@ describe("ConcernLifecycleCreate", () => {
     const { service } = setup({ parent, policy: "distant", provider: { select }, random: () => 0 });
     await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
     expect(select).toHaveBeenCalledWith({ query: "古代の都市", limit: 3 }, expect.any(AbortSignal));
+  });
+
+  it("FR-26: does not select an article for independent when a parent exists", async () => {
+    const select = vi.fn(() => Promise.resolve(undefined));
+    const { service } = setup({ parent, policy: "independent", provider: { select } });
+    await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it("FR-26: logs article selection failure and continues", async () => {
+    const log = vi.fn();
+    const logger: Logger = { log, child: () => logger };
+    const select = vi.fn(() => Promise.reject(new Error("archive unavailable")));
+    const { service } = setup({ provider: { select }, logger });
+    await service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(log).toHaveBeenCalledWith("warn", "concern_article.selection_failed", expect.objectContaining({ agentId: "a", policy: "independent" }));
   });
 
   it("FR-26: continues generation when article selection fails", async () => {
