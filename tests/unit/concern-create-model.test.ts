@@ -45,6 +45,7 @@ describe("concern create model", () => {
     expect(concernGenerationSystemPrompt("deepen")).toContain("略語・造語");
     expect(concernGenerationSystemPrompt("bridge")).toContain("性質");
     expect(concernGenerationSystemPrompt("distant")).toContain("離れた");
+    expect(concernGenerationSystemPrompt("distant")).toContain("explorationCandidatesから一つ選び");
     expect(concernGenerationSystemPrompt("independent")).toContain("独立");
   });
 

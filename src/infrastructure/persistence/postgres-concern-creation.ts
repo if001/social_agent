@@ -75,10 +75,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     }
 
     const explorationCandidates = sample(this.options.explorationDomains ?? [], this.random, 8);
-    const explorationCandidateDetails = [
-      ...experiences.slice(0, 2).map(({ summary, facts }) => ({ label: summary.slice(0, 120), description: stringFacts(facts).slice(0, 2).join(" / ") || summary.slice(0, 240), source: "event-experience" })),
-      ...explorationCandidates.map((label) => ({ label, description: `${label}を具体的に扱う探索領域`, source: "exploration-domains" }))
-    ].slice(0, 10);
+    const explorationCandidateDetails = explorationCandidates.map((label) => ({ label, description: `${label}を具体的に扱う探索領域`, source: "exploration-domains" }));
     return {
       self,
       mood,

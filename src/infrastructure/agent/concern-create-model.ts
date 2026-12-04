@@ -13,9 +13,9 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
   const instruction = policy === "deepen"
     ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。"
     : policy === "bridge"
-      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。"
+      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。"
       : policy === "distant"
-        ? "親から離れた具体対象へ移る。cultureとexplorationCandidatesを候補にする。"
+        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。"
         : "親のない独立した関心を、Self・Mood・Desire・Memory・cultureから作る。";
   return `${generationBase} ${instruction}`;
 }
