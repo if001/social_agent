@@ -104,6 +104,15 @@ describe("ConcernLifecycleCreate", () => {
     expect(select).not.toHaveBeenCalled();
   });
 
+  it("FR-26: logs when no saved article is found", async () => {
+    const log = vi.fn();
+    const logger: Logger = { log, child: () => logger };
+    const select = vi.fn(() => Promise.resolve(undefined));
+    const { service } = setup({ provider: { select }, logger });
+    await service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(log).toHaveBeenCalledWith("info", "concern_article.not_found", expect.objectContaining({ agentId: "a", policy: "independent" }));
+  });
+
   it("FR-26: logs article selection failure and continues", async () => {
     const log = vi.fn();
     const logger: Logger = { log, child: () => logger };
