@@ -60,7 +60,7 @@ export function createAgentCoreMiddleware(registry: ToolRegistry | undefined, ba
         messageCount: messages.length,
         toolCount: toolNames.length, finalizing, finalizingReason
       });
-      logger.log("debug", "agent_core.model_call_prompt", { systemPrompt, messages: serializedMessages, toolNames: JSON.stringify(toolNames) });
+      // logger.log("debug", "agent_core.model_call_prompt", { systemPrompt, messages: serializedMessages, toolNames: JSON.stringify(toolNames) });
       try {
         const response = await handler(effectiveRequest);
         if ("goto" in response) context.collector.structuredOutputFailed = true;

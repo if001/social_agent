@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-04
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-26, FR-28, FR-94]
@@ -72,14 +72,21 @@ prompt だけでなく、生成前の入力に具体物が不足している。
 - 既存 Concern の一括削除・再作成はしない
 - Goal は単一 LLM + 決定的 context を維持する
 
+## 実装メモ（完了）
+
+- `docs/note/2026-12-04-concern-goal-context.md` に方針を記録した。
+- Context Scout は第一段階では導入しない。
+- 実装を Issue 173 / 174、検証を Issue 175 に分割した。
+- レビュー: 設計判断のみのため個別レビューなし。
+
 ## Acceptance criteria
 
-- [ ] AC-172-1: `formationMemories` を create に渡すか再取得するかを決定する。
-- [ ] AC-172-2: explorationCandidates の具体化形式を決定する。
-- [ ] AC-172-3: recentInteractions が空になる条件を実装とデータで特定する。
-- [ ] AC-172-4: Context Scout の起動条件を決定的に定義する。
-- [ ] AC-172-5: 第一段階で Scout を導入しない方針を維持する。
-- [ ] AC-172-6: Goal の Web 例外条件を定義する。
+- [x] AC-172-1: `formationMemories` を create に渡すか再取得するかを決定する。
+- [x] AC-172-2: explorationCandidates の具体化形式を決定する。
+- [x] AC-172-3: recentInteractions が空になる条件を実装とデータで特定する。
+- [x] AC-172-4: Context Scout の起動条件を決定的に定義する。
+- [x] AC-172-5: 第一段階で Scout を導入しない方針を維持する。
+- [x] AC-172-6: Goal の Web 例外条件を定義する。
 
 ## Tests
 

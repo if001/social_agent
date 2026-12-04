@@ -1,0 +1,2 @@
+ALTER TABLE "app"."conversation_goal_compositions" DROP CONSTRAINT "conversation_goal_compositions_source_check";--> statement-breakpoint
+ALTER TABLE "app"."conversation_goal_compositions" ADD CONSTRAINT "conversation_goal_compositions_source_check" CHECK ("app"."conversation_goal_compositions"."source" IN ('observed','direct','peer-initiation','reused'));

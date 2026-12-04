@@ -29,7 +29,7 @@ describe("peer observed Observation Gate", () => {
 
   it("FR-94, FR-125: attaches an active peer Conversation before Agent Core", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    Object.assign(persistence, { activeConversation: () => Promise.resolve({ goal: "既存の会話Goal", mode: "inquiry" as const }) });
+    Object.assign(persistence, { activeConversation: () => Promise.resolve({ id: "shiro:active-conversation", goal: "既存の会話Goal", mode: "inquiry" as const }) });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "続き", intention: "express" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }));
     const compose = vi.fn(() => Promise.resolve({ goal: "新しいGoal", mode: "inquiry" as const }));
     const composer = new ConversationGoalComposer({ load: () => Promise.reject(new Error("must not load")) }, { compose });
@@ -41,6 +41,23 @@ describe("peer observed Observation Gate", () => {
     expect(compose).not.toHaveBeenCalled();
     const runInputs = run.mock.calls as unknown as readonly [AgentCoreInput][];
     expect(runInputs[0]?.[0].conversation).toEqual({ goal: "既存の会話Goal", mode: "inquiry", status: "active", counterpart: "aka" });
+    expect(persistence.conversationIds).toEqual(["shiro:active-conversation"]);
+    expect(persistence.conversationGoalCompositions).toMatchObject([{ source: "reused", reason: "active ConversationのGoalを再利用", goal: "既存の会話Goal", mode: "inquiry", modelCalls: 0, retrievalCount: 0 }]);
+  });
+
+  it("FR-127: defers a peer message before Agent Core while a reply or burst cooldown is active", async () => {
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
+    const until = new Date("2026-11-21T00:01:00.000Z");
+    Object.assign(persistence, { conversationCooldown: () => Promise.resolve(until) });
+    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "should not run", intention: "express" as const }, action: { type: "respond" as const, content: "should not run" } }, toolExecutions: [] }));
+    const publish = vi.fn(() => Promise.resolve());
+    let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
+    const queue = { publish, subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, ids: new SequenceIdGenerator(["event-cooldown"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    await runtime.start(new AbortController().signal); await consume?.({ ...observed, id: "message-cooldown" });
+    expect(run).not.toHaveBeenCalled();
+    expect(persistence.events).toEqual([]);
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ id: "message-cooldown", availableAt: until.toISOString() }));
   });
 
   it("FR-76, FR-94: bypasses Observation Gate for a human direct mention", async () => {
@@ -101,7 +118,7 @@ describe("peer observed Observation Gate", () => {
   });
 
   it("FR-94: restores a persisted Conversation Goal for a direct reply without invoking the Composer", async () => {
-    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; input.conversation = { goal: "表2の条件差を確かめる", mode: "inquiry", status: "active" }; return input; });
+    const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; input.conversation = { goal: "表2の条件差を確かめる", mode: "inquiry", status: "active" }; return Object.assign(input, { conversationId: "shiro:existing-conversation" }); });
     const run = vi.fn<(input: AgentCoreInput) => Promise<{ output: { desire: { focus: string; intention: "verify" }; action: { type: "no-external-action"; reason: string } }; toolExecutions: [] }>>().mockResolvedValue({ output: { desire: { focus: "表2の条件差", intention: "verify" }, action: { type: "no-external-action", reason: "必要な確認は済んだ" } }, toolExecutions: [] });
     const compose = vi.fn(() => Promise.resolve({ goal: "should not compose", mode: "inquiry" as const }));
     const composer = new ConversationGoalComposer({ load: () => Promise.reject(new Error("should not load")) }, { compose });
@@ -112,6 +129,9 @@ describe("peer observed Observation Gate", () => {
     await runtime.start(new AbortController().signal); await consume?.({ ...observed, id: "message-existing-conversation", payload: { ...observed.payload, addressing: "direct" } });
     expect(compose).not.toHaveBeenCalled();
     expect(run.mock.calls[0]?.[0].conversation).toEqual({ goal: "表2の条件差を確かめる", mode: "inquiry", status: "active" });
+    expect(run.mock.calls[0]?.[0]).not.toHaveProperty("conversationId");
+    expect(persistence.conversationIds).toEqual(["shiro:existing-conversation"]);
+    expect(persistence.conversationGoalCompositions).toMatchObject([{ source: "reused", goal: "表2の条件差を確かめる", modelCalls: 0 }]);
   });
 
   it("FR-94: does not start an autonomous peer Conversation when Goal repair fails", async () => {

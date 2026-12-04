@@ -77,7 +77,7 @@ flowchart TD
 
 ### 社会的入力と配送
 
-`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作り、開始時mode（確かめる・共有する・遊ぶ・相手を知る）を固定する。peer/observedだけは、本文、短いSelf view、現在Mood、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。既存reply chainでは永続化したGoalとmodeを復元してGate・Composerを迂回する。即時commit層のLifecycle Modelが継続・完了・放棄を判断し、無発話だけで終了しない。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
+`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作り、開始時mode（確かめる・共有する・遊ぶ・相手を知る）を固定する。peer/observedだけは、本文、短いSelf view、現在Mood、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は永続化したGoalとmodeを復元してGate・Composerを迂回する。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。即時commit層のLifecycle Modelが継続・完了・放棄を判断し、無発話だけで終了しない。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
 
 | interaction | 受理 | 通常の`respond.content` | source返信 | 応答義務 |
 |---|---|---|---|---|
@@ -108,7 +108,7 @@ flowchart LR
 
 ## 通常会話のフロー
 
-通常peer投稿へ話しかけるかは軽量Gateが判断し、`engage`時にConversation Goal候補を作る。実際にreplyした時だけAgent所有Conversationを開始する。owner human又はallowlist peerが自Bot発話へreplyした後は、永続化したDiscord message対応から同じConversationを復元してGateを通さず、安定したGoalをMainAgentへ渡す。別Conversationの内容はMemory化され検索できた場合だけ利用する。
+通常peer投稿へ話しかけるかは軽量Gateが判断し、`engage`時にConversation Goal候補を作る。実際にreplyした時だけAgent所有Conversationを開始する。owner human又はallowlist peerが自Bot発話へreplyした後は、永続化したDiscord message対応から同じConversationを復元してGateを通さず、安定したGoalをMainAgentへ渡す。継続時も既存Conversation rowを更新し、再利用したGoal CompositionをEvent単位で残す。別Conversationの内容はMemory化され検索できた場合だけ利用する。
 
 ```mermaid
 sequenceDiagram

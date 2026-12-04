@@ -52,11 +52,11 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
-  async activeConversation(event: DomainEvent): Promise<{ readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined> {
+  async activeConversation(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined> {
     const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     if (subjectId === undefined) return undefined;
-    const row = (await this.database.db.select({ goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).limit(1))[0];
-    return row === undefined ? undefined : { goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer" };
+    const row = (await this.database.db.select({ id: conversations.id, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
+    return row === undefined ? undefined : { id: row.id, goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer" };
   }
 
   async activePeerAgentIds(event: DomainEvent): Promise<readonly string[]> {
@@ -84,15 +84,22 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       const lastInbound = extractText(inboundHistory);
       const lastOutbound = extractText(outboundHistory);
       const counterpart = row.counterpart ?? "";
-      candidates.push({ peerName: counterpart.startsWith("agent:") ? counterpart.slice("agent:".length) : "peer", goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", lastInbound, lastOutbound, lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.outbound, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst), ...(counterpart.startsWith("agent:") ? { peerAgentId: counterpart.slice("agent:".length) } : {}), replyTo: last.externalMessageId });
+      candidates.push({ peerName: counterpart.startsWith("agent:") ? counterpart.slice("agent:".length) : "peer", goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", lastInbound, lastOutbound, lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.outbound, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst), ...(counterpart.startsWith("agent:") ? { peerAgentId: counterpart.slice("agent:".length) } : {}), replyTo: last.externalMessageId, conversationId: row.id });
       if (candidates.length >= 3) break;
     }
     return candidates;
   }
   async conversationCooldown(event: DomainEvent): Promise<Date | undefined> {
     const correlationId = event.correlationId ?? event.id;
-    const row = (await this.database.db.select({ status: conversations.status, counterpart: conversations.counterpartSubjectId, reply: conversations.replyCooldownUntil, burst: conversations.burstCooldownUntil })
-      .from(conversations).where(eq(conversations.id, conversationKey(event.agentId, correlationId))).limit(1))[0];
+    const fields = { status: conversations.status, counterpart: conversations.counterpartSubjectId, reply: conversations.replyCooldownUntil, burst: conversations.burstCooldownUntil };
+    let row = (await this.database.db.select(fields).from(conversations).where(eq(conversations.id, conversationKey(event.agentId, correlationId))).limit(1))[0];
+    // Observed peer posts and replies to a re-rooted conversation have a new
+    // correlation. Resolve the same active peer Conversation by counterpart so
+    // reply / burst cooldowns also apply to them.
+    const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+    if ((row === undefined || row.status !== "active" || row.counterpart === null || !row.counterpart.startsWith("agent:")) && subjectId !== undefined) {
+      row = (await this.database.db.select(fields).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
+    }
     if (row === undefined || row.status !== "active" || row.counterpart === null || !row.counterpart.startsWith("agent:")) return undefined;
     const now = this.now().getTime();
     const candidates = [row.reply, row.burst].filter((value): value is Date => value instanceof Date && value.getTime() > now);
@@ -125,13 +132,18 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { correlations: correlations.length, rateWindows: rateWindows.length };
     });
   }
-  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: ConversationRouteAudit): Promise<"committed" | "duplicate"> {
+  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
     const validatedTools = this.#validTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;
     const focusedConcerns = focusId === undefined ? [] : [{ ...concernLifecycle.focus(focusId), eventId: event.id }];
     const correlationId = event.correlationId ?? event.id;
-    const conversationId = conversationKey(event.agentId, correlationId);
+    // An active continuation must update the Conversation row it came from.
+    // The correlation of an observed peer root is the new message itself, so
+    // deriving the id from it would create a second Conversation with the same
+    // Goal and break the same-peer active invariant.
+    const existingConversation = input.conversation?.status === "active";
+    const conversationId = existingConversation && activeConversationId !== undefined ? activeConversationId : conversationKey(event.agentId, correlationId);
     const isSocial = event.kind === "message-received";
     const response = outgoing.some(({ payload }) => {
       if (payload.type !== "agent-response" || typeof payload.text !== "string" || payload.text.trim() === "" || typeof payload.replyContext !== "object" || payload.replyContext === null) return false;
@@ -147,7 +159,6 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     // A recipient change (for example a peer conversation that also mentions
     // the owner) never replaces its existing goal. Only a pre-composed
     // candidate or active Conversation can be persisted.
-    const existingConversation = input.conversation?.status === "active";
     const terminal = conversationTransition === "complete" ? "completed" as const : conversationTransition === "abandon" ? "abandoned" as const : "active" as const;
     const peerConversation = event.payload.senderKind === "peer" || peerDelivery || input.conversation?.counterpart !== undefined;
     const outboundTurn = response && peerConversation;

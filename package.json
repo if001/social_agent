@@ -62,6 +62,8 @@
     "db:migrate:culture": "node --env-file=.env --import tsx scripts/migrate-culture-stance.ts",
     "conversation:backfill": "node --env-file=.env --import tsx scripts/backfill-conversation-counters.ts",
     "conversation:normalize": "node --env-file=.env --import tsx scripts/normalize-conversation-state.ts",
+    "conversation:backfill-goal-compositions": "node --env-file=.env --import tsx scripts/backfill-conversation-goal-compositions.ts",
+    "conversation:close-active-peers": "node --env-file=.env --import tsx scripts/close-active-conversations.ts",
     "output:measure": "node --env-file=.env --import tsx scripts/measure-output-style.ts"
   },
   "devDependencies": {

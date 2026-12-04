@@ -13,7 +13,7 @@ export type CommitEventInput = {
   readonly eventSubjectIds?: readonly string[];
   readonly receiptPreclaimed?: boolean;
   readonly observationGate?: { readonly decision: "ignore" | "engage"; readonly reason: string; readonly input?: unknown; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
-  readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly mode?: "inquiry" | "share" | "play" | "know-peer"; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
+  readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation" | "reused"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly mode?: "inquiry" | "share" | "play" | "know-peer"; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly startedAt: Date; readonly result: unknown };
   readonly stateValues: Readonly<Record<string, unknown>>;
   readonly changes: readonly { readonly id: string; readonly target: string; readonly operation: string; readonly before: unknown; readonly after: unknown; readonly evidenceIds: readonly string[] }[];
@@ -51,7 +51,7 @@ export class PostgresEventTransaction {
         const completedAt = input.conversation.status === "active" ? null : new Date();
         const burstTurns = input.conversation.burstTurns ?? 5;
         const maxTurns = input.conversation.maxTurns ?? 15;
-        const now = new Date();
+        const now = this.now?.() ?? new Date();
         const outboundIncrement = input.conversation.outboundTurn === true ? 1 : 0;
         const burstIncrement = input.conversation.burstTurn === true ? 1 : 0;
         await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: input.conversation.counterpartSubjectId }), outboundTurnCount: outboundIncrement, burstTurnCount: burstIncrement, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.abandonedReason === undefined ? {} : { abandonedReason: input.conversation.abandonedReason }), lastActivityAt: now, startedEventId: input.event.id, lastEventId: input.event.id, completedAt })

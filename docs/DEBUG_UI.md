@@ -123,7 +123,7 @@ History API を使い、back / reload でも同じページへ戻る。
 #### 2. Agent Core 前処理
 
 - 2-1. 受信 / Observation Gate
-- 2-2. Conversation Goal Composer
+- 2-2. Conversation Goal Composition（新規生成 / 再利用）
 - 2-3. Idle Conversation Gate
 - 2-4. 判断入力（Run 開始時の保存断面）
 
@@ -155,7 +155,7 @@ Event header に At a glance と前後 Event 移動を置く。
 ### 4.3 Conversations
 
 - Conversation Tree
-  - 返信メッセージの Goal（outbound reply の run Event の Composition）
+  - 返信メッセージの Goal（outbound reply の run Event の Composition。再利用時は source: reused / model_calls: 0）
   - 返信スレッド
   - 10スレッドごとのページング
 - active の内訳

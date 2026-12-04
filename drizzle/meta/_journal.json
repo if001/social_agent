@@ -498,6 +498,13 @@
       "when": 1796135099977,
       "tag": "0070_fixed_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796353435211,
+      "tag": "0071_tricky_vapor",
+      "breakpoints": true
     }
   ]
 }

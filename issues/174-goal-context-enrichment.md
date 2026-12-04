@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-04
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94]
@@ -64,13 +64,20 @@ Concern focus 3件、recentInteractions 4件、Memory 3件に限られる。
 - Goal の mode / 1文 / 80文字制約は維持する
 - 具体性の repair は既存 schema / repair 経路に追加する
 
+## 実装メモ（完了）
+
+- activeConcern と evidence を Observation Gate 入力へ追加した。
+- Conversation Message から recentInteractions を構成する fallback を追加した。
+- Goal prompt に具体性制約を追加した。
+- レビュー: `docs/work/reviews/2026-12-04-issue-174.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-174-1: 新規 root でも Conversation Message から recentInteractions を作れる。
-- [ ] AC-174-2: Goal 入力に active Concern 本文と根拠Memoryが入る。
-- [ ] AC-174-3: Goal に具体的な対象・行為・達成条件を要求する。
-- [ ] AC-174-4: Goal は Web を既定利用しない。
-- [ ] AC-174-5: Context Scout を追加していない。
+- [x] AC-174-1: 新規 root でも Conversation Message から recentInteractions を作れる。
+- [x] AC-174-2: Goal 入力に active Concern 本文と根拠Memoryが入る。
+- [x] AC-174-3: Goal に具体的な対象・行為・達成条件を要求する。
+- [x] AC-174-4: Goal は Web を既定利用しない。
+- [x] AC-174-5: Context Scout を追加していない。
 
 ## Tests
 

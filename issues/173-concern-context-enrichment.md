@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-04
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-26, FR-28]
@@ -64,6 +64,13 @@ Concern 作成が、現在の会話のメタ手続きに閉じた長い focus �
 - Web取得は Runtime が行い、LLM に tool 選択させない
 - 取得できない場合は現在の context で生成する
 - 既存 Concern の履歴は削除しない
+
+## 実装メモ（進行中）
+
+- `formationMemories` を `CreateConcernInput.contextMemories` として create に渡す経路を追加した。
+- 親 Concern の Activity / evidence Memory / closeReason を `parentDetails` として入力へ追加した。
+- 残り: explorationCandidates の具体化、Web snippet、具体性 validation。
+- レビュー: 未完了のため未実施。
 
 ## Acceptance criteria
 

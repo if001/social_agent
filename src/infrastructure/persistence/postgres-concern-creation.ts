@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
 import type { CultureModelView } from "../../application/culture-view.js";
@@ -64,7 +64,15 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     ].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
     const tokens = queryText.split(/[\s、。・/]+/u).map((token) => token.trim()).filter((token) => token.length >= 2).slice(0, 8);
     const matched = tokens.length === 0 ? [] : await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), or(...tokens.map((token) => ilike(memories.content, `%${token}%`))))).orderBy(desc(memories.occurredAt)).limit(8);
-    const recentMemories = matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))].filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
+    const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))])]
+      .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
+    let parentDetails: ConcernCreationContext["parentDetails"];
+    if (parent !== undefined) {
+      const activities = await this.database.db.select({ kind: concernActivities.kind, reason: concernActivities.reason, occurredAt: concernActivities.occurredAt, evidenceMemoryIds: concernActivities.evidenceMemoryIds }).from(concernActivities).where(eq(concernActivities.concernId, parent.id)).orderBy(desc(concernActivities.occurredAt)).limit(10);
+      const evidenceIds = [...new Set(activities.flatMap((row) => Array.isArray(row.evidenceMemoryIds) ? row.evidenceMemoryIds.filter((value): value is string => typeof value === "string") : []))].slice(0, 5);
+      const evidenceMemories = evidenceIds.length === 0 ? [] : await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, evidenceIds))).limit(5);
+      parentDetails = { ...(input.previousCloseReason === undefined ? {} : { closeReason: input.previousCloseReason }), activities: activities.map((row) => ({ kind: row.kind, ...(row.reason === null ? {} : { reason: row.reason }), occurredAt: row.occurredAt.toISOString() })), evidenceMemories };
+    }
 
     return {
       self,
@@ -72,6 +80,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
+      ...(parentDetails === undefined ? {} : { parentDetails }),
       ...(this.options.culture === undefined ? {} : { culture: this.options.culture }),
       explorationCandidates: sample(this.options.explorationDomains ?? [], this.random, 8)
     };

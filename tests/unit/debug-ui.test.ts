@@ -37,6 +37,9 @@ describe("Agent Debug UI", () => {
     expect(conversationCompositionSummary({ source: "peer-observed", goal: "相手の見方を少し知る", mode: "know-peer", modelCalls: 1, retrievalCount: 2, createdAt: "2026-11-28T00:00:00.000Z" })).toEqual({
       status: "作成", source: "peer-observed", goal: "相手の見方を少し知る", mode: "相手の見方や好みを少し知る", modelCalls: 1, retrievalCount: 2, failureReason: undefined, createdAt: "2026-11-28T00:00:00.000Z"
     });
+    expect(conversationCompositionSummary({ source: "reused", goal: "相手の見方を少し知る", mode: "know-peer", modelCalls: 0, retrievalCount: 0, createdAt: "2026-11-28T00:00:00.000Z" })).toMatchObject({
+      status: "再利用", source: "reused", modelCalls: 0, retrievalCount: 0, failureReason: undefined
+    });
   });
 
   it("NFR-12, AC-27: renders only reply rallies as a Conversation Tree, newest root first", () => {

@@ -13,6 +13,7 @@ const input: ConcernPolicyInput = {
   culture: { themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] },
   explorationCandidates: ["古代の都市"],
   parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
+  parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "菌糸の比較を続けた" }] },
   previousCloseReason: "stagnant"
 };
 
@@ -24,6 +25,7 @@ describe("concern create model", () => {
     expect(view.previousCloseReason).toBe("stagnant");
     expect(view.culture).toEqual({ themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] });
     expect(view.explorationCandidates).toEqual(["古代の都市"]);
+    expect(view.parentDetails).toMatchObject({ closeReason: "stagnant", evidenceMemories: [{ content: "菌糸の比較を続けた" }] });
   });
 
   it("FR-122: generator input carries the selected policy", () => {
@@ -35,6 +37,7 @@ describe("concern create model", () => {
     for (const policy of ["independent", "deepen", "bridge", "distant"]) expect(concernPolicySystemPrompt).toContain(policy);
     expect(concernPolicySystemPrompt).toContain("stagnant");
     expect(concernGenerationSystemPrompt("deepen")).toContain("下位問い");
+    expect(concernGenerationSystemPrompt("deepen")).toContain("parentDetails");
     expect(concernGenerationSystemPrompt("bridge")).toContain("性質");
     expect(concernGenerationSystemPrompt("distant")).toContain("離れた");
     expect(concernGenerationSystemPrompt("independent")).toContain("独立");

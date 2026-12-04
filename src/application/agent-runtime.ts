@@ -28,13 +28,18 @@ const IncomingPayload = z.discriminatedUnion("type", [
 ]);
 
 export type PendingOutput = { readonly envelope: MessageEnvelope };
-export type RuntimeExecutionInput = AgentCoreInput & { readonly persistentState: CurrentAgentState; readonly formationMemories?: readonly { readonly content: string }[] };
+export type RuntimeExecutionInput = AgentCoreInput & {
+  readonly persistentState: CurrentAgentState;
+  readonly formationMemories?: readonly { readonly content: string }[];
+  /** Runtime-only active Conversation identity. Never passed to Agent Core. */
+  readonly conversationId?: string;
+};
 export interface RuntimePersistence {
   hasReceipt(destination: string, messageId: string): Promise<boolean>;
   loadInput(event: DomainEvent): Promise<AgentCoreInput | RuntimeExecutionInput>;
   claimObservationGate(destination: string, messageId: string): Promise<boolean>;
   releaseObservationGate(destination: string, messageId: string): Promise<void>;
-  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationGoal?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: ConversationRouteAudit): Promise<"committed" | "duplicate">;
+  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationGoal?: ConversationGoalCompositionAudit, conversationTransition?: ConversationTransition, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate">;
   recordIgnoredObservation(message: MessageEnvelope, event: DomainEvent, gate: ObservationGateAudit, subjectIds?: readonly string[], receiptPreclaimed?: boolean): Promise<"committed" | "duplicate">;
   recordFailure(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, error: unknown, toolExecutions: readonly ToolExecutionRecord[], observationGate?: ObservationGateAudit): Promise<void>;
   pendingOutbox(limit: number): Promise<readonly PendingOutput[]>;
@@ -43,7 +48,7 @@ export interface RuntimePersistence {
   conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
-  activeConversation?(event: DomainEvent): Promise<{ readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
+  activeConversation?(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
 }
 
 export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
@@ -62,6 +67,14 @@ export const goalInputFromCore = (input: AgentCoreInput, peerName: string, relat
   ...(relationship === undefined ? {} : { relationship: relationship.slice(0, 400) }),
   concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
   memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320))
+});
+const reusedGoalComposition = (goal: string, mode: "inquiry" | "share" | "play" | "know-peer"): ConversationGoalCompositionAudit => ({
+  source: "reused",
+  reason: "active ConversationのGoalを再利用",
+  goal,
+  mode,
+  modelCalls: 0,
+  retrievalCount: 0
 });
 type OutgoingBuilder = (action: AgentAction, input: AgentCoreInput, peerTarget?: PeerCandidate) => readonly MessageEnvelope[];
 
@@ -181,22 +194,31 @@ export class AgentRuntime {
     }
     eventLogger.log("info", "context.loading");
     const loaded = await this.options.persistence.loadInput(event);
+    const loadedConversationId = "conversationId" in loaded ? loaded.conversationId : undefined;
+    const formationMemories = "formationMemories" in loaded ? loaded.formationMemories : undefined;
     // Runtime-only state must never cross the Agent Core boundary.  In
     // particular, Experience Integration persists and later strictly parses
     // `input` as AgentCoreInput when retrying a pending integration.
-    let input: AgentCoreInput = "persistentState" in loaded
-      ? (() => { const coreInput = { ...loaded }; Reflect.deleteProperty(coreInput, "persistentState"); return coreInput; })()
-      : loaded;
+    const coreInput = { ...loaded };
+    Reflect.deleteProperty(coreInput, "persistentState");
+    Reflect.deleteProperty(coreInput, "conversationId");
+    let input: AgentCoreInput = coreInput;
     const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
+    let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
     if (input.conversation === undefined && event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
       try {
         const active = await this.options.persistence.activeConversation(event);
-        if (active !== undefined) input = { ...input, conversation: { goal: active.goal, mode: active.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+        if (active !== undefined) {
+          input = { ...input, conversation: { goal: active.goal, mode: active.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+          activeConversationId = active.id;
+        }
       } catch (error) {
         eventLogger.log("warn", "active_conversation.lookup_failed", { ...errorLogContext(error) });
       }
     }
-    let conversationGoalAudit: ConversationGoalCompositionAudit | undefined;
+    let conversationGoalAudit: ConversationGoalCompositionAudit | undefined = input.conversation?.status === "active"
+      ? reusedGoalComposition(input.conversation.goal, input.conversation.mode)
+      : undefined;
     const socialStart = event.kind === "message-received" && (observationGate?.decision === "engage" || event.payload.addressing === "direct");
     if (input.conversation === undefined && socialStart) {
       const reason = observationGate?.decision === "engage" ? observationGate.reason : "相手から直接話しかけられたため、自分がこの会話で得たいことを定める";
@@ -224,6 +246,8 @@ export class AgentRuntime {
         const original = routed.decision.decision === "resume" ? candidates[routed.decision.candidateIndex - 1] : undefined;
         if (routed.candidate !== undefined && original !== undefined) {
           input = { ...input, conversation: { goal: routed.candidate.goal, mode: routed.candidate.mode, status: "active", counterpart: routed.candidate.peerName } };
+          activeConversationId = original.conversationId;
+          conversationGoalAudit = reusedGoalComposition(routed.candidate.goal, routed.candidate.mode);
           const peer = (this.options.peers ?? []).find(({ agentId }) => agentId === original.peerAgentId) ?? (this.options.peers ?? []).find(({ displayName }) => displayName === routed.candidate?.peerName);
           peerTarget = peer === undefined ? undefined : { ...peer, ...(original.replyTo === undefined ? {} : { replyTo: original.replyTo }) };
           idleRouteHandled = true;
@@ -317,12 +341,12 @@ export class AgentRuntime {
       ? await this.options.conversationLifecycle.transition({ goal: input.conversation.goal, mode: input.conversation.mode, observation: input.observation.summary, action: output.action }, signal)
       : undefined;
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit, conversationTransition, conversationRouteAudit);
+    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit, conversationTransition, conversationRouteAudit, activeConversationId);
     logger.log("info", "event.committed", { commitResult: committed, stateChangeCount: update.changes.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {
       try {
         if (pendingConcernLifecycle.kind === "formation") {
-          await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, now: event.occurredAt }, signal);
+          await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, ...(formationMemories === undefined ? {} : { contextMemories: formationMemories }), now: event.occurredAt }, signal);
         } else {
           const closed = await this.options.concernLifecycle.deactivate({ agentId: event.agentId, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt, ...(pendingConcernLifecycle.evidence.length === 0 ? {} : { evidenceMemoryIds: pendingConcernLifecycle.evidence }) }, signal);
           if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt }, signal);

@@ -15,7 +15,9 @@ export const ResumableConversationSchema = z.object({
   cooldownUntil: z.string().optional(),
   burstCooldownUntil: z.string().optional(),
   replyTo: z.string().optional(),
-  peerAgentId: z.string().optional()
+  peerAgentId: z.string().optional(),
+  /** Runtime-only Conversation identity. It must not be included in the model view. */
+  conversationId: z.string().trim().min(1).optional()
 }).strict();
 export type ResumableConversation = z.infer<typeof ResumableConversationSchema>;
 

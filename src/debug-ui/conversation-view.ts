@@ -37,7 +37,7 @@ export function conversationCompositionSummary(composition: ConversationRow | un
   if (composition === undefined) return { status: "作成なし" };
   const failureReason = optionalText(composition.failureReason);
   return {
-    status: failureReason === undefined ? "作成" : "失敗",
+    status: failureReason !== undefined ? "失敗" : composition.source === "reused" ? "再利用" : "作成",
     source: text(composition.source),
     goal: text(composition.goal),
     mode: labels[text(composition.mode, "")] ?? text(composition.mode),

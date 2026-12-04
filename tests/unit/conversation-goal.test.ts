@@ -42,6 +42,20 @@ describe("ConversationGoalComposer", () => {
     expect(payload.memories).toEqual(["前に一緒に奇妙なページを探した"]);
   });
 
+  it("FR-94: passes the active Concern and requires a concrete Goal", () => {
+    const payload = conversationGoalPayload({
+      text: "その資料の結論は逆かもしれない",
+      peerName: "aka",
+      self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" },
+      mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
+      concerns: ["資料の結論の根拠"],
+      activeConcern: { focus: "資料の結論の根拠", motiveKinds: ["verification"], evidence: ["表2の条件"] },
+      memories: ["前回は表2の条件を確認した"]
+    }, "根拠を確かめたい");
+    expect(payload.activeConcern).toEqual({ focus: "資料の結論の根拠", motiveKinds: ["verification"], evidence: ["表2の条件"] });
+    for (const phrase of ["具体的な対象", "確かめる・比べる・聞く", "「深める」「考える」"]) expect(conversationGoalSystemPrompt).toContain(phrase);
+  });
+
   it("FR-13, FR-94: repairs one failed structured Goal with the same input before giving up", async () => {
     let calls = 0;
     const composer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "その資料の結論は逆かもしれない", peerName: "aka", self: { disposition: "食い違いを放っておけない", story: "検証の穴を拾う" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, {

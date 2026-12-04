@@ -20,7 +20,7 @@ export interface ConversationGoalModel {
   /** Repair one invalid or failed structured Goal output using the same input and schema. */
   repair?(input: ObservationGateInput, reason: string, issue: string, signal: AbortSignal): Promise<ConversationGoal>;
 }
-export type ConversationGoalCompositionAudit = { readonly source: "observed" | "direct" | "peer-initiation"; readonly input?: ObservationGateInput; readonly reason: string; readonly goal?: string; readonly mode?: ConversationMode; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
+export type ConversationGoalCompositionAudit = { readonly source: "observed" | "direct" | "peer-initiation" | "reused"; readonly input?: ObservationGateInput; readonly reason: string; readonly goal?: string; readonly mode?: ConversationMode; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
 
 /** Creates a short-lived, agent-owned Conversation Goal before Agent Core. */
 export class ConversationGoalComposer {

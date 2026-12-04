@@ -239,7 +239,16 @@ Desireは、今回のEventを受けて「今、何をしたいか」を表す今
 
 Concernは、現在気に掛けていて、次のEventにも影響する事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を統合して表す。未解決課題だけに限らない。
 
-Conversation Goalは、そのAgentが一つのreply chainで何を知りたい、確かめたい、伝えたい、又は変えたいかを表す。これはDesireでもAgent Core出力でもなく、会話を開始するAgentが専用の軽量Goal Composerで作る。通常peer投稿ではObservation Gateが`engage`と理由だけを決めた後にComposerを呼び、対応のないhuman / peer directでも受信Agent自身がComposerを呼ぶ。継続replyでは保存済みの同一Agent所有Goalだけを渡し、再生成しない。同じreply chainでも相手Agentは別のGoalを持つ。Bot間の発話は既存投稿があればreplyで続け、自律的に開始する場合だけRuntimeがallowlist peerへmentionする。実際の外部発話がcommitされた時だけ開始する。Goalは返信を生成したEventのGoal Compositionに属し、inboundのroot messageはGoalを持たない。Debug UIはoutbound replyのrun Eventに対応するCompositionをmessage位置へ表示する。会話の局所履歴は当該Conversationだけを使い、別Conversationの内容はMemory化され検索できた場合だけ利用する。
+Conversation Goalは、そのAgentが一つのreply chainで何を知りたい、確かめたい、伝えたい、又は変えたいかを表す。これはDesireでもAgent Core出力でもなく、会話を開始するAgentが専用の軽量Goal Composerで作る。通常peer投稿ではObservation Gateが`engage`と理由だけを決めた後にComposerを呼び、対応のないhuman / peer directでも受信Agent自身がComposerを呼ぶ。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は保存済みの同一Agent所有Goalだけを渡し、再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。同じreply chainでも相手Agentは別のGoalを持つ。Bot間の発話は既存投稿があればreplyで続け、自律的に開始する場合だけRuntimeがallowlist peerへmentionする。実際の外部発話がcommitされた時だけ開始する。Goalは返信を生成したEventのGoal Compositionに属し、inboundのroot messageはGoalを持たない。Debug UIはoutbound replyのrun Eventに対応するCompositionをmessage位置へ表示する。会話の局所履歴は当該Conversationだけを使い、別Conversationの内容はMemory化され検索できた場合だけ利用する。
+
+Conversation Goalの設定タイミングは、参加するAgentごとに次のとおり。
+
+| 発話 | 誰のGoal | 設定タイミング |
+|---|---|---|
+| botAの1発話目 | botAのGoal | botAの出力前 |
+| botBの1発話目 | botBのGoal | botBの出力前 |
+| botAの2発話目 | botAのGoal（再利用） | 設定しない |
+| botBの2発話目 | botBのGoal（再利用） | 設定しない |
 
 ```ts
 type Concern = {

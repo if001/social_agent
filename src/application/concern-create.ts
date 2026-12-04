@@ -35,6 +35,11 @@ export type ConcernCreationContext = {
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
   readonly memories: readonly { readonly content: string }[];
+  readonly parentDetails?: {
+    readonly closeReason?: ConcernCloseReason;
+    readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];
+    readonly evidenceMemories: readonly { readonly content: string }[];
+  };
   readonly culture?: CultureModelView;
   readonly explorationCandidates: readonly string[];
 };
@@ -66,6 +71,8 @@ export type CreateConcernInput = {
   readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly currentDesire?: AgentDesire;
+  /** Memory already retrieved for this create call; avoids a second retrieval. */
+  readonly contextMemories?: readonly { readonly content: string }[];
   readonly eventId?: string;
   readonly runId?: string;
   readonly reflectionId?: string;

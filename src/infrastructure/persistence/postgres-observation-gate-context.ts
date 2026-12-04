@@ -1,10 +1,10 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import type { ObservationGateContextLoader, ObservationGateInput } from "../../application/observation-gate.js";
 import type { RetrievalService } from "../../application/ports.js";
 import { DomainError, MoodSchema, type DomainEvent } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, events, eventSubjects } from "./schema.js";
+import { agentRuns, agentStates, concernActivities, conversationMessages, conversations, events, eventSubjects, memories as memoriesTable } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 const bounded = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
@@ -52,16 +52,32 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
       ? currentState.relationships.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null).find((item) => item.subjectId === subjectId && typeof item.description === "string")?.description as string | undefined
       : undefined;
     const rawConcerns: unknown = currentConcerns;
-    const concerns = Array.isArray(rawConcerns) ? rawConcerns.filter((item: unknown): item is { status: "active"; focus: string } => typeof item === "object" && item !== null && "status" in item && item.status === "active" && "focus" in item && typeof item.focus === "string").slice(0, 3).map((item) => bounded(item.focus, 240)) : [];
+    const activeConcerns = Array.isArray(rawConcerns) ? rawConcerns.filter((item: unknown): item is { id: string; status: "active"; focus: string; motiveKinds: string[] } => typeof item === "object" && item !== null && "status" in item && item.status === "active" && "focus" in item && typeof item.focus === "string") : [];
+    const concerns = activeConcerns.slice(0, 3).map((item) => bounded(item.focus, 240));
+    const activeConcernRow = activeConcerns[0];
+    const evidenceIds = activeConcernRow === undefined ? [] : [...new Set((await this.database.db.select({ ids: concernActivities.evidenceMemoryIds }).from(concernActivities).where(eq(concernActivities.concernId, activeConcernRow.id)).orderBy(desc(concernActivities.occurredAt)).limit(10)).flatMap((row) => Array.isArray(row.ids) ? row.ids.filter((value): value is string => typeof value === "string") : []))].slice(0, 5);
+    const evidence = evidenceIds.length === 0 ? [] : (await this.database.db.select({ content: memoriesTable.content }).from(memoriesTable).where(and(eq(memoriesTable.agentId, event.agentId), inArray(memoriesTable.id, evidenceIds))).limit(5)).map((row) => bounded(row.content, 320));
+    const activeConcern = activeConcernRow === undefined ? undefined : { focus: bounded(activeConcernRow.focus, 240), motiveKinds: Array.isArray(activeConcernRow.motiveKinds) ? activeConcernRow.motiveKinds.slice(0, 3) : [], evidence };
     const memories = retrievedMemories.map((item) => bounded(item.content, 320));
-    const recentInteractions = priorInteractions.reverse().flatMap(({ observation, result }) => {
+    const eventInteractions = priorInteractions.reverse().flatMap(({ observation, result }) => {
       const counterpart = eventText(observation);
       const self = responseText(result);
       return [
         ...(counterpart === undefined || counterpart.trim() === "" ? [] : [{ speaker: "counterpart" as const, content: bounded(counterpart, 240) }]),
         ...(self === undefined || self.trim() === "" ? [] : [{ speaker: "self" as const, content: bounded(self, 240) }])
       ];
-    }).slice(-4);
-    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { disposition: bounded(currentState.disposition, 240), story: bounded(currentState.selfStory, 320) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), memories, recentInteractions };
+    });
+    const activeConversation = subjectId === undefined ? undefined : (await this.database.db.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
+    const conversationInteractions = activeConversation === undefined ? [] : (await this.database.db.select({ direction: conversationMessages.direction, observation: events.observation, result: agentRuns.result })
+      .from(conversationMessages)
+      .leftJoin(events, and(eq(events.id, conversationMessages.eventId), eq(events.agentId, conversationMessages.agentId)))
+      .leftJoin(agentRuns, and(eq(agentRuns.id, conversationMessages.runId), eq(agentRuns.agentId, conversationMessages.agentId)))
+      .where(and(eq(conversationMessages.agentId, event.agentId), eq(conversationMessages.conversationId, activeConversation.id)))
+      .orderBy(desc(conversationMessages.createdAt)).limit(8)).reverse().flatMap(({ direction, observation, result }) => {
+        const content = direction === "outbound" ? responseText(result) : eventText(observation);
+        return content === undefined || content.trim() === "" ? [] : [{ speaker: direction === "outbound" ? "self" as const : "counterpart" as const, content: bounded(content, 240) }];
+      });
+    const recentInteractions = (conversationInteractions.length > 0 ? conversationInteractions : eventInteractions).slice(-4);
+    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { disposition: bounded(currentState.disposition, 240), story: bounded(currentState.selfStory, 320) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
   }
 }

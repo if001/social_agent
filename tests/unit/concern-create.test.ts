@@ -52,6 +52,13 @@ describe("ConcernLifecycleCreate", () => {
     expect(insertActive).toHaveBeenCalledWith(expect.objectContaining({ policy: "distant" }));
   });
 
+  it("FR-26: passes formationMemories into the creation context", async () => {
+    const loadContext = vi.fn((_agentId: string, input: { readonly contextMemories?: readonly { readonly content: string }[] }) => Promise.resolve({ ...context, memories: [...context.memories, ...(input.contextMemories ?? [])] }));
+    const service = new ConcernLifecycleCreate({ loadParent: vi.fn(), loadContext, insertActive: vi.fn(() => Promise.resolve({ id: "new", focus: "具体対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], status: "active" as const })) }, { select: () => Promise.resolve({ policy: "independent", reason: "方針" }) }, { generate: (input) => Promise.resolve({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "候補" }) });
+    await service.create({ agentId: "a", trigger: "concern-formation", contextMemories: [{ content: "形成用Memory" }], now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+    expect(loadContext).toHaveBeenCalledWith("a", expect.objectContaining({ contextMemories: [{ content: "形成用Memory" }] }), undefined);
+  });
+
   it("FR-121: fails when the requested parent does not exist", async () => {
     const { service, insertActive } = setup();
     await expect(service.create({ agentId: "a", parentConcernId: "missing", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal)).rejects.toThrow("Parent Concern was not found");
