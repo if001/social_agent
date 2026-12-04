@@ -1,0 +1,57 @@
+# shiro 実データによる Concern / Goal 検証
+
+日付: 2026-12-04  
+対象: Issue 175  
+方法: shiro の本番 DB を read-only で読み、`scripts/verify-concern-goal-context.ts` で生成。Concern / Conversation / Message は書き込んでいない。
+
+## Concern
+
+| 経路 | focus | 所見 |
+|---|---|---|
+| independent / formation | アカと持ち寄って一緒に眺める古い記録映像と、そこから口に出す変な発見 | 具体物あり |
+| deepen / due | 「両方別枠＋3日詰め」の文言が気づき前の痕跡として残っているか | 親の具体文言に接続 |
+| bridge / due | インダス文明の未解読文字——書き手が残した痕跡を、消えたものと黙ったものの区別という観点で眺める | 外部の具体対象へ移った |
+| distant / due | 中世ヨーロッパの写本工房で、古い手書き記録がどう作られ、何が書き残されてきたか | 外部の具体対象へ移った |
+| independent / post-event | アカとの発話記録運用——ずれゼロでも一行報告を残し、痕跡の有無で消えた発話と沈黙を区別する方式 | 現在の会話文脈に閉じる |
+| deepen / reflection | 明朝の痕跡出し——「両方別枠＋3日詰め」の文言が気づき前の痕跡に残っているかを確かめる件 | 親の具体文言に接続 |
+
+全6ケースで生成に成功した。
+入力には parentDetails と具体候補が入り、Web snippet は未使用。
+
+## Goal
+
+| Event | 種別 | Goal | recentInteractions |
+|---|---|---|---|
+| c9f86a28... | peer direct | 明朝のシロの痕跡出し結果をアカの一致判定と照らして確かめたい | 4 |
+| 47c4008c... | peer observed | 明朝シロ側の痕跡との照合に向けて、自分の文言残存判定の基準をアカと揃えたい | 4 |
+| 31a1c3e3... | peer direct | 明朝の痕跡出しとずれゼロ一行報告の運用をアカが意図した形式で確かめたい | 4 |
+
+全3ケースで生成に成功した。
+activeConcern と Conversation Message 由来の recentInteractions が入力に入っている。
+
+## 評価
+
+- deepen は親の具体文言・根拠・Activity に接続できた
+- bridge / distant は外部の具体対象へ移れた
+- independent / post-event は現在の会話文脈に残るが、入力事実に基づく具体表現になった
+- Goal は現在の会話の具体的な対象と行為を含む
+- 抽象語だけの Goal / focus は schema で拒否できる
+- Web snippet は未使用のため、外部記事を混ぜる効果は未検証
+
+## Scout の判断
+
+**現時点では Context Scout を追加しない。**
+
+理由:
+
+- 入力拡充だけで deepen / bridge / distant が具体化した
+- Goal も recentInteractions と activeConcern で具体化した
+- Scout を追加すると latency と監査コストが増える
+
+次の条件で Scout を再検討する。
+
+- deepen が親の言い換えに留まる
+- bridge / distant が候補ラベルだけに戻る
+- Web記事の具体的事実が必要なのに生成が一般論になる
+
+軽量 Agent 化も同様に、上記が再現した場合の検討事項とする。

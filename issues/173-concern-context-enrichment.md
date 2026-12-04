@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-04
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-26, FR-28]
@@ -72,14 +72,22 @@ Concern 作成が、現在の会話のメタ手続きに閉じた長い focus �
 - 残り: explorationCandidates の具体化、Web snippet、具体性 validation。
 - レビュー: 未完了のため未実施。
 
+## 実装メモ（完了）
+
+- formationMemories と親 Concern の文脈を create 入力へ追加した。
+- 候補の具体情報と Web snippet の入力口を追加した。
+- 抽象語だけの focus を schema で拒否する。
+- Context Scout は追加していない。
+- レビュー: `docs/work/reviews/2026-12-04-issue-173.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-173-1: formationMemories が Concern 作成に使われる。
-- [ ] AC-173-2: 親の根拠Memory・Activity・closeReason が入力に入る。
-- [ ] AC-173-3: bridge / distant の候補に具体対象と説明が入る。
-- [ ] AC-173-4: deepen / bridge / distant / formation で Web snippet を最大3件注入できる。
-- [ ] AC-173-5: 抽象語だけの focus を検出する。
-- [ ] AC-173-6: Context Scout を追加していない。
+- [x] AC-173-1: formationMemories が Concern 作成に使われる。
+- [x] AC-173-2: 親の根拠Memory・Activity・closeReason が入力に入る。
+- [x] AC-173-3: bridge / distant の候補に具体対象と説明が入る。
+- [x] AC-173-4: deepen / bridge / distant / formation で Web snippet を最大3件注入できる。
+- [x] AC-173-5: 抽象語だけの focus を検出する。
+- [x] AC-173-6: Context Scout を追加していない。
 
 ## Tests
 

@@ -11,7 +11,7 @@ export const concernPolicySystemPrompt = "現在のAgentが次のConcernをど�
 const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは具体的な対象にし、motiveKindsは1〜3件。reasonは短く、ID、status、実行手順を書かない。文化テーマは候補索引であり、Self・Memory・経験に根拠がないテーマをfocusにしない。Self.cultureStanceがある場合、それはfamily文化に対する個体の向きであり、同じテーマでも個体ごとに解釈が異なる。";
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
-    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。"
+    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。"
     : policy === "bridge"
       ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。"
       : policy === "distant"
@@ -32,6 +32,8 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
     memories: input.memories.slice(0, 8),
+    ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }),
+    ...(input.webSnippets === undefined ? {} : { webSnippets: input.webSnippets.slice(0, 3) }),
     ...(input.culture === undefined ? {} : { culture: input.culture }),
     explorationCandidates: input.explorationCandidates,
     ...(input.experience === undefined ? {} : { experience: input.experience }),

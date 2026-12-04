@@ -74,12 +74,18 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       parentDetails = { ...(input.previousCloseReason === undefined ? {} : { closeReason: input.previousCloseReason }), activities: activities.map((row) => ({ kind: row.kind, ...(row.reason === null ? {} : { reason: row.reason }), occurredAt: row.occurredAt.toISOString() })), evidenceMemories };
     }
 
+    const explorationCandidateDetails = [
+      ...experiences.slice(0, 2).map(({ summary, facts }) => ({ label: summary.slice(0, 120), description: stringFacts(facts).slice(0, 2).join(" / ") || summary.slice(0, 240), source: "event-experience" })),
+      ...(this.options.explorationDomains ?? []).slice(0, 8).map((label) => ({ label, description: `${label}を具体的に扱う探索領域`, source: "exploration-domains" }))
+    ].slice(0, 10);
     return {
       self,
       mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
+      explorationCandidateDetails,
+      ...(input.webSnippets === undefined ? {} : { webSnippets: input.webSnippets }),
       ...(parentDetails === undefined ? {} : { parentDetails }),
       ...(this.options.culture === undefined ? {} : { culture: this.options.culture }),
       explorationCandidates: sample(this.options.explorationDomains ?? [], this.random, 8)

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isAbstractOnly } from "./concreteness.js";
+
 import type { CultureModelView } from "./culture-view.js";
 
 import {
@@ -26,7 +28,9 @@ export const ConcernCandidateSchema = z.object({
   motiveKinds: ConcernMotiveKindsSchema,
   reason: z.string().trim().min(1).max(400),
   evidenceMemoryIds: z.array(z.string().min(1)).max(8).optional()
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (isAbstractOnly(value.focus)) context.addIssue({ code: "custom", path: ["focus"], message: "focus must contain a concrete object or condition, not only abstract framing" });
+});
 export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
 
 export type ConcernCreationContext = {
@@ -35,6 +39,8 @@ export type ConcernCreationContext = {
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
   readonly memories: readonly { readonly content: string }[];
+  readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
+  readonly webSnippets?: readonly { readonly title: string; readonly source: string; readonly summary: string }[];
   readonly parentDetails?: {
     readonly closeReason?: ConcernCloseReason;
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];
@@ -73,6 +79,7 @@ export type CreateConcernInput = {
   readonly currentDesire?: AgentDesire;
   /** Memory already retrieved for this create call; avoids a second retrieval. */
   readonly contextMemories?: readonly { readonly content: string }[];
+  readonly webSnippets?: readonly { readonly title: string; readonly source: string; readonly summary: string }[];
   readonly eventId?: string;
   readonly runId?: string;
   readonly reflectionId?: string;
