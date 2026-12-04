@@ -54,16 +54,19 @@ describe("ConcernLifecycleCreate", () => {
 
   it("FR-26: passes formationMemories into the creation context", async () => {
     const loadContext = vi.fn((_agentId: string, input: { readonly contextMemories?: readonly { readonly content: string }[] }) => Promise.resolve({ ...context, memories: [...context.memories, ...(input.contextMemories ?? [])] }));
-    const service = new ConcernLifecycleCreate({ loadParent: vi.fn(), loadContext, insertActive: vi.fn(() => Promise.resolve({ id: "new", focus: "具体対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], status: "active" as const })) }, { select: () => Promise.resolve({ policy: "independent", reason: "方針" }) }, { generate: (input) => Promise.resolve({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "候補" }) });
+    const service = new ConcernLifecycleCreate({ loadParent: vi.fn(), loadContext, insertActive: vi.fn(() => Promise.resolve({ id: "new", focus: "具体対象", motiveKinds: ["curiosity"] as Concern["motiveKinds"], status: "active" as const })) }, { select: () => Promise.resolve({ policy: "independent", reason: "方針" }) }, { generate: () => Promise.resolve({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "候補" }) });
     await service.create({ agentId: "a", trigger: "concern-formation", contextMemories: [{ content: "形成用Memory" }], now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
     expect(loadContext).toHaveBeenCalledWith("a", expect.objectContaining({ contextMemories: [{ content: "形成用Memory" }] }), undefined);
   });
 
   it("FR-26: passes one saved article to the generator and records its snapshot", async () => {
-    const select = vi.fn(() => Promise.resolve({ snapshotId: "snapshot-1", title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" }));
+    let selectedQuery = "";
+    let selectedLimit = 0;
+    const select = vi.fn((input: { readonly query: string; readonly limit: number }) => { selectedQuery = input.query; selectedLimit = input.limit; return Promise.resolve({ snapshotId: "snapshot-1", title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" }); });
     const { service, insertActive, generationInput } = setup({ provider: { select } });
     await service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
-    expect(select).toHaveBeenCalledWith({ query: expect.stringContaining("静かに育ててきた"), limit: 3 }, expect.any(AbortSignal));
+    expect(selectedQuery).toContain("静かに育ててきた");
+    expect(selectedLimit).toBe(3);
     expect(generationInput()?.seenArticle).toEqual({ title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" });
     expect(insertActive).toHaveBeenCalledWith(expect.objectContaining({ seenArticleSnapshotId: "snapshot-1" }));
   });
@@ -77,10 +80,13 @@ describe("ConcernLifecycleCreate", () => {
   });
 
   it("FR-28: uses parent and exploration candidates as the bridge query", async () => {
-    const select = vi.fn(() => Promise.resolve(undefined));
+    let selectedQuery = "";
+    let selectedLimit = 0;
+    const select = vi.fn((input: { readonly query: string; readonly limit: number }) => { selectedQuery = input.query; selectedLimit = input.limit; return Promise.resolve(undefined); });
     const { service } = setup({ parent, policy: "bridge", provider: { select } });
     await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
-    expect(select).toHaveBeenCalledWith({ query: expect.stringContaining("菌糸ネットワーク 古代の都市"), limit: 3 }, expect.any(AbortSignal));
+    expect(selectedQuery).toContain("菌糸ネットワーク 古代の都市");
+    expect(selectedLimit).toBe(3);
   });
 
   it("FR-28: uses a random exploration candidate for distant", async () => {
