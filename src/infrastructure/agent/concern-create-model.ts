@@ -8,7 +8,7 @@ import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
 export const concernPolicySystemPrompt = "現在のAgentが次のConcernをどの方針で作るかを、指定されたfunction toolで返す。policyはindependent、deepen、bridge、distantの一つ。parentがなければindependent。previousCloseReasonがstagnant、bored、stale、abandonedならdistantを優先し、性質の共有があればbridge。experienceが親の下位問い・失敗・詳細ならdeepen。cultureやexplorationCandidatesが親と性質を共有するならbridge。それ以外はdeepen。reasonは入力の事実だけから短く説明し、ID、status、次の手順を書かない。";
 
-const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは具体的な対象にし、motiveKindsは1〜3件。reasonは短く、ID、status、実行手順を書かない。文化テーマは候補索引であり、Self・Memory・経験に根拠がないテーマをfocusにしない。Self.cultureStanceがある場合、それはfamily文化に対する個体の向きであり、同じテーマでも個体ごとに解釈が異なる。";
+const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは具体的な対象にし、motiveKindsは1〜3件。reasonは短く、ID、status、実行手順を書かない。会話固有の略語・造語をそのまま使わず、対象と行為が分かる表現にする。文化テーマは候補索引であり、Self・Memory・経験に根拠がないテーマをfocusにしない。Self.cultureStanceがある場合、それはfamily文化に対する個体の向きであり、同じテーマでも個体ごとに解釈が異なる。";
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
     ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。"

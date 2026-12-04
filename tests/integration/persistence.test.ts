@@ -18,6 +18,7 @@ import { PostgresObservationGateContext } from "../../src/infrastructure/persist
 import { PostgresExperienceIntegrationRepository } from "../../src/infrastructure/persistence/postgres-experience-integration.js";
 import { ConcernLifecycle } from "../../src/application/concern-deactivation.js";
 import { PostgresConcernDeactivationRepository } from "../../src/infrastructure/persistence/postgres-concern-deactivation.js";
+import { PostgresConcernCreationRepository } from "../../src/infrastructure/persistence/postgres-concern-creation.js";
 import { PostgresReflectionRepository } from "../../src/infrastructure/persistence/postgres-reflection.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
@@ -1431,6 +1432,14 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM conversations WHERE id='b:fallback-conversation'");
     await pool.query("DELETE FROM agent_runs WHERE id='fallback-out-run'");
     await pool.query("DELETE FROM events WHERE id IN ('fallback-in','fallback-out-event')");
+  });
+
+  it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {
+    const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool), { explorationDomains: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], random: () => 0 });
+    const context = await repository.loadContext("b", { agentId: "b", trigger: "concern-formation", now: fixtureInstant }, undefined);
+    const detailLabels = context.explorationCandidateDetails?.filter(({ source }) => source === "exploration-domains").map(({ label }) => label) ?? [];
+    expect(detailLabels).toEqual(context.explorationCandidates);
+    expect(detailLabels).not.toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {

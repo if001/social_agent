@@ -79,6 +79,7 @@ Concern 作成が、現在の会話のメタ手続きに閉じた長い focus �
 - 抽象語だけの focus を schema で拒否する。
 - Context Scout は追加していない。
 - レビュー: `docs/work/reviews/2026-12-04-issue-173.md`。
+- 追加修正: `explorationCandidateDetails` がサンプリング後ではなくカタログ先頭8件を参照していたため、サンプリング結果を使うよう修正した。
 
 ## Acceptance criteria
 

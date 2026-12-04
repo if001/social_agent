@@ -42,6 +42,7 @@ describe("concern create model", () => {
     expect(concernPolicySystemPrompt).toContain("stagnant");
     expect(concernGenerationSystemPrompt("deepen")).toContain("下位問い");
     expect(concernGenerationSystemPrompt("deepen")).toContain("parentDetails");
+    expect(concernGenerationSystemPrompt("deepen")).toContain("略語・造語");
     expect(concernGenerationSystemPrompt("bridge")).toContain("性質");
     expect(concernGenerationSystemPrompt("distant")).toContain("離れた");
     expect(concernGenerationSystemPrompt("independent")).toContain("独立");

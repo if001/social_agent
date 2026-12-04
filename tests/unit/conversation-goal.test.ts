@@ -54,7 +54,7 @@ describe("ConversationGoalComposer", () => {
       memories: ["前回は表2の条件を確認した"]
     }, "根拠を確かめたい");
     expect(payload.activeConcern).toEqual({ focus: "資料の結論の根拠", motiveKinds: ["verification"], evidence: ["表2の条件"] });
-    for (const phrase of ["具体的な対象", "確かめる・比べる・聞く", "「深める」「考える」"]) expect(conversationGoalSystemPrompt).toContain(phrase);
+    for (const phrase of ["具体的な対象", "確かめる・比べる・聞く", "「深める」「考える」", "略語・造語"]) expect(conversationGoalSystemPrompt).toContain(phrase);
   });
 
   it("FR-94: passes the active Concern and requires a concrete Goal", () => {
@@ -68,7 +68,7 @@ describe("ConversationGoalComposer", () => {
       memories: ["前回は表2の条件を確認した"]
     }, "根拠を確かめたい");
     expect(payload.activeConcern).toEqual({ focus: "資料の結論の根拠", motiveKinds: ["verification"], evidence: ["表2の条件"] });
-    for (const phrase of ["具体的な対象", "確かめる・比べる・聞く", "「深める」「考える」"]) expect(conversationGoalSystemPrompt).toContain(phrase);
+    for (const phrase of ["具体的な対象", "確かめる・比べる・聞く", "「深める」「考える」", "略語・造語"]) expect(conversationGoalSystemPrompt).toContain(phrase);
   });
 
   it("FR-94: rejects an abstract-only Goal", () => {
