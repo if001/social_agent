@@ -64,6 +64,7 @@
     "conversation:normalize": "node --env-file=.env --import tsx scripts/normalize-conversation-state.ts",
     "conversation:backfill-goal-compositions": "node --env-file=.env --import tsx scripts/backfill-conversation-goal-compositions.ts",
     "conversation:close-active-peers": "node --env-file=.env --import tsx scripts/close-active-conversations.ts",
+    "data:reset-agent": "node --env-file=.env.ao --import tsx scripts/reset-agent-data.ts",
     "output:measure": "node --env-file=.env --import tsx scripts/measure-output-style.ts"
   },
   "devDependencies": {
