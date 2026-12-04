@@ -55,3 +55,30 @@ activeConcern と Conversation Message 由来の recentInteractions が入力に
 - Web記事の具体的事実が必要なのに生成が一般論になる
 
 軽量 Agent 化も同様に、上記が再現した場合の検討事項とする。
+
+## 追加確認（2026-12-04）
+
+### distant の候補選択
+
+`explorationCandidates` は Fisher-Yates で一様にサンプリングしていたが、
+`explorationCandidateDetails` がカタログ先頭8件を参照していた。
+そのため「インダス文明」が常に候補詳細へ入り、選ばれやすくなっていた。
+
+修正後は、サンプリングされた8件だけを詳細候補に使う。
+再実行では distant は「量子測定において観測行為が確率結果を変えるとされる仕組み」を選び、
+「インダス文明」は選ばれなかった。
+
+### 「痕跡出し」の由来
+
+shiro の Memory には「痕跡」を含む行が81件あり、
+直近 Memory に「明朝の痕跡出し」「痕跡として残れた一件」が明示されている。
+Concern / Goal の入力は最近の Memory と parentDetails を含むため、
+LLM は会話固有の造語をそのまま再利用している。
+
+これは hallucination ではなく入力に根拠のある語だが、
+Memory 側に語の定義がないため、読み手には対象が不明になる。
+
+prompt に「会話固有の略語・造語をそのまま使わない」を追加したが、
+再実行でも「痕跡出し」は残った。
+prompt だけでは不十分で、Memory 保存時に短い言い換え・定義を併記するか、
+用語集を context に渡す必要がある。
