@@ -26,6 +26,7 @@
  * IMPORTANT:
  *   - Stop bots and schedulers before applying.
  *   - Take a database backup first.
+ *   - Uses DELETE, because the runtime app_user has CRUD but not TRUNCATE.
  *   - agent_states.self_story / relationships / mood are NOT reset by this script.
  *     Use reset-self-story.ts / reset-relationships.ts if those should also be reset.
  */
@@ -98,10 +99,12 @@ async function main(): Promise<void> {
       process.stdout.write("\ndry run (pass --apply to delete)\n");
       return;
     }
+    const missing = (await pool.query<{ table: string; allowed: boolean }>(`SELECT table_name AS table, has_table_privilege(current_user, format('app.%I', table_name), 'DELETE') AS allowed FROM information_schema.tables WHERE table_schema='app' AND table_name = ANY($1::text[])`, [tables.map((table) => table.replace("app.", ""))])).rows.filter(({ allowed }) => !allowed);
+    if (missing.length > 0) throw new Error(`DELETE permission is missing: ${missing.map(({ table }) => table).join(", ")}`);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`TRUNCATE TABLE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
+      for (const table of tables) await client.query(`DELETE FROM ${table}`);
       const preservedAfter = new Map<string, number>();
       for (const table of preserved) {
         const row = (await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM ${table}`)).rows[0];
@@ -111,7 +114,7 @@ async function main(): Promise<void> {
         if (preservedAfter.get(table) !== preservedBefore.get(table)) throw new Error(`Preserved table changed: ${table}`);
       }
       await client.query("COMMIT");
-      process.stdout.write(`\napplied: ${String(tables.length)} tables truncated; preserved tables unchanged\n`);
+      process.stdout.write(`\napplied: ${String(tables.length)} tables cleared; preserved tables unchanged\n`);
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
