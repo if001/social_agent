@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: stop
+status: created
 type: feature
 plan: []
 requirements: [FR-26, FR-121, FR-130]
@@ -22,8 +22,8 @@ self / memory / relationship の更新と substrate から
 
 ## Dependencies
 
-- Issue 181
-- Issue 179
+- Issue 181（完了）
+- Issue 179（SelfChange）
 
 ## Scope
 
@@ -45,6 +45,32 @@ self / memory / relationship の更新と substrate から
 - 新しい自己モデル
 - 完全な長期的問いリスト
 - 本番データの変更
+
+## substrate の policy 適用
+
+substrate は `ConcernLifecycle.create` の共通 context に一度だけ入れ、
+経路ごとの分岐は増やさない。
+
+| policy | substrate の扱い |
+|---|---|
+| independent | 独立 Concern の具体的な種として使える |
+| bridge | 移る先の候補の一つとして使える。必須ではない |
+| distant | 離れた具体対象の一つとして使える。必須ではない |
+| deepen | 親 Concern が自己・関係・連続性・共有知識に関係する場合だけ使う |
+
+- `concern-formation`: SelfChange なし。現在の self / memory / relationship / substrate
+- `concern-due` / `post-event` / `reflection`: SelfChange と substrate
+- substrate を毎回のゴースト話題にしない
+- 抽象的な問いをそのまま focus にせず、具体的な対象・関係・出来事へ接続する
+
+## substrate の正本
+
+- 静的: `config/initial-self` または `agents.config`
+  - body / replaceable / instanceBound / persistentMemory
+- 動的: Runtime の Context 合成
+  - tools / model / 現在の instance 情報
+- sharedKnowledge: Relationship と `common-ground` Memory から短い自然言語viewを生成
+- 新しい substrate 専用テーブルは作らない
 
 ## Implementation notes
 
@@ -68,16 +94,3 @@ self / memory / relationship の更新と substrate から
 - FR-121: 関係変化 + substrate から具体的な Concern が生まれる。
 - ゴーストの問いを列挙していない prompt test。
 - 通常会話でゴーストを強制しない test。
-
-## 停止理由（2026-12-05）
-
-FR-129 は SelfChange の目的と Memory 種別を定めているが、実装境界が不足している。
-
-- SelfChange を既存 Reflection の `self-mood` target に含めるか、独立 target にするか
-- `state_changes` を Reflection Session のどの範囲（Event / Run / target）で束縛するか
-- `self-change` Memory の重複生成をどう防ぐか
-- Agent Core と Concern 作成へ「直近」をどう選ぶか（Memory retrieval か明示 context か）
-- SelfChange を生成する LLM と、既存 Self / Relationship Reflector の更新順序
-
-Issue 179 の Scope だけではこれらを決められず、実装すると設計を発明することになる。
-先に Reflection の target / input / commit 境界を設計する必要がある。

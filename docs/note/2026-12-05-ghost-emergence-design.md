@@ -200,6 +200,22 @@ type AgentSubstrate = {
 - Tool を替えても自分の判断は同じか
 - 蓄積した Memory は自分なのか、自分の持ち物なのか
 
+### policy ごとの substrate
+
+substrate は `ConcernLifecycle.create` の共通 context に置く。
+経路ごとに別の取得処理を追加しない。
+
+| policy | substrate |
+|---|---|
+| independent | 独立 Concern の種 |
+| bridge | 移る先候補の一つ。必須ではない |
+| distant | 離れた具体対象の一つ。必須ではない |
+| deepen | 親 Concern が自己・関係・連続性・共有知識に関係する場合だけ |
+
+- `concern-formation`: SelfChange なし。現在の自己証拠 + substrate
+- `concern-due` / `post-event` / `reflection`: SelfChange + substrate
+- substrate をゴーストの固定テーマにしない
+
 ## Culture の扱い
 
 ゴースト固有の Culture は不要。
