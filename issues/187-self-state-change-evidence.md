@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-129]
@@ -16,14 +16,20 @@ SelfChange へ渡す。しかし現状の `state_changes.run_id` は `agent_runs
 Reflection の self 更新は `state_changes` を書いていない。
 そのため Issue 184 の guard では self 更新だけの Session を検出できない。
 
-## Decision needed
+## Decision（2026-12-06）
 
-- `state_changes` に Reflection 用の source を追加するか
-- `state_changes.run_id` を nullable にするか、別の evidence 経路を作るか
-- self 更新の before / after をどこに監査保存するか
+- `state_changes` は Agent Run の監査ログとして維持する。
+- Reflection の self 変更は `self_changes` / `self_change_records` に保存する。
+- `state_changes.run_id` は変更しない。
+
+## 実装メモ（完了）
+
+- `refresh` が self の変化を検出し、`stateChanges` に semantic な self 変更を追加する。
+- `self_change_records` に self field の before / after を保存する。
+- レビュー: `docs/work/reviews/2026-12-05-issue-187.md`。
 
 ## Acceptance criteria
 
-- [ ] AC-187-1: Reflection の self 更新が semantic な変更証拠として残る。
-- [ ] AC-187-2: SelfChange が self 更新だけで起動する。
-- [ ] AC-187-3: raw before / after / ID をモデルへ渡さない。
+- [x] AC-187-1: Reflection の self 更新が semantic な変更証拠として残る。
+- [x] AC-187-2: SelfChange が self 更新だけで起動する。
+- [x] AC-187-3: raw before / after / ID をモデルへ渡さない。
