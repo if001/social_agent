@@ -16,7 +16,7 @@ type Row = QueryResultRow & {
   recency_rank: string;
 };
 
-const CONVERSATION_KINDS = ["episodic", "semantic", "self-related", "self-change", "common-ground"] as const;
+const CONVERSATION_KINDS = ["episodic", "semantic", "self-related", "common-ground"] as const;
 const rank = (value: string | null): number | undefined => value === null ? undefined : Number(value);
 
 export class PostgresRetrievalService implements RetrievalService, EventRetrievalService {

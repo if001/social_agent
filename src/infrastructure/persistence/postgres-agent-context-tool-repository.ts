@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import type { EventRetrievalInput, RetrievedEvent, RetrievalInput, RetrievalService } from "../../application/ports.js";
 import type { Observation, RetrievedItem } from "../../domain/contracts.js";
 import type { AgentContextState, AgentContextToolRepository, AgentSelfState, ConcernDueFocus, ToolExecutionObservation } from "../tools/agent-context-tools.js";
 import { PostgresRetrievalService } from "./postgres-retrieval-service.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agents, agentRuns, agentStates, concerns, events, memories, toolExecutions } from "./schema.js";
+import { agents, agentRuns, agentStates, concerns, events, memories, selfChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 function actor(observation: unknown): Observation["actor"] | undefined {
@@ -79,6 +79,11 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
       .where(eq(agents.id, agentId)).limit(1))[0];
     return row;
+  }
+
+  async searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]> {
+    const rows = await this.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty, occurredAt: selfChanges.occurredAt }).from(selfChanges).where(and(eq(selfChanges.agentId, agentId), or(ilike(selfChanges.changed, `%${query}%`), ilike(selfChanges.preserved, `%${query}%`), ilike(selfChanges.reason, `%${query}%`), ilike(selfChanges.uncertainty, `%${query}%`)))).orderBy(desc(selfChanges.occurredAt)).limit(Math.max(1, Math.min(limit, 8)));
+    return rows.map((row) => ({ ...row, occurredAt: row.occurredAt.toISOString() }));
   }
 
   async loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined> {

@@ -87,7 +87,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
   }
 
   async #memories(agentId: string) {
-    const rows = await this.database.db.select().from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(32);
+    const rows = await this.database.db.select().from(memories).where(and(eq(memories.agentId, agentId), ne(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(32);
     const ids = rows.map(({ id }) => id);
     const subjects = ids.length === 0 ? [] : await this.database.db.select().from(memorySubjects).where(inArray(memorySubjects.memoryId, ids)).orderBy(memorySubjects.subjectId);
     const byMemory = new Map<string, string[]>();

@@ -112,7 +112,7 @@ const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "c
  */
 export const ReflectionMemoryIntentSchema = z.object({
   content: MemoryIntentSchema.shape.content.describe("今後の検索と判断に再利用する、固定Event窓から分かる具体的で短い経験の要点"),
-  target: MemoryIntentTargetSchema.describe("この経験を保存するMemory kind。必ず episodic / semantic / self-related / self-change / common-ground のいずれかを正確に指定する。perspective の self / user や Relationship / Concern は指定しない"),
+  target: MemoryIntentTargetSchema.describe("この経験を保存するMemory kind。必ず episodic / semantic / self-related / common-ground のいずれかを正確に指定する。perspective の self / user や Relationship / Concern は指定しない"),
   perspective: MemoryPerspectiveSchema.describe("userは対話相手について確認できた事実、selfはAgent自身の探索・行動・判断から得た経験として保存する。根拠EventとsubjectはRuntimeが固定Event窓から解決する")
 }).strict();
 export const MemoryReflectorOutputSchema = z.object({

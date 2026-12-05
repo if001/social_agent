@@ -420,7 +420,7 @@ export const AgentTurnSchema = z.object({
 }).strict();
 export type AgentTurn = z.infer<typeof AgentTurnSchema>;
 
-export const MemoryIntentTargetSchema = z.enum(["episodic", "semantic", "self-related", "self-change", "common-ground"]).describe("保存先Memoryのkind。RelationshipやConcernは含めない");
+export const MemoryIntentTargetSchema = z.enum(["episodic", "semantic", "self-related", "common-ground"]).describe("保存先Memoryのkind。RelationshipやConcernは含めない");
 export const MemoryIntentSchema = z.object({
   content: NaturalLanguage.describe("出来事・得たこと・今後の意味が分かる、次回以降の検索と判断で再利用する具体的で短い経験テキスト"),
   evidenceEventIds: z.array(Id).max(16).describe("このMemoryIntentの根拠となるEvent ID。入力に存在するIDだけを使う"),

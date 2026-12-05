@@ -46,6 +46,8 @@ flowchart TD
 
     RF[reflection] --> REF[専用の Reflection Session]
     REF --> LONG[Memory / Self / Concern / Relationship を統合]
+LONG --> SC[self_changes / self_change_records]
+SC --> NEXT[Agent Core / Concern 作成]
 ```
 
 | Event | 主な入力 | 主な出力・更新 | ねらい |
@@ -59,6 +61,7 @@ flowchart TD
 | `prediction-g3` | G1/G2 が示した要調査の仮説 | 仮説の支持・反証・判断不能、MainAgent 向け調査結果 | 意図・信念・関係など深い層を調べる |
 | `prediction-g3-result` | G3 の調査結果 | MainAgent による再判断、必要なら Action・経験統合 | 調査結果を主体的な判断へ戻す |
 | `reflection` | 複数の Event、Memory、現在の長期状態 | Memory の整理、Self / Concern / Relationship の長期更新 | 経験をまとまりとして個体化へ反映する |
+| `self-change` | Reflection の self / relationship / concern 変更 | `self_changes` / `self_change_records` | 自己変化をメタ認知と後の判断へつなぐ |
 
 ### 発話するEvent／しないEvent
 

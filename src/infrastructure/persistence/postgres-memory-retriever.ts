@@ -15,7 +15,7 @@ export class PostgresMemoryRetriever implements MemoryRepository {
   private readonly service: PostgresRetrievalService;
   private readonly database: RuntimeDatabase;
   constructor(pool: Pool) { this.database = createRuntimeDatabase(pool); this.service = new PostgresRetrievalService(pool); }
-  async list(agentId: string): Promise<readonly Memory[]> { return (await this.retrieve(agentId, { text: "", keywords: [], subjectIds: [], kinds: ["episodic", "semantic", "self-related", "self-change", "common-ground"] }, [], 100)).memories; }
+  async list(agentId: string): Promise<readonly Memory[]> { return (await this.retrieve(agentId, { text: "", keywords: [], subjectIds: [], kinds: ["episodic", "semantic", "self-related", "common-ground"] }, [], 100)).memories; }
   async retrieve(agentId: string, query: RelevantMemoryQuery, embedding: readonly number[], limit: number, filter: RetrievalFilter = {}): Promise<MemoryRetrievalResult> {
     if (limit <= 0) return { memories: [], trace: [] };
     const candidates = await this.service.retrieve({
