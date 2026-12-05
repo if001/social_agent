@@ -102,12 +102,12 @@ export class DebugUiRepository {
   async getOverview(agentId: string): Promise<AgentOverview | undefined> {
     const agents = await this.query<QueryResultRow>(`SELECT a.id,a.identity,a.family_id AS "familyId",a.initial_disposition AS "initialDisposition",a.active,
       f.name AS "familyName",f.shared_disposition AS "sharedDisposition",
-      s.disposition,s.self_story AS "selfStory",s.commitments,s.culture_stance AS "cultureStance"
+      s.disposition,s.self_story AS "selfStory",s.commitments
       FROM agents a JOIN agent_families f ON f.id=a.family_id LEFT JOIN agent_states s ON s.agent_id=a.id WHERE a.id=$1`, [agentId]);
     const agent = agents[0];
     if (agent === undefined) return undefined;
     const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversationRouteDecisions, conversations, conversationMessages, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
-      this.query<QueryResultRow>(`SELECT mood_vector AS mood,relationships,version,culture_stance AS "cultureStance",updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
+      this.query<QueryResultRow>(`SELECT mood_vector AS mood,relationships,version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,focus,motive_kinds AS "motiveKinds",status,version,created_at AS "createdAt",updated_at AS "updatedAt" FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,execute_at AS "executeAt",instruction,status,attempt,source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",execution_event_id AS "executionEventId",failure_reason AS "failureReason",updated_at AS "updatedAt" FROM scheduled_tasks WHERE agent_id=$1 ORDER BY execute_at DESC,id LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,kind,reason,next_due_at AS "nextDueAt",lease_until AS "leaseUntil",updated_at AS "updatedAt" FROM autonomous_schedules WHERE agent_id=$1 ORDER BY next_due_at,id LIMIT 100`, [agentId]),

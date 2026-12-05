@@ -25,10 +25,10 @@ describeDatabase("Concern creation persistence", () => {
   });
 
   it("FR-121, FR-122: inserts one active Concern and a created Activity with direction", async () => {
-    const concern = await repository.insertActive({ agentId: "a", candidate: { focus: "ゴーストの記憶", motiveKinds: ["curiosity"], reason: "文化と経験から" }, policy: "distant", now: "2026-02-10T00:00:00.000Z" });
+    const concern = await repository.insertActive({ agentId: "a", candidate: { focus: "ゴーストの記憶", motiveKinds: ["curiosity"], reason: "経験から" }, policy: "distant", now: "2026-02-10T00:00:00.000Z" });
     expect(concern).toMatchObject({ focus: "ゴーストの記憶", status: "active" });
     const activity = (await database.pool.query<{ kind: string; direction: string; reason: string }>("SELECT kind,direction,reason FROM concern_activities WHERE concern_id=$1", [concern.id])).rows[0];
-    expect(activity).toMatchObject({ kind: "created", direction: "distant", reason: "文化と経験から" });
+    expect(activity).toMatchObject({ kind: "created", direction: "distant", reason: "経験から" });
   });
 
 

@@ -34,7 +34,7 @@ try {
   const event = (await pool.query<{ id: string; occurred_at: Date; observation: Record<string, unknown> }>("SELECT id,occurred_at,observation FROM app.events WHERE agent_id=$1 AND kind='message-received' ORDER BY occurred_at DESC LIMIT 1", [agentId])).rows[0];
   const content = typeof event?.observation.content === "object" && event.observation.content !== null ? event.observation.content as Record<string, unknown> : {};
   const observation = { summary: typeof event?.observation.summary === "string" ? event.observation.summary : "検証用Event", facts: [] as string[] };
-  const creation = new PostgresConcernCreationRepository(database, { ...(config.culture === undefined ? {} : { culture: config.culture }), explorationDomains: config.explorationDomains });
+  const creation = new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains });
   const cases: { readonly name: string; readonly policy: "independent" | "deepen" | "bridge" | "distant"; readonly trigger: "concern-formation" | "concern-due" | "post-event" | "reflection"; readonly parent?: boolean }[] = [
     { name: "independent / formation", policy: "independent", trigger: "concern-formation" },
     { name: "deepen / due", policy: "deepen", trigger: "concern-due", parent: true },

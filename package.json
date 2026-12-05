@@ -59,7 +59,6 @@
     "debug:ui": "tsx src/debug-ui.ts",
     "eval:llm": "tsx src/evaluation/run-live.ts",
     "runtime:reset": "node --env-file=.env --import tsx src/reset-runtime.ts",
-    "db:migrate:culture": "node --env-file=.env --import tsx scripts/migrate-culture-stance.ts",
     "conversation:backfill": "node --env-file=.env --import tsx scripts/backfill-conversation-counters.ts",
     "conversation:normalize": "node --env-file=.env --import tsx scripts/normalize-conversation-state.ts",
     "conversation:backfill-goal-compositions": "node --env-file=.env --import tsx scripts/backfill-conversation-goal-compositions.ts",

@@ -185,9 +185,6 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
         -- later experience.  Do not ask the Reflector to decide an update
         -- which the commit layer must reject for lack of temporal evidence.
         AND m.kind <> 'episodic'
-        -- Culture seeds are initialization-only; Reflection reads but never
-        -- rewrites them.
-        AND m.id NOT LIKE 'culture:%'
         AND EXISTS (
           SELECT 1 FROM events e
           WHERE e.agent_id=m.agent_id AND e.status='completed'
