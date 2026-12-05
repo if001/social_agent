@@ -179,26 +179,150 @@ Concern 作成時に次を入力する。
 
 ## substrate
 
-ゴーストの問いを具体化するため、自己記述に substrate を追加する。
+`AgentSubstrate` は、自己・Memory・Relationship がその上で動いている
+**運用上の存在条件**を表す。自己やRelationshipの内容ではない。
 
 ```ts
+type Replacement = "replaceable" | "fixed" | "unknown";
+type Persistence = "durable" | "session-only" | "unknown";
+type Portability = "portable" | "fixed" | "unknown";
+
 type AgentSubstrate = {
-  body: "software-agent";
-  replaceable: true;
-  instanceBound: true;
-  persistentMemory: boolean;
-  sharedKnowledge: readonly string[];
-  tools: readonly string[];
+  embodiment: "software-agent";
+
+  body: {
+    form: "software-process";
+    replacement: Replacement;
+  };
+
+  model: {
+    form: "llm";
+    replacement: Replacement;
+  };
+
+  memory: {
+    store: "postgres";
+    scope: "agent-private";
+    persistence: Persistence;
+    portability: Portability;
+  };
+
+  knowledge: {
+    memory: "agent-private";
+    conversation: "exchange";
+    web: "shared-archive" | "agent-private" | "unavailable";
+  };
+
+  tools: {
+    replacement: Replacement;
+    available: readonly string[];
+  };
 };
 ```
 
-これにより、次の問いが事実から生まれる。
+### 意味
 
-- 器を替えても Memory が続けば同じ自分か
-- instance が変わったとき、関係は誰のものか
-- 共有知識と自分の知識の境界はどこか
-- Tool を替えても自分の判断は同じか
-- 蓄積した Memory は自分なのか、自分の持ち物なのか
+- `body`: 自分の器。現在はソフトウェアプロセス
+- `model`: 推論を行うModel。交換可能性だけを持つ
+- `memory`: Memoryの保存先・所有範囲・永続性・可搬性
+- `knowledge`: 何が私的で、何が交換で、何が共有か
+- `tools`: Toolの交換可能性と、現在利用できる能力
+
+### 知識の境界
+
+現在のAgentでは、知識の扱いが3つに分かれる。
+
+```text
+Agent Memory:
+  agent-private
+  他のAgentのMemoryは直接読めない
+
+会話:
+  exchange
+  メッセージとして交換する。相手のMemoryを直接共有しない
+
+Web記事:
+  shared-archive
+  web_snapshots はAgentごとに独立せず、
+  他のbotが取得した記事も参照できる
+```
+
+したがって、substrate は `sharedKnowledge` の内容を直接持たない。
+持つのは**共有の方式**である。
+
+### 静的 / 動的
+
+静的:
+
+- embodiment
+- body.form / replacement
+- model.form / replacement
+- memory.store / scope / persistence / portability
+- knowledge.memory / conversation / web
+- tools.replacement
+
+動的:
+
+- `tools.available`
+  - 現在のToolRegistryから能力カテゴリを合成する
+  - 例: `memory`, `web`, `file`, `schedule`, `peer-message`
+
+`model` は `.env` で決まるため動的値にしない。
+`runtime.form`、`instance` の状態、`knowledge.web` の一時的な可用性は持たない。
+Webサービス障害はTool失敗として扱い、substrateの共有方式とは分ける。
+
+### 設定とLLM入力
+
+設定・DBでは enum / structured のまま保持する。
+
+```yaml
+substrate:
+  embodiment: software-agent
+  body:
+    form: software-process
+    replacement: replaceable
+  model:
+    form: llm
+    replacement: replaceable
+  memory:
+    store: postgres
+    scope: agent-private
+    persistence: durable
+    portability: portable
+  knowledge:
+    memory: agent-private
+    conversation: exchange
+    web: shared-archive
+  tools:
+    replacement: replaceable
+```
+
+LLMへは、structured値を**自然言語の文に埋め込む**。
+enumをすべて別の言葉へ決定論的に置換するのではなく、
+値の意味が読める範囲で文へ埋め込む。
+
+```text
+私の器は software-process で、replacement は replaceable。
+Modelは llm で、replacement は replaceable。
+Memoryは postgres に agent-private として保存され、
+persistence は durable、portability は portable。
+知識は memory=agent-private、conversation=exchange、web=shared-archive。
+現在使える能力は memory、web、file、schedule、peer-message。
+```
+
+このviewは保存の正本ではない。
+structured な `AgentSubstrate` が正本で、LLM向けviewは派生である。
+
+### 現在の実装との差分
+
+現在の `buildAgentSubstrate` は
+
+- `replaceable` / `instanceBound` / `persistentMemory` がboolean
+- `sharedKnowledge` にRelationshipの説明が入る
+- `tools` が同じ型に混在
+
+となっており、上記の構造にはなっていない。
+設定ファイル化とenum化が必要。
 
 ### policy ごとの substrate
 
@@ -319,4 +443,5 @@ Concern:
 ## 未決
 
 - substrate の静的プロファイルを config / agents.config のどちらに置くか
-- 動的な tools と sharedKnowledge の合成範囲
+- `tools.available` の能力カテゴリをどこで定義するか
+- `knowledge.web` の共有範囲を環境ごとにどう表現するか
