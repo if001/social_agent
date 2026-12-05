@@ -75,7 +75,7 @@ function applyRelationships(current: readonly Relationship[], changes: Reflectio
 }
 
 export class PostgresReflectionRepository implements ReflectionRepository, TargetedReflectionRepository {
-  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernLifecycleRuntime?: ConcernLifecycle) {}
+  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernLifecycleRuntime?: ConcernLifecycle, private readonly substrateTools: readonly string[] = []) {}
 
   /** PostgreSQL-native access is limited to complex ranking/RAG queries. */
   private get pool(): Pool { return this.database.native; }
@@ -141,7 +141,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       self: PersistedSelfSchema.parse({ identity: row.identity, disposition: row.disposition, selfStory: row.selfStory, commitments: row.commitments }),
       state: reflectionState,
       events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary })), memories: memoryRows, stateChanges: changeRows,
-      substrate: buildAgentSubstrate({ relationships: reflectionState.relationships, tools: [] })
+      substrate: buildAgentSubstrate({ relationships: reflectionState.relationships, tools: this.substrateTools })
     });
     await this.database.db.insert(reflectionRuns).values({ id: reflectionId, agentId, inputStateVersion: input.expectedVersion, status: "pending", input }).onConflictDoNothing({ target: reflectionRuns.id });
     const stored = await this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.id, reflectionId), eq(reflectionRuns.agentId, agentId))).limit(1);
