@@ -1,4 +1,6 @@
 import { z } from "zod";
+
+import { AgentSubstrateSchema } from "../application/substrate.js";
 import { EmotionCodes, MotiveKindCodes, motiveKindLabels } from "./agent-state-metadata.js";
 
 const Id = z.string().min(1);
@@ -547,6 +549,7 @@ export const AgentCoreInputSchema = z.object({
   previousAssessment: PreviousAssessmentSchema.optional(),
   previousDesire: PreviousDesireSchema.optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
+  substrate: AgentSubstrateSchema.optional(),
   recentExperiences: z.array(RecentExperienceSchema).max(8).default([]),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,

@@ -110,7 +110,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     new PostgresConcernDeactivationRepository(database),
     createOllamaConcernReviewer(config.chat, logger),
     new ConcernLifecycleCreate(
-      new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains }),
+      new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains, tools: configuredTools.map(({ name }) => name) }),
       createOllamaConcernPolicySelector(config.chat, logger),
       createOllamaConcernGenerator(config.chat, logger),
       new WebArchiveSeenArticleProvider(webArchive),

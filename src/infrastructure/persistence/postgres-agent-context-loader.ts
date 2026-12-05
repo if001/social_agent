@@ -13,6 +13,7 @@ import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
+import { buildAgentSubstrate } from "../../application/substrate.js";
 
 type AgentRow = {
   id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
@@ -214,11 +215,14 @@ export class PostgresAgentContextLoader {
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
     const latestSelfChange = (await this.options.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, event.agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
+    const substrate = buildAgentSubstrate({ relationships: state.relationships, tools: availableTools.map(({ name }) => name) });
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, recentExperiences,
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(priorDesire === undefined ? {} : { previousDesire: priorDesire }),
+      ...(latestSelfChange === undefined ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
+      substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },
       state,

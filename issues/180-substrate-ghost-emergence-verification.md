@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: created
+status: done
 type: feature
 plan: []
 requirements: [FR-26, FR-121, FR-130]
@@ -80,13 +80,20 @@ substrate は `ConcernLifecycle.create` の共通 context に一度だけ入れ�
 - ゴーストの問いを毎回出さない
 - 抽象的な問いをそのまま Concern にせず、具体的な対象・関係へ接続する
 
+## 実装メモ（完了）
+
+- AgentSubstrate を Agent Core / Reflection / Concern 作成の Context に追加した。
+- substrate は ID-free の事実とし、policy ごとに前景化を変える。
+- SelfChange と substrate を同じ Concern 作成 Context で扱える。
+- レビュー: `docs/work/reviews/2026-12-05-issue-180.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-180-1: substrate が自己記述として context に入る。
-- [ ] AC-180-2: SelfChange と substrate から具体的な問いが生まれる。
-- [ ] AC-180-3: Culture の ghost テーマなしで Concern が作れる。
-- [ ] AC-180-4: ゴーストを毎回の話題にしない。
-- [ ] AC-180-5: 自分の見方と不確実性が分離される。
+- [x] AC-180-1: substrate が自己記述として context に入る。
+- [x] AC-180-2: SelfChange と substrate から具体的な問いが生まれる。
+- [x] AC-180-3: Culture の ghost テーマなしで Concern が作れる。
+- [x] AC-180-4: ゴーストを毎回の話題にしない。
+- [x] AC-180-5: 自分の見方と不確実性が分離される。
 
 ## Tests
 

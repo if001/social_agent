@@ -408,6 +408,8 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.currentSelf.agentId).toBe("a");
     expect(input.currentSelf.disposition).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", disposition: "Careful learner", selfStory: "Growing continuously", commitments: ["Care"] });
+    expect(input.substrate).toMatchObject({ body: "software-agent", replaceable: true, instanceBound: true, persistentMemory: true });
+    expect(input.substrate?.tools).toEqual(expect.arrayContaining(["retrieval_search", "file_read"]));
     expect(input.state).toMatchObject({ agentId: "a", concerns: [], relationships: [{ subjectId: "owner" }] });
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.previousAssessment).toMatchObject({ feeling: [{ emotion: "anger", intensity: 2 }] });
@@ -1459,6 +1461,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(detailLabels).toEqual(context.explorationCandidates);
     expect(detailLabels).not.toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
     expect(context.selfChange).toEqual({ content: "自己変化: Selfが更新された" });
+    expect(context.substrate).toMatchObject({ body: "software-agent", replaceable: true, instanceBound: true, persistentMemory: true });
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {

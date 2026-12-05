@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
+import { buildAgentSubstrate } from "../../application/substrate.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, memories } from "./schema.js";
 
@@ -26,6 +27,7 @@ function sample<T>(values: readonly T[], random: () => number, count: number): r
 
 export type ConcernCreationOptions = {
   readonly explorationDomains?: readonly string[];
+  readonly tools?: readonly string[];
   readonly random?: () => number;
 };
 
@@ -47,7 +49,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
     const agent = (await this.database.db.select({ identity: agents.identity }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
-    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, relationships: agentStates.relationships, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
@@ -64,6 +66,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))])]
       .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
     const latestSelfChange = (await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
+    const substrate = buildAgentSubstrate({ relationships: Array.isArray(state?.relationships) ? state.relationships as readonly { description: string }[] : [], tools: this.options.tools ?? [] });
     let parentDetails: ConcernCreationContext["parentDetails"];
     if (parent !== undefined) {
       const activities = await this.database.db.select({ kind: concernActivities.kind, reason: concernActivities.reason, occurredAt: concernActivities.occurredAt, evidenceMemoryIds: concernActivities.evidenceMemoryIds }).from(concernActivities).where(eq(concernActivities.concernId, parent.id)).orderBy(desc(concernActivities.occurredAt)).limit(10);
@@ -81,6 +84,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
+      substrate,
       explorationCandidateDetails,
       ...(parentDetails === undefined ? {} : { parentDetails }),
       explorationCandidates
