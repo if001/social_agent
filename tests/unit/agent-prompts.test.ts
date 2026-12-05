@@ -25,7 +25,7 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("固有で検証可能な対象");
   });
 
-  it("FR-128: defines ghost as background vocabulary without listing questions", () => {
+  it("AC-34, FR-128: defines ghost as background vocabulary without listing questions", () => {
     expect(agentCoreSystemPrompt).toContain("ゴースト");
     expect(agentCoreSystemPrompt).toContain("魂・自我・意識・精神");
     expect(agentCoreSystemPrompt).toContain("単一の確定定義");

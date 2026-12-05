@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView } from "../../src/application/substrate.js";
 
 describe("AgentSubstrate", () => {
-  it("FR-130: describes the replaceable software body and shared knowledge without IDs", () => {
+  it("AC-36, FR-130: describes the replaceable software body and shared knowledge without IDs", () => {
     const substrate = buildAgentSubstrate(defaultStaticSubstrateProfile, ["retrieval_search", "web_list"]);
     expect(substrate.knowledge).toEqual({ memory: "agent-private", conversation: "exchange", web: "shared-archive" });
     expect(substrate.tools.available).toEqual(["memory", "web"]);

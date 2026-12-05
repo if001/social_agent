@@ -1092,7 +1092,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
-  it("FR-129: stores a SelfChange Memory from the Reflection self-change target", async () => {
+  it("AC-35, FR-129: stores a SelfChange Memory from the Reflection self-change target", async () => {
     const agentId = "self-change-agent"; const reflectionId = "self-change-session";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Self Change Agent','Careful')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
