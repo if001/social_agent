@@ -212,16 +212,11 @@ type AgentSubstrate = {
 - ghost の `cultureStance`
 - 「私たちはゴーストをよく話す」という seed
 
-Culture に残すもの:
+Culture 層は持たない。
+家族の性格は `agent_families`、共有履歴は Memory、個人の立場は Self / Memory、
+現在の関心は Concern で扱う。
 
-- 家族の性格・遊び・好奇心
-- 個体性
-- 古い記録映像
-- 変な発見コンテスト
-- 家族の関係文化
-
-ただし、これらも最終的には Memory / Relationship / Concern で代替可能。
-まずモデルへの Culture 注入を止め、必要なら Memory へ移行する。
+移行時は、必要な共有履歴だけを Memory / Relationship へ移す。
 
 ### Culture 削除の順序
 

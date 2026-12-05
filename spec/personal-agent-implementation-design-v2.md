@@ -369,7 +369,7 @@ Experience Integration後には、同一Agentのactive Concernだけを対象に
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。 ConversationはAgentごとに独立した`active | completed | abandoned`とcounterを持ち、pausedを持たない。peer会話はAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst対象外。idleではAgent Core前のIdleConversationGateがID-free候補から`ignore | initiate | resume`を選び、resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ保存済みGoal / modeで継続する。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
+ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。 ConversationはAgentごとに独立した`active | completed | abandoned`とcounterを持ち、pausedを持たない。peer会話はAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst対象外。idleではAgent Core前のIdleConversationGateがID-free候補から`ignore | initiate | resume`を選び、resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ保存済みGoal / modeで継続する。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -572,7 +572,7 @@ type AgentCoreInput = {
 
 `AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern lifecycleの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
 
-Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、culture、経験を根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
+Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、Relationship、経験、substrateを根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
 
 ## 19. Agent Core Output
 
@@ -668,7 +668,7 @@ Self変更の監査Memory
 
 ## 22. Reflection Input
 
-- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。共有文化の初期MemoryとSelfの`cultureStance`はReflectionの変更対象にしない。
+- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。Culture層は持たず、SelfChange MemoryとAgentSubstrateをReflection / Agent Core / Concern作成で扱う。
 
 Reflectionは、一定量の経験が蓄積したこと自体をEventとして発行するmaintenance処理である。通常Action、外部探索、日常的なConcern消化は担わない。旧Candidate DetectionとLong-term Reviewの二段階処理は持たない。
 

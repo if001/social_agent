@@ -1,9 +1,9 @@
 ---
 created_at: 2026-12-05
-status: stop
+status: created
 type: feature
 plan: []
-requirements: [FR-121, FR-123, FR-125]
+requirements: [FR-121, FR-123, FR-125, FR-129]
 requires: agent
 ---
 
@@ -22,7 +22,7 @@ Reflection / Agent Core / Concern 作成で使う。
 
 ## Dependencies
 
-- Issue 178
+- Issue 181
 
 ## Scope
 
@@ -68,16 +68,3 @@ Reflection / Agent Core / Concern 作成で使う。
 - FR-123: 更新理由と不確実性が保存される。
 - FR-125: 変更なしでは SelfChange が作られない。
 - SelfChange に raw ID / before / after が含まれない。
-
-## 停止理由（2026-12-05）
-
-既存要件と直接矛盾するため、実装を開始しない。
-
-- FR-117: 家族共通 Culture は family-level の固定入力であり、`ConcernLifecycle.create` へ直接渡す。
-- FR-119: Culture テーマを Goal Composer / Observation Gate / Peer Initiation Gate / Concern 作成の入力に含める。
-- FR-120: Culture テーマは開かれた問いとして扱い、Reflection は文化の種と `cultureStance` を変更しない。
-- FR-124: `cultureStance` を Self に保存し、`create` は culture view と `cultureStance` を使う。
-- AC-30: cultureStance の migration / preserve / create 入力利用を Integration test で確認する。
-
-Issue 178 の「Culture 依存を外す」はこれらを廃止する変更であり、
-先に要件・設計の変更承認が必要。

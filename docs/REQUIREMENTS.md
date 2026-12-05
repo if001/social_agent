@@ -280,13 +280,20 @@ Conversation Goalの設定タイミングは、参加するAgentごとに次の�
 - NFR-20：G1/G2、G3、MainAgentの構造化出力Schemaは主要fieldのdescriptionを保持し、通常OllamaとDeepAgentの両経路でdescription付きJSON Schemaをモデルへ渡す。descriptionの有無をtestで検証する。（C-71）
 - NFR-23：LLMがobject又はarrayの構造を返す全経路は、function tool argumentsを唯一の構造化候補として受理する。YAML、`key: value`形式、自由文、本文JSON、独自の構造復元を構造化出力として解釈しない。tool argumentsは共通の用途別field射影で未知fieldを破棄してからschema検証する。必須fieldの欠落、既知fieldの型・enum・範囲・相互制約の不正は破棄で補完せずrepair又は失敗とする。通常Ollamaは`withStructuredOutput`のfunction calling、DeepAgentはstructured output ToolのJSON argumentsを同じ契約として扱う。単なる外部発話、Web本文、要約本文など、構造を要求しないテキスト出力には適用しない。（更新：構造化出力の形式をfunction callingに一本化するため）
 
-## R10. 共有文化
+## R10. 自己更新とゴーストの創発
 
-- FR-117：家族共通の文化は`config/culture/<family>.yaml`を正とし、テーマ（id、label、開かれた問い、stakes、tones、sharedMemory）、儀式（id、name、form）、参照（短い言い回し）、Agentごとのstancesを持つ。文化はfamily-levelの固定入力として`ConcernLifecycle.create`へ直接渡す。個体のstanceはSelfの`cultureStance`に保存し、configのstancesは初期値・migrationの種として使う。文化は家族単位で読み込み、Agent固有の設定とは分ける。（C-72）
-- FR-118：文化のstancesを持つAgentへ、データマイグレーションで3〜5件の`common-ground` / `self-related` Memoryを冪等に投入し、`cultureStance`をconfigからseedする。起動時のculture関連insertは行わない。既存Agentはmigrationで空の`cultureStance`だけをbackfillする。IDは`agentId + themeId + kind`から安定に決め、既存の獲得Memoryを上書きしない。Concernは投入しない。文化Memoryの`evidenceEventIds`は空でよい。stancesを持たないAgentには投入しない。（C-72, C-10）
-- FR-119：文化テーマは、Goal Composer、Observation Gate、Peer Initiation Gate、`ConcernLifecycle.create`の入力に短い自然言語viewとして含める。play / know-peerの具体的な対象として使える。（C-72）
-- FR-120：文化テーマは開かれた問いとして扱い、答えを固定しない。現在のConcern、Mood、経験がテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。Reflectionは文化の種と`cultureStance`を変更しない。（C-72, C-25）
-- FR-124：`cultureStance`はSelfに保存する。`{ themeId, stance }`の配列（最大4件）とし、family文化のテーマに対する個体の向きを表す。既存Agentはmigrationで空のときだけbackfillし、新規Agentもデータマイグレーションでconfigからseedする。Reflectionは変更しない。`create`はculture viewと`cultureStance`を入力に使う。（C-72, C-25）
+### 廃止した要件
+
+- FR-117（廃止）：家族共通 Culture を family-level の固定入力として `ConcernLifecycle.create` へ渡す要件は廃止した。家族の性格は `agent_families`、共有履歴は Memory で扱う。
+- FR-118（廃止）：Culture stances の Memory seed と `cultureStance` migration の要件は廃止した。
+- FR-119（廃止）：Culture テーマを Goal / Observation Gate / Peer Initiation / Concern 作成へ含める要件は廃止した。
+- FR-120（廃止）：Culture テーマを開かれた問いとして扱う要件は廃止した。
+- FR-124（廃止）：`cultureStance` を Self に保存する要件は廃止した。
+- AC-30（廃止）：`cultureStance` の migration / preserve / create 入力の Integration test 要件は廃止した。
+
+- FR-128：ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念としてsystem promptに定義する。記憶や肉体が変わっても「自分が自分である」と感じる根源的な意識・自我に近いものとし、単一の確定定義はない。ゴーストは背景的な語彙であり、通常会話の話題を強制しない。意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いをsystem promptへ列挙せず、自己・Memory・Relationship・substrateの更新から生まれる出力として扱う。（C-72）
+- FR-129：Runtimeは`state_changes`の更新差分をsemanticなSelfChangeとしてReflectionへ渡す。Reflectionは、self / relationships / concernsに実変更がある場合だけ、changed / preserved / reason / uncertaintyを含む`self-change` Memoryを生成する。MetaSelfという独立した自己モデル・テーブルは作らない。Agent CoreとConcern作成は直近のSelfChangeを参照できる。rawなbefore / afterや永続IDはモデルへ渡さない。変更がない場合はSelfChangeを作らない。（C-25, C-72）
+- FR-130：AgentSubstrate（body、replaceable、instanceBound、persistentMemory、sharedKnowledge、tools）をID-freeの自己記述としてAgent Core / Reflection / Concern作成のContextへ含める。substrateは現在の器・交換可能性・Memoryの永続性・共有知識・Toolを示す事実であり、ゴーストの問いを固定するテーマではない。substrateとSelfChangeから具体的な緊張が生まれた場合だけ、Concern作成へ渡す。（C-72）
 
 ## 完了判定
 
@@ -296,10 +303,12 @@ Conversation Goalの設定タイミングは、参加するAgentごとに次の�
 - AC-27：Debug UIのConversation Treeは、返信先message IDを親としてrootとreplyを構成し、Goal、mode、lifecycle、Event traceへの導線を表示する。親が存在しない既存又は取得範囲外messageは親不明rootとして表示する。（NFR-12）
 - AC-28：`ConcernLifecycle.create` / `deactivate` が active 0 前提、active 0 の一時許容、one-active、`selectPolicy` → `generateWithPolicy` の2回呼び出しを Unit / Integration test で確認する。（FR-121, FR-122）
 - AC-29：`deactivate` の review が継続期間・今回の経験・boredom / avoid / rest の反復・Commitment を入力にし、`stagnant` / `bored` / `stale` で閉じられることを Unit test で確認する。（FR-123）
-- AC-30：`cultureStance` が Self に保存され、aka / shiro の migration、新規 agent の migration seed、Reflection の preserve、`create` の入力利用を Integration test で確認する。（FR-124）
 - AC-31：peer ConversationのAgentごとのturn 15・burst 5/30分・active 3・24時間TTL・terminal状態、human会話の対象外、既存counter backfillをIntegration testで確認する。（FR-125, FR-127）
 - AC-32：idleのIdleConversationGateが最大3件のID-free候補から`ignore | initiate | resume`を選び、resumeの条件・保存済みGoal / mode・`counterpart_subject_id`・Queue cooldown・通常選択肢の維持をUnit / Integration testで確認する。（FR-126）
 - AC-33：botAとbotBの交互発話で、各Agentの1発話目だけ出力前にGoalを設定し、2発話目以降はComposerを呼ばず保存済みGoal / modeを再利用すること、継続Eventに`source: reused`、`model_calls: 0`のGoal Compositionが保存されてDebug UIの返信位置に表示されること、既存Conversation rowが更新され同一peerのactive rowが増えないことをUnit / Integration testで確認する。（FR-90, FR-94, FR-125, NFR-21）
+- AC-34：system promptにゴースト定義があり、6つの問いを列挙せず、通常会話でゴーストを強制しないことをUnit testで確認する。（FR-128）
+- AC-35：self / relationships / concernsの変更時だけSelfChangeが生成され、`self-change` Memoryに保存され、rawな差分やIDがモデルへ渡らないことをUnit / Integration testで確認する。（FR-129）
+- AC-36：substrateがAgent Core / Reflection / Concern作成のContextに含まれ、Cultureのghostテーマなしで具体的なConcernが作れることをUnit / Integration testで確認する。（FR-130）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、Mood、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）

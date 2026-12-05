@@ -1,9 +1,9 @@
 ---
 created_at: 2026-12-05
-status: stop
+status: created
 type: feature
 plan: []
-requirements: [FR-26, FR-121]
+requirements: [FR-26, FR-121, FR-130]
 requires: agent
 ---
 
@@ -22,7 +22,7 @@ self / memory / relationship の更新と substrate から
 
 ## Dependencies
 
-- Issue 178
+- Issue 181
 - Issue 179
 
 ## Scope
@@ -68,16 +68,3 @@ self / memory / relationship の更新と substrate から
 - FR-121: 関係変化 + substrate から具体的な Concern が生まれる。
 - ゴーストの問いを列挙していない prompt test。
 - 通常会話でゴーストを強制しない test。
-
-## 停止理由（2026-12-05）
-
-既存要件と直接矛盾するため、実装を開始しない。
-
-- FR-117: 家族共通 Culture は family-level の固定入力であり、`ConcernLifecycle.create` へ直接渡す。
-- FR-119: Culture テーマを Goal Composer / Observation Gate / Peer Initiation Gate / Concern 作成の入力に含める。
-- FR-120: Culture テーマは開かれた問いとして扱い、Reflection は文化の種と `cultureStance` を変更しない。
-- FR-124: `cultureStance` を Self に保存し、`create` は culture view と `cultureStance` を使う。
-- AC-30: cultureStance の migration / preserve / create 入力利用を Integration test で確認する。
-
-Issue 178 の「Culture 依存を外す」はこれらを廃止する変更であり、
-先に要件・設計の変更承認が必要。

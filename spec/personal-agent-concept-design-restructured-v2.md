@@ -274,7 +274,7 @@ Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から、今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
-ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent CoreはConcernを作成・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、culture、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが唯一のactive Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、deactivate → createで次のConcernを作る。通常EventではExperience Integration後にConcernLifecycle.deactivateのreviewを1回呼び、Event経験・Desire・Memoryとsignalsからkeep / closeを決める。`concern_propose` / `derive`は持たない。Event後のExperience Integrationは、RuntimeがそのEventでFocusした現在Concernについて、得られた経験からConcernLifecycle.deactivateのreviewを起動できる。検索失敗、情報不足、一時的なFeelingだけでinactive化しない。Reflectionは既存Concernを横断的に整理し、遅延した満足・価値喪失を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残す。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
+ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent CoreはConcernを作成・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとなり、Runtimeが唯一のactive Concernを束縛して軽量な意味的impactを判定する。`reconsider`だけが集約後のconcern-dueを起動し、deactivate → createで次のConcernを作る。通常EventではExperience Integration後にConcernLifecycle.deactivateのreviewを1回呼び、Event経験・Desire・Memoryとsignalsからkeep / closeを決める。`concern_propose` / `derive`は持たない。Event後のExperience Integrationは、RuntimeがそのEventでFocusした現在Concernについて、得られた経験からConcernLifecycle.deactivateのreviewを起動できる。検索失敗、情報不足、一時的なFeelingだけでinactive化しない。Reflectionは既存Concernを横断的に整理し、遅延した満足・価値喪失を扱う。各変更は共通のlifecycle境界でConcern Activityと根拠を残す。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 
@@ -335,7 +335,7 @@ Relationshipを巨大なSocial Graphや多数の数値へ還元することは�
 
 ## 12. Memory
 
-- C-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通の文化はデータマイグレーションでMemoryとして投入し、個体の文化への向き（stance）はSelfのcultureStanceとして保持する。
+- C-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通のCulture層は持たず、共有履歴はMemory、個人の立場はSelf / Memoryで扱う。
 
 Memoryは個体化を支える重要なResourceである。Memoryによって、過去に何が起きたか、以前どう反応したか、誰とどのような経験をしたか、自分が何に興味を持っていたか、何を失敗したか、何に成功したか、どのような役割を果たしてきたか、どの経験が自分にとって重要だったかを参照できる。
 
@@ -359,7 +359,7 @@ Memoryは、会話とTool結果から形成する会話由来Memoryと、起動�
 - `self-change`: Self変更の監査記録
 - `common-ground`: 両者が共有しているとAgentが考える知識
 
-会話由来Memoryの種類ごとに保存経路を分けない。Memoryの正本は、短い検索可能な経験本文、`kind`、`perspective`、subject、Event / Memory evidence、時刻、versionである。データマイグレーションでは、家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を `common-ground` / `self-related` Memoryとして各Agentへ投入する。起動時には投入しない。文化は設定の種であり、会話由来Memoryの更新経路とは分ける。本文は出来事・得たこと・今後の意味が読める形にし、`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`のような重複した説明fieldは持たない。Semantic、Self-related、Self-change、Common Groundは、必要に応じてkindまたはReflection結果として扱う。
+会話由来Memoryの種類ごとに保存経路を分けない。Memoryの正本は、短い検索可能な経験本文、`kind`、`perspective`、subject、Event / Memory evidence、時刻、versionである。家族共通のCulture層は持たず、共有履歴は通常の`common-ground` Memoryとして扱う。起動時にCulture固有のseedは投入しない。本文は出来事・得たこと・今後の意味が読める形にし、`importance`、`retrievalPriority`、`purpose`、`sourceAgentId`のような重複した説明fieldは持たない。Semantic、Self-related、Self-change、Common Groundは、必要に応じてkindまたはReflection結果として扱う。
 
 背景経験は、Agentの過去として生成した経験を別Storeに保持する。背景経験は起動後に変更せず、初期化時に定義ファイルから置換する。会話で得た経験は背景経験へ書き戻さず、会話由来Memoryとして保持する。
 
@@ -702,15 +702,13 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 一方、意味のある経験では、その結果がMemory、Mood、Relationship、Self Story、Disposition、Concernへ影響し、将来の意味解釈や行動にも影響する。現在の実装では、Event単位のMemory・RelationshipをExperience Integrationが、MoodをRuntimeがFeelingから、複数経験をまたぐSelf・ConcernをReflectionが担う。Reflectionは単一EventのFeelingや出来事の要約をSelfへ保存しない。
 
-## 25.1 共有文化
+## 25.1 自己更新とゴースト
 
-- C-72：家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、family-levelの固定入力としてConcern形成へ渡す。個体のstanceはSelfのcultureStanceとして保持し、共有テーマはデータマイグレーションでMemoryへ投入する。
+- C-72：Cultureを独立したruntime context層として持たない。家族の性格は`agent_families`、共有履歴はMemory、個人の立場はSelf / Memory、現在の関心はConcernで扱う。
 
-同じ家族のAgentは、共通のテーマ（例：ゴースト、個体性、共有の玩具）と、それを遊ぶ儀式（例：ゴースト検査、変な発見コンテスト）を持つ。文化は設定ファイルを正とし、データマイグレーションで文化のスタンスを持つAgentのSelfへ`cultureStance`を設定し、`common-ground` / `self-related` Memoryへ共有テーマとstanceの種を投入する。共有Memory Storeは作らない。
+ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。記憶や肉体が変わっても「自分が自分である」と感じる根源的な意識・自我に近いものとし、単一の確定定義はない。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。
 
-文化は、答えを固定した設定ではない。開かれた問いとして保持し、各AgentのstanceはSelfの`cultureStance`としてデータマイグレーションで追加する。現在はReflectionで変更せず、将来の更新は別の経路で扱う。同じテーマを共有しながら、stanceが異なることが個体差になる。
-
-文化はデータマイグレーションによる投入のみとし、Reflectionは文化の種と`cultureStance`を変更しない。会話で得た文化の解釈は、通常のMemoryとして増える。文化テーマは、Goal Composer / Observation Gate / Peer Initiation Gate、および`ConcernLifecycle.create`が、play / know-peerや次のConcernの具体的な対象として参照できる。現在のConcern、Mood、経験が、そのテーマを持ち出すかを決め、同じフレーズを機械的に繰り返さない。
+これらの問いは、`state_changes`から生成するSelfChange Memory、現在のSelf / Relationship、AgentSubstrate（器・交換可能性・Memoryの永続性・共有知識・Tool）から生まれる出力とする。MetaSelfという独立した自己モデルやテーブルは作らない。
 
 ## 25.2 Conversation の継続
 

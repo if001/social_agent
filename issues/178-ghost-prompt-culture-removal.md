@@ -1,9 +1,9 @@
 ---
 created_at: 2026-12-05
-status: stop
+status: created
 type: change
 plan: []
-requirements: [FR-90, FR-91, FR-94]
+requirements: [FR-90, FR-91, FR-94, FR-128]
 requires: agent
 ---
 
@@ -21,7 +21,7 @@ requires: agent
 
 ## Dependencies
 
-- なし
+- Issue 181
 
 ## Scope
 
@@ -75,16 +75,3 @@ requires: agent
 - FR-94: Goal 入力に Culture が含まれない。
 - FR-26: Concern 入力に Culture が含まれない。
 - 通常会話でゴーストを強制しない prompt test。
-
-## 停止理由（2026-12-05）
-
-既存要件と直接矛盾するため、実装を開始しない。
-
-- FR-117: 家族共通 Culture は family-level の固定入力であり、`ConcernLifecycle.create` へ直接渡す。
-- FR-119: Culture テーマを Goal Composer / Observation Gate / Peer Initiation Gate / Concern 作成の入力に含める。
-- FR-120: Culture テーマは開かれた問いとして扱い、Reflection は文化の種と `cultureStance` を変更しない。
-- FR-124: `cultureStance` を Self に保存し、`create` は culture view と `cultureStance` を使う。
-- AC-30: cultureStance の migration / preserve / create 入力利用を Integration test で確認する。
-
-Issue 178 の「Culture 依存を外す」はこれらを廃止する変更であり、
-先に要件・設計の変更承認が必要。

@@ -305,7 +305,7 @@ flowchart TD
 
 `distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はDispositionやStateとして別途保存しない。
 
-文化はfamily-levelの固定入力であり、`ConcernLifecycle.create`はculture viewを直接受け取る。個体のstanceはSelfの`cultureStance`に保存し、同じ文化テーマでも個体ごとに異なる解釈・focusを選ぶ。文化テーマは候補であり、stanceと経験に照らしてfocusにする。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
+自己更新の差分は`state_changes`に残し、Reflectionがself / relationships / concernsの実変更時だけSelfChange Memoryを生成する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
 
 Scheduled Taskは予約の正本である。期限到来時にSchedulerがTaskをclaimし、通常のRuntimeへSystem Eventを投入する。Action、Outbox、再試行、監査の経路を迂回しない。
 
@@ -378,9 +378,13 @@ Reflectionは通常Action・外部探索・日常的Concern消化を行わない
 
 Conversation Memoryは元会話やTool結果の保管場所ではない。後の検索で状況と判断への影響を復元できる、具体的な経験の要点を1〜2文で持つ。完全な本文が必要な場合は、Recent Experienceを肥大化させず、保存済みsnapshot IDやpathをToolで再参照する。Background ExperienceはConversation Memoryとは別Storeに保持し、起動後に更新しない。
 
-## 共有文化
+## 自己更新とゴースト
 
-家族共通の文化はfamily-levelの固定入力であり、`ConcernLifecycle.create`へ直接渡す。テーマは開かれた問いとして保持し、Goal Composer / Observation Gate / Peer Initiation Gateがplay / know-peerの具体的な対象として参照する。個体のstanceはSelfの`cultureStance`としてデータマイグレーションで追加し、現在はReflectionで変更しない。将来の更新は別の経路で扱う。共有テーマのMemory seedは検索用の経験として残してよい。Reflectionは文化の種と`cultureStance`を変更しない。新しい共有Storeは作らない。
+自己・Memory・Relationship・Concernの更新差分は`state_changes`に残す。Reflectionはself / relationships / concernsの実変更がある場合だけ、changed / preserved / reason / uncertaintyを持つ`self-change` Memoryを生成する。MetaSelfという独立した自己モデルやテーブルは作らない。
+
+ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。これらの問いは、SelfChange、Relationship、Memory、AgentSubstrate（器・交換可能性・共有知識・Tool）から生まれる出力とする。
+
+Cultureは独立したruntime context層として持たない。家族の性格は`agent_families`に残し、共有履歴はMemory、個人の立場はSelf / Memory、現在の関心はConcernで扱う。Cultureのghostテーマ、ritual、sharedMemory、cultureStanceは廃止する。
 
 ## 運用上の不変条件
 
