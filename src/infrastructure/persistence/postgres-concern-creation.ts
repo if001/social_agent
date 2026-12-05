@@ -84,7 +84,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
-      ...(latestSelfChange === undefined ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
+      ...(latestSelfChange === undefined || input.trigger === "concern-formation" ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
       substrate,
       explorationCandidateDetails,
       ...(parentDetails === undefined ? {} : { parentDetails }),
