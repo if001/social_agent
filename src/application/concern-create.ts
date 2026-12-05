@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { isAbstractOnly } from "./concreteness.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
-import type { AgentSubstrate } from "./substrate.js";
+import type { SubstrateView } from "./substrate.js";
 
 
 import {
@@ -43,7 +43,7 @@ export type ConcernCreationContext = {
   readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
   readonly seenArticle?: SeenArticle;
   readonly selfChange?: { readonly content: string };
-  readonly substrate?: AgentSubstrate;
+  readonly substrate?: SubstrateView;
   readonly parentDetails?: {
     readonly closeReason?: ConcernCloseReason;
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];

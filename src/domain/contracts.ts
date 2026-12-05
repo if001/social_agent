@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AgentSubstrateSchema } from "../application/substrate.js";
+import { StaticSubstrateProfileSchema, SubstrateViewSchema } from "../application/substrate.js";
 import { EmotionCodes, MotiveKindCodes, motiveKindLabels } from "./agent-state-metadata.js";
 
 const Id = z.string().min(1);
@@ -220,7 +220,8 @@ export const InitialSelfConfigSchema = z.object({
     concerns: z.array(ConcernSchema).default([]),
     relationships: z.array(RelationshipSchema).default([])
   }).default({ mood: {}, concerns: [], relationships: [] }),
-  affectDynamics: AffectDynamicsSchema.optional()
+  affectDynamics: AffectDynamicsSchema.optional(),
+  substrate: StaticSubstrateProfileSchema.optional()
 });
 export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
 
@@ -496,7 +497,7 @@ export const AgentCoreInputSchema = z.object({
   previousAssessment: PreviousAssessmentSchema.optional(),
   previousDesire: PreviousDesireSchema.optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
-  substrate: AgentSubstrateSchema.optional(),
+  substrate: SubstrateViewSchema.optional(),
   recentExperiences: z.array(RecentExperienceSchema).max(8).default([]),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,

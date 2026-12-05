@@ -63,6 +63,7 @@ import { createFileTools } from "../infrastructure/tools/file-tools.js";
 import { createSkillTools } from "../infrastructure/tools/skill-tools.js";
 import { createWebTools } from "../infrastructure/tools/web-tools.js";
 import { WebArchiveSeenArticleProvider } from "../infrastructure/agent/web-archive-seen-article-provider.js";
+import { defaultStaticSubstrateProfile } from "../application/substrate.js";
 import { createScheduledTaskTools } from "../infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../infrastructure/tools/agent-context-tools.js";
 
@@ -106,11 +107,12 @@ export function createBotComposition(options: BotCompositionOptions) {
     ...createScheduledTaskTools(new PostgresScheduledTaskToolRepository(database), ids, () => clock.now())
   ];
   const toolRegistry = new ToolRegistry(configuredTools);
+  const substrateProfile = config.substrate ?? defaultStaticSubstrateProfile;
   const concernLifecycle = new ConcernLifecycle(
     new PostgresConcernDeactivationRepository(database),
     createOllamaConcernReviewer(config.chat, logger),
     new ConcernLifecycleCreate(
-      new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains, tools: configuredTools.map(({ name }) => name) }),
+      new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains, tools: configuredTools.map(({ name }) => name), substrateProfile }),
       createOllamaConcernPolicySelector(config.chat, logger),
       createOllamaConcernGenerator(config.chat, logger),
       new WebArchiveSeenArticleProvider(webArchive),
@@ -127,7 +129,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     embedding: embeddingProvider,
     predictionRepository,
     retrievalService,
-    budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 },
+    budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 }, substrateProfile,
     limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
@@ -147,7 +149,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   });
   const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, idleConversationGate, peers: config.peers.peers, subjects });
   runtimeRef.current = runtime;
-  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle, configuredTools.map(({ name }) => name)), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
+  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle, configuredTools.map(({ name }) => name), substrateProfile), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
   const router = new AgentEventRouter(runtime);
   const outbox = new OutboxDispatcher(persistence, queue, logger);
   return { queue, clock, ids, limits, toolRegistry, contextLoader, persistence, harness, runtime, reflection, router, outbox, experienceIntegration, conversationRepository, g3: g3Service };

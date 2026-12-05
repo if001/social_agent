@@ -313,16 +313,13 @@ persistence は durable、portability は portable。
 このviewは保存の正本ではない。
 structured な `AgentSubstrate` が正本で、LLM向けviewは派生である。
 
-### 現在の実装との差分
+### 実装との対応
 
-現在の `buildAgentSubstrate` は
+`buildAgentSubstrate` は静的な `StaticSubstrateProfile` と
+Runtime の Tool 名から `AgentSubstrate` を構築する。
 
-- `replaceable` / `instanceBound` / `persistentMemory` がboolean
-- `sharedKnowledge` にRelationshipの説明が入る
-- `tools` が同じ型に混在
-
-となっており、上記の構造にはなっていない。
-設定ファイル化とenum化が必要。
+LLMへは `substrateView()` が structured の値を文へ埋め込んだ
+`SubstrateView` を渡す。`AgentSubstrate` 自体はモデルへ渡さない。
 
 ### policy ごとの substrate
 

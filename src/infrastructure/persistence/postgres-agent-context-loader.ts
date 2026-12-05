@@ -13,7 +13,7 @@ import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
-import { buildAgentSubstrate } from "../../application/substrate.js";
+import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
 
 type AgentRow = {
   id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
@@ -39,6 +39,7 @@ export type PostgresAgentContextLoaderOptions = {
   readonly conversationTtlMs?: number;
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
+  readonly substrateProfile?: StaticSubstrateProfile;
 };
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.trim() !== "" ? value : undefined; }
@@ -215,7 +216,7 @@ export class PostgresAgentContextLoader {
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
     const latestSelfChange = (await this.options.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, event.agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
-    const substrate = buildAgentSubstrate({ relationships: state.relationships, tools: availableTools.map(({ name }) => name) });
+    const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, recentExperiences,

@@ -15,7 +15,7 @@ const input: ConcernPolicyInput = {
   parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "菌糸の比較を続けた" }] },
   explorationCandidateDetails: [{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }],
   seenArticle: { title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" },
-  substrate: { body: "software-agent", replaceable: true, instanceBound: true, persistentMemory: true, sharedKnowledge: ["アカとは記録を照合する"], tools: ["retrieval_search"] },
+  substrate: { description: "私の器は software-process で、replacement は replaceable。知識は memory=agent-private、conversation=exchange、web=shared-archive。" },
   previousCloseReason: "stagnant"
 };
 
@@ -29,7 +29,7 @@ describe("concern create model", () => {
     expect(view.parentDetails).toMatchObject({ closeReason: "stagnant", evidenceMemories: [{ content: "菌糸の比較を続けた" }] });
     expect(view.explorationCandidateDetails).toEqual([{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }]);
     expect(view.seenArticle).toEqual({ title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" });
-    expect(view.substrate).toMatchObject({ body: "software-agent", replaceable: true, sharedKnowledge: ["アカとは記録を照合する"] });
+    expect((view.substrate as { description?: string } | undefined)?.description).toContain("software-process");
     expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
   });
