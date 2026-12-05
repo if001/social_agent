@@ -66,7 +66,7 @@ Reflection / Agent Core / Concern 作成で使う。
 
 ## 実装メモ（完了）
 
-- `self-change` Reflection target を追加した。
+- `self-change` Reflection target を追加し、モデルが changed / preserved / reason / uncertainty を生成する。
 - Session の state_changes を semantic input として追加した。
 - self-change Memory を `MemoryWriteService` で保存する。
 - Agent Core / Concern 作成に直近の self-change を渡す。

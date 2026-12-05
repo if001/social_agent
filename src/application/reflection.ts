@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
-import { SelfChangeReflectorOutputSchema, selfChangeFromChanges } from "./self-change.js";
+import { SelfChangeReflectorOutputSchema } from "./self-change.js";
 import { AgentSubstrateSchema } from "./substrate.js";
 
 const Id = z.string().trim().min(1);
@@ -204,18 +204,6 @@ export class TargetedReflection {
       const targetInput = target === "reconciliation" && this.repository.reconciliationInput !== undefined ? await this.repository.reconciliationInput(input) : input;
       if (await this.repository.beginTarget(targetInput, target) === "completed") {
         input = await this.repository.refresh(input);
-        continue;
-      }
-      if (target === "self-change") {
-        try {
-          const result = { output: selfChangeFromChanges(input.stateChanges ?? []), toolExecutions: [] };
-          this.#validateTargetOutput(target, result.output, input);
-          await this.repository.commitTarget(input, target, result);
-          input = await this.repository.refresh(input);
-        } catch (error) {
-          await this.repository.failTarget(input, target, error);
-          integrationReady = false;
-        }
         continue;
       }
       if (target === "memory") {

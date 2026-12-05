@@ -80,7 +80,7 @@ describe("Reflection", () => {
     } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls.filter(({ target }) => target === "memory").map(({ eventIds }) => eventIds.length)).toEqual([16, 16, 16, 16]);
-    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "concern", "relationship", "self-mood"]);
+    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "concern", "relationship", "self-mood", "self-change"]);
     expect(committed).toEqual([0, 1, 2, 3]);
     expect(completeMemory).toEqual(["reflection-1"]);
   });
@@ -143,11 +143,11 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, { reflect: (target) => { calls.push(target); return Promise.resolve({ output: target === "concern" ? { concernChanges: [] } : { evidenceMemoryIds: [] }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
-    expect(calls).toEqual(["concern", "self-mood"]);
+    expect(calls).toEqual(["concern", "self-mood", "self-change"]);
     expect(refreshed).toEqual(["reflection-1", "reflection-1", "reflection-1", "reflection-1", "reflection-1"]);
   });
 
-  it("FR-129: runs self-change deterministically after self-mood without calling the model", async () => {
+  it("FR-129: invokes the model for the self-change target and commits its result", async () => {
     const statuses: string[] = []; const reflected: string[] = []; const committed: unknown[] = [];
     const withChanges = { ...input, stateChanges: [{ target: "relationships", operation: "set" }] };
     const reflection = new TargetedReflection({
@@ -156,11 +156,11 @@ describe("Reflection", () => {
       memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
       commitTarget: (_input, target, result) => { statuses.push(`commit:${target}`); committed.push((result as { readonly output?: unknown }).output); return Promise.resolve(); },
       failTarget: (_input, target) => { statuses.push(`failed:${target}`); return Promise.resolve(); }, blockTarget: (_input, target) => { statuses.push(`blocked:${target}`); return Promise.resolve(); }, complete: () => Promise.resolve(), fail: () => Promise.resolve()
-    }, { reflect: (target) => { reflected.push(target); return Promise.resolve({ output: {}, toolExecutions: [] }); } });
+    }, { reflect: (target) => { reflected.push(target); return Promise.resolve({ output: target === "self-change" ? { selfChange: { changed: "Relationshipが更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } } : {}, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
-    expect(reflected).not.toContain("self-change");
+    expect(reflected).toContain("self-change");
     expect(statuses).toContain("commit:self-change");
-    expect(committed[0]).toMatchObject({ selfChange: { changed: expect.stringContaining("Relationship") } });
+    expect(committed).toContainEqual({ selfChange: { changed: "Relationshipが更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } });
   });
 
   it("FR-41, FR-79: completes Reconciliation only after every Runtime-bound anchor is committed", async () => {
