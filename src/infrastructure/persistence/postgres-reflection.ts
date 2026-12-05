@@ -11,7 +11,7 @@ import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionOutputSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionOutput, type ReflectionRepository, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
-import { SelfChangeReflectorOutputSchema } from "../../application/self-change.js";
+import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
 import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -364,6 +364,18 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const at = this.now(); await this.database.db.update(reflectionAttempts).set({ status: "completed", output: { batches: batches.map(({ batchIndex, output }) => ({ batchIndex, output })) }, toolExecutions: null, failureReason: null, completedAt: at, updatedAt: at }).where(and(eq(reflectionAttempts.reflectionId, input.reflectionId), eq(reflectionAttempts.target, "memory")));
   }
 
+  async searchSelfChanges(agentId: string, query: string, limit = 5): Promise<readonly SelfChangeSearchResult[]> {
+    const bounded = Math.max(1, Math.min(limit, 20));
+    const embedding = this.memoryEmbedding === undefined ? undefined : await this.memoryEmbedding.prepareMemory(query);
+    if (embedding?.status === "ready" && embedding.vector !== undefined) {
+      const vector = `[${embedding.vector.join(",")}]`;
+      const rows = await this.pool.query<{ id: string; changed: string; preserved: string; reason: string; uncertainty: string; occurred_at: Date }>("SELECT id,changed,preserved,reason,uncertainty,occurred_at FROM app.self_changes WHERE agent_id=$1 ORDER BY embedding <=> $2::vector NULLS LAST LIMIT $3", [agentId, vector, bounded]);
+      return rows.rows.map((row) => ({ id: row.id, changed: row.changed, preserved: row.preserved, reason: row.reason, uncertainty: row.uncertainty, occurredAt: row.occurred_at.toISOString() }));
+    }
+    const rows = await this.pool.query<{ id: string; changed: string; preserved: string; reason: string; uncertainty: string; occurred_at: Date }>("SELECT id,changed,preserved,reason,uncertainty,occurred_at FROM app.self_changes WHERE agent_id=$1 AND (changed ILIKE $2 OR preserved ILIKE $2 OR reason ILIKE $2 OR uncertainty ILIKE $2) ORDER BY occurred_at DESC LIMIT $3", [agentId, `%${query}%`, bounded]);
+    return rows.rows.map((row) => ({ id: row.id, changed: row.changed, preserved: row.preserved, reason: row.reason, uncertainty: row.uncertainty, occurredAt: row.occurred_at.toISOString() }));
+  }
+
   async commitTarget(input: ReflectionInput, target: ReflectionTarget, result: ReflectorResult): Promise<void> {
     if (target === "memory") await this.#commitMemoryTarget(input, MemoryReflectorOutputSchema.parse(result.output));
     if (target === "reconciliation") await this.#commitReconciliationTarget(input, MemoryReconciliationOutputSchema.parse(result.output));
@@ -582,8 +594,9 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     const change = output.selfChange;
     const at = this.now();
     const evidenceIds = input.events.map(({ id }) => id).slice(0, 16);
+    const embedding = this.memoryEmbedding === undefined ? undefined : await this.memoryEmbedding.prepareMemory(selfChangeText(change));
     await this.database.transaction(async (client) => {
-      const inserted = await client.insert(selfChanges).values({ id: this.ids.next(), agentId: input.agentId, reflectionId: input.reflectionId, changed: change.changed, preserved: change.preserved, reason: change.reason, uncertainty: change.uncertainty, occurredAt: at, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16) }).onConflictDoNothing({ target: selfChanges.reflectionId }).returning({ id: selfChanges.id });
+      const inserted = await client.insert(selfChanges).values({ id: this.ids.next(), agentId: input.agentId, reflectionId: input.reflectionId, changed: change.changed, preserved: change.preserved, reason: change.reason, uncertainty: change.uncertainty, occurredAt: at, embedding: embedding?.vector === undefined ? null : [...embedding.vector], embeddingModel: embedding?.model ?? null, embeddingDimension: embedding?.dimension ?? null, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16) }).onConflictDoNothing({ target: selfChanges.reflectionId }).returning({ id: selfChanges.id });
       const selfChange = inserted[0];
       if (selfChange === undefined) return;
       const records: { id: string; selfChangeId: string; target: string; operation: string; evidenceIds: string[]; createdAt: Date; field?: "identity" | "disposition" | "selfStory" | "commitments"; before?: unknown; after?: unknown }[] = (input.stateChanges ?? []).flatMap(({ target, operation }) => {
