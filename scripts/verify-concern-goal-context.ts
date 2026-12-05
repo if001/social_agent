@@ -23,7 +23,7 @@ const database = createRuntimeDatabase(pool);
 const logger = noopLogger;
 const generator = createOllamaConcernGenerator(config.chat, logger);
 const retrieval = { retrieve: async () => [] };
-const goalModel = createOllamaConversationGoalModel(config.chat, logger, config.culture);
+const goalModel = createOllamaConversationGoalModel(config.chat, logger);
 const signal = AbortSignal.timeout(300_000);
 const output: { agentId: string; generatedAt: string; concerns: unknown[]; goals: unknown[] } = { agentId, generatedAt: new Date().toISOString(), concerns: [], goals: [] };
 try {

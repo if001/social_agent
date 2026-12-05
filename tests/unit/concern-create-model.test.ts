@@ -10,7 +10,6 @@ const input: ConcernPolicyInput = {
   mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
   recentExperiences: [],
   memories: [{ content: "菌糸の比較" }],
-  culture: { themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] },
   explorationCandidates: ["古代の都市"],
   parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
   parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "菌糸の比較を続けた" }] },
@@ -25,7 +24,6 @@ describe("concern create model", () => {
     expect(view.parent).toEqual({ focus: "菌糸ネットワーク", motiveKinds: ["curiosity"] });
     expect(JSON.stringify(view)).not.toContain("p1");
     expect(view.previousCloseReason).toBe("stagnant");
-    expect(view.culture).toEqual({ themes: [{ label: "ゴースト", question: "ゴーストはあるのか" }], rituals: [] });
     expect(view.explorationCandidates).toEqual(["古代の都市"]);
     expect(view.parentDetails).toMatchObject({ closeReason: "stagnant", evidenceMemories: [{ content: "菌糸の比較を続けた" }] });
     expect(view.explorationCandidateDetails).toEqual([{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }]);

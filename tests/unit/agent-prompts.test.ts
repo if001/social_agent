@@ -25,6 +25,13 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("固有で検証可能な対象");
   });
 
+  it("FR-128: defines ghost as background vocabulary without listing questions", () => {
+    expect(agentCoreSystemPrompt).toContain("ゴースト");
+    expect(agentCoreSystemPrompt).toContain("魂・自我・意識・精神");
+    expect(agentCoreSystemPrompt).toContain("単一の確定定義");
+    for (const question of ["意識はどこに宿るのか", "体や器を替えても", "記憶が続けば同じ自己", "共有された知識", "何をもって自己", "存在意義"]) expect(agentCoreSystemPrompt).not.toContain(question);
+  });
+
   it("FR-66: lets autonomous Events introduce a topic from the Agent's own state", () => {
     expect(idleSkill).toContain("話題選択の前提ではありません");
     expect(idleSkill).toContain("唐突な話題転換も許容します");

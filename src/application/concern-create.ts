@@ -3,7 +3,6 @@ import { z } from "zod";
 import { isAbstractOnly } from "./concreteness.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 
-import type { CultureModelView } from "./culture-view.js";
 
 import {
   ConcernMotiveKindsSchema,
@@ -47,7 +46,6 @@ export type ConcernCreationContext = {
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];
     readonly evidenceMemories: readonly { readonly content: string }[];
   };
-  readonly culture?: CultureModelView;
   readonly explorationCandidates: readonly string[];
 };
 

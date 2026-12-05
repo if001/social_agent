@@ -27,9 +27,9 @@ describeDatabase("cultureStance persistence", () => {
     await database.close();
   });
 
-  it("FR-124: loads Self.cultureStance from agent_states for concern creation", async () => {
+  it("FR-128: does not pass legacy cultureStance into concern creation", async () => {
     const context = await repository.loadContext("a", { agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" });
-    expect(context.self.cultureStance).toEqual([{ themeId: "ghost", stance: "記憶の連続として捉える" }]);
+    expect(context.self).not.toHaveProperty("cultureStance");
   });
 
   it("FR-118, FR-124: migration adds culture Memories and stance after initialization", async () => {

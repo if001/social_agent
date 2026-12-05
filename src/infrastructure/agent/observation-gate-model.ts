@@ -1,4 +1,3 @@
-import type { CultureModelView } from "../../application/culture-view.js";
 import type { ObservationGateInput, ObservationGateModel } from "../../application/observation-gate.js";
 import { ObservationGateDecisionSchema, type ObservationGateDecision } from "../../application/observation-gate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
@@ -18,7 +17,7 @@ export function normalizeObservationGateDecision(raw: unknown): ObservationGateD
   return ObservationGateDecisionSchema.parse({ ...value, reason: "具体的な発話動機を見出さないと判断した" });
 }
 
-export function observationGatePayload(input: ObservationGateInput, culture?: CultureModelView) {
+export function observationGatePayload(input: ObservationGateInput) {
   return {
     post: input.text.slice(0, 1_200),
     peerName: input.peerName,
@@ -28,15 +27,14 @@ export function observationGatePayload(input: ObservationGateInput, culture?: Cu
     concerns: input.concerns.slice(0, 3).map((value) => value.slice(0, 240)),
     recentInteractions: (input.recentInteractions ?? []).slice(-4),
     memories: input.memories.slice(0, 3).map((value) => value.slice(0, 320)),
-    ...(culture === undefined ? {} : { culture })
   };
 }
 
-export function createOllamaObservationGateModel(config: OllamaChatConfig, logger: Logger = noopLogger, culture?: CultureModelView): ObservationGateModel {
+export function createOllamaObservationGateModel(config: OllamaChatConfig, logger: Logger = noopLogger): ObservationGateModel {
   const model = createOllamaFunctionCallingModel(ObservationGateDecisionSchema, "decide_observation_gate", config);
   return {
     async decide(input: ObservationGateInput, signal: AbortSignal): Promise<ObservationGateDecision> {
-      const payload = JSON.stringify(observationGatePayload(input, culture));
+      const payload = JSON.stringify(observationGatePayload(input));
       const startedAt = Date.now();
       try {
         const result = await model.invoke([{ role: "system", content: observationGateSystemPrompt }, { role: "user", content: payload }], { signal });

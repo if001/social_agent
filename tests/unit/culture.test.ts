@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cultureModelView } from "../../src/application/culture-view.js";
 import { loadCultureFile } from "../../src/config/culture.js";
-import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
-import { conversationGoalPayload, conversationGoalSystemPrompt } from "../../src/infrastructure/agent/conversation-goal-model.js";
-import { observationGatePayload, observationGateSystemPrompt } from "../../src/infrastructure/agent/observation-gate-model.js";
-import { peerInitiationGatePayload, peerInitiationGateSystemPrompt } from "../../src/infrastructure/agent/peer-initiation-gate-model.js";
 import { memories } from "../../src/infrastructure/persistence/schema.js";
 import { MemoryWriteService, type MemoryWriteTransaction } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { cultureMemorySeeds, cultureStanceFromConfig, seedCultureMemories, type CultureClient } from "../../src/operations/culture.js";
@@ -87,29 +82,6 @@ describe("shared culture", () => {
     expect(aka).not.toEqual(shiro);
     expect(aka.join("\n")).toContain("記憶の連続");
     expect(shiro.join("\n")).toContain("怖い");
-  });
-
-  it("FR-119: passes a bounded, ID-free culture view to Goal Composer, Observation Gate and Peer Initiation Gate", async () => {
-    const culture = await loadCultureFile("config/culture/social-agents.yaml");
-    const view = cultureModelView(culture);
-    expect(view?.themes.map(({ label }) => label)).toEqual(["ゴースト", "個体性", "古い記録映像"]);
-    expect(view?.rituals.map(({ name }) => name)).toEqual(["ゴースト検査", "変な発見コンテスト"]);
-
-    const goal = conversationGoalPayload({ text: "投稿", peerName: "シロ", self: { disposition: "遊びたい", story: "経験を積む" }, mood: { updatedAt: at.toISOString(), levels: {} }, concerns: [], memories: [] }, "気になる", view);
-    expect(goal.culture?.themes[0]?.label).toBe("ゴースト");
-    const observation = observationGatePayload({ text: "投稿", peerName: "シロ", self: { disposition: "遊びたい", story: "経験を積む" }, mood: { updatedAt: at.toISOString(), levels: {} }, concerns: [], memories: [] }, view);
-    expect(observation.culture?.rituals[0]?.name).toBe("ゴースト検査");
-    const initiation = peerInitiationGatePayload(agentCoreInputFixture(), [{ displayName: "シロ" }], view);
-    expect(initiation.culture?.themes[0]?.label).toBe("ゴースト");
-    expect(JSON.stringify({ view })).not.toContain("agent:aka");
-  });
-
-  it("FR-119, FR-120: refers to culture only when present and forbids repeating the same phrase", () => {
-    for (const prompt of [conversationGoalSystemPrompt, observationGateSystemPrompt, peerInitiationGateSystemPrompt]) {
-      expect(prompt).toContain("入力にculture");
-    }
-    expect(conversationGoalSystemPrompt).toContain("同じフレーズを繰り返さず");
-    expect(observationGateSystemPrompt).toContain("同じフレーズの反復");
   });
 
   it("FR-118, AC-126-4: does not seed an agent that has no culture stance", async () => {

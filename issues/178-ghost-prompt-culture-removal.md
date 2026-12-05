@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-91, FR-94, FR-128]
@@ -60,13 +60,21 @@ requires: agent
 - 家族共通の共有履歴は `common-ground` Memory に移す
 - ゴースト専用 skill は作らない
 
+## 実装メモ（完了）
+
+- system prompt にゴースト定義と方針を追加した。
+- Gate / Goal / Idle / Peer / Concern から Culture 入力を削除した。
+- Agent Core / Concern の Self view から legacy cultureStance を外した。
+- Culture の config / migration はデータ移行のため残している。
+- レビュー: `docs/work/reviews/2026-12-05-issue-178.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-178-1: system prompt にゴースト定義と方針がある。
-- [ ] AC-178-2: 6つの問いを列挙していない。
-- [ ] AC-178-3: Gate / Goal / Idle / Peer / Concern が Culture を参照しない。
-- [ ] AC-178-4: ghost 固有の Culture 設定がモデル入力に使われない。
-- [ ] AC-178-5: 既存 cultureStance の移行方針が実装されている。
+- [x] AC-178-1: system prompt にゴースト定義と方針がある。
+- [x] AC-178-2: 6つの問いを列挙していない。
+- [x] AC-178-3: Gate / Goal / Idle / Peer / Concern が Culture を参照しない。
+- [x] AC-178-4: ghost 固有の Culture 設定がモデル入力に使われない。
+- [x] AC-178-5: 既存 cultureStance の移行方針が実装されている。
 
 ## Tests
 
