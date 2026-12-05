@@ -26,13 +26,6 @@ System prompt に置く語彙定義:
   単一の確定定義はなく、作品内でも立場が揺れる。
 ```
 
-規則:
-
-- ゴーストは背景的な語彙であり、毎回の話題ではない
-- 現在の self / memory / relationship / substrate と関係する場合だけ考える
-- 自分のゴーストを一つの答えに固定しない
-- 不確実性を残す
-
 6つの問い（意識の所在、器の交換、記憶の連続、共有知識の境界、
 自己の定義、存在意義）は prompt に列挙しない。
 問いはアーキテクチャの事実から生まれる出力とする。
@@ -237,9 +230,35 @@ Culture に残すもの:
 3. 会話・Concern 作成を観察する
 4. 問題がなければ code / config / test を削除する
 
+## 責務の分担
+
+仕組みだけでは、モデルが差分に注意を向けるとは限らない。
+prompt / skill が注意方向・方針・手続きを補い、アーキテクチャが事実と状態を供給する。
+
+| 層 | 供給するもの | 例 |
+|---|---|---|
+| アーキテクチャ | 事実・状態・差分・トリガー | `state_changes`、SelfChange、self、relationship、substrate |
+| System prompt | 不変の知識と方針 | ゴーストの定義、固定回答の禁止、優先順位 |
+| 動的 context | 今回使える材料 | 最近の SelfChange、現在の関係、active Concern |
+| Skill | 手続き | 差分の読み方、Concern への変換、会話での扱い |
+| Tool | 必要時の追加取得 | 過去 Memory、関係、自己状態 |
+
+## トリガー
+
+```text
+state_changes に self / relationships / concerns の変更がある
+  ↓
+Reflection が SelfChange を生成
+  ↓
+Agent Core / Concern 作成の context に注入
+```
+
+変更がない場合はゴーストを考えない。
+これにより、毎回ゴーストの話をすることを防ぐ。
+
 ## System prompt
 
-不変の規則だけを置く。
+不変の定義と方針だけを置く。定義は「ゴーストの定義」に置く。
 
 ```text
 - ゴーストは背景的な語彙であり、今回の依頼より優先しない。
@@ -249,20 +268,21 @@ Culture に残すもの:
 - 関係ない会話に無理に持ち込まない。
 ```
 
-定義と規則だけを置き、6つの問いは列挙しない。
+定義・方針は常時 prompt に置き、SelfChange や substrate は動的 context に置く。
 
 ## skill
 
-`reflection-self` / `meta-self` skill には振る舞いだけを書く。
+ゴースト専用 skill は作らず、既存 skill に手続きを追加する。
 
-- 更新差分を自己・関係・関心の変化として読む
-- 何が変わり、何が残ったかを分ける
-- 更新理由を Event / Memory の事実から書く
-- 詳細な状態をすべて知っているふりをしない
-- 不確実性を残す
-- 長期的な問いと関係する場合だけレンズを使う
+| skill / 経路 | 追加する手続き |
+|---|---|
+| `reflection-self` / `meta-self` | SelfChange 候補と現在状態から、changed / preserved / reason / uncertainty を `self-change` Memory に残す。差分をすべて説明しようとしない |
+| `concern-formation` / `concern-due` | SelfChange と substrate から具体的な緊張を選ぶ。抽象的な問いをそのまま focus にしない |
+| `social-message` / `user-message` | ゴーストを話題に強制しない。話題になった場合だけ自己証拠から答え、断定しない |
+| `idle` | 最近の SelfChange や substrate を探索の起点にしてよい。毎回ゴーストを話さない |
 
-ゴースト専用 skill は作らない。
+`reflection-self` の入力は `state_changes` の生データや ID ではなく、
+Runtime が渡す semantic な SelfChange と現在状態にする。
 
 ## 期待する創発
 
