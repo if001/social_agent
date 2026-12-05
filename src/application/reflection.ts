@@ -28,7 +28,7 @@ export const ReflectionInputSchema = z.object({
   events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(1),
   memories: z.array(EpisodicMemorySchema),
   /** Semantic state changes inside the fixed Reflection Event window. */
-  stateChanges: z.array(z.object({ target: Text, operation: Text })).optional(),
+  stateChanges: z.array(z.object({ id: Id.optional(), target: Text, operation: Text })).optional(),
   substrate: z.union([SubstrateViewSchema, AgentSubstrateSchema]).optional(),
   /** Runtime-selected Reconciliation anchors are appended once to the
    * canonical Session snapshot so out-of-window anchors remain audited. */
