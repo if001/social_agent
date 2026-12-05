@@ -218,28 +218,17 @@ substrate は `ConcernLifecycle.create` の共通 context に置く。
 
 ## Culture の扱い
 
-ゴースト固有の Culture は不要。
+Culture 層は完全に削除した。
 
-削除・移行対象:
+- `config/culture`
+- `CultureFile` / `CultureModelView`
+- `cultureStance` と `agent_states.culture_stance`
+- Culture Memory seed / migration script
+- Gate / Goal / Concern の Culture 入力
+- Culture 関連 test
 
-- `ghost` テーマ
-- `ghost-check` ritual
-- ghost の `sharedMemory`
-- ghost の `cultureStance`
-- 「私たちはゴーストをよく話す」という seed
-
-Culture 層は持たない。
 家族の性格は `agent_families`、共有履歴は Memory、個人の立場は Self / Memory、
 現在の関心は Concern で扱う。
-
-移行時は、必要な共有履歴だけを Memory / Relationship へ移す。
-
-### Culture 削除の順序
-
-1. モデルへの Culture 注入を止める
-2. `cultureStance` / `sharedMemory` を self / Memory へ移行する
-3. 会話・Concern 作成を観察する
-4. 問題がなければ code / config / test を削除する
 
 ## 責務の分担
 
@@ -329,7 +318,5 @@ Concern:
 
 ## 未決
 
-- `SelfChange` を Reflection の新 target にするか、既存 self 更新の一部にするか
-- substrate を config / agent_states / 実行時 context のどこに置くか
-- Culture を完全削除するか、家族の性格だけ `agent_families` に残すか
-- 既存 `cultureStance` の移行先
+- substrate の静的プロファイルを config / agents.config のどちらに置くか
+- 動的な tools と sharedKnowledge の合成範囲

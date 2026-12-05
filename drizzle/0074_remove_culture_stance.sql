@@ -1,0 +1,1 @@
+ALTER TABLE "app"."agent_states" DROP COLUMN "culture_stance";

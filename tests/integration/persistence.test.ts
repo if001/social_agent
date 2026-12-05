@@ -36,9 +36,6 @@ import { createScheduledTaskTools } from "../../src/infrastructure/tools/schedul
 import { createAgentContextTools } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
 import { initializeAgent } from "../../src/operations/operations.js";
-import { loadCultureFile } from "../../src/config/culture.js";
-import { cultureStanceFromConfig } from "../../src/operations/culture.js";
-import { migrateCultureForAgent } from "../../src/operations/culture-migration.js";
 import { MemoryWriteService } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import { normalizeOverfullMemoryEvidence } from "../../src/application/memory-evidence-normalization.js";
@@ -150,44 +147,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     expect(overwritten.rows[0]?.disposition).toContain("更新した共通傾向");
     expect(overwritten.rows[0]?.disposition).toContain("映像史とAI技術が好き");
-  });
-
-  it("FR-118: migration seeds culture Memories idempotently and does not seed a Concern", async () => {
-    const familyId = "culture-family";
-    const agentId = "culture-agent";
-    const config = {
-      version: 1 as const,
-      family: { id: familyId, name: "Culture", sharedDisposition: "共通傾向", baseInstruction: "根拠を区別する" },
-      agent: { id: agentId, identity: "Culture Agent", initialDisposition: "遊びと発見が好き", selfNarrative: "始まったばかり", selfContinuity: "経験をつなぐ" },
-      initialState: { mood: {}, concerns: [], relationships: [] }
-    };
-    const loadedCulture = await loadCultureFile("config/culture/social-agents.yaml");
-    const culture = { ...loadedCulture, stances: { ...loadedCulture.stances, [agentId]: loadedCulture.stances.aka ?? [] } };
-    try {
-      await initializeAgent(pool, config, { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, { culture });
-      expect((await pool.query("SELECT id FROM memories WHERE agent_id=$1", [agentId])).rows).toHaveLength(0);
-      const stances = cultureStanceFromConfig(culture, agentId);
-      const at = new Date("2026-01-01T00:00:00.000Z");
-      await createRuntimeDatabase(pool).transaction((tx) => migrateCultureForAgent(tx, agentId, culture, stances, at));
-      const first = await pool.query<{ id: string; kind: string }>("SELECT id,kind FROM memories WHERE agent_id=$1 ORDER BY id", [agentId]);
-      expect(first.rows).toHaveLength(5);
-      expect(first.rows.filter(({ kind }) => kind === "common-ground")).toHaveLength(3);
-      expect(first.rows.filter(({ kind }) => kind === "self-related")).toHaveLength(2);
-      await createRuntimeDatabase(pool).transaction((tx) => migrateCultureForAgent(tx, agentId, culture, stances, at));
-      const second = await pool.query<{ id: string }>("SELECT id FROM memories WHERE agent_id=$1", [agentId]);
-      expect(second.rows).toHaveLength(5);
-      expect((await pool.query("SELECT id FROM concerns WHERE agent_id=$1", [agentId])).rows).toHaveLength(0);
-      const cultureRow = (await pool.query<{ id: string; content: string }>("SELECT id,content FROM memories WHERE agent_id=$1 AND kind='common-ground' ORDER BY id LIMIT 1", [agentId])).rows[0];
-      if (cultureRow === undefined) throw new Error("culture Memory was not seeded");
-      const writeService = new MemoryWriteService(createRuntimeDatabase(pool).db, new SequenceIdGenerator([]), () => new Date());
-      await expect(writeService.apply(agentId, { content: cultureRow.content, target: "common-ground", perspective: "self", evidenceEventIds: ["culture-evidence"], confidence: "high" }, { candidates: [{ id: cultureRow.id, kind: "common-ground", content: cultureRow.content }] })).resolves.toMatchObject({ operation: "no-op" });
-    } finally {
-      await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);
-      await pool.query("DELETE FROM memories WHERE agent_id=$1", [agentId]);
-      await pool.query("DELETE FROM agent_states WHERE agent_id=$1", [agentId]);
-      await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
-      await pool.query("DELETE FROM agent_families WHERE id=$1", [familyId]);
-    }
   });
 
   it("NFR-8: rolls back event and outbox as one unit", async () => {
@@ -890,8 +849,6 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-event','a','user-message',$1,'test','completed',$2)", [{ summary: "約束を果たした" }, fixtureInstant]);
     await recordExperience("reflection-event", "約束を果たした");
     await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding_status) VALUES ('reflection-evidence','a','episodic','約束を果たした経験',now(),'pending') ON CONFLICT DO NOTHING");
-    const stance = [{ themeId: "ghost", stance: "記憶の連続として捉える" }];
-    await pool.query("UPDATE agent_states SET culture_stance=$2 WHERE agent_id=$1", ["a", JSON.stringify(stance)]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["reflection-memory"]), () => new Date("2026-01-02T00:00:00Z"));
     const input = await repository.load("reflection-1", "a"); if (input === undefined) throw new Error("Reflection input was not created");
     const output = { memories: [{ summary: "約束を果たした", subjects: ["owner"], occurredAt: fixtureInstant }], concernChanges: [{ operation: "upsert" as const, concern: { id: "concern-1", focus: "信頼を守る", motiveKinds: ["commitment"] as "commitment"[], status: "active" as const } }], relationshipChanges: [{ operation: "upsert" as const, relationship: { subjectId: "owner", description: "約束を守り合える相手" } }], evidenceMemoryIds: ["reflection-evidence"] };
@@ -899,7 +856,6 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.commit(input, output)).resolves.toBe("duplicate");
     expect(await getConcerns("a")).toMatchObject([{ id: "concern-1" }]);
     expect((await pool.query<{ relationships: { subjectId: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]).toMatchObject({ relationships: [{ subjectId: "owner" }] });
-    expect((await pool.query<{ culture_stance: unknown }>("SELECT culture_stance FROM agent_states WHERE agent_id='a'")).rows[0]?.culture_stance).toEqual(stance);
     expect((await pool.query<{ content: string }>("SELECT content FROM memories WHERE id='reflection-memory'")).rows[0]).toEqual({ content: "約束を果たした" });
     expect((await pool.query("SELECT id FROM autonomous_schedules WHERE agent_id='a' AND kind='concern-due'")).rowCount).toBe(0);
     expect((await pool.query<{ status: string; plan: { memory: string } }>("SELECT status,plan FROM reflection_runs WHERE id='reflection-1'")).rows[0]).toMatchObject({ status: "completed", plan: { memory: "completed" } });

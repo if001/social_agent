@@ -38,8 +38,7 @@ const sameMemory = (left: string, right: string): boolean => { const a = normali
 export type InitialMemorySeed = { readonly id: string; readonly kind: "common-ground" | "self-related"; readonly content: string; readonly occurredAt: Date };
 
 /** Initialization-only Memory seed. Stable IDs make re-initialization
- * idempotent; acquired Memories are never updated or deleted. This stays in the
- * Memory write module so culture seeding does not become a second writer. */
+ * idempotent; acquired Memories are never updated or deleted. */
 export async function seedInitialMemories(client: MemoryWriteTransaction, agentId: string, seeds: readonly InitialMemorySeed[]): Promise<number> {
   if (seeds.length === 0) return 0;
   await client.insert(memories).values(seeds.map((seed) => ({
@@ -77,11 +76,6 @@ export class MemoryWriteService {
       if (existing !== undefined) return { operation: existing.operation as MemoryWriteOperation, ...(existing.memoryId === null ? {} : { memoryId: existing.memoryId }) };
     }
     const candidates: readonly CandidateRow[] = options.candidates === undefined ? (await this.client.select().from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(20)).map((row) => ({ id: row.id, kind: row.kind, content: row.content, version: row.version, evidence_event_ids: row.evidenceEventIds as string[], perspective: row.perspective })) : options.candidates.map((candidate) => ({ ...candidate, version: 0, evidence_event_ids: [] as string[] }));
-    const cultureMatch = candidates.find((row) => sameMemory(row.content, intent.content) && row.id.startsWith("culture:"));
-    if (cultureMatch !== undefined) {
-      await this.#record(agentId, cultureMatch.id, "no-op", cultureMatch.id, intent.evidenceEventIds, options);
-      return { operation: "no-op", memoryId: cultureMatch.id };
-    }
     const candidate = candidates.find((row) => row.kind === intent.target && sameMemory(row.content, intent.content));
     const embedding = options.embedding ?? { status: "pending" as const };
     const vector = embedding.vector === undefined ? null : [...embedding.vector];
@@ -106,7 +100,6 @@ export class MemoryWriteService {
   }
 
   async reconcile(agentId: string, change: MemoryReconciliationWrite, options: Pick<MemoryWriteOptions, "sourceEventId" | "sourceRunId" | "sourceKind" | "sourceId" | "intentIndex">): Promise<void> {
-    if (change.memoryId.startsWith("culture:")) return;
     await this.client.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('memory-write:' || ${agentId}, 0))`);
     const sourceKind = options.sourceKind ?? (options.sourceEventId === undefined ? undefined : "memory-update");
     const sourceId = options.sourceId ?? options.sourceEventId;
