@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: stop
+status: created
 type: feature
 plan: []
 requirements: [FR-121, FR-123, FR-125, FR-129]
@@ -47,6 +47,16 @@ Reflection / Agent Core / Concern 作成で使う。
 - 長期的な問いの列挙
 - Culture の完全削除
 
+## 設計決定（2026-12-05 承認）
+
+- Reflection に新しい `self-change` target を追加し、既存 target の最後に実行する。
+- `state_changes` は Reflection Session の Event に対応する Run / target に束縛する。
+- self-change target は、Session の state_changes と self / relationship / concern の前後状態を使う。
+- `self-change` Memory は Reflection Session ごとに1件を上限とし、change fingerprint で冪等化する。
+- Agent Core と Concern 作成には、直近の `self-change` を明示的な context として渡す。
+- Memory は履歴・検索用に残す。
+- raw before / after / ID はモデルへ渡さない。
+
 ## Implementation notes
 
 - `state_changes` の ID や raw diff をモデルへ渡さない
@@ -68,16 +78,3 @@ Reflection / Agent Core / Concern 作成で使う。
 - FR-123: 更新理由と不確実性が保存される。
 - FR-125: 変更なしでは SelfChange が作られない。
 - SelfChange に raw ID / before / after が含まれない。
-
-## 停止理由（2026-12-05）
-
-FR-129 は SelfChange の目的と Memory 種別を定めているが、実装境界が不足している。
-
-- SelfChange を既存 Reflection の `self-mood` target に含めるか、独立 target にするか
-- `state_changes` を Reflection Session のどの範囲（Event / Run / target）で束縛するか
-- `self-change` Memory の重複生成をどう防ぐか
-- Agent Core と Concern 作成へ「直近」をどう選ぶか（Memory retrieval か明示 context か）
-- SelfChange を生成する LLM と、既存 Self / Relationship Reflector の更新順序
-
-Issue 179 の Scope だけではこれらを決められず、実装すると設計を発明することになる。
-先に Reflection の target / input / commit 境界を設計する必要がある。
