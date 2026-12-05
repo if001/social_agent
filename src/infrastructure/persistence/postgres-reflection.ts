@@ -155,16 +155,27 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
    * an earlier target in the same Session.
    */
   async refresh(input: ReflectionInput): Promise<ReflectionInput> {
-    const [state, memoryRows] = await Promise.all([this.#state(input.agentId), this.#memories(input.agentId)]);
+    const [state, memoryRows, stored] = await Promise.all([
+      this.#state(input.agentId),
+      this.#memories(input.agentId),
+      this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1)
+    ]);
     if (state === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
+    const self = PersistedSelfSchema.parse({ identity: state.identity, disposition: state.disposition, selfStory: state.selfStory, commitments: state.commitments });
+    const original = stored[0] === undefined ? undefined : ReflectionInputSchema.safeParse(stored[0].input).data;
+    const selfChanged = original !== undefined && JSON.stringify(original.self) !== JSON.stringify(self);
+    const stateChanges = [...(input.stateChanges ?? [])];
+    if (selfChanged && !stateChanges.some(({ target }) => target === "self")) stateChanges.push({ target: "self", operation: "set" });
     return ReflectionInputSchema.parse({
       reflectionId: input.reflectionId,
       agentId: input.agentId,
       ...(input.eventWindowEnd === undefined ? {} : { eventWindowEnd: input.eventWindowEnd }),
       expectedVersion: state.version,
-      self: PersistedSelfSchema.parse({ identity: state.identity, disposition: state.disposition, selfStory: state.selfStory, commitments: state.commitments }),
+      self,
       state: AgentStateSchema.parse({ mood: state.mood, concerns: state.concerns, relationships: state.relationships }),
       events: input.events,
+      ...(stateChanges.length === 0 ? {} : { stateChanges }),
+      ...(input.substrate === undefined ? {} : { substrate: input.substrate }),
       ...(input.reconciliationAnchors === undefined ? {} : { reconciliationAnchors: input.reconciliationAnchors }),
       ...(input.targetSnapshots === undefined ? {} : { targetSnapshots: input.targetSnapshots }),
       memories: memoryRows
@@ -575,11 +586,21 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       const inserted = await client.insert(selfChanges).values({ id: this.ids.next(), agentId: input.agentId, reflectionId: input.reflectionId, changed: change.changed, preserved: change.preserved, reason: change.reason, uncertainty: change.uncertainty, occurredAt: at, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16) }).onConflictDoNothing({ target: selfChanges.reflectionId }).returning({ id: selfChanges.id });
       const selfChange = inserted[0];
       if (selfChange === undefined) return;
-      const records = (input.stateChanges ?? []).flatMap(({ target, operation }) => {
+      const records: { id: string; selfChangeId: string; target: string; operation: string; evidenceIds: string[]; createdAt: Date; field?: "identity" | "disposition" | "selfStory" | "commitments"; before?: unknown; after?: unknown }[] = (input.stateChanges ?? []).flatMap(({ target, operation }) => {
         if (target !== "relationships" && target !== "concerns") return [];
         if (!["set", "upsert", "remove", "create", "deactivate"].includes(operation)) return [];
         return [{ id: this.ids.next(), selfChangeId: selfChange.id, target, operation, evidenceIds, createdAt: at }];
       });
+      const originalRow = await client.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1);
+      const original = originalRow[0] === undefined ? undefined : ReflectionInputSchema.safeParse(originalRow[0].input).data;
+      const current = await client.select({ identity: agents.identity, disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id)).where(eq(agents.id, input.agentId)).limit(1);
+      const currentSelf = current[0];
+      if (original !== undefined && currentSelf !== undefined) {
+        for (const field of ["identity", "disposition", "selfStory", "commitments"] as const) {
+          if (JSON.stringify(original.self[field]) === JSON.stringify(currentSelf[field])) continue;
+          records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "self", field, operation: "set", before: original.self[field], after: currentSelf[field], evidenceIds, createdAt: at });
+        }
+      }
       if (records.length > 0) await client.insert(selfChangeRecords).values(records);
     });
   }
