@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: created
+status: stop
 type: feature
 plan: []
 requirements: [FR-121, FR-123, FR-125, FR-129]
@@ -68,3 +68,16 @@ Reflection / Agent Core / Concern 作成で使う。
 - FR-123: 更新理由と不確実性が保存される。
 - FR-125: 変更なしでは SelfChange が作られない。
 - SelfChange に raw ID / before / after が含まれない。
+
+## 停止理由（2026-12-05）
+
+FR-129 は SelfChange の目的と Memory 種別を定めているが、実装境界が不足している。
+
+- SelfChange を既存 Reflection の `self-mood` target に含めるか、独立 target にするか
+- `state_changes` を Reflection Session のどの範囲（Event / Run / target）で束縛するか
+- `self-change` Memory の重複生成をどう防ぐか
+- Agent Core と Concern 作成へ「直近」をどう選ぶか（Memory retrieval か明示 context か）
+- SelfChange を生成する LLM と、既存 Self / Relationship Reflector の更新順序
+
+Issue 179 の Scope だけではこれらを決められず、実装すると設計を発明することになる。
+先に Reflection の target / input / commit 境界を設計する必要がある。
