@@ -53,7 +53,7 @@ describe("structured Reflection model", () => {
     const message = reflectionStructuredOutputRepairMessageFor("memory");
     expect(message).toContain("memories 配列だけ");
     expect(message).toContain("最大4件");
-    expect(message).toContain("episodic / semantic / self-related / self-change / common-ground");
+    expect(message).toContain("episodic / semantic / self-related / common-ground");
     expect(message).not.toContain("concernChanges");
   });
 

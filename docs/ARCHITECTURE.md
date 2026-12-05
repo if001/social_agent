@@ -110,7 +110,7 @@ ContextへAgentState全体を無制限に渡さず、現在の判断に必要な
 - Current State: 任意の`mood`、`concerns`、`relationships`
 - Concern: 内容、重要な理由、状態、任意の再検討時刻
 - Previous Desire: 直前の成功runのDesireと発生時刻。現在のEventにふさわしい場合だけ現在の意図として使う
-- Conversation Memory: episodic / semantic / self-related / self-change / common-ground、重要度、subject、EventまたはConversation Memoryの根拠、version
+- Conversation Memory: episodic / semantic / self-related / common-ground、重要度、subject、EventまたはConversation Memoryの根拠、version
 - Background Experience: 起動前に生成する、AIとしての対話・探索経験。Conversation Memoryと別Storeに保持し、起動前に初期化してプロセス起動中は更新しない
 - Prediction Context: 前回予測、predictionEvaluation、G3の要約とmemoryIntents、RecentExperienceのeffect、memoryCandidates
 - Recent Experience: 直近Eventの再判断に必要なObservation要点、Action、Tool実績、進展有無、Actionのeffect。Event IDと時刻は外側に一度だけ保持し、監査用provenanceや元入力本文は含めない
@@ -173,7 +173,7 @@ Reflectionは通常Action・外部探索・日常的Concern消化を行わない
 
 Memory Formationは、未統合Eventを古い順に最大16件ずつ扱い、直接根拠を持つ新しいMemoryだけを形成する。既存Memory集合を初期入力へ複写せず、重複が疑われるときだけ限定した検索を使う。Reflectorは解釈・理由・種別・視点を出力し、Event IDやMemory IDを出力しない。Runtimeが固定batchの範囲と検索結果から根拠Eventを解決する。Formationは古いEventによって、後から形成された既存Memoryを内容一致だけで更新しない。commit層はReflection用のconfidenceとpurposeを導出するが、既存Memoryを更新する権限はReconciliationに限る。
 
-Memory Reconciliationは、全Memoryを走査せず、Formationによる影響、利用・Concernの根拠、未再検討、遠い連想を再活性化理由として候補を集める。Runtimeはembedding近傍・subject・時刻で候補をcluster化し、理由間をround-robinして代表anchorを選ぶ。候補が尽きるかSession共有の軽量Reflector call予算に達するまで、各anchorから関連Memory最大6件、関連Event最大16件だけを取得する。ReflectorはMemoryとEventの検索Toolでこの近傍だけを読み、IDを出力せずに種別ごとの補強、訂正、分割、維持を判断する。Runtimeが選択済みanchorと検索結果から対象・根拠を解決する。episodicは不変、semantic / common-groundは後続根拠による訂正だけ、self-related / self-changeは反復経験に基づく統合・弱化・更新・分割だけを許す。矛盾は新旧の根拠と時刻を残し、古い経験で新しい理解を巻き戻さない。splitは、元Memoryを狭い内容へ更新し、分離内容を元Memoryを根拠にした新規Memoryとして同一transactionで作るMemoryWriteServiceの複合操作である。
+Memory Reconciliationは、全Memoryを走査せず、Formationによる影響、利用・Concernの根拠、未再検討、遠い連想を再活性化理由として候補を集める。Runtimeはembedding近傍・subject・時刻で候補をcluster化し、理由間をround-robinして代表anchorを選ぶ。候補が尽きるかSession共有の軽量Reflector call予算に達するまで、各anchorから関連Memory最大6件、関連Event最大16件だけを取得する。ReflectorはMemoryとEventの検索Toolでこの近傍だけを読み、IDを出力せずに種別ごとの補強、訂正、分割、維持を判断する。Runtimeが選択済みanchorと検索結果から対象・根拠を解決する。episodicは不変、semantic / common-groundは後続根拠による訂正だけ、self-relatedは反復経験に基づく統合・弱化・更新・分割だけを許す。矛盾は新旧の根拠と時刻を残し、古い経験で新しい理解を巻き戻さない。splitは、元Memoryを狭い内容へ更新し、分離内容を元Memoryを根拠にした新規Memoryとして同一transactionで作るMemoryWriteServiceの複合操作である。
 
 根拠解決はLLMの仕事ではない。Formationは、固定batchから得たMemory候補の`content`と`reason`をqueryに、同じbatch内だけをHybrid Retrievalして根拠Eventを決める。Reconciliationは、再活性化理由で機械的に絞り込み・cluster化したanchorごとにReflectorを起動し、anchorを暗黙の更新対象に束縛する。Reflectorは`keep`、`update`、`split`と本文・理由・種別だけを返し、Runtimeがanchorより後のEventだけを検索して根拠を付与する。根拠なし、変更不要、解決不能は監査付きのno-opであり、検索基盤障害とtransaction競合だけを再試行する。競合は最新Stateで1回だけ再評価する。
 
@@ -302,3 +302,17 @@ G1/G2の予測Loopは、削除したInteractionごとのcontinuity / memory分�
 - MemoryWriteService以外からConversation Memoryへ書き込むこと。
 - 予測ID、意味タグ、predictionKeyで予測とMemoryを対応づけること。
 - 旧API、旧DB schema、旧testとの恒久的な互換性を維持すること。
+
+## SelfChange と substrate
+
+`state_changes` は Agent Run の状態変更監査として、run_id と before / after を保持する。
+Reflection の self / relationship / concern 変更は `self_changes`（意味）と
+`self_change_records`（target / field / before / after / evidence）に保存する。
+`self_changes` は Reflection ごとに1件で、Agent Core と Concern 作成が最新を参照する。
+SelfChange の検索は `self_change_search` Tool が担当する。
+
+`AgentSubstrate` は静的な `config/initial-self` の structured profile と
+Runtime の `tools.available` を合成し、LLM には自然言語へ値を埋め込んだ
+`SubstrateView` を渡す。substrate は自己・Memory・Relationshipの存在条件であり、
+ゴーストの固定テーマではない。
+

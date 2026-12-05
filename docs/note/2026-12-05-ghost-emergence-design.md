@@ -125,7 +125,8 @@ uncertainty:
 - `self_changes` が意味の正本
 - `self_change_records` が変更明細
 - selfStory / relationships の全文コピーはしない
-- 詳細な before / after は `state_changes` に残す
+- Agent Run の before / after は `state_changes` に残す
+- Reflection の before / after は `self_change_records` に残す
 - モデルには短い SelfChange だけを渡す
 - 毎ターンではなく、self / relationships / concerns の変化時だけ生成する
 

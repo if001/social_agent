@@ -36,6 +36,7 @@ export interface AgentContextToolRepository {
   listToolExecutions(agentId: string, eventId: string, limit: number): Promise<readonly ToolExecutionObservation[]>;
   loadSelf(agentId: string): Promise<AgentSelfState | undefined>;
   loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined>;
+  searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]>;
 }
 const currentUserSubject = z.literal("current-user").describe("現在会話しているユーザーだけに絞る。IDは指定しない");
 const noSubjects: CanonicalSubjectResolver = { resolve: () => undefined, actorIdsFor: () => [] };
@@ -48,7 +49,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       schema: z.object({
         query: z.string().trim().min(1).max(240).describe("探す出来事、対象、仮説、または判断材料"),
         scope: z.enum(["conversation", "background", "all"]).default("all").describe("検索対象。会話Memory、背景経験、または両方"),
-        kinds: z.array(z.enum(["episodic", "semantic", "self-related", "self-change", "common-ground", "background"])).min(1).max(6).optional().describe("会話Memoryのkind、またはbackgroundで絞る"),
+        kinds: z.array(z.enum(["episodic", "semantic", "self-related", "common-ground", "background"])).min(1).max(6).optional().describe("会話Memoryのkind、またはbackgroundで絞る"),
         subject: currentUserSubject.optional(),
         limit: z.number().int().min(1).max(8).default(5).describe("返す最大件数")
       }).strict(),
@@ -58,11 +59,22 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
           const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
         }).join("\n")}`;
       } },
-      execute: async ({ query, scope, kinds, subject, limit }: { query: string; scope: "conversation" | "background" | "all"; kinds?: ("episodic" | "semantic" | "self-related" | "self-change" | "common-ground" | "background")[]; subject?: "current-user"; limit: number }, context) => {
+      execute: async ({ query, scope, kinds, subject, limit }: { query: string; scope: "conversation" | "background" | "all"; kinds?: ("episodic" | "semantic" | "self-related" | "common-ground" | "background")[]; subject?: "current-user"; limit: number }, context) => {
         const subjectId = subject === undefined ? undefined : userMainSubjectId;
         const items = await repository.retrieve({ agentId: context.agentId, query, scope, ...(kinds === undefined ? {} : { kinds }), ...(subjectId === undefined ? {} : { subjectIds: [subjectId], subjectFilter: true }), limit });
         return success({ items: items.map((item) => ({ source: item.source, id: item.id, kind: item.kind, summary: compact(item.content, 400), occurredAt: item.occurredAt, matchedBy: item.matchedBy })) });
       }
+    },
+    {
+      name: "self_change_search",
+      description: "過去の自己変化を検索する。今の自己理解・関係・関心が以前どう変わったか、同じ変化を繰り返していないかを確認する時に使う。生のbefore/afterやIDは返さない。",
+      schema: z.object({ query: z.string().trim().min(1).max(240).describe("探す自己変化・関係・関心の内容"), limit: z.number().int().min(1).max(8).default(5) }).strict(),
+      resultPolicy: { kind: "standard", modelView: (value) => {
+        const item = record(value); const items = Array.isArray(item.items) ? item.items : [];
+        return items.length === 0 ? "関連する自己変化は見つからなかった" : `自己変化:
+${items.map((entry) => { const current = record(entry); return `- ${text(current.changed) ?? "要点なし"}\n  保持: ${text(current.preserved) ?? "不明"}\n  理由: ${text(current.reason) ?? "不明"}\n  不確実性: ${text(current.uncertainty) ?? "不明"}`; }).join("\n")}`;
+      } },
+      execute: async ({ query, limit }: { query: string; limit: number }, context) => success({ items: await repository.searchSelfChanges(context.agentId, query, limit) })
     },
     {
       name: "concern_due_focus",
