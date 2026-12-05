@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-05
-status: created
+status: done
 type: feature
 plan: []
 requirements: [FR-121, FR-123, FR-125, FR-129]
@@ -64,13 +64,21 @@ Reflection / Agent Core / Concern 作成で使う。
 - `self-change` Memory は監査可能な source Event / Run を持つ
 - 毎ターン生成せず、self / relationships / concerns の変化時だけ生成する
 
+## 実装メモ（完了）
+
+- `self-change` Reflection target を追加した。
+- Session の state_changes を semantic input として追加した。
+- self-change Memory を `MemoryWriteService` で保存する。
+- Agent Core / Concern 作成に直近の self-change を渡す。
+- レビュー: `docs/work/reviews/2026-12-05-issue-179.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-179-1: state_changes から SelfChange を生成できる。
-- [ ] AC-179-2: `self-change` Memory が保存される。
-- [ ] AC-179-3: Agent Core が直近の SelfChange を参照できる。
-- [ ] AC-179-4: Concern 作成が SelfChange を参照できる。
-- [ ] AC-179-5: 変更がない場合は生成されない。
+- [x] AC-179-1: state_changes から SelfChange を生成できる。
+- [x] AC-179-2: `self-change` Memory が保存される。
+- [x] AC-179-3: Agent Core が直近の SelfChange を参照できる。
+- [x] AC-179-4: Concern 作成が SelfChange を参照できる。
+- [x] AC-179-5: 変更がない場合は生成されない。
 
 ## Tests
 

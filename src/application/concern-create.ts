@@ -41,6 +41,7 @@ export type ConcernCreationContext = {
   readonly memories: readonly { readonly content: string }[];
   readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
   readonly seenArticle?: SeenArticle;
+  readonly selfChange?: { readonly content: string };
   readonly parentDetails?: {
     readonly closeReason?: ConcernCloseReason;
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];

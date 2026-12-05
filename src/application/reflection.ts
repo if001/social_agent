@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
+import { SelfChangeReflectorOutputSchema, selfChangeFromChanges } from "./self-change.js";
 
 const Id = z.string().trim().min(1);
 const Text = z.string().trim().min(1).max(16_000);
@@ -25,6 +26,8 @@ export const ReflectionInputSchema = z.object({
   state: AgentStateSchema,
   events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(1),
   memories: z.array(EpisodicMemorySchema),
+  /** Semantic state changes inside the fixed Reflection Event window. */
+  stateChanges: z.array(z.object({ target: Text, operation: Text })).optional(),
   /** Runtime-selected Reconciliation anchors are appended once to the
    * canonical Session snapshot so out-of-window anchors remain audited. */
   reconciliationAnchors: z.array(EpisodicMemorySchema).optional(),
@@ -56,7 +59,8 @@ export const ReflectionPlanSchema = z.object({
   self: ReflectionTargetStatusSchema,
   relationship: ReflectionTargetStatusSchema,
   concern: ReflectionTargetStatusSchema,
-  errors: z.array(z.object({ target: z.enum(["memory", "reconciliation", "self", "relationship", "concern"]), message: Text })).default([])
+  selfChange: ReflectionTargetStatusSchema.default("pending"),
+  errors: z.array(z.object({ target: z.enum(["memory", "reconciliation", "self", "relationship", "concern", "selfChange"]), message: Text })).default([])
 }).strict();
 export type ReflectionPlan = z.infer<typeof ReflectionPlanSchema>;
 
@@ -94,9 +98,9 @@ export class Reflection {
 
 /** A Reflection Session's maintenance targets.  These are deliberately not Agent
  * actions: every target may only return a persisted long-term-state delta. */
-export const ReflectionTargetSchema = z.enum(["memory", "reconciliation", "concern", "relationship", "self-mood"]);
+export const ReflectionTargetSchema = z.enum(["memory", "reconciliation", "concern", "relationship", "self-mood", "self-change"]);
 export type ReflectionTarget = z.infer<typeof ReflectionTargetSchema>;
-const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "concern", "relationship", "self-mood"];
+const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "concern", "relationship", "self-mood", "self-change"];
 
 /**
  * A Memory Reflector chooses reusable experience and its direct evidence.
@@ -150,7 +154,7 @@ export const RelationshipReflectorOutputSchema = z.object({
 export const SelfMoodReflectorOutputSchema = z.object({
   self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf")
 }).strict();
-export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema]);
+export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, SelfChangeReflectorOutputSchema]);
 
 export interface TargetedReflectionModel {
   reflect(target: ReflectionTarget, input: ReflectionInput, signal: AbortSignal): Promise<ReflectorResult>;
@@ -192,12 +196,24 @@ export class TargetedReflection {
       // keeping it optional preserves their Formation-only contract.
       if (target === "reconciliation" && this.repository.reconciliationInput === undefined) continue;
       if (!memoryReady) { await this.repository.blockTarget(input, target); continue; }
-      if ((target === "self-mood" || target === "concern" || target === "relationship") && !integrationReady) { await this.repository.blockTarget(input, target); continue; }
+      if ((target === "self-mood" || target === "concern" || target === "relationship" || target === "self-change") && !integrationReady) { await this.repository.blockTarget(input, target); continue; }
       // A retry skips durable completed targets, but must still read their
       // effects before the next pending target decides from this Session.
       const targetInput = target === "reconciliation" && this.repository.reconciliationInput !== undefined ? await this.repository.reconciliationInput(input) : input;
       if (await this.repository.beginTarget(targetInput, target) === "completed") {
         input = await this.repository.refresh(input);
+        continue;
+      }
+      if (target === "self-change") {
+        try {
+          const result = { output: selfChangeFromChanges(input.stateChanges ?? []), toolExecutions: [] };
+          this.#validateTargetOutput(target, result.output, input);
+          await this.repository.commitTarget(input, target, result);
+          input = await this.repository.refresh(input);
+        } catch (error) {
+          await this.repository.failTarget(input, target, error);
+          integrationReady = false;
+        }
         continue;
       }
       if (target === "memory") {
@@ -265,6 +281,8 @@ export class TargetedReflection {
       parseNormalizedModelOutput(ConcernReflectorOutputSchema, raw);
     } else if (target === "self-mood") {
       parseNormalizedModelOutput(SelfMoodReflectorOutputSchema, raw);
+    } else if (target === "self-change") {
+      parseNormalizedModelOutput(SelfChangeReflectorOutputSchema, raw);
     } else if (target === "memory") {
       parseNormalizedModelOutput(MemoryReflectorOutputSchema, raw);
     }

@@ -8,7 +8,7 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSch
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, events, observationGateDecisions, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, events, memories, observationGateDecisions, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
@@ -213,6 +213,7 @@ export class PostgresAgentContextLoader {
       g3Summary: [...g3Output.data.findings.map((finding) => `finding: ${finding}`), ...g3Output.data.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`)].join("\n").slice(0, 4_000),
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
+    const latestSelfChange = (await this.options.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, event.agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, recentExperiences,

@@ -34,6 +34,7 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     memories: input.memories.slice(0, 8),
     ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }),
     ...(input.seenArticle === undefined ? {} : { seenArticle: input.seenArticle }),
+    ...(input.selfChange === undefined ? {} : { selfChange: input.selfChange }),
     explorationCandidates: input.explorationCandidates,
     ...(input.experience === undefined ? {} : { experience: input.experience }),
     ...(input.observation === undefined ? {} : { observation: input.observation }),

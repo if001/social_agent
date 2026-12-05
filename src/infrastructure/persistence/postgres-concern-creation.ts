@@ -63,6 +63,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const matched = tokens.length === 0 ? [] : await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), or(...tokens.map((token) => ilike(memories.content, `%${token}%`))))).orderBy(desc(memories.occurredAt)).limit(8);
     const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))])]
       .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
+    const latestSelfChange = (await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
     let parentDetails: ConcernCreationContext["parentDetails"];
     if (parent !== undefined) {
       const activities = await this.database.db.select({ kind: concernActivities.kind, reason: concernActivities.reason, occurredAt: concernActivities.occurredAt, evidenceMemoryIds: concernActivities.evidenceMemoryIds }).from(concernActivities).where(eq(concernActivities.concernId, parent.id)).orderBy(desc(concernActivities.occurredAt)).limit(10);
@@ -79,6 +80,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
+      ...(latestSelfChange === undefined ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
       explorationCandidateDetails,
       ...(parentDetails === undefined ? {} : { parentDetails }),
       explorationCandidates

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { estimateTokens } from "../../application/context-builder.js";
 import { reflectionConcernContext } from "../../application/reflection-concern-context.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionModel, type ReflectionOutput, type ReflectionTarget, type TargetedReflectionModel, type ReflectorResult } from "../../application/reflection.js";
+import { SelfChangeReflectorOutputSchema } from "../../application/self-change.js";
 import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, CurrentRelationshipDescriptionSchema, CurrentSelfIdentitySchema, CurrentSelfStorySchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { modelJsonSchema, modelOutputJsonSchema } from "./model-json-schema.js";
@@ -175,6 +176,7 @@ export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTa
   if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChanges と evidenceMemoryIds だけです。変更不要なら両方を空配列にしてください。";
   if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は relationshipChanges 配列だけです。変更不要なら空配列にしてください。";
   if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
+  if (target === "self-change") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。selfChange は changed / preserved / reason / uncertainty だけを持つか、変更なしなら省略してください。";
   return reflectionStructuredOutputRepairMessage;
 }
 
@@ -284,6 +286,7 @@ function toolExecutionsFrom(error: unknown): readonly ToolExecutionRecord[] {
 /** Target-specific instructions stay small; the Self boundary is repeated
  * here because this Reflector is invoked independently. */
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
+  if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / relationships / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "Concernは疑問文である必要はない。一件には一つの持続する関心または動機の核だけを書く。関心を生んだ出来事、発見、根拠、会話の経緯はMemoryまたはEvent Experienceへ置き、今回だけの行為はDesire、実行日時や詳細手順はScheduled Taskへ置く。既存Concernが長大でも関心が続くなら、その核を短くupsertする。新規Concernの作成・派生はconcern-formation / concern-dueの責務であり、このReflectorは既存Concernだけを整理する。" : "";
   return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも空配列を含む有効な構造化出力を返します。`;
 }
@@ -298,8 +301,8 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
   constructor(config: OllamaChatConfig, logger: Logger = noopLogger, toolRegistry?: ToolRegistry) {
     const prompt = targetedReflectionSystemPrompt;
     const repairPrompt = (target: ReflectionTarget) => `あなたはReflection Sessionの${target} Reflectorのrepair担当です。読み取りToolは利用できません。渡された固定入力、schema、validation issueだけを根拠にし、永続ID・局所参照・根拠IDを出力せず、必ず指定された構造化出力Toolを一度呼んで完了してください。本文、Markdown、通常Action、ユーザーへの発話、外部副作用は返しません。保存・変更不要なときも空配列を含む有効な構造化出力を返します。`;
-    const schemas: Record<ReflectionTarget, z.ZodType> = { memory: MemoryReflectorOutputSchema, reconciliation: MemoryReconciliationOutputSchema, concern: ConcernReflectorOutputSchema, relationship: RelationshipReflectorOutputSchema, "self-mood": SelfMoodReflectorOutputSchema };
-    this.#models = Object.fromEntries((["memory", "reconciliation", "concern", "relationship", "self-mood"] as const).map((target) => [target, new TargetStructuredReflectionModel(
+    const schemas: Record<ReflectionTarget, z.ZodType> = { memory: MemoryReflectorOutputSchema, reconciliation: MemoryReconciliationOutputSchema, concern: ConcernReflectorOutputSchema, relationship: RelationshipReflectorOutputSchema, "self-mood": SelfMoodReflectorOutputSchema, "self-change": SelfChangeReflectorOutputSchema };
+    this.#models = Object.fromEntries((["memory", "reconciliation", "concern", "relationship", "self-mood", "self-change"] as const).map((target) => [target, new TargetStructuredReflectionModel(
       createOllamaReflectionInvoker(config, logger, prompt(target), toolRegistry, schemas[target], true, target),
       createOllamaReflectionInvoker(config, logger, repairPrompt(target), undefined, schemas[target], false, target),
       schemas[target], prompt(target), logger

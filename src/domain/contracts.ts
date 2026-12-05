@@ -546,6 +546,7 @@ export const AgentCoreInputSchema = z.object({
   observation: ObservationSchema,
   previousAssessment: PreviousAssessmentSchema.optional(),
   previousDesire: PreviousDesireSchema.optional(),
+  selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   recentExperiences: z.array(RecentExperienceSchema).max(8).default([]),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
