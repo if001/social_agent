@@ -526,6 +526,13 @@
       "when": 1796471879504,
       "tag": "0074_remove_culture_stance",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796491956687,
+      "tag": "0075_self_change_tables",
+      "breakpoints": true
     }
   ]
 }

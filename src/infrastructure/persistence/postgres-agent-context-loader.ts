@@ -8,12 +8,13 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSch
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, events, memories, observationGateDecisions, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, events, memories, observationGateDecisions, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
+import { selfChangeText } from "../../application/self-change.js";
 
 type AgentRow = {
   id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
@@ -215,14 +216,14 @@ export class PostgresAgentContextLoader {
       g3Summary: [...g3Output.data.findings.map((finding) => `finding: ${finding}`), ...g3Output.data.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`)].join("\n").slice(0, 4_000),
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
-    const latestSelfChange = (await this.options.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, event.agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
+    const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, recentExperiences,
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(priorDesire === undefined ? {} : { previousDesire: priorDesire }),
-      ...(latestSelfChange === undefined ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
+      ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },

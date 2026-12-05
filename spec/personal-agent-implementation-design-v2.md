@@ -668,7 +668,7 @@ Self変更の監査Memory
 
 ## 22. Reflection Input
 
-- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。Culture層は持たず、SelfChange MemoryとAgentSubstrateをReflection / Agent Core / Concern作成で扱う。
+- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。Culture層は持たず、SelfChange（`self_changes` / `self_change_records`）とAgentSubstrateをReflection / Agent Core / Concern作成で扱う。
 
 Reflectionは、一定量の経験が蓄積したこと自体をEventとして発行するmaintenance処理である。通常Action、外部探索、日常的なConcern消化は担わない。旧Candidate DetectionとLong-term Reviewの二段階処理は持たない。
 

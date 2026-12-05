@@ -1092,19 +1092,20 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
-  it("AC-35, FR-129: stores a SelfChange Memory from the Reflection self-change target", async () => {
+  it("AC-35, FR-129: stores a SelfChange in self_changes and records", async () => {
     const agentId = "self-change-agent"; const reflectionId = "self-change-session";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Self Change Agent','Careful')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('self-change-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "関係を更新した経験" }]);
     const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { identity: "Self Change Agent", disposition: "Careful", selfStory: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関係を更新した経験" }], memories: [], stateChanges: [{ target: "relationships", operation: "set" }] };
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(session)]);
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-memory"]), () => new Date("2026-03-02T00:00:00Z"));
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-id", "self-change-record"]), () => new Date("2026-03-02T00:00:00Z"));
     await repository.beginTarget(session, "self-change");
     await repository.commitTarget(session, "self-change", { output: { selfChange: { changed: "Relationshipが更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } }, toolExecutions: [] });
-    const memory = (await pool.query<{ kind: string; content: string }>("SELECT kind,content FROM memories WHERE agent_id=$1 AND kind='self-change'", [agentId])).rows[0];
-    expect(memory?.kind).toBe("self-change");
-    expect(memory?.content).toContain("Relationshipが更新された");
+    const change = (await pool.query<{ changed: string }>("SELECT changed FROM self_changes WHERE agent_id=$1", [agentId])).rows[0];
+    expect(change?.changed).toContain("Relationshipが更新された");
+    expect((await pool.query("SELECT target FROM self_change_records WHERE self_change_id='self-change-id'")).rows).toEqual([{ target: "relationships" }]);
+    expect((await pool.query("SELECT id FROM memories WHERE agent_id=$1 AND kind='self-change'", [agentId])).rowCount).toBe(0);
     await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
@@ -1411,7 +1412,8 @@ describeDatabase("PostgreSQL persistence", () => {
   });
 
   it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,perspective,occurred_at,evidence_event_ids,evidence_memory_ids) VALUES ('concern-self-change','b','self-change','自己変化: Selfが更新された','self','2026-11-20T00:00:00.000Z','[]','[]')");
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('concern-self-change-run','b',0,'completed','{}')");
+    await pool.query("INSERT INTO self_changes(id,agent_id,reflection_id,changed,preserved,reason,uncertainty,occurred_at) VALUES ('concern-self-change','b','concern-self-change-run','Selfが更新された','その他は維持','経験を照合','程度は不明','2026-11-20T00:00:00Z')");
     const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool), { explorationDomains: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], random: () => 0 });
     const context = await repository.loadContext("b", { agentId: "b", trigger: "concern-formation", now: fixtureInstant }, undefined);
     const detailLabels = context.explorationCandidateDetails?.filter(({ source }) => source === "exploration-domains").map(({ label }) => label) ?? [];
@@ -1419,7 +1421,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(detailLabels).not.toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
     expect(context.selfChange).toBeUndefined();
     const dueContext = await repository.loadContext("b", { agentId: "b", trigger: "concern-due", now: fixtureInstant }, undefined);
-    expect(dueContext.selfChange).toEqual({ content: "自己変化: Selfが更新された" });
+    expect(dueContext.selfChange?.content).toContain("Selfが更新された");
     expect(context.substrate?.description).toContain("software-process");
   });
 

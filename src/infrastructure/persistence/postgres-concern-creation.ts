@@ -5,8 +5,9 @@ import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
+import { selfChangeText } from "../../application/self-change.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, memories } from "./schema.js";
+import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, memories, selfChanges } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -66,7 +67,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const matched = tokens.length === 0 ? [] : await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), or(...tokens.map((token) => ilike(memories.content, `%${token}%`))))).orderBy(desc(memories.occurredAt)).limit(8);
     const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.occurredAt)).limit(8))])]
       .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
-    const latestSelfChange = (await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), eq(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt), desc(memories.id)).limit(1))[0];
+    const latestSelfChange = (await this.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, this.options.tools ?? []));
     let parentDetails: ConcernCreationContext["parentDetails"];
     if (parent !== undefined) {
@@ -84,7 +85,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
-      ...(latestSelfChange === undefined || input.trigger === "concern-formation" ? {} : { selfChange: { content: latestSelfChange.content.slice(0, 1_200) } }),
+      ...(latestSelfChange === undefined || input.trigger === "concern-formation" ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       explorationCandidateDetails,
       ...(parentDetails === undefined ? {} : { parentDetails }),
