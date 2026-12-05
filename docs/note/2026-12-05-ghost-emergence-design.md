@@ -49,12 +49,7 @@ System prompt に置く語彙定義:
 ```text
 Desire          今回の短期的な動機
 Concern         中期〜長期的な関心
-RootMotivation  長期的・普遍的な問い（Culture のテーマではない）
 ```
-
-`RootMotivation` は達成・解決しない。
-個別 Agent の完全な自己モデルとして保存せず、
-System prompt の定義と Reflection のレンズとして使う。
 
 ## 現在のフロー
 
@@ -82,7 +77,7 @@ Runtime
 2. self / relationship の更新理由が Memory に残らない
 3. Agent Core が最近の自己変化を見ていない
 4. substrate（器・交換可能性・共有知識）が自己記述にない
-5. self / relationship / concern の更新と長期的な問いが接続していない
+5. self / relationship / concern の更新が自己認識へ接続していない
 
 ## メタ認知の仕組み
 
@@ -107,7 +102,6 @@ type SelfChange = {
   changed: string;
   preserved: string;
   reason: string;
-  relatedConcern?: string;
   uncertainty: string;
 };
 ```
@@ -142,7 +136,6 @@ Reflection はゴースト専用処理ではない。
 - 最近の SelfChange
 - 現在の self / relationships / concerns
 - substrate
-- 長期的な問い
 
 問い:
 
@@ -151,7 +144,6 @@ Reflection はゴースト専用処理ではない。
 何が続いているか
 なぜ更新したか
 この更新は自分の何を意味するか
-どの長期的な問いと関係するか
 まだ分からないことは何か
 ```
 
@@ -165,7 +157,6 @@ Concern 作成時に次を入力する。
 - 現在の self / relationships
 - 直近の SelfChange
 - substrate
-- 長期的な問い
 - 最近の Event / Memory
 
 生成する focus は「問いそのもの」ではなく、
