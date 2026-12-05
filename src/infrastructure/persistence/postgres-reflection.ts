@@ -15,7 +15,7 @@ import { SelfChangeReflectorOutputSchema } from "../../application/self-change.j
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
 import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, stateChanges } from "./schema.js";
+import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
@@ -569,9 +569,18 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
   async #commitSelfChangeTarget(input: ReflectionInput, output: z.infer<typeof SelfChangeReflectorOutputSchema>): Promise<void> {
     if (output.selfChange === undefined) return;
     const change = output.selfChange;
-    const content = `自己変化: ${change.changed}。保持: ${change.preserved}。理由: ${change.reason}。不確実性: ${change.uncertainty}`.slice(0, 800);
+    const at = this.now();
+    const evidenceIds = input.events.map(({ id }) => id).slice(0, 16);
     await this.database.transaction(async (client) => {
-      await new MemoryWriteService(client, this.ids, this.now).apply(input.agentId, { content, evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), confidence: "medium", target: "self-change", perspective: "self" }, { sourceKind: "reflection-self-change", sourceId: input.reflectionId, intentIndex: 0, candidates: [] });
+      const inserted = await client.insert(selfChanges).values({ id: this.ids.next(), agentId: input.agentId, reflectionId: input.reflectionId, changed: change.changed, preserved: change.preserved, reason: change.reason, uncertainty: change.uncertainty, occurredAt: at, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16) }).onConflictDoNothing({ target: selfChanges.reflectionId }).returning({ id: selfChanges.id });
+      const selfChange = inserted[0];
+      if (selfChange === undefined) return;
+      const records = (input.stateChanges ?? []).flatMap(({ target, operation }) => {
+        if (target !== "relationships" && target !== "concerns") return [];
+        if (!["set", "upsert", "remove", "create", "deactivate"].includes(operation)) return [];
+        return [{ id: this.ids.next(), selfChangeId: selfChange.id, target, operation, evidenceIds, createdAt: at }];
+      });
+      if (records.length > 0) await client.insert(selfChangeRecords).values(records);
     });
   }
 

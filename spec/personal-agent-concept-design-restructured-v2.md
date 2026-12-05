@@ -708,7 +708,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。記憶や肉体が変わっても「自分が自分である」と感じる根源的な意識・自我に近いものとし、単一の確定定義はない。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。
 
-これらの問いは、`state_changes`から生成するSelfChange Memory、現在のSelf / Relationship、AgentSubstrate（器・交換可能性・Memoryの永続性・共有知識・Tool）から生まれる出力とする。MetaSelfという独立した自己モデルやテーブルは作らない。
+これらの問いは、`state_changes`から生成するSelfChange（`self_changes` / `self_change_records`）、現在のSelf / Relationship、AgentSubstrate（器・交換可能性・Memoryの永続性・共有知識・Tool）から生まれる出力とする。MetaSelfという独立した自己モデルやテーブルは作らない。
 
 ## 25.2 Conversation の継続
 

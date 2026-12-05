@@ -305,7 +305,7 @@ flowchart TD
 
 `distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はDispositionやStateとして別途保存しない。
 
-自己更新の差分は`state_changes`に残し、Reflectionがself / relationships / concernsの実変更時だけSelfChange Memoryを生成する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
+自己更新の差分は`state_changes`に残し、Reflectionがself / relationships / concernsの実変更時だけSelfChangeを生成し、`self_changes` / `self_change_records`へ保存する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
 
 Scheduled Taskは予約の正本である。期限到来時にSchedulerがTaskをclaimし、通常のRuntimeへSystem Eventを投入する。Action、Outbox、再試行、監査の経路を迂回しない。
 
@@ -380,7 +380,7 @@ Conversation Memoryは元会話やTool結果の保管場所ではない。後の
 
 ## 自己更新とゴースト
 
-自己・Memory・Relationship・Concernの更新差分は`state_changes`に残す。Reflectionはself / relationships / concernsの実変更がある場合だけ、changed / preserved / reason / uncertaintyを持つ`self-change` Memoryを生成する。MetaSelfという独立した自己モデルやテーブルは作らない。
+自己・Memory・Relationship・Concernの更新差分は`state_changes`に残す。Reflectionはself / relationships / concernsの実変更がある場合だけ、changed / preserved / reason / uncertaintyを短く持ち、`self_changes` / `self_change_records`へ保存する。MetaSelfという独立した自己モデルやテーブルは作らない。
 
 ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。これらの問いは、SelfChange、Relationship、Memory、AgentSubstrate（器・交換可能性・共有知識・Tool）から生まれる出力とする。
 

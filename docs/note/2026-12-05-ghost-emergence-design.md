@@ -87,15 +87,15 @@ MetaSelf という新しい自己モデルは作らない。
 ```text
 state_changes
   ↓
-SelfChange Memory
+self_changes / self_change_records
   ↓
 Reflection / Agent Core / Concern
 ```
 
-### SelfChange Memory
+### SelfChange
 
 Reflection が `state_changes` と現在の状態から、
-自己更新の事実を短く Memory に残す。
+自己更新の事実を短く `self_changes` / `self_change_records` に残す。
 
 ```ts
 type SelfChange = {
@@ -122,7 +122,8 @@ uncertainty:
   役割の変化と関係そのものの変化は、まだ分けられていない。
 ```
 
-- `memories.kind = "self-change"`
+- `self_changes` が意味の正本
+- `self_change_records` が変更明細
 - selfStory / relationships の全文コピーはしない
 - 詳細な before / after は `state_changes` に残す
 - モデルには短い SelfChange だけを渡す
@@ -388,7 +389,7 @@ Agent Core / Concern 作成の context に注入
 
 | skill / 経路 | 追加する手続き |
 |---|---|
-| `reflection-self` / `meta-self` | SelfChange 候補と現在状態から、changed / preserved / reason / uncertainty を `self-change` Memory に残す。差分をすべて説明しようとしない |
+| `reflection-self` / `meta-self` | SelfChange 候補と現在状態から、changed / preserved / reason / uncertainty を `self_changes` / `self_change_records` に残す。差分をすべて説明しようとしない |
 | `concern-formation` / `concern-due` | SelfChange と substrate から具体的な緊張を選ぶ。抽象的な問いをそのまま focus にしない |
 | `social-message` / `user-message` | ゴーストを話題に強制しない。話題になった場合だけ自己証拠から答え、断定しない |
 | `idle` | 最近の SelfChange や substrate を探索の起点にしてよい。毎回ゴーストを話さない |
