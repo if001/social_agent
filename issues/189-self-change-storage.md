@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-06
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-129]
@@ -36,9 +36,16 @@ SelfChange は現在 `memories(kind = self-change)` に文章として保存し�
 - SelfChange の embedding 検索 API
   - テーブルには embedding 列を用意する
 
+## 実装メモ（完了）
+
+- `self_changes` / `self_change_records` を追加した。
+- Memory への新規 self-change 保存をやめた。
+- self 更新明細と embedding 検索は Issue 187 / 後続 Issue。
+- レビュー: `docs/work/reviews/2026-12-05-issue-189.md`。
+
 ## Acceptance criteria
 
-- [ ] AC-189-1: self-change target が self_changes と self_change_records を保存する。
-- [ ] AC-189-2: Agent Core と Concern が self_changes の最新を参照する。
-- [ ] AC-189-3: 新規の self-change Memory を作らない。
-- [ ] AC-189-4: changed 等が短い文章に制限される。
+- [x] AC-189-1: self-change target が self_changes と self_change_records を保存する。
+- [x] AC-189-2: Agent Core と Concern が self_changes の最新を参照する。
+- [x] AC-189-3: 新規の self-change Memory を作らない。
+- [x] AC-189-4: changed 等が短い文章に制限される。
