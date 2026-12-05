@@ -151,7 +151,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-123 | Unit | `tests/unit/concern-lifecycle.test.ts` | deactivate の停滞・退屈・反復シグナルと close reason |
 | FR-128 | Unit | `tests/unit/agent-prompts.test.ts`, `tests/unit/conversation-goal.test.ts` | ゴースト定義、問いの非列挙、話題の非強制 |
 | FR-129 | Unit, Integration | `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts` | state_changes から SelfChange、self-change Memory、Context 参照 |
-| FR-130 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/integration/persistence.test.ts` | substrate の Context 注入、Culture なしの Concern |
+| FR-130 | Unit, Integration | `tests/unit/substrate.test.ts`, `tests/integration/persistence.test.ts` | structured substrate、自然言語view、Context注入 |
 | FR-44 | Unit, Integration, System | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | ReflectionのReflectorが新規作成を拒否し、deactivate後のcreateはlifecycleが行うこと |
 | FR-26 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/unit/agent-prompts.test.ts`, `tests/system/self-drive-autonomy.test.ts` | idleが探索modeを記録しないこと |
 | FR-27 | Unit, System | `tests/unit/agent-prompts.test.ts`, `tests/system/self-drive-autonomy.test.ts` | 具体対象への着地 |
