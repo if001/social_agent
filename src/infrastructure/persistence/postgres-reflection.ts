@@ -11,7 +11,7 @@ import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionOutputSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionOutput, type ReflectionRepository, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
-import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
+import { SelfChangeReflectorOutputSchema, SelfChangeSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
 import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -107,6 +107,10 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
     return undefined;
   }
 
+  async #recentSelfChange(agentId: string): Promise<z.infer<typeof SelfChangeSchema> | undefined> {
+    return (await this.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
+  }
+
   async load(reflectionId: string, agentId: string): Promise<ReflectionInput | undefined> {
     const existing = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.id, reflectionId), eq(reflectionRuns.agentId, agentId))).limit(1);
     if (existing[0] !== undefined) return this.#storedInputOrSkip(existing[0].id, existing[0].input);
@@ -136,11 +140,13 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       .innerJoin(agentRuns, eq(agentRuns.id, stateChanges.runId))
       .where(and(eq(agentRuns.agentId, agentId), inArray(agentRuns.eventId, eventRows.map(({ id }) => id)))).limit(200);
     const reflectionState = AgentStateSchema.parse({ mood: row.mood, concerns: row.concerns, relationships: row.relationships });
+    const recentSelfChange = await this.#recentSelfChange(agentId);
     const input = ReflectionInputSchema.parse({
       reflectionId, agentId, eventWindowEnd: eventWindowEnd.toISOString(), expectedVersion: row.version,
       self: PersistedSelfSchema.parse({ identity: row.identity, disposition: row.disposition, selfStory: row.selfStory, commitments: row.commitments }),
       state: reflectionState,
       events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary })), memories: memoryRows, stateChanges: changeRows,
+      ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
       substrate: substrateView(buildAgentSubstrate(this.substrateProfile, this.substrateTools))
     });
     await this.database.db.insert(reflectionRuns).values({ id: reflectionId, agentId, inputStateVersion: input.expectedVersion, status: "pending", input }).onConflictDoNothing({ target: reflectionRuns.id });
@@ -155,10 +161,11 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
    * an earlier target in the same Session.
    */
   async refresh(input: ReflectionInput): Promise<ReflectionInput> {
-    const [state, memoryRows, stored] = await Promise.all([
+    const [state, memoryRows, stored, recentSelfChange] = await Promise.all([
       this.#state(input.agentId),
       this.#memories(input.agentId),
-      this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1)
+      this.database.db.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1),
+      this.#recentSelfChange(input.agentId)
     ]);
     if (state === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
     const self = PersistedSelfSchema.parse({ identity: state.identity, disposition: state.disposition, selfStory: state.selfStory, commitments: state.commitments });
@@ -179,6 +186,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       state: AgentStateSchema.parse({ mood: state.mood, concerns: state.concerns, relationships: state.relationships }),
       events: input.events,
       ...(stateChanges.length === 0 ? {} : { stateChanges }),
+      ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
       ...(input.substrate === undefined ? {} : { substrate: input.substrate }),
       ...(input.reconciliationAnchors === undefined ? {} : { reconciliationAnchors: input.reconciliationAnchors }),
       ...(input.targetSnapshots === undefined ? {} : { targetSnapshots: input.targetSnapshots }),
@@ -448,7 +456,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       return { target, concernIds: input.state.concerns.map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), concernContext: context.stats };
     }
     if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
-    if (target === "self-change") return { target, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })) };
+    if (target === "self-change") return { target, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }) };
     return { target, memoryIds: input.memories.map(({ id }) => id) };
   }
 

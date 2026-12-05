@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
-import { SelfChangeReflectorOutputSchema } from "./self-change.js";
+import { SelfChangeReflectorOutputSchema, SelfChangeSchema } from "./self-change.js";
 import { AgentSubstrateSchema, SubstrateViewSchema } from "./substrate.js";
 
 const Id = z.string().trim().min(1);
@@ -30,6 +30,7 @@ export const ReflectionInputSchema = z.object({
   /** Semantic state changes inside the fixed Reflection Event window. */
   stateChanges: z.array(z.object({ id: Id.optional(), target: Text, operation: Text })).optional(),
   substrate: z.union([SubstrateViewSchema, AgentSubstrateSchema]).optional(),
+  recentSelfChange: SelfChangeSchema.optional(),
   /** Runtime-selected Reconciliation anchors are appended once to the
    * canonical Session snapshot so out-of-window anchors remain audited. */
   reconciliationAnchors: z.array(EpisodicMemorySchema).optional(),
