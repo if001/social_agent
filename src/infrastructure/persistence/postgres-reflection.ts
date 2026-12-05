@@ -424,7 +424,7 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
       return { target, concernIds: input.state.concerns.map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), concernContext: context.stats };
     }
     if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
-    if (target === "self-change") return { target, changeCount: input.stateChanges?.length ?? 0 };
+    if (target === "self-change") return { target, stateChanges: input.stateChanges ?? [] };
     return { target, memoryIds: input.memories.map(({ id }) => id) };
   }
 
