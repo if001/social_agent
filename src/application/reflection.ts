@@ -156,6 +156,10 @@ export const RelationshipReflectorOutputSchema = z.object({
 export const SelfMoodReflectorOutputSchema = z.object({
   self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf")
 }).strict();
+export function hasSelfChangeInput(input: Pick<ReflectionInput, "stateChanges">): boolean {
+  return (input.stateChanges ?? []).some(({ target }) => target === "self" || target === "relationships" || target === "concerns");
+}
+
 export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, SelfChangeReflectorOutputSchema]);
 
 export interface TargetedReflectionModel {
@@ -203,6 +207,11 @@ export class TargetedReflection {
       // effects before the next pending target decides from this Session.
       const targetInput = target === "reconciliation" && this.repository.reconciliationInput !== undefined ? await this.repository.reconciliationInput(input) : input;
       if (await this.repository.beginTarget(targetInput, target) === "completed") {
+        input = await this.repository.refresh(input);
+        continue;
+      }
+      if (target === "self-change" && !hasSelfChangeInput(input)) {
+        await this.repository.commitTarget(input, target, { output: {}, toolExecutions: [] });
         input = await this.repository.refresh(input);
         continue;
       }

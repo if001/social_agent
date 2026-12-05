@@ -80,7 +80,7 @@ describe("Reflection", () => {
     } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls.filter(({ target }) => target === "memory").map(({ eventIds }) => eventIds.length)).toEqual([16, 16, 16, 16]);
-    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "concern", "relationship", "self-mood", "self-change"]);
+    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "concern", "relationship", "self-mood"]);
     expect(committed).toEqual([0, 1, 2, 3]);
     expect(completeMemory).toEqual(["reflection-1"]);
   });
@@ -143,8 +143,21 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, { reflect: (target) => { calls.push(target); return Promise.resolve({ output: target === "concern" ? { concernChanges: [] } : { evidenceMemoryIds: [] }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
-    expect(calls).toEqual(["concern", "self-mood", "self-change"]);
+    expect(calls).toEqual(["concern", "self-mood"]);
     expect(refreshed).toEqual(["reflection-1", "reflection-1", "reflection-1", "reflection-1", "reflection-1"]);
+  });
+
+  it("AC-184-1, FR-129: does not invoke self-change without a self / relationship / concern change", async () => {
+    const reflected: string[] = []; const committed: string[] = [];
+    const noChange = { ...input, stateChanges: [{ target: "memory", operation: "set" }] };
+    const reflection = new TargetedReflection({
+      load: () => Promise.resolve(noChange), refresh: (value) => Promise.resolve(value),
+      beginTarget: () => Promise.resolve("pending"), memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
+      commitTarget: (_input, target) => { committed.push(target); return Promise.resolve(); }, failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
+    }, { reflect: (target) => { reflected.push(target); const output = target === "memory" ? { memories: [] } : target === "concern" ? { concernChanges: [] } : target === "relationship" ? { relationshipChanges: [] } : { evidenceMemoryIds: [] }; return Promise.resolve({ output, toolExecutions: [] }); } });
+    await reflection.process("reflection-1", "agent-a", new AbortController().signal);
+    expect(reflected).not.toContain("self-change");
+    expect(committed).toContain("self-change");
   });
 
   it("FR-129: invokes the model for the self-change target and commits its result", async () => {
