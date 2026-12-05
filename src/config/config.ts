@@ -5,6 +5,7 @@ import { parse } from "dotenv";
 import { z } from "zod";
 
 import { DefaultAffectDynamics, type AffectDynamics, type BotPersona } from "../domain/contracts.js";
+import type { StaticSubstrateProfile } from "../application/substrate.js";
 import { loadPersonaFile } from "./persona.js";
 import { loadExplorationDomainCatalog } from "./exploration-domains.js";
 import { loadAgentPeersFile, type AgentPeers } from "./agent-peers.js";
@@ -97,6 +98,7 @@ export type AppConfig = {
   readonly botId: string;
   readonly persona?: BotPersona;
   readonly affectDynamics: AffectDynamics;
+  readonly substrate?: StaticSubstrateProfile;
   readonly explorationDomains: readonly string[];
   readonly peers: AgentPeers;
   readonly database: { readonly url: string; readonly adminUrl: string };
@@ -155,9 +157,11 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   try { peers = await loadAgentPeersFile(resolve(cwd, "config", "agent-peers", `${value.BOT_ID}.yaml`), value.BOT_ID); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   let affectDynamics: AffectDynamics = DefaultAffectDynamics;
+  let substrate: StaticSubstrateProfile | undefined;
   try {
     const initialSelf = await loadInitialSelfFile(resolve(cwd, "config", "initial-self", `${value.BOT_ID}.yaml`));
     affectDynamics = initialSelf.affectDynamics ?? DefaultAffectDynamics;
+    substrate = initialSelf.substrate;
   }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const channelIds = list(value.DISCORD_CHANNEL_IDS || value.DISCORD_CHANNEL_ID || "");
@@ -166,6 +170,7 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
     botId: value.BOT_ID,
     ...(persona === undefined ? {} : { persona }),
     affectDynamics,
+    ...(substrate === undefined ? {} : { substrate }),
     explorationDomains,
     peers,
     database: { url: value.POSTGRES_URL, adminUrl: value.ADMIN_POSTGRES_URL },
