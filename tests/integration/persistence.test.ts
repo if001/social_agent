@@ -1417,7 +1417,9 @@ describeDatabase("PostgreSQL persistence", () => {
     const detailLabels = context.explorationCandidateDetails?.filter(({ source }) => source === "exploration-domains").map(({ label }) => label) ?? [];
     expect(detailLabels).toEqual(context.explorationCandidates);
     expect(detailLabels).not.toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
-    expect(context.selfChange).toEqual({ content: "自己変化: Selfが更新された" });
+    expect(context.selfChange).toBeUndefined();
+    const dueContext = await repository.loadContext("b", { agentId: "b", trigger: "concern-due", now: fixtureInstant }, undefined);
+    expect(dueContext.selfChange).toEqual({ content: "自己変化: Selfが更新された" });
     expect(context.substrate?.description).toContain("software-process");
   });
 
