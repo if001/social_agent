@@ -670,12 +670,14 @@ export class PostgresReflectionRepository implements ReflectionRepository, Targe
 
   async #createAfterDeactivate(input: ReflectionInput, concernId: string, reason: "superseded" | "stale", at: Date): Promise<void> {
     if (this.concernLifecycleRuntime === undefined) return;
+    const lastEventId = input.events.at(-1)?.id;
     await this.concernLifecycleRuntime.create({
       agentId: input.agentId,
       parentConcernId: concernId,
       previousCloseReason: reason,
       trigger: "reflection",
       experience: { summary: input.events.slice(-4).map(({ summary }) => summary).join(" / ").slice(0, 800), facts: [] },
+      ...(lastEventId === undefined ? {} : { eventId: lastEventId }),
       reflectionId: input.reflectionId,
       now: at.toISOString()
     }, AbortSignal.timeout(30_000));

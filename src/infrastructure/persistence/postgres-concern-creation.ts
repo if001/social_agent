@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
-import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
+import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, RelationshipSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
+import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, memories, selfChanges } from "./schema.js";
+import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -53,6 +54,9 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const agent = (await this.database.db.select({ identity: agents.identity }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
     const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, relationships: agentStates.relationships, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
+    const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId);
+    const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
+    const relationships = RelationshipSchema.array().parse(state?.relationships ?? []).filter(({ subjectId }) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(({ description }) => ({ description: description.slice(0, 400) }));
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
@@ -81,6 +85,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const explorationCandidateDetails = explorationCandidates.map((label) => ({ label, description: `${label}を具体的に扱う探索領域`, source: "exploration-domains" }));
     return {
       self,
+      relationships,
       mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),

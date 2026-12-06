@@ -11,12 +11,12 @@ export const concernPolicySystemPrompt = "現在のAgentが次のConcernをど�
 const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは具体的な対象にし、motiveKindsは1〜3件。reasonは短く、ID、status、実行手順を書かない。会話固有の略語・造語をそのまま使わず、対象と行為が分かる表現にする。入力のSelf・Memory・経験に根拠がない対象をfocusにしない。";
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
-    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
+    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。relationshipsは現在の相手理解として使い、関係の続きや相手をもっと知る具体的な焦点を作れる。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
     : policy === "bridge"
-      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
+      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
       : policy === "distant"
-        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事の具体対象を出発点にし、記事の要約はしない。"
-        : "親のない独立した関心を、Self・Mood・Desire・Memoryから作る。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
+        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事の具体対象を出発点にし、記事の要約はしない。"
+        : "親のない独立した関心を、Self・relationships・Mood・Desire・Memoryから作る。relationshipsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
   return `${generationBase} ${instruction}`;
 }
 
@@ -28,6 +28,7 @@ function generationRepair(policy: ConcernGenerationInput["policy"]): string {
 export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
   return toModelRecordView({
     self: input.self,
+    relationships: input.relationships.slice(0, 8),
     mood: input.mood,
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
