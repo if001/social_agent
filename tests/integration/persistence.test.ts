@@ -1437,6 +1437,7 @@ describeDatabase("PostgreSQL persistence", () => {
   });
 
   it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {
+    await pool.query("UPDATE agent_states SET relationships=$1 WHERE agent_id='b'", [JSON.stringify([{ subjectId: "user-main", description: "ユーザーとは記録を照合する" }])]);
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('concern-self-change-run','b',0,'completed','{}')");
     await pool.query("INSERT INTO self_changes(id,agent_id,reflection_id,changed,preserved,reason,uncertainty,occurred_at) VALUES ('concern-self-change','b','concern-self-change-run','Selfが更新された','その他は維持','経験を照合','程度は不明','2026-11-20T00:00:00Z')");
     const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool), { explorationDomains: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], random: () => 0 });
@@ -1448,6 +1449,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const dueContext = await repository.loadContext("b", { agentId: "b", trigger: "concern-due", now: fixtureInstant }, undefined);
     expect(dueContext.selfChange?.content).toContain("Selfが更新された");
     expect(context.substrate?.description).toContain("software-process");
+    expect(context.relationships).toEqual([{ description: "ユーザーとは記録を照合する" }]);
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {

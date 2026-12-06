@@ -28,6 +28,7 @@ type Store = { concerns: Concern[]; activities: { concernId: string; kind: strin
 function context(self: ConcernCreationContext["self"]): ConcernCreationContext {
   return {
     self,
+    relationships: [],
     mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
     recentExperiences: [{ summary: "数学の比較を続けたが進展がなかった", facts: [] }],
     memories: [{ content: "菌糸と数学の比較" }],

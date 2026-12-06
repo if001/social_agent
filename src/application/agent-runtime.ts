@@ -348,10 +348,10 @@ export class AgentRuntime {
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {
       try {
         if (pendingConcernLifecycle.kind === "formation") {
-          await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, ...(formationMemories === undefined ? {} : { contextMemories: formationMemories }), now: event.occurredAt }, signal);
+          await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, eventId: event.id, ...(formationMemories === undefined ? {} : { contextMemories: formationMemories }), now: event.occurredAt }, signal);
         } else {
           const closed = await this.options.concernLifecycle.deactivate({ agentId: event.agentId, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt, ...(pendingConcernLifecycle.evidence.length === 0 ? {} : { evidenceMemoryIds: pendingConcernLifecycle.evidence }) }, signal);
-          if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, now: event.occurredAt }, signal);
+          if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, eventId: event.id, now: event.occurredAt }, signal);
         }
       } catch (error) { logger.log("warn", "concern_lifecycle.after_commit_failed", { ...errorLogContext(error) }); }
     }
