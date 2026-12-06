@@ -23,6 +23,7 @@ import { PostgresReflectionRepository } from "../../src/infrastructure/persisten
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
 import { PostgresAgentContextLoader } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
+import { PostgresAgentLeaseRepository } from "../../src/infrastructure/persistence/postgres-agent-lease-repository.js";
 import { FakeEmbeddingProvider } from "../../src/infrastructure/embedding/ollama-embedding.js";
 import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { BotHost } from "../../src/bootstrap/bot-host.js";
@@ -1434,6 +1435,21 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM conversations WHERE id='b:fallback-conversation'");
     await pool.query("DELETE FROM agent_runs WHERE id='fallback-out-run'");
     await pool.query("DELETE FROM events WHERE id IN ('fallback-in','fallback-out-event')");
+  });
+
+  it("AC-195: restores missing idle and reflection schedules without moving existing due times", async () => {
+    const agentId = "schedule-recovery-agent";
+    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Schedule Recovery','Careful')", [agentId]);
+    await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);
+    const repository = new PostgresAgentLeaseRepository(createRuntimeDatabase(pool));
+    const timings = { autonomyReviewIntervalMs: 60_000, concernFormationIntervalMs: 120_000, stateReviewIntervalMs: 180_000 };
+    await repository.ensureAutonomousSchedules(agentId, timings);
+    const first = await pool.query<{ kind: string; next_due_at: Date }>("SELECT kind,next_due_at FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [agentId]);
+    expect(first.rows.map(({ kind }) => kind)).toEqual(["concern-formation", "idle", "reflection"]);
+    await repository.ensureAutonomousSchedules(agentId, timings);
+    const second = await pool.query<{ kind: string; next_due_at: Date }>("SELECT kind,next_due_at FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [agentId]);
+    expect(second.rows.map(({ next_due_at }) => next_due_at.toISOString())).toEqual(first.rows.map(({ next_due_at }) => next_due_at.toISOString()));
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
   it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {

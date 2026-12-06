@@ -120,9 +120,9 @@ export async function createProductionBotHost(config: AppConfig): Promise<BotHos
   const timings = config.schedulerTimings;
   let composition: ReturnType<typeof createBotComposition>;
   try {
-    // Existing agents predate concern-formation.  Install the new recurring
-    // schedule without moving an already scheduled next run.
-    await new PostgresAgentLeaseRepository(createRuntimeDatabase(pool)).ensureConcernFormation(config.botId, timings.concernFormationIntervalMs);
+    // Existing databases may have lost one or more recurring schedules.
+    // Install all three idempotently without moving an existing next run.
+    await new PostgresAgentLeaseRepository(createRuntimeDatabase(pool)).ensureAutonomousSchedules(config.botId, { autonomyReviewIntervalMs: timings.autonomyReviewIntervalMs, concernFormationIntervalMs: timings.concernFormationIntervalMs, stateReviewIntervalMs: timings.stateReviewIntervalMs });
     composition = createBotComposition({ pool, config, logger });
   }
   catch (error) { await pool.end(); throw error; }
