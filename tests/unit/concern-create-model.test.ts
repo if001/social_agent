@@ -32,6 +32,8 @@ describe("concern create model", () => {
     expect(view.seenArticle).toEqual({ title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" });
     expect((view.substrate as { description?: string } | undefined)?.description).toContain("software-process");
     expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
+    expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
+    expect(concernGenerationSystemPrompt("independent")).toContain("初見で意味が分かる");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
   });
 
