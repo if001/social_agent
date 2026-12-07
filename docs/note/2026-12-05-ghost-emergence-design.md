@@ -243,6 +243,21 @@ Web記事:
 したがって、substrate は `sharedKnowledge` の内容を直接持たない。
 持つのは**共有の方式**である。
 
+### Agent capabilities
+
+substrate は Tool 能力だけでなく、Agent として実行できることも持つ。
+値は環境変数・config から合成する。
+
+- idle を実行する間隔
+- Scheduled Task はユーザーから明示された時だけ作成
+- Scheduled Task の実行・取消・変更
+- 複数ターン・非同期の会話
+- allowlist peer への開始・再開
+- テキスト出力・能動的なチャンネル発話
+
+reflection / concern-due / concern-formation は能力に含めない。
+これらは Agent が任意に実行するものではなく、Runtime の maintenance である。
+
 ### 静的 / 動的
 
 静的:

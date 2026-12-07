@@ -4,7 +4,7 @@ import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, RelationshipSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
-import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
+import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -31,6 +31,7 @@ export type ConcernCreationOptions = {
   readonly explorationDomains?: readonly string[];
   readonly tools?: readonly string[];
   readonly substrateProfile?: StaticSubstrateProfile;
+  readonly substrateCapabilities?: SubstrateCapabilities;
   readonly random?: () => number;
 };
 
