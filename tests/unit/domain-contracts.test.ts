@@ -84,7 +84,7 @@ describe("domain contracts", () => {
     expect(ConcernSchema.safeParse(legacy).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(true);
     expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
-    expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
+    expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(161), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] }] }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentFocus: legacy.focus, focus: "d".repeat(241), motiveKinds: ["curiosity"], status: "active" }] }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "upsert", currentFocus: legacy.focus, focus: "関心", motiveKinds: ["curiosity"], status: "active" }] }).success).toBe(true);
