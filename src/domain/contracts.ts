@@ -24,7 +24,7 @@ export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("�
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 const MotiveKindOptionsDescription = MotiveKindCodes.map((code) => `\`${code}\`（${motiveKindLabels[code]}）`).join("、");
-export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。許可値: ${MotiveKindOptionsDescription}。検証・調査・理解などの行為や手順はfocusではなくここで表す。根拠の詳細や今回の行為は含めない`);
+export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。検証・調査・理解などの行為や手順はfocusではなくここで表す。根拠の詳細や今回の行為は含めない`);
 /** Persisted legacy rows can have no reliable motive classification. */
 const PersistedConcernMotiveKindsSchema = z.array(MotiveKindSchema).max(3).default([]);
 const PersistedConcernFocusSchema = z.string().max(16_000).default("");
