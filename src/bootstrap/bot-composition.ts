@@ -108,7 +108,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   ];
   const toolRegistry = new ToolRegistry(configuredTools);
   const substrateProfile = config.substrate ?? defaultStaticSubstrateProfile;
-  const substrateCapabilities = substrateCapabilitiesFromEnvironment({ idleIntervalMs: config.schedulerTimings.autonomyReviewIntervalMs, hasPeers: config.peers.peers.length > 0, hasChannelOutput: config.discord !== undefined });
+  const substrateCapabilities = substrateCapabilitiesFromEnvironment({ idleIntervalMs: config.schedulerTimings.autonomyReviewIntervalMs, conversation: config.peerConversation, hasChannelOutput: config.discord !== undefined });
   const concernLifecycle = new ConcernLifecycle(
     new PostgresConcernDeactivationRepository(database),
     createOllamaConcernReviewer(config.chat, logger),

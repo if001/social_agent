@@ -9,10 +9,11 @@ describe("AgentSubstrate", () => {
     expect(substrate.tools.available).toEqual(["memory", "web"]);
     expect(substrateView(substrate).description).toContain("software-process");
     expect(substrate.capabilities.scheduledTasks.create).toBe("explicit-user-request-only");
-    const configured = buildAgentSubstrate(defaultStaticSubstrateProfile, ["retrieval_search", "web_list"], substrateCapabilitiesFromEnvironment({ idleIntervalMs: 7_200_000, hasPeers: true, hasChannelOutput: true }));
-    expect(configured.capabilities).toMatchObject({ autonomy: { idle: { intervalMs: 7_200_000 } }, conversation: { peerInitiation: "allowlisted", peerResume: true }, output: { proactiveChannelPost: true } });
+    const configured = buildAgentSubstrate(defaultStaticSubstrateProfile, ["retrieval_search", "web_list"], substrateCapabilitiesFromEnvironment({ idleIntervalMs: 7_200_000, conversation: { maxTurns: 15, maxActive: 3, resumeTtlMs: 86_400_000, replyCooldownMs: 60_000, burstTurns: 5, burstCooldownMs: 1_800_000 }, hasChannelOutput: true }));
+    expect(configured.capabilities).toMatchObject({ autonomy: { idle: { intervalMs: 7_200_000 } }, conversation: { maxTurns: 15, burstTurns: 5, burstCooldownMs: 1_800_000 }, output: { proactiveChannelPost: true } });
     expect(substrateView(configured).description).toContain("2時間ごとに自律的に考える");
-    expect(substrateView(configured).description).toContain("allowlistのみ");
+    expect(substrateView(configured).description).toContain("最大 15 ターン");
+    expect(substrateView(configured).description).toContain("5ターンごとに30分のクールダウン");
     expect(JSON.stringify(substrate)).not.toContain("agent:");
   });
 });

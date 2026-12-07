@@ -251,8 +251,11 @@ substrate は Tool 能力だけでなく、Agent として実行できること�
 - idle を実行する間隔
 - Scheduled Task はユーザーから明示された時だけ作成
 - Scheduled Task の実行・取消・変更
-- 複数ターン・非同期の会話
-- allowlist peer への開始・再開
+- 会話の最大ターン数
+- burst 回数とクールダウン
+- 返信間隔
+- 会話を再開できる TTL
+- 途中の会話への返答
 - テキスト出力・能動的なチャンネル発話
 
 reflection / concern-due / concern-formation は能力に含めない。
