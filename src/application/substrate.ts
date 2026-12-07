@@ -36,7 +36,7 @@ export const defaultStaticSubstrateProfile: StaticSubstrateProfile = {
 export const SubstrateCapabilitiesSchema = z.object({
   autonomy: z.object({ idle: z.object({ enabled: z.boolean(), intervalMs: z.number().int().positive() }).strict() }).strict(),
   scheduledTasks: z.object({ create: z.enum(["explicit-user-request-only", "unavailable"]), execute: z.boolean(), cancel: z.boolean(), update: z.boolean() }).strict(),
-  conversation: z.object({ multiTurn: z.boolean(), asynchronous: z.boolean(), peerInitiation: z.enum(["allowlisted", "unavailable"]), peerResume: z.boolean() }).strict(),
+  conversation: z.object({ maxTurns: z.number().int().positive(), maxActive: z.number().int().positive(), resumeTtlMs: z.number().int().positive(), replyCooldownMs: z.number().int().nonnegative(), burstTurns: z.number().int().positive(), burstCooldownMs: z.number().int().nonnegative() }).strict(),
   output: z.object({ text: z.boolean(), proactiveChannelPost: z.boolean() }).strict()
 }).strict();
 export type SubstrateCapabilities = z.infer<typeof SubstrateCapabilitiesSchema>;
@@ -44,7 +44,7 @@ export type SubstrateCapabilities = z.infer<typeof SubstrateCapabilitiesSchema>;
 export const defaultSubstrateCapabilities: SubstrateCapabilities = {
   autonomy: { idle: { enabled: true, intervalMs: 86_400_000 } },
   scheduledTasks: { create: "explicit-user-request-only", execute: true, cancel: true, update: true },
-  conversation: { multiTurn: true, asynchronous: true, peerInitiation: "unavailable", peerResume: false },
+  conversation: { maxTurns: 15, maxActive: 3, resumeTtlMs: 86_400_000, replyCooldownMs: 60_000, burstTurns: 5, burstCooldownMs: 1_800_000 },
   output: { text: true, proactiveChannelPost: false }
 };
 
@@ -70,11 +70,11 @@ export function toolCapabilities(tools: readonly string[]): readonly string[] {
   return [...new Set(labels)];
 }
 
-export function substrateCapabilitiesFromEnvironment(input: { readonly idleIntervalMs: number; readonly hasPeers: boolean; readonly hasChannelOutput: boolean }): SubstrateCapabilities {
+export function substrateCapabilitiesFromEnvironment(input: { readonly idleIntervalMs: number; readonly conversation: { readonly maxTurns: number; readonly maxActive: number; readonly resumeTtlMs: number; readonly replyCooldownMs: number; readonly burstTurns: number; readonly burstCooldownMs: number }; readonly hasChannelOutput: boolean }): SubstrateCapabilities {
   return {
     autonomy: { idle: { enabled: true, intervalMs: input.idleIntervalMs } },
     scheduledTasks: { create: "explicit-user-request-only", execute: true, cancel: true, update: true },
-    conversation: { multiTurn: true, asynchronous: true, peerInitiation: input.hasPeers ? "allowlisted" : "unavailable", peerResume: input.hasPeers },
+    conversation: { ...input.conversation },
     output: { text: true, proactiveChannelPost: input.hasChannelOutput }
   };
 }
@@ -84,8 +84,9 @@ export function buildAgentSubstrate(profile: StaticSubstrateProfile, tools: read
 }
 
 function formatDuration(ms: number): string {
-  const hours = Math.max(1, Math.round(ms / 3_600_000));
-  return `${String(hours)}時間`;
+  if (ms >= 3_600_000) return `${String(Math.max(1, Math.round(ms / 3_600_000)))}時間`;
+  if (ms >= 60_000) return `${String(Math.max(1, Math.round(ms / 60_000)))}分`;
+  return `${String(Math.max(0, Math.round(ms / 1_000)))}秒`;
 }
 
 /** Embeds structured values into a short natural-language view; the profile remains authoritative. */
@@ -100,7 +101,11 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
     `Agentとしてできること:`,
     `- ${substrate.capabilities.autonomy.idle.enabled ? `${formatDuration(substrate.capabilities.autonomy.idle.intervalMs)}ごとに自律的に考える` : "自律的な定期実行はしない"}`,
     `- Scheduled Task: ${substrate.capabilities.scheduledTasks.create === "explicit-user-request-only" ? "ユーザーから明示された時だけ作成" : "作成不可"}、実行=${substrate.capabilities.scheduledTasks.execute ? "可" : "不可"}、取消=${substrate.capabilities.scheduledTasks.cancel ? "可" : "不可"}、変更=${substrate.capabilities.scheduledTasks.update ? "可" : "不可"}`,
-    `- 会話: 複数ターン=${substrate.capabilities.conversation.multiTurn ? "可" : "不可"}、非同期=${substrate.capabilities.conversation.asynchronous ? "可" : "不可"}、peer開始=${substrate.capabilities.conversation.peerInitiation === "allowlisted" ? "allowlistのみ" : "不可"}、peer再開=${substrate.capabilities.conversation.peerResume ? "可" : "不可"}`,
+    `- 会話は最大 ${String(substrate.capabilities.conversation.maxTurns)} ターンまで`,
+    `- ${String(substrate.capabilities.conversation.burstTurns)}ターンごとに${formatDuration(substrate.capabilities.conversation.burstCooldownMs)}のクールダウン`,
+    `- 返信間隔は${formatDuration(substrate.capabilities.conversation.replyCooldownMs)}`,
+    `- ${formatDuration(substrate.capabilities.conversation.resumeTtlMs)}以内なら途中の会話に返答・再開できる`,
+    `- 同時に最大 ${String(substrate.capabilities.conversation.maxActive)} 会話`,
     `- 出力: テキスト=${substrate.capabilities.output.text ? "可" : "不可"}、チャンネルへの能動発話=${substrate.capabilities.output.proactiveChannelPost ? "可" : "不可"}`
   ];
   return { description: lines.join("\n").slice(0, 1_200) };
