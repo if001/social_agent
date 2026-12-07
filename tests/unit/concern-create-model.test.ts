@@ -34,6 +34,9 @@ describe("concern create model", () => {
     expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
     expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
     expect(concernGenerationSystemPrompt("independent")).toContain("初見で意味が分かる");
+    expect(concernGenerationSystemPrompt("independent")).toContain("先頭を主motive");
+    expect(concernGenerationSystemPrompt("independent")).toContain("mood.curiosityが高くても");
+    expect(concernGenerationSystemPrompt("independent")).toContain("verificationを主");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
   });
 

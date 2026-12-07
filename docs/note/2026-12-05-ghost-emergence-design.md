@@ -167,6 +167,11 @@ Concern 作成時に次を入力する。
 focus は関心を向ける具体的な対象であり、
 検証・調査・理解という行為、手順、日時、採点方法、結果は含めない。
 どのような関心を向けるかは motiveKinds で表す。
+
+motiveKinds は先頭を主motiveとする。
+curiosity を既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は
+verification / relationship / commitment などを優先する。
+mood.curiosity が高くても、それだけで curiosity を選ばない。
 初見で意味が分かる1文（80〜160文字程度）とし、
 会話内の略語・造語・引用語は説明なしに使わない。
 
