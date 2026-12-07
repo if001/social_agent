@@ -13,7 +13,7 @@ import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
-import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile } from "../../application/substrate.js";
+import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
 
 type AgentRow = {
@@ -41,6 +41,7 @@ export type PostgresAgentContextLoaderOptions = {
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
   readonly substrateProfile?: StaticSubstrateProfile;
+  readonly substrateCapabilities?: SubstrateCapabilities;
 };
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.trim() !== "" ? value : undefined; }
