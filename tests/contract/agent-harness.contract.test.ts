@@ -60,7 +60,7 @@ describe("AgentHarness contract", () => {
     const input = agentCoreInputFixture(); input.recentExperiences = [{ eventId: "history-event", runId: "history-run", agentId: input.run.agentId, occurredAt: input.run.occurredAt, eventKind: "internal", observation: { summary: "history marker", facts: [] }, steps: [{ type: "tool", name: "lookup", input: { query: "same" }, result: { ok: true }, ok: true }, { type: "action", action: { type: "no-external-action", reason: "done" } }], progressChanged: false }];
     await expect(harness.run(input, new AbortController().signal)).resolves.toMatchObject(result);
     expect(prompt).not.toContain("memoryRetrievalTrace");
-    expect(prompt).toContain("recentView"); expect(prompt).toContain("history marker"); expect(prompt).not.toContain("recentExperiences"); expect(prompt).not.toContain("recentAttempts"); expect(prompt).not.toContain("recentObservations");
+    expect(prompt).not.toContain("recentView"); expect(prompt).not.toContain("history marker"); expect(prompt).not.toContain("recentExperiences"); expect(prompt).not.toContain("recentAttempts"); expect(prompt).not.toContain("recentObservations");
   });
 
   it("FR-62, AC-18: includes predictionContext in the MainAgent prompt", async () => {
@@ -148,11 +148,9 @@ describe("AgentHarness contract", () => {
     const invoker: DeepAgentInvoker = { invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output, modelCalls: 1 }); } };
     const input = agentCoreInputFixture(); input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: { focus: "探索方法", intention: "explore" } };
     await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
-    expect(decisionInput).toContain("recentView");
+    expect(decisionInput).not.toContain("recentView");
     expect(decisionInput).not.toContain("previousDesire");
-    expect(decisionInput).toContain("探索方法");
-    expect(decisionInput).toContain("explore");
-    expect(decisionInput).toContain("2026-01-02T02:54:05.000Z");
+    expect(decisionInput).not.toContain("探索方法");
   });
 
   it("FR-11, NFR-1: creates one Deep Agent and keeps consecutive run inputs and contexts isolated", async () => {

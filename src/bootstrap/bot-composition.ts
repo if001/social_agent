@@ -63,7 +63,7 @@ import { createFileTools } from "../infrastructure/tools/file-tools.js";
 import { createSkillTools } from "../infrastructure/tools/skill-tools.js";
 import { createWebTools } from "../infrastructure/tools/web-tools.js";
 import { WebArchiveSeenArticleProvider } from "../infrastructure/agent/web-archive-seen-article-provider.js";
-import { defaultStaticSubstrateProfile, substrateCapabilitiesFromEnvironment } from "../application/substrate.js";
+import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateCapabilitiesFromEnvironment, substrateView, type SubstrateView } from "../application/substrate.js";
 import { createScheduledTaskTools } from "../infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../infrastructure/tools/agent-context-tools.js";
 
@@ -99,8 +99,9 @@ export function createBotComposition(options: BotCompositionOptions) {
     await runtimeRef.current.process({ id: `${g3Input.sourcePredictionId}:g3-result`, agentId: g3Input.agentId, kind: "internal", occurredAt: clock.now().toISOString(), payload: { targetKind: "prediction-g3-result", output: result.output, toolEvidence: result.toolEvidence, sourcePredictionId: g3Input.sourcePredictionId, ...(g3Input.subjectId === undefined ? {} : { subjectId: g3Input.subjectId }) } }, AbortSignal.timeout(config.runDeadlineMs));
   } };
   const webArchive = new PostgresWebArchive(database, embeddingProvider, createOllamaWebPageSummarizer(config.chat, logger), ids, () => clock.now(), config.embedding.model, config.webArchiveRoot);
+  let substrateViewRef: SubstrateView | undefined;
   const configuredTools = [
-    ...createAgentContextTools(new PostgresAgentContextToolRepository(database, retrievalService), subjects),
+    ...createAgentContextTools(new PostgresAgentContextToolRepository(database, retrievalService), subjects, () => substrateViewRef),
     ...createWebTools(config.web.baseUrl, { archive: webArchive }),
     ...createFileTools({ readRoots: config.fileReadRoots, writeRoots: config.fileWriteRoots }),
     ...createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") }),
@@ -109,6 +110,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   const toolRegistry = new ToolRegistry(configuredTools);
   const substrateProfile = config.substrate ?? defaultStaticSubstrateProfile;
   const substrateCapabilities = substrateCapabilitiesFromEnvironment({ idleIntervalMs: config.schedulerTimings.autonomyReviewIntervalMs, conversation: config.peerConversation, hasChannelOutput: config.discord !== undefined });
+  substrateViewRef = substrateView(buildAgentSubstrate(substrateProfile, configuredTools.map(({ name }) => name), substrateCapabilities));
   const concernLifecycle = new ConcernLifecycle(
     new PostgresConcernDeactivationRepository(database),
     createOllamaConcernReviewer(config.chat, logger),

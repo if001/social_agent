@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { EventRetrievalInput, RetrievedEvent, RetrievalInput } from "../../application/ports.js";
+import type { SubstrateView } from "../../application/substrate.js";
 import { userMainSubjectId, type CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
 import { PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
@@ -37,11 +38,12 @@ export interface AgentContextToolRepository {
   loadSelf(agentId: string): Promise<AgentSelfState | undefined>;
   loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined>;
   searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]>;
+  loadPreviousDesire?(agentId: string): Promise<{ readonly focus: string; readonly intention: string; readonly occurredAt: string } | undefined>;
 }
 const currentUserSubject = z.literal("current-user").describe("現在会話しているユーザーだけに絞る。IDは指定しない");
 const noSubjects: CanonicalSubjectResolver = { resolve: () => undefined, actorIdsFor: () => [] };
 
-export function createAgentContextTools(repository: AgentContextToolRepository, subjects: CanonicalSubjectResolver = noSubjects): readonly RegisteredTool[] {
+export function createAgentContextTools(repository: AgentContextToolRepository, subjects: CanonicalSubjectResolver = noSubjects, substrate?: () => SubstrateView | undefined): readonly RegisteredTool[] {
   return [
     {
       name: "retrieval_search",
@@ -75,6 +77,21 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
 ${items.map((entry) => { const current = record(entry); return `- ${text(current.changed) ?? "要点なし"}\n  保持: ${text(current.preserved) ?? "不明"}\n  理由: ${text(current.reason) ?? "不明"}\n  不確実性: ${text(current.uncertainty) ?? "不明"}`; }).join("\n")}`;
       } },
       execute: async ({ query, limit }: { query: string; limit: number }, context) => success({ items: await repository.searchSelfChanges(context.agentId, query, limit) })
+    },
+    {
+      name: "substrate_get",
+      description: "自分の器・Model・Memoryの永続性・知識共有の境界・Tool能力を必要な時だけ取得する。毎ターンは渡されない。",
+      schema: z.object({}).strict(),
+      resultPolicy: { kind: "standard", modelView: (value) => text(record(value).description) ?? "substrate情報は利用できない" },
+      execute: async () => { const view = substrate?.(); return success(view === undefined ? { available: false } : { available: true, description: view.description }); }
+    },
+    {
+      name: "previous_desire_get",
+      description: "直近の成功RunのDesireを必要な時だけ取得する。idleでは原則使わない。",
+      schema: z.object({}).strict(),
+      resultPolicy: { kind: "standard", modelView: (value) => { const item = record(value); if (item.available !== true) return "前回Desireはない"; return `前回Desire:
+${text(item.focus) ?? "不明"} (${text(item.intention) ?? "不明"})`; } },
+      execute: async (_input, context) => { const desire = await repository.loadPreviousDesire?.(context.agentId); return desire === undefined ? success({ available: false }) : success({ available: true, ...desire }); }
     },
     {
       name: "concern_due_focus",
