@@ -51,9 +51,11 @@ export interface RuntimePersistence {
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   activeConversation?(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
+  conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
+  activePeerConversationCount?(): Promise<number>;
 }
 
-export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver };
+export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver; readonly peerConversationMaxActive?: number };
 
 const externalSpeech = (action: AgentAction): string | undefined => action.type === "respond" ? action.content : undefined;
 const channelContext = (value: unknown): { readonly channelId: string } | undefined => {
@@ -210,6 +212,24 @@ export class AgentRuntime {
     if (event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
       try {
         const active = await this.options.persistence.activeConversation(event);
+        const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
+        const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
+        const branchBelongs = active === undefined
+          ? true
+          : this.options.persistence.conversationContainsExternalMessage === undefined
+            ? true
+            : repliedTo === undefined
+              ? false
+              : await this.options.persistence.conversationContainsExternalMessage(event.agentId, active.id, repliedTo);
+        const capacityBlocked = active === undefined && this.options.peerConversationMaxActive !== undefined && this.options.persistence.activePeerConversationCount !== undefined
+          ? (await this.options.persistence.activePeerConversationCount()) >= this.options.peerConversationMaxActive
+          : false;
+        if (!branchBelongs || capacityBlocked) {
+          eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: active?.id, repliedTo, capacityBlocked });
+          const blockedInput = { ...input, conversation: undefined };
+          const audit = { source: event.payload.addressing === "observed" ? "observed" as const : "direct" as const, reason: capacityBlocked ? "active peer Conversationの上限に達している" : "別のactive Conversationへの返信のため開始しない", modelCalls: 0, retrievalCount: 0 };
+          return await this.#completeWithoutConversationGoal(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, audit, eventLogger, capacityBlocked ? "active peer Conversationの上限に達しているため返信しない" : "別のactive peer Conversationの分岐には返信しない");
+        }
         // A reply may resolve to an older active Conversation while a newer
         // active Conversation exists for the same peer/thread. Continue the
         // newest active Conversation instead of extending the stale branch.
@@ -373,8 +393,8 @@ export class AgentRuntime {
     return output.action;
   }
 
-  async #completeWithoutConversationGoal(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, conversationGoalAudit: ConversationGoalCompositionAudit, logger: Logger): Promise<AgentAction> {
-    const result: AgentRunResult = { output: { desire: { focus: "会話の目的を定める", intention: "rest" }, action: { type: "no-external-action", reason: "会話Goalを形成できなかったため、新しい会話を開始しない" } }, toolExecutions: [] };
+  async #completeWithoutConversationGoal(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, conversationGoalAudit: ConversationGoalCompositionAudit, logger: Logger, reason = "会話Goalを形成できなかったため、新しい会話を開始しない"): Promise<AgentAction> {
+    const result: AgentRunResult = { output: { desire: { focus: "会話の目的を定める", intention: "rest" }, action: { type: "no-external-action", reason } }, toolExecutions: [] };
     const update = this.#updates.initial(event.agentId, persistentState);
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, [], subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit);
