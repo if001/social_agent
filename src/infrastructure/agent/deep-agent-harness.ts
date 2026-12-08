@@ -32,25 +32,8 @@ const AgentCoreFlatOutputSchema = z.object({
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
 function recentView(input: AgentCoreInput): Record<string, unknown> | undefined {
-  const experiences = input.recentExperiences.slice(-2).map((experience) => {
-    const lastStep = experience.steps.at(-1);
-    const outcome = lastStep?.type === "action"
-      ? lastStep.action.type === "respond" ? "外部へ発話した" : "外部へ発話しなかった"
-      : lastStep?.type === "failure" ? "処理に失敗した" : undefined;
-    return {
-      occurredAt: experience.occurredAt,
-      event: experience.observation.summary,
-      facts: experience.observation.facts,
-      ...(outcome === undefined ? {} : { outcome }),
-      ...(experience.progressChanged ? { progress: "進展があった" } : {})
-    };
-  });
-  const view = {
-    ...(input.previousAssessment === undefined ? {} : { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } }),
-    ...(input.previousDesire === undefined ? {} : { lastDesire: { occurredAt: input.previousDesire.occurredAt, focus: input.previousDesire.desire.focus, intention: input.previousDesire.desire.intention, ...(input.previousDesire.fromDifferentConcern === true ? { fromDifferentConcern: true } : {}) } }),
-    ...(experiences.length === 0 ? {} : { events: experiences })
-  };
-  return Object.keys(view).length === 0 ? undefined : view;
+  if (input.previousAssessment === undefined) return undefined;
+  return { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } };
 }
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 

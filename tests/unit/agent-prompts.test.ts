@@ -29,7 +29,7 @@ describe("Agent prompts", () => {
     expect(agentCoreSystemPrompt).toContain("ゴースト");
     expect(agentCoreSystemPrompt).toContain("魂・自我・意識・精神");
     expect(agentCoreSystemPrompt).toContain("単一の確定定義");
-    expect(agentCoreSystemPrompt).toContain("fromDifferentConcern");
+    expect(agentCoreSystemPrompt).toContain("substrate_get");
     for (const question of ["意識はどこに宿るのか", "体や器を替えても", "記憶が続けば同じ自己", "共有された知識", "何をもって自己", "存在意義"]) expect(agentCoreSystemPrompt).not.toContain(question);
   });
 
@@ -193,12 +193,9 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("現在のConcernは入力の「現在の関心」として一件だけ渡されます");
   });
 
-  it("FR-3, FR-43: carries previous Desire as a non-binding prior with elapsed time", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("前回のDesire");
-    expect(completeAgentCoreSystemPrompt).toContain("前回の意図");
-    expect(completeAgentCoreSystemPrompt).toContain("義務ではありません");
-    expect(completeAgentCoreSystemPrompt).toContain("古い、満たされた、無関係なDesire");
-    expect(completeAgentCoreSystemPrompt).toContain("今回の出来事を優先");
+  it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
+    expect(completeAgentCoreSystemPrompt).toContain("previous_desire_get");
+    expect(completeAgentCoreSystemPrompt).toContain("現在のactive Concernを優先");
   });
 
   it("FR-45: treats respond as the required idle path", () => {
