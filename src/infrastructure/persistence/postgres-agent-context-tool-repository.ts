@@ -86,14 +86,16 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
     return rows.map((row) => ({ ...row, occurredAt: row.occurredAt.toISOString() }));
   }
 
-  async loadPreviousDesire(agentId: string): Promise<{ readonly focus: string; readonly intention: string; readonly occurredAt: string } | undefined> {
-    const row = (await this.database.db.select({ result: agentRuns.result, occurredAt: events.occurredAt }).from(agentRuns).innerJoin(events, eq(events.id, agentRuns.eventId)).where(and(eq(agentRuns.agentId, agentId), isNotNull(agentRuns.finishedAt), isNull(agentRuns.failureReason))).orderBy(desc(agentRuns.startedAt)).limit(1))[0];
+  async loadPreviousDesire(agentId: string): Promise<{ readonly focus: string; readonly intention: string; readonly occurredAt: string; readonly fromDifferentConcern: boolean } | undefined> {
+    const row = (await this.database.db.select({ result: agentRuns.result, occurredAt: events.occurredAt, activeConcernId: agentRuns.activeConcernId }).from(agentRuns).innerJoin(events, eq(events.id, agentRuns.eventId)).where(and(eq(agentRuns.agentId, agentId), isNotNull(agentRuns.finishedAt), isNull(agentRuns.failureReason))).orderBy(desc(agentRuns.startedAt)).limit(1))[0];
     if (row === undefined || typeof row.result !== "object" || row.result === null) return undefined;
     const output = "output" in row.result && typeof row.result.output === "object" && row.result.output !== null ? row.result.output as Record<string, unknown> : undefined;
     const desire = output?.desire;
     if (typeof desire !== "object" || desire === null) return undefined;
     const focus = "focus" in desire ? desire.focus : undefined; const intention = "intention" in desire ? desire.intention : undefined;
-    return typeof focus === "string" && typeof intention === "string" ? { focus, intention, occurredAt: row.occurredAt.toISOString() } : undefined;
+    const current = (await this.database.db.select({ id: concerns.id }).from(concerns).where(and(eq(concerns.agentId, agentId), eq(concerns.status, "active"), isNull(concerns.deletedAt))).limit(1))[0];
+    const fromDifferentConcern = row.activeConcernId !== null && current !== undefined && row.activeConcernId !== current.id;
+    return typeof focus === "string" && typeof intention === "string" ? { focus, intention, occurredAt: row.occurredAt.toISOString(), fromDifferentConcern } : undefined;
   }
 
   async loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined> {

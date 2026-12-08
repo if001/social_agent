@@ -36,7 +36,7 @@ function recentView(input: AgentCoreInput): Record<string, unknown> | undefined 
   return { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } };
 }
 export const AgentCorePromptViewSchema = z.object({
-  event: z.object({ kind: z.string().optional(), occurredAt: z.string(), observation: z.unknown() }).strict(),
+  event: z.object({ kind: z.string(), occurredAt: z.string(), observation: z.unknown() }).strict(),
   identity: z.string(),
   disposition: z.string(),
   currentConcern: z.string().optional(),

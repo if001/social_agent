@@ -38,7 +38,7 @@ export interface AgentContextToolRepository {
   loadSelf(agentId: string): Promise<AgentSelfState | undefined>;
   loadConcernDueFocus(agentId: string, concernId: string, evidenceMemoryIds: readonly string[]): Promise<ConcernDueFocus | undefined>;
   searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]>;
-  loadPreviousDesire?(agentId: string): Promise<{ readonly focus: string; readonly intention: string; readonly occurredAt: string } | undefined>;
+  loadPreviousDesire?(agentId: string): Promise<{ readonly focus: string; readonly intention: string; readonly occurredAt: string; readonly fromDifferentConcern: boolean } | undefined>;
 }
 const currentUserSubject = z.literal("current-user").describe("現在会話しているユーザーだけに絞る。IDは指定しない");
 const noSubjects: CanonicalSubjectResolver = { resolve: () => undefined, actorIdsFor: () => [] };
@@ -91,7 +91,8 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       schema: z.object({}).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => { const item = record(value); if (item.available !== true) return "前回Desireはない"; return `前回Desire:
 ${text(item.focus) ?? "不明"} (${text(item.intention) ?? "不明"})
-時点: ${text(item.occurredAt) ?? "不明"}`; } },
+時点: ${text(item.occurredAt) ?? "不明"}
+別Concern由来: ${item.fromDifferentConcern === true ? "はい" : "いいえ"}`; } },
       execute: async (_input, context) => { const desire = await repository.loadPreviousDesire?.(context.agentId); return desire === undefined ? success({ available: false }) : success({ available: true, ...desire }); }
     },
     {
