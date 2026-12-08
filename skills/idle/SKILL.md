@@ -19,7 +19,9 @@ description: idle EventでのConcern確認、自己目的の探索、発話判�
 外部発話は既定2文以内・120文字以内。1メッセージ1論点とし、直前発話の要約や同意だけの前置きを置かない。明示的に説明・比較・手順・レポートを求められた場合だけ長くする。通常は句点を最大2つにし、3文以上にしない。私的な略語は初出で普通の日本語を添え、指示語の対象を曖昧にしない。
 
 使うToolの目安: self_get, self_change_search, substrate_get, previous_desire_get, interaction_context_get, retrieval_search, memory_search, relationship_search, web_list, web_page, file_read, schedule_task
-## 手続き
+
+## 手順
+以下の手順で実行すること。
 
 1. currentConcernがあるか確認する。
    - ある場合: focusとmotiveKindsを今回の行動の向きとして読む。
