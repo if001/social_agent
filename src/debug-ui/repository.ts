@@ -91,7 +91,10 @@ export type MetricsData = {
     readonly completed: number;
     readonly abandoned: number;
     readonly peer: number;
-    readonly human: number;
+    readonly user: number;
+    readonly other: number;
+    readonly activePeer: number;
+    readonly activeUser: number;
     readonly averageMessages: number;
     readonly averageTurns: number;
     readonly averageDurationMinutes: number;
@@ -386,10 +389,13 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT COALESCE(jsonb_array_length(relationships),0)::int AS subjects FROM agent_states WHERE agent_id=$1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM state_changes sc JOIN agent_runs r ON r.id=sc.run_id WHERE r.agent_id=$1 AND sc.target='relationships' AND r.started_at>=now()-($2::int*interval '1 day')`, values),
+      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id WHERE sc.agent_id=$1 AND scr.target='relationships' AND sc.occurred_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`WITH messages AS (SELECT conversation_id,COUNT(*)::int AS count FROM conversation_messages WHERE agent_id=$1 GROUP BY conversation_id)
         SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='completed')::int AS completed,COUNT(*) FILTER (WHERE c.status='abandoned')::int AS abandoned,
-        COUNT(*) FILTER (WHERE c.counterpart_subject_id LIKE 'agent:%')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL OR c.counterpart_subject_id NOT LIKE 'agent:%')::int AS human,
+        COUNT(*) FILTER (WHERE c.counterpart_subject_id LIKE 'agent:%')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
+        COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL OR (c.counterpart_subject_id<>'user-main' AND c.counterpart_subject_id NOT LIKE 'agent:%'))::int AS other,
+        COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id LIKE 'agent:%')::int AS "activePeer",
+        COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id='user-main')::int AS "activeUser",
         COALESCE(AVG(COALESCE(m.count,0)),0)::float8 AS "averageMessages",COALESCE(AVG(c.outbound_turn_count),0)::float8 AS "averageTurns",
         COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.completed_at,c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"
         FROM conversations c LEFT JOIN messages m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') OR c.status='active')`, values),
@@ -406,19 +412,19 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values)
     ]);
-    const concernEvents = (await this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind='created')::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
+    const concernEvents = (await this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
       FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day')`, values))[0];
     const row = <T extends Record<string, unknown>>(value: QueryResultRow | undefined): T => (value ?? {}) as T;
     const current = row<{ moodVector?: { levels?: Record<string, number> } }>(moodState[0]).moodVector?.levels ?? {};
     const metricRows = (items: readonly QueryResultRow[]): readonly { label: string; value: number }[] => items.map((item) => ({ label: String(item.label ?? "—"), value: Number(item.value ?? 0) }));
     const cs = row<{ active: number; total: number; averageFocusLength: number; maxFocusLength: number }>(concernSummary[0]);
     const cl = row<{ medianLifetimeHours: number; averageLifetimeHours: number }>(concernLifetime[0]);
-    const conv = row<{ total: number; active: number; completed: number; abandoned: number; peer: number; human: number; averageMessages: number; averageTurns: number; averageDurationMinutes: number }>(conversationSummary[0]);
+    const conv = row<{ total: number; active: number; completed: number; abandoned: number; peer: number; user: number; other: number; activePeer: number; activeUser: number; averageMessages: number; averageTurns: number; averageDurationMinutes: number }>(conversationSummary[0]);
     return {
       windowDays, generatedAt: new Date(),
       concern: { active: Number(cs.active ?? 0), total: Number(cs.total ?? 0), switches: Number(concernSwitches[0]?.switches ?? 0), created: Number(concernEvents?.created ?? 0), deactivated: Number(concernEvents?.deactivated ?? 0), medianLifetimeHours: Number(cl.medianLifetimeHours ?? 0), averageLifetimeHours: Number(cl.averageLifetimeHours ?? 0), averageFocusLength: Number(cs.averageFocusLength ?? 0), maxFocusLength: Number(cs.maxFocusLength ?? 0), closeReasons: metricRows(closeReasons), motiveKinds: metricRows(motiveKinds) },
       mood: { current, changes: Number(moodChanges[0]?.value ?? 0), feelings: feelings.map((item) => ({ emotion: String(item.emotion ?? "—"), count: Number(item.count ?? 0), averageIntensity: Number(item.averageIntensity ?? 0) })) },
-      conversation: { total: Number(conv.total ?? 0), active: Number(conv.active ?? 0), completed: Number(conv.completed ?? 0), abandoned: Number(conv.abandoned ?? 0), peer: Number(conv.peer ?? 0), human: Number(conv.human ?? 0), averageMessages: Number(conv.averageMessages ?? 0), averageTurns: Number(conv.averageTurns ?? 0), averageDurationMinutes: Number(conv.averageDurationMinutes ?? 0), duplicateActiveThreads: Number(duplicateThreads[0]?.value ?? 0), reusedGoals: Number(reusedGoals[0]?.value ?? 0), noExternalActions: Number(noExternalActions[0]?.value ?? 0), modes: metricRows(conversationModes) },
+      conversation: { total: Number(conv.total ?? 0), active: Number(conv.active ?? 0), completed: Number(conv.completed ?? 0), abandoned: Number(conv.abandoned ?? 0), peer: Number(conv.peer ?? 0), user: Number(conv.user ?? 0), other: Number(conv.other ?? 0), activePeer: Number(conv.activePeer ?? 0), activeUser: Number(conv.activeUser ?? 0), averageMessages: Number(conv.averageMessages ?? 0), averageTurns: Number(conv.averageTurns ?? 0), averageDurationMinutes: Number(conv.averageDurationMinutes ?? 0), duplicateActiveThreads: Number(duplicateThreads[0]?.value ?? 0), reusedGoals: Number(reusedGoals[0]?.value ?? 0), noExternalActions: Number(noExternalActions[0]?.value ?? 0), modes: metricRows(conversationModes) },
       self: { reflections: Number(reflections[0]?.total ?? 0), completedReflections: Number(reflections[0]?.completed ?? 0), failedReflections: Number(reflections[0]?.failed ?? 0), selfChanges: Number(selfChanges[0]?.value ?? 0), selfChangeTargets: metricRows(selfChangeTargets), stateChanges: metricRows(stateChanges) },
       memory: { total: Number(memorySummary[0]?.total ?? 0), recent: Number(memorySummary[0]?.recent ?? 0), kinds: metricRows(memoryKinds), perspectives: metricRows(memoryPerspectives) },
       relationship: { subjects: Number(relationshipCount[0]?.subjects ?? 0), changes: Number(relationshipChanges[0]?.value ?? 0) },

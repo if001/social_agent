@@ -161,7 +161,7 @@ Event header に At a glance と前後 Event 移動を置く。
   - 返信スレッド
   - 10スレッドごとのページング
 - active の内訳
-  - peer / human
+  - user-main / peer / other
 - Conversation Tree
   - reply 親子
   - 両側の Goal
@@ -188,7 +188,9 @@ Event header に At a glance と前後 Event 移動を置く。
   - Feelingの回数・平均強度
 - Conversation
   - active / completed / abandoned
-  - peer / human
+  - user-main（active / total）
+  - peer（active / total）
+  - other
   - 平均メッセージ数・turn数・時間
   - 重複active thread
   - Goal再利用
@@ -197,6 +199,7 @@ Event header に At a glance と前後 Event 移動を置く。
 - Self / Reflection
   - Reflection実行・成功・失敗
   - SelfChange数・対象
+  - Relationship更新はSelfChange recordから集計
   - state_changes
 - Memory / Relationship
   - Memory総数・期間内件数
