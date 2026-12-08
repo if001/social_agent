@@ -49,7 +49,7 @@ export const AgentCorePromptViewSchema = z.object({
 export type AgentCorePromptView = z.infer<typeof AgentCorePromptViewSchema>;
 
 export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePromptView {
-  return AgentCorePromptViewSchema.parse({
+  return AgentCorePromptViewSchema.parse(toModelRecordView({
     event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
     identity: input.currentSelf.identity,
     disposition: input.currentSelf.disposition,
@@ -59,7 +59,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
     runtimeConstraints: input.runtimeConstraints,
     ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
-  });
+  }));
 }
 
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
