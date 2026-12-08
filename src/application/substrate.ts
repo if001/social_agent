@@ -54,7 +54,7 @@ export const AgentSubstrateSchema = StaticSubstrateProfileSchema.extend({
 }).strict();
 export type AgentSubstrate = z.infer<typeof AgentSubstrateSchema>;
 
-export const SubstrateViewSchema = z.object({ description: z.string().trim().min(1).max(1_200) }).strict();
+export const SubstrateViewSchema = z.object({ description: z.string().trim().min(1).max(1_600) }).strict();
 export type SubstrateView = z.infer<typeof SubstrateViewSchema>;
 
 const CAPABILITY_GROUPS: readonly { readonly prefix: readonly string[]; readonly label: string }[] = [
@@ -98,6 +98,11 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
     `知識は memory=${substrate.knowledge.memory}、conversation=${substrate.knowledge.conversation}、web=${substrate.knowledge.web}。`,
     `Toolのreplacementは ${substrate.tools.replacement}。`,
     `現在使える能力は ${substrate.tools.available.join("、") || "なし"}。`,
+    `Actionの取り消し:`,
+    `- 送信は取消Toolがない`,
+    `- file_writeは上書き、file_deleteは復元Toolがない`,
+    `- Scheduled Taskは実行前だけ取消できる`,
+    `- Webは読み取りのみ、Memoryは直接削除できない`,
     `Agentとしてできること:`,
     `- ${substrate.capabilities.autonomy.idle.enabled ? `${formatDuration(substrate.capabilities.autonomy.idle.intervalMs)}ごとに自律的に考える` : "自律的な定期実行はしない"}`,
     `- Scheduled Task: ${substrate.capabilities.scheduledTasks.create === "explicit-user-request-only" ? "ユーザーから明示された時だけ作成" : "作成不可"}、実行=${substrate.capabilities.scheduledTasks.execute ? "可" : "不可"}、取消=${substrate.capabilities.scheduledTasks.cancel ? "可" : "不可"}、変更=${substrate.capabilities.scheduledTasks.update ? "可" : "不可"}`,
@@ -108,5 +113,5 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
     `- 同時に最大 ${String(substrate.capabilities.conversation.maxActive)} 会話`,
     `- 出力: テキスト=${substrate.capabilities.output.text ? "可" : "不可"}、チャンネルへの能動発話=${substrate.capabilities.output.proactiveChannelPost ? "可" : "不可"}`
   ];
-  return { description: lines.join("\n").slice(0, 1_200) };
+  return { description: lines.join("\n").slice(0, 1_600) };
 }

@@ -14,6 +14,8 @@ describe("AgentSubstrate", () => {
     expect(substrateView(configured).description).toContain("2時間ごとに自律的に考える");
     expect(substrateView(configured).description).toContain("最大 15 ターン");
     expect(substrateView(configured).description).toContain("5ターンごとに30分のクールダウン");
+    expect(substrateView(configured).description).toContain("file_deleteは復元Toolがない");
+    expect(substrateView(configured).description).toContain("Scheduled Taskは実行前だけ取消できる");
     expect(JSON.stringify(substrate)).not.toContain("agent:");
   });
 });

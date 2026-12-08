@@ -247,6 +247,27 @@ sequenceDiagram
 | `reflection` | Reflection専用LLM | あり | 通らない |
 
 - FeelingはActionを正当化するために作らず、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価としてAgent Coreが確定する。
+### 負のFeelingのappraisal
+
+負のFeelingは、user / peer / web / 自分の行動で同じ基準を使う。抽象的な「価値の喪失」ではなく、Agentが観測できる出来事へ限定する。
+
+- `sadness`: 相手から関係終了・信頼喪失を明示された、自分の送信・file_delete・file_write・実行済みScheduled Taskで取り消せない結果を生んだ、自分の価値・約束に反したと確認できた、Webで確認された喪失・被害を知った。
+- `anger`: 明示的な境界侵害・妨害・反復無視・遮り・約束違反、Webで確認された意図的な加害・不正、自分の価値に反する自分の行動。
+- `anxiety`: 約束・能力・送信後の影響・Memoryの連続性が不確実、Webで今後拡大する脅威を知った。
+- `vigilance`: 未検証の主張・矛盾・操作の可能性・脅威の兆候。
+- `boredom`: 同じ検索・失敗・作業の反復、進展のない調査。
+
+訂正・意見の不一致・未返信・競争での敗北だけでは負のFeelingを必須にしない。`surprise`は負の感情に含めない。Webの内容は「知ったこと」であり、自分の直接被害として語らない。
+
+Actionの取り消し可能性:
+
+- 送信: 取消Toolがない
+- `file_write`: 上書き。復元保証なし
+- `file_delete`: 復元Toolがない
+- Scheduled Task: 実行前だけ取消できる
+- Web: 読み取りのみ
+- Memory: 直接削除できない
+
 - 怒りや悲しみは文体だけで表現する必要はないが、Actionの選択、Mood、必要なConcernのdeactivate / create、Relationshipの少なくとも一つへ意味のある影響を持たせる。
 - 通常EventからSelfを直接変更しない。長期的なDispositionやSelf Storyの変化はReflectionで、複数経験とMemory根拠を用いて行う。
 - Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Relationshipだけを提案する。Moodは毎Event後にRuntimeがFeelingから更新する。
