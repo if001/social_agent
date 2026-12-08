@@ -207,10 +207,13 @@ export class AgentRuntime {
     let input: AgentCoreInput = coreInput;
     const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
-    if (input.conversation === undefined && event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
+    if (event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
       try {
         const active = await this.options.persistence.activeConversation(event);
-        if (active !== undefined) {
+        // A reply may resolve to an older active Conversation while a newer
+        // active Conversation exists for the same peer/thread. Continue the
+        // newest active Conversation instead of extending the stale branch.
+        if (active !== undefined && active.id !== loadedConversationId && (input.conversation === undefined || input.conversation.status === "active")) {
           input = { ...input, conversation: { goal: active.goal, mode: active.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
           activeConversationId = active.id;
         }
