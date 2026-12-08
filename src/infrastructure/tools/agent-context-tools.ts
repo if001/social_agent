@@ -74,7 +74,7 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const items = Array.isArray(item.items) ? item.items : [];
         return items.length === 0 ? "関連する自己変化は見つからなかった" : `自己変化:
-${items.map((entry) => { const current = record(entry); return `- ${text(current.changed) ?? "要点なし"}\n  保持: ${text(current.preserved) ?? "不明"}\n  理由: ${text(current.reason) ?? "不明"}\n  不確実性: ${text(current.uncertainty) ?? "不明"}`; }).join("\n")}`;
+${items.map((entry) => { const current = record(entry); return `- ${text(current.changed) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}\n  保持: ${text(current.preserved) ?? "不明"}\n  理由: ${text(current.reason) ?? "不明"}\n  不確実性: ${text(current.uncertainty) ?? "不明"}`; }).join("\n")}`;
       } },
       execute: async ({ query, limit }: { query: string; limit: number }, context) => success({ items: await repository.searchSelfChanges(context.agentId, query, limit) })
     },
@@ -90,7 +90,8 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       description: "直近の成功RunのDesireを必要な時だけ取得する。idleでは原則使わない。",
       schema: z.object({}).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => { const item = record(value); if (item.available !== true) return "前回Desireはない"; return `前回Desire:
-${text(item.focus) ?? "不明"} (${text(item.intention) ?? "不明"})`; } },
+${text(item.focus) ?? "不明"} (${text(item.intention) ?? "不明"})
+時点: ${text(item.occurredAt) ?? "不明"}`; } },
       execute: async (_input, context) => { const desire = await repository.loadPreviousDesire?.(context.agentId); return desire === undefined ? success({ available: false }) : success({ available: true, ...desire }); }
     },
     {

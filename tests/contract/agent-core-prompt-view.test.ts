@@ -1,0 +1,36 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { AgentCorePromptViewSchema, buildAgentCorePromptView } from "../../src/infrastructure/agent/deep-agent-harness.js";
+import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
+
+const promptFiles = [
+  "src/infrastructure/agent/deep-agent-prompt.ts",
+  "skills/idle/SKILL.md",
+  "skills/social-message/SKILL.md"
+];
+
+describe("Agent Core prompt view", () => {
+  it("builds a strict model view from the actual AgentCoreInput", () => {
+    const input = agentCoreInputFixture();
+    input.conversation = { goal: "展示の記録を確かめる", mode: "inquiry", status: "active" };
+    input.previousAssessment = { occurredAt: "2026-01-01T00:00:00.000Z", feeling: [{ emotion: "curiosity", intensity: 3 }] };
+    const view = buildAgentCorePromptView(input);
+    expect(AgentCorePromptViewSchema.parse(view)).toEqual(view);
+    expect(JSON.stringify(view)).toContain("currentConcern");
+    expect(JSON.stringify(view)).toContain("conversation");
+    expect(JSON.stringify(view)).toContain("lastFeeling");
+  });
+
+  it("keeps named prompt terms in the actual view", async () => {
+    const viewText = JSON.stringify(buildAgentCorePromptView(agentCoreInputFixture()));
+    const texts = await Promise.all(promptFiles.map((file) => readFile(resolve(process.cwd(), file), "utf8")));
+    const promptText = texts.join("\n");
+    for (const term of ["identity", "disposition", "古いGoal"]) {
+      const inPrompt = promptText.includes(term);
+      const inView = viewText.includes(term);
+      expect(inView, `${term} is in prompt but not in AgentCorePromptView`).toBe(inPrompt);
+    }
+  });
+});
