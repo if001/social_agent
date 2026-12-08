@@ -26,4 +26,5 @@ thread_key を追加したが Event transaction の insert/update に含めて�
 
 - [x] AC-214-1: thread_keyがConversationへ保存される。
 - [x] AC-214-2: 古いactive分岐ではなく最新activeを再利用する。
-- [x] AC-214-3: 関連testが通る。
+- [x] AC-214-3: 古いactive分岐をsupersededで終了する。
+- [x] AC-214-4: 関連testが通る。
