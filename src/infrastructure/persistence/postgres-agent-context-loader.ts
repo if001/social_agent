@@ -24,7 +24,7 @@ type AgentRow = {
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
 type PreviousAssessmentRow = { occurred_at: Date; result: unknown };
-type PreviousDesireRow = { occurred_at: Date; result: unknown };
+type PreviousDesireRow = { occurred_at: Date; result: unknown; active_concern_id: string | null };
 
 export type PostgresAgentContextLoaderOptions = {
   readonly database: RuntimeDatabase;
@@ -89,13 +89,15 @@ function previousAssessment(row: PreviousAssessmentRow | undefined): PreviousAss
   return undefined;
 }
 
-function previousDesire(row: PreviousDesireRow | undefined): PreviousDesire | undefined {
+function previousDesire(row: PreviousDesireRow | undefined, currentActiveConcernId: string | undefined): PreviousDesire | undefined {
   if (row === undefined || typeof row.result !== "object" || row.result === null) return undefined;
   const result = row.result as Record<string, unknown>;
   const output = typeof result.output === "object" && result.output !== null ? result.output as Record<string, unknown> : undefined;
   if (output === undefined) return undefined;
   const desire = PreviousDesireSchema.shape.desire.safeParse(output.desire);
-  return desire.success ? PreviousDesireSchema.parse({ desire: desire.data, occurredAt: row.occurred_at.toISOString() }) : undefined;
+  if (!desire.success) return undefined;
+  const fromDifferentConcern = row.active_concern_id !== null && currentActiveConcernId !== undefined && row.active_concern_id !== currentActiveConcernId;
+  return PreviousDesireSchema.parse({ desire: desire.data, occurredAt: row.occurred_at.toISOString(), ...(fromDifferentConcern ? { fromDifferentConcern: true } : {}) });
 }
 function transport(event: DomainEvent): AgentCoreInput["run"]["transport"] {
   const value = event.payload.transport;
@@ -189,18 +191,18 @@ export class PostgresAgentContextLoader {
     }
     const priorBase = [eq(agentRuns.agentId, event.agentId), isNotNull(agentRuns.finishedAt), isNull(agentRuns.failureReason), ...(socialConversationScope === undefined ? [] : [socialConversationScope])];
     const [assessmentRows, desireRows] = await Promise.all([
-      this.options.database.db.select({ occurred_at: events.occurredAt, result: agentRuns.result }).from(agentRuns)
+      this.options.database.db.select({ occurred_at: events.occurredAt, result: agentRuns.result, active_concern_id: agentRuns.activeConcernId }).from(agentRuns)
         .innerJoin(events, and(eq(events.id, agentRuns.eventId), eq(events.agentId, agentRuns.agentId)))
         .where(and(...priorBase, sql`${agentRuns.result} ? 'assessment'`))
         .orderBy(desc(events.occurredAt), desc(events.id), desc(agentRuns.startedAt), desc(agentRuns.id)).limit(1),
-      this.options.database.db.select({ occurred_at: events.occurredAt, result: agentRuns.result }).from(agentRuns)
+      this.options.database.db.select({ occurred_at: events.occurredAt, result: agentRuns.result, active_concern_id: agentRuns.activeConcernId }).from(agentRuns)
         .innerJoin(events, and(eq(events.id, agentRuns.eventId), eq(events.agentId, agentRuns.agentId)))
         .where(and(...priorBase, sql`coalesce(${agentRuns.result} #>> '{output,desire}','') <> ''`))
         .orderBy(desc(events.occurredAt), desc(events.id), desc(agentRuns.startedAt), desc(agentRuns.id)).limit(1)
     ]);
     const recentExperiences = recentRows.flatMap((row) => { const value = recentExperience(row, this.options.tools, this.options.logger ?? noopLogger); return value === undefined ? [] : [value]; });
     const priorAssessment = previousAssessment(assessmentRows[0]);
-    const priorDesire = previousDesire(desireRows[0]);
+    const priorDesire = previousDesire(desireRows[0], currentConcerns.find(({ status }) => status === "active")?.id);
     const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns, relationships: agent.relationships }) };
     const availableTools = this.options.tools.definitions();
     const formationMemories = event.payload.targetKind !== "concern-formation" || this.options.retrievalService === undefined
@@ -223,7 +225,7 @@ export class PostgresAgentContextLoader {
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, recentExperiences,
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
-      ...(priorDesire === undefined ? {} : { previousDesire: priorDesire }),
+      ...(priorDesire === undefined || event.payload.targetKind === "idle" ? {} : { previousDesire: priorDesire }),
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),

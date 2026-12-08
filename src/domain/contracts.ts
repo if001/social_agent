@@ -167,7 +167,8 @@ export type PreviousAssessment = z.infer<typeof PreviousAssessmentSchema>;
 
 export const PreviousDesireSchema = z.object({
   desire: AgentDesireSchema.describe("直近の成功Eventで確定したDesire"),
-  occurredAt: Instant.describe("このDesireが確定したEventの発生時刻")
+  occurredAt: Instant.describe("このDesireが確定したEventの発生時刻"),
+  fromDifferentConcern: z.boolean().optional().describe("このDesireが現在のactive Concernとは別のConcernで作られた場合true")
 }).strict().describe("直近の成功Eventで確定したDesire。経過時間と現在Eventとの関連を踏まえ、まだ現在の意図か判断する");
 export type PreviousDesire = z.infer<typeof PreviousDesireSchema>;
 

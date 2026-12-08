@@ -179,13 +179,14 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
       ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: reusedPeerConversation?.goal ?? conversationGoal, mode: (reusedPeerConversation?.mode ?? input.conversation?.mode ?? "inquiry") as "inquiry" | "share" | "play" | "know-peer", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
+    const activeConcernId = input.state.concerns.find(({ status }) => status === "active")?.id;
     const committed = await this.#transaction.commit({
       destination: message.destination, messageId: message.id,
       event: { id: event.id, agentId: event.agentId, kind: event.kind, observation: auditObservation(input, event), source: message.source, occurredAt: new Date(event.occurredAt), ...(event.causationId === undefined ? {} : { causationId: event.causationId }), ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }) }, eventSubjectIds,
       receiptPreclaimed,
       ...(observationGate === undefined ? {} : { observationGate }),
       ...(conversationGoalAudit === undefined ? {} : { conversationGoal: conversationGoalAudit }),
-      run: { id: input.run.runId, inputStateVersion: input.currentSelf.version, inputSnapshot: decisionInputSnapshot(input), startedAt: new Date(input.run.occurredAt), result: { ...result, memoryRetrievalTrace: input.memoryRetrievalTrace } },
+      run: { id: input.run.runId, inputStateVersion: input.currentSelf.version, inputSnapshot: decisionInputSnapshot(input), ...(activeConcernId === undefined ? {} : { activeConcernId }), startedAt: new Date(input.run.occurredAt), result: { ...result, memoryRetrievalTrace: input.memoryRetrievalTrace } },
       stateValues: { mood: update.state.mood, relationships: update.state.relationships },
       changes: update.changes.map((change) => ({ ...change, id: this.ids.next(), reason: "AgentTurn patch", evidenceIds: [change.eventId] })),
       concernActivities: [...update.concernActivities, ...focusedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),

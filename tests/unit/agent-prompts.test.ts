@@ -29,6 +29,7 @@ describe("Agent prompts", () => {
     expect(agentCoreSystemPrompt).toContain("ゴースト");
     expect(agentCoreSystemPrompt).toContain("魂・自我・意識・精神");
     expect(agentCoreSystemPrompt).toContain("単一の確定定義");
+    expect(agentCoreSystemPrompt).toContain("fromDifferentConcern");
     for (const question of ["意識はどこに宿るのか", "体や器を替えても", "記憶が続けば同じ自己", "共有された知識", "何をもって自己", "存在意義"]) expect(agentCoreSystemPrompt).not.toContain(question);
   });
 

@@ -14,7 +14,7 @@ export type CommitEventInput = {
   readonly receiptPreclaimed?: boolean;
   readonly observationGate?: { readonly decision: "ignore" | "engage"; readonly reason: string; readonly input?: unknown; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation" | "reused"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly mode?: "inquiry" | "share" | "play" | "know-peer"; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
-  readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly startedAt: Date; readonly result: unknown };
+  readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly activeConcernId?: string; readonly startedAt: Date; readonly result: unknown };
   readonly stateValues: Readonly<Record<string, unknown>>;
   readonly changes: readonly { readonly id: string; readonly target: string; readonly operation: string; readonly before: unknown; readonly after: unknown; readonly evidenceIds: readonly string[] }[];
   readonly concernActivities?: readonly { readonly id: string; readonly concernId: string; readonly kind: string; readonly eventId: string; readonly sourceConcernId?: string | undefined; readonly evidenceMemoryIds?: readonly string[] | undefined }[];
@@ -46,7 +46,7 @@ export class PostgresEventTransaction {
       if (input.observationGate !== undefined) await client.insert(observationGateDecisions).values({ eventId: input.event.id, ...input.observationGate }).onConflictDoNothing();
       if (input.conversationGoal !== undefined) await client.insert(conversationGoalCompositions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationGoal }).onConflictDoNothing();
       if (input.conversationRoute !== undefined) await client.insert(conversationRouteDecisions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationRoute }).onConflictDoNothing();
-      await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
+      await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, activeConcernId: input.run.activeConcernId ?? null, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
       if (input.conversation !== undefined) {
         const completedAt = input.conversation.status === "active" ? null : new Date();
         const burstTurns = input.conversation.burstTurns ?? 5;

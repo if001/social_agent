@@ -47,7 +47,7 @@ function recentView(input: AgentCoreInput): Record<string, unknown> | undefined 
   });
   const view = {
     ...(input.previousAssessment === undefined ? {} : { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } }),
-    ...(input.previousDesire === undefined ? {} : { lastDesire: { occurredAt: input.previousDesire.occurredAt, focus: input.previousDesire.desire.focus, intention: input.previousDesire.desire.intention } }),
+    ...(input.previousDesire === undefined ? {} : { lastDesire: { occurredAt: input.previousDesire.occurredAt, focus: input.previousDesire.desire.focus, intention: input.previousDesire.desire.intention, ...(input.previousDesire.fromDifferentConcern === true ? { fromDifferentConcern: true } : {}) } }),
     ...(experiences.length === 0 ? {} : { events: experiences })
   };
   return Object.keys(view).length === 0 ? undefined : view;
