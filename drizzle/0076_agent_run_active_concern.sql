@@ -1,0 +1,2 @@
+ALTER TABLE "app"."agent_runs" ADD COLUMN "active_concern_id" text;--> statement-breakpoint
+ALTER TABLE "app"."agent_runs" ADD CONSTRAINT "agent_runs_active_concern_id_concerns_id_fk" FOREIGN KEY ("active_concern_id") REFERENCES "app"."concerns"("id") ON DELETE set null ON UPDATE no action;
