@@ -1420,6 +1420,19 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM conversations WHERE id='a:scheduled-next'")).rowCount).toBe(0);
   });
 
+  it("FR-125: abandons a stale active peer branch when the newest branch continues", async () => {
+    await setConcerns("a", []);
+    await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
+    const now = new Date(fixtureInstant);
+    await pool.query("INSERT INTO conversations(id,agent_id,goal,mode,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('a:stale-peer','a','stale','inquiry','active','discord:channel','agent:b',$1,$1)", [now]);
+    const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
+    const input = agentCoreInputFixture(); input.run = { runId: "newest-run", eventId: "newest-event", agentId: "a", occurredAt: fixtureInstant }; input.currentSelf = { ...input.currentSelf, agentId: "a", version }; input.state = { ...input.state, agentId: "a", concerns: [] }; input.conversation = { goal: "newest", mode: "inquiry", status: "active" };
+    const event = { id: "newest-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "newest-correlation", payload: { text: "続き", senderKind: "peer" as const, addressing: "direct" as const, subjectId: "agent:b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "newest-inbound" } } };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
+    await expect(persistence.commit(messageFixture({ id: "newest-message", destination: "agent:a" }), event, input, { output: { desire: { focus: "続き", intention: "ask" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "newest-out", destination: "discord", payload: { type: "agent-response", text: "続きを話す", replyContext: { channelId: "channel", messageId: "newest-inbound" } } })], [], undefined, false, { source: "reused", reason: "newest", goal: "newest", mode: "inquiry", modelCalls: 0, retrievalCount: 0 }, "continue", undefined, "a:newest-peer")).resolves.toBe("committed");
+    expect((await pool.query<{ id: string; status: string; abandoned_reason: string | null }>("SELECT id,status,abandoned_reason FROM conversations WHERE agent_id='a' AND id IN ('a:newest-peer','a:stale-peer') ORDER BY id")).rows).toEqual([{ id: "a:newest-peer", status: "active", abandoned_reason: null }, { id: "a:stale-peer", status: "abandoned", abandoned_reason: "superseded" }]);
+  });
+
   it("FR-127: resolves peer cooldowns for observed roots and re-rooted direct replies by counterpart", async () => {
     await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
     const now = new Date("2026-01-02T03:04:05.000Z");
