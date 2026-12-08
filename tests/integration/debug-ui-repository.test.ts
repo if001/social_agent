@@ -42,6 +42,15 @@ describeDatabase("Debug UI repository", () => {
     expect(messages.find((message) => message.messageId === "goal-message-reply-2")?.goal).toBe("goal for reply 2");
   });
 
+  it("FR-94, NFR-12: aggregates SQL metrics for the selected Agent", async () => {
+    const metrics = await repository.getMetrics("debug-agent", 30);
+    expect(metrics?.windowDays).toBe(30);
+    expect(metrics?.concern).toMatchObject({ active: 0, total: 0 });
+    expect(metrics?.conversation).toMatchObject({ total: 1, active: 1 });
+    expect(metrics?.memory.total).toBe(0);
+    expect(metrics?.autonomy.idle).toBe(0);
+  });
+
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
     const overview = await repository.getOverview("debug-agent");
     const trace = await repository.getEventTrace("debug-agent", "debug-event");

@@ -215,6 +215,10 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("Timeline");
     expect(page).toContain("Conversations");
     expect(page).toContain("State");
+    expect(page).toContain("Metrics");
+    expect(page).toContain("renderMetrics");
+    expect(page).toContain("metrics-days");
+    expect(page).toContain("/metrics?days=");
     expect(page).toContain("history.pushState");
     expect(page).toContain("popstate");
     expect(page).toContain("data-link");
@@ -268,6 +272,16 @@ describe("Agent Debug UI", () => {
     expect(JSON.parse((await request(server, "/api/agents/ao/trace-gaps")).body)).toEqual([{ id: "mutation-gap" }]);
     expect(JSON.parse((await request(server, "/api/agents/ao/events/memory-update-event")).body)).toMatchObject({ event: { id: "memory-update-event" }, memoryMutations: [{ id: "mutation-1" }] });
     expect((await request(server, "/api/agents/ao/events/missing")).status).toBe(404);
+    server.close();
+  });
+
+  it("NFR-12: serves SQL metrics for the selected Agent", async () => {
+    const metrics = { windowDays: 7, generatedAt: new Date("2026-01-01T00:00:00.000Z"), concern: { active: 1, total: 2 }, mood: { current: { curiosity: 3 } }, conversation: { total: 1 }, self: {}, memory: {}, relationship: {}, autonomy: {} };
+    const repository = { getMetrics: (agentId: string, days: number) => { expect(agentId).toBe("ao"); expect(days).toBe(7); return Promise.resolve(metrics); } } as unknown as DebugUiRepository;
+    const server = createDebugUiServer(repository);
+    const response = await request(server, "/api/agents/ao/metrics?days=7");
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({ windowDays: 7, concern: { active: 1 } });
     server.close();
   });
 

@@ -18,6 +18,14 @@ export function createDebugUiServer(repository: DebugUiRepository): Server {
         if (parts[0] !== "api" || parts[1] !== "agents" || parts[2] === undefined) { response.writeHead(404).end("Not Found"); return; }
         const agentId = parts[2];
         if (parts.length === 3) { const value = await repository.getOverview(agentId); if (value === undefined) response.writeHead(404).end("Agent Not Found"); else response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
+        if (parts[3] === "metrics" && parts.length === 4) {
+          const requested = Number(url.searchParams.get("days") ?? "30");
+          const days = Number.isInteger(requested) && requested >= 1 ? Math.min(requested, 365) : 30;
+          const value = await repository.getMetrics(agentId, days);
+          if (value === undefined) response.writeHead(404).end("Agent Not Found");
+          else response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value));
+          return;
+        }
         if (parts[3] === "events" && parts.length === 4) { const value = await repository.listEvents(agentId, limit(url)); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         if (parts[3] === "events" && parts[4] !== undefined && parts.length === 5) { const value = await repository.getEventTrace(agentId, parts[4]); if (value === undefined) response.writeHead(404).end("Event Not Found"); else response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         if (parts[3] === "runs" && parts.length === 4) { const value = await repository.listRuns(agentId, limit(url)); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
