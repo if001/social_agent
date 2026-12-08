@@ -213,6 +213,14 @@ describe("Agent prompts", () => {
     expect(userMessageSkill).toContain("親投稿の話者と宛先");
   });
 
+  it("FR-91: defines behavior for a peer post not addressed to self", () => {
+    expect(socialMessageSkill).toContain("自分宛でない投稿");
+    expect(socialMessageSkill).toContain("原則は `no-external-action`");
+    expect(socialMessageSkill).toContain("相手の質問を横取りして答えること");
+    expect(socialMessageSkill).toContain("userへの返答を代行すること");
+    expect(socialMessageSkill).toContain("迷う場合は `no-external-action`");
+  });
+
   it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
     expect(completeAgentCoreSystemPrompt).toContain("previous_desire_get");
     expect(completeAgentCoreSystemPrompt).toContain("現在のactive Concernを優先");
