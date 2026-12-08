@@ -49,6 +49,7 @@ describeDatabase("Debug UI repository", () => {
     expect(metrics?.conversation).toMatchObject({ total: 1, active: 1, peer: 1, user: 0, activePeer: 1, activeUser: 0 });
     expect(metrics?.memory.total).toBe(0);
     expect(metrics?.autonomy.idle).toBe(0);
+    expect(metrics?.autonomy).toMatchObject({ engage: 0, ignore: 0, engageRespond: 0, engageNoAction: 0 });
   });
 
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
