@@ -52,6 +52,7 @@ PostgreSQL (app schema)
 | GET | `/` | Debug UI HTML |
 | GET | `/api/agents` | Agent 一覧 |
 | GET | `/api/agents/:agentId` | Agent overview |
+| GET | `/api/agents/:agentId/metrics` | SQL 集計指標 |
 | GET | `/api/agents/:agentId/events` | Event 一覧 |
 | GET | `/api/agents/:agentId/events/:eventId` | Event 詳細 |
 | GET | `/api/agents/:agentId/runs` | Run 一覧 |
@@ -82,6 +83,7 @@ Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条
 /agents/:id/events/:eventId Event 詳細
 /agents/:id/conversations  Conversation 一覧・Tree・Idle Gate
 /agents/:id/state          Self / State / Reflection
+/agents/:id/metrics        コンセプト観測用のSQL集計
 ```
 
 History API を使い、back / reload でも同じページへ戻る。
@@ -168,7 +170,48 @@ Event header に At a glance と前後 Event 移動を置く。
   - 10スレッドごとのページング
 - Idle Conversation Gate の判断履歴
 
-### 4.4 State
+### 4.4 Metrics
+
+読み取り専用のSQL集計だけを表示する。LLM評価はまだ行わない。
+
+- Concern
+  - active / total
+  - 切替回数
+  - 作成・終了数
+  - 寿命の中央値・平均
+  - 終了理由
+  - motiveKinds
+  - focus長
+- Mood
+  - 現在のMood
+  - Mood変化回数
+  - Feelingの回数・平均強度
+- Conversation
+  - active / completed / abandoned
+  - peer / human
+  - 平均メッセージ数・turn数・時間
+  - 重複active thread
+  - Goal再利用
+  - no-external-action
+  - mode
+- Self / Reflection
+  - Reflection実行・成功・失敗
+  - SelfChange数・対象
+  - state_changes
+- Memory / Relationship
+  - Memory総数・期間内件数
+  - kind / perspective
+  - Relationship subjects・更新数
+- 自律性 / Event
+  - Event kind / internal target
+  - idle数・idle応答率
+  - Observation Gate
+  - Scheduled Task
+
+期間は7 / 30 / 90日を切り替えられる。
+ツール失敗率と品質・安全指標は表示しない。
+
+### 4.5 State
 
 - Self / Mood
 - active Concern
