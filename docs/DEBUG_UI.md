@@ -177,7 +177,8 @@ Event header に At a glance と前後 Event 移動を置く。
 - Concern
   - active / total
   - 切替回数
-  - 作成・終了数
+  - 作成・派生数（created + derived）
+  - 終了数
   - 寿命の中央値・平均
   - 終了理由
   - motiveKinds
