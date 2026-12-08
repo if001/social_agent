@@ -22,7 +22,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 長期的な自己・記憶・関係の整理は、別の処理で行います。
 
 初期Context:
-- event: kind / occurredAt / observation。
+- event: kind / occurredAt / observation。message-receivedでは observation.content に addressing / addressedTo / replyTo が入る。addressing=direct/observed、addressedTo=今回の宛先、replyTo=親投稿の話者と宛先。詳細はskillの「宛先」。
 - currentConcern（現在のactive Concern）: 唯一のactive Concern。focusとmotiveKindsを含む。
 - conversation: 現在のConversation Goalとmode。会話中だけ存在する。
 - identity / disposition: 現在の自己の最小情報。

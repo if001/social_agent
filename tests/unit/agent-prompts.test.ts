@@ -205,6 +205,14 @@ describe("Agent prompts", () => {
     expect(dueSkill).toContain("取り消せない削除・上書き・実行済みTask");
   });
 
+  it("FR-91: explains addressedTo/replyTo to Agent Core for both peer and user messages", () => {
+    expect(agentCoreSystemPrompt).toContain("addressing / addressedTo / replyTo");
+    expect(socialMessageSkill).toContain("なら自分宛");
+    expect(socialMessageSkill).toContain("replyTo.addressedTo=self");
+    expect(userMessageSkill).toContain("なら自分宛");
+    expect(userMessageSkill).toContain("親投稿の話者と宛先");
+  });
+
   it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
     expect(completeAgentCoreSystemPrompt).toContain("previous_desire_get");
     expect(completeAgentCoreSystemPrompt).toContain("現在のactive Concernを優先");
