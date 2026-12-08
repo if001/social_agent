@@ -1391,6 +1391,16 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ conversation_id: string | null }>("SELECT conversation_id FROM conversation_messages WHERE agent_id='a' AND external_message_id='reuse-next-inbound'")).rows).toEqual([{ conversation_id: "a:reuse-root" }]);
   });
 
+  it("FR-125: scopes active peer conversations by thread", async () => {
+    await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
+    const now = new Date("2026-01-02T03:04:05.000Z");
+    await pool.query("INSERT INTO conversations(id,agent_id,goal,mode,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('a:thread-one','a','thread one','inquiry','active','discord:thread-one','agent:b',$1,$1)", [now]);
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
+    const event = (threadId: string) => ({ id: `thread-event-${threadId}`, agentId: "a", kind: "message-received" as const, occurredAt: now.toISOString(), correlationId: `thread-correlation-${threadId}`, payload: { text: "同じ相手の投稿", sourceType: "discord", senderKind: "peer" as const, addressing: "observed" as const, subjectId: "agent:b", replyContext: { channelId: "channel", threadId } } });
+    await expect(persistence.activeConversation(event("thread-one"))).resolves.toEqual({ id: "a:thread-one", goal: "thread one", mode: "inquiry" });
+    await expect(persistence.activeConversation(event("thread-two"))).resolves.toBeUndefined();
+  });
+
   it("FR-127: resolves peer cooldowns for observed roots and re-rooted direct replies by counterpart", async () => {
     await pool.query("UPDATE conversations SET status='abandoned' WHERE agent_id='a' AND status='active'");
     const now = new Date("2026-01-02T03:04:05.000Z");

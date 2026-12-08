@@ -1,0 +1,1 @@
+ALTER TABLE "app"."conversations" ADD COLUMN "thread_key" text DEFAULT 'unknown' NOT NULL;

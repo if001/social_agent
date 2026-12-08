@@ -26,8 +26,10 @@ export class PostgresConversationRepository implements ConversationTransportRepo
   }
 
   async registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void> {
+    const parent = parentExternalMessageId === undefined ? undefined : (await this.database.db.select({ conversationId: conversationMessages.conversationId }).from(conversationMessages)
+      .where(and(eq(conversationMessages.agentId, agentId), eq(conversationMessages.externalMessageId, parentExternalMessageId))).limit(1))[0];
     const existing = (await this.database.db.select({ id: conversations.id }).from(conversations)
       .where(and(eq(conversations.id, conversationKey(agentId, correlationId)), eq(conversations.agentId, agentId))).limit(1))[0];
-    await this.database.db.insert(conversationMessages).values({ agentId, externalMessageId, parentExternalMessageId: parentExternalMessageId ?? null, parentKnown: true, conversationId: existing?.id, correlationId, direction: "outbound", runId: runId ?? null }).onConflictDoNothing();
+    await this.database.db.insert(conversationMessages).values({ agentId, externalMessageId, parentExternalMessageId: parentExternalMessageId ?? null, parentKnown: true, conversationId: parent?.conversationId ?? existing?.id, correlationId, direction: "outbound", runId: runId ?? null }).onConflictDoNothing();
   }
 }
