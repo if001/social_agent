@@ -35,6 +35,33 @@ function recentView(input: AgentCoreInput): Record<string, unknown> | undefined 
   if (input.previousAssessment === undefined) return undefined;
   return { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } };
 }
+export const AgentCorePromptViewSchema = z.object({
+  event: z.object({ kind: z.string().optional(), occurredAt: z.string(), observation: z.unknown() }).strict(),
+  identity: z.string(),
+  disposition: z.string(),
+  currentConcern: z.string().optional(),
+  conversation: z.string().optional(),
+  persona: z.unknown().optional(),
+  recentView: z.object({ lastFeeling: z.object({ occurredAt: z.string(), feeling: z.string() }).strict() }).strict().optional(),
+  runtimeConstraints: z.array(z.string()),
+  predictionContext: z.unknown().optional()
+}).strict();
+export type AgentCorePromptView = z.infer<typeof AgentCorePromptViewSchema>;
+
+export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePromptView {
+  return AgentCorePromptViewSchema.parse({
+    event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
+    identity: input.currentSelf.identity,
+    disposition: input.currentSelf.disposition,
+    ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
+    ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
+    ...(input.persona === undefined ? {} : { persona: input.persona }),
+    ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
+    runtimeConstraints: input.runtimeConstraints,
+    ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
+  });
+}
+
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
 export const AgentCoreModelOutputJsonSchema = modelOutputJsonSchema(AgentCoreFlatOutputSchema);
@@ -204,17 +231,7 @@ export class DeepAgentHarness implements AgentHarness {
     const maxAttempts = this.#maxRepairs + 1;
     const budgetResult = (modelCalls: number, repairs: number) => ({ limits: { deadlineMs: input.limits.deadlineMs, maxSteps: input.limits.maxSteps, maxToolCalls: input.limits.maxToolCalls }, consumed: { modelCalls, toolCalls: observedToolExecutions.length, repairs } });
     const logger = (this.options.logger ?? noopLogger).child({ agentId: input.run.agentId, eventId: input.run.eventId, runId: input.run.runId });
-    const promptInput = agentCoreModelView({
-      event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
-      identity: input.currentSelf.identity,
-      disposition: input.currentSelf.disposition,
-      ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
-      ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
-      ...(input.persona === undefined ? {} : { persona: input.persona }),
-      ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
-      runtimeConstraints: input.runtimeConstraints,
-      ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
-    });
+    const promptInput = buildAgentCorePromptView(input);
     attempts: for (let attempt = 0; attempt < maxAttempts && consumedModelCalls < input.limits.maxSteps; attempt += 1) {
       try {
         logger.log("info", "agent_core.model_attempt_started", { attempt: attempt + 1, repair: attempt > 0 });
