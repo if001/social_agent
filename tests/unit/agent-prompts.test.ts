@@ -193,6 +193,18 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("現在のConcernは入力の「現在の関心」として一件だけ渡されます");
   });
 
+  it("FR-9: makes negative Feeling appraisal observable and shared across channels", () => {
+    expect(agentCoreSystemPrompt).toContain("Feeling appraisal");
+    expect(agentCoreSystemPrompt).toContain("file_delete");
+    expect(agentCoreSystemPrompt).toContain("Webで確認された喪失");
+    expect(socialMessageSkill).toContain("user / peerで基準を変えない");
+    expect(userMessageSkill).toContain("user / peerで基準を変えない");
+    expect(socialMessageSkill).toContain("自分の行動が価値・約束に反した");
+    expect(userMessageSkill).toContain("自分の行動が価値・約束に反した");
+    expect(idleSkill).toContain("単発のTool失敗だけでは anger を必須にしない");
+    expect(dueSkill).toContain("取り消せない削除・上書き・実行済みTask");
+  });
+
   it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
     expect(completeAgentCoreSystemPrompt).toContain("previous_desire_get");
     expect(completeAgentCoreSystemPrompt).toContain("現在のactive Concernを優先");
