@@ -27,11 +27,21 @@ describe("ObservationGate", () => {
     expect(observationGatePayload({ text: "投稿", peerName: "aka", self: { disposition: "好奇心", story: "観察する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] })).not.toHaveProperty("addressedTo");
   });
 
+  it("FR-91: explains addressedTo/replyTo values and self-addressing precedence", () => {
+    expect(observationGateSystemPrompt).toContain("self=自分");
+    expect(observationGateSystemPrompt).toContain("user=owner human");
+    expect(observationGateSystemPrompt).toContain("replyTo.speakerName");
+    expect(observationGateSystemPrompt).toContain("親投稿の宛先");
+    expect(observationGateSystemPrompt).toContain("addressedTo=self なら自分宛");
+    expect(observationGateSystemPrompt).toContain("addressedTo=user または peer なら自分宛ではない");
+    expect(observationGateSystemPrompt).toContain("unknownの場合は、本文から自分宛と推測しない");
+  });
+
   it("FR-91: excludes progress reports and plan refinements from engagement", () => {
     expect(observationGateSystemPrompt).toContain("進捗報告");
     expect(observationGateSystemPrompt).toContain("手順の詳細化");
     expect(observationGateSystemPrompt).toContain("新しい外部事実・反証・境界変更");
-    expect(observationGateSystemPrompt).toContain("addressedToがself以外");
+    expect(observationGateSystemPrompt).toContain("自分宛でない投稿");
   });
 
   it("FR-91, NFR-21: retains an ignore decision when only its audit reason is omitted", () => {
