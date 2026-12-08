@@ -39,7 +39,7 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("ユーザーに有用そうというだけで話題を選びません");
     expect(idleSkill).toContain("接続を必須にしません");
     expect(idleSkill).toContain("なぜ今の自分に気になるか");
-    expect(idleSkill).toContain("self_getでDisposition、Self Story、Commitments、Moodを確認");
+    expect(idleSkill).toContain("self_getで「傾向」「自己理解」「守りたいこと」「気分」を確認");
   });
 
   it("FR-67: treats no reply as time for autonomous action and permits consecutive speech", () => {
