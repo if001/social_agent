@@ -11,6 +11,15 @@ description: 人間のユーザーからの直接発話に、自然で簡潔な�
 
 使うToolの目安: self_get, interaction_context_get, memory_search, relationship_search, web_list, web_page, file_read, schedule_task
 
+## 宛先
+
+- `addressing` は今回の受信が自分宛かどうかであり、発話全体の宛先ではない。
+- `addressedTo=self` なら自分宛。
+- `addressedTo=user` / `peer` なら自分宛ではない。
+- `addressedTo=channel` / `unknown` のとき、`replyTo.addressedTo=self` なら自分宛。
+- それ以外は自分宛と推測しない。
+- `replyTo` は親投稿の話者と宛先であり、今回の宛先ではない。
+
 ## 応答
 
 - まず、相手の依頼・質問・訂正に直接答えます。前置きや自己紹介を挟みません。

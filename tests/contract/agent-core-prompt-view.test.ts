@@ -23,6 +23,14 @@ describe("Agent Core prompt view", () => {
     expect(JSON.stringify(view)).toContain("lastFeeling");
   });
 
+  it("retains addressedTo and replyTo in the Agent Core event observation", () => {
+    const input = agentCoreInputFixture();
+    input.observation.content = { senderKind: "peer", addressing: "observed", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" } };
+    const view = JSON.stringify(buildAgentCorePromptView(input));
+    expect(view).toContain('"addressedTo":"user"');
+    expect(view).toContain('"replyTo":{"speakerName":"aka","addressedTo":"user"}');
+  });
+
   it("keeps named prompt terms in the actual view", async () => {
     const input = agentCoreInputFixture();
     input.conversation = { goal: "展示の記録を確かめる", mode: "inquiry", status: "active" };
