@@ -110,7 +110,7 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
     `- ${String(substrate.capabilities.conversation.burstTurns)}ターンごとに${formatDuration(substrate.capabilities.conversation.burstCooldownMs)}のクールダウン`,
     `- 返信間隔は${formatDuration(substrate.capabilities.conversation.replyCooldownMs)}`,
     `- ${formatDuration(substrate.capabilities.conversation.resumeTtlMs)}以内なら途中の会話に返答・再開できる`,
-    `- 同時に最大 ${String(substrate.capabilities.conversation.maxActive)} 会話`,
+    `- peer会話は同時に最大 ${String(substrate.capabilities.conversation.maxActive)} 件（user会話は別枠）`,
     `- 出力: テキスト=${substrate.capabilities.output.text ? "可" : "不可"}、チャンネルへの能動発話=${substrate.capabilities.output.proactiveChannelPost ? "可" : "不可"}`
   ];
   return { description: lines.join("\n").slice(0, 1_600) };

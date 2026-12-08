@@ -55,7 +55,7 @@ describe("active peer conversation preference", () => {
     let ran = false;
     Object.assign(persistence, {
       activeConversation: () => Promise.resolve(undefined),
-      activePeerConversationCount: () => Promise.resolve(1)
+      activePeerConversationCount: (_agentId: string) => Promise.resolve(1)
     });
     const runtime = new AgentRuntime({
       destination: "agent-a", defaultOutputDestination: "terminal",

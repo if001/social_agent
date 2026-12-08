@@ -53,7 +53,7 @@ export interface RuntimePersistence {
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   activeConversation?(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
-  activePeerConversationCount?(): Promise<number>;
+  activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
 export type AgentRuntimeOptions = { readonly destination: string; readonly defaultOutputDestination: string; readonly queue: MessageQueue; readonly harness: AgentHarness; readonly persistence: RuntimePersistence; readonly ids: IdGenerator; readonly now: () => Date; readonly affectDynamics?: AffectDynamics; readonly ownerDiscordUserId?: string; readonly defaultOutputChannelId?: string; readonly logger?: Logger; readonly maxAttempts?: number; readonly maxEventsPerMinute?: number; readonly prediction?: PredictionService; readonly memoryUpdateHandler?: MemoryUpdateHandler; readonly experienceIntegration?: ExperienceIntegrationSink; readonly concernLifecycle?: ConcernLifecycle; readonly observationGate?: ObservationGate; readonly conversationGoalComposer?: ConversationGoalComposer; readonly conversationMemoryContext?: ConversationMemoryContext; readonly conversationLifecycle?: ConversationLifecycleService; readonly peerInitiationGate?: PeerInitiationGate; readonly idleConversationGate?: IdleConversationGate; readonly peers?: readonly PeerCandidate[]; readonly subjects?: CanonicalSubjectResolver; readonly peerConversationMaxActive?: number };
@@ -223,7 +223,7 @@ export class AgentRuntime {
               ? false
               : await this.options.persistence.conversationContainsExternalMessage(event.agentId, active.id, repliedTo);
         const activeCount = active === undefined && this.options.persistence.activePeerConversationCount !== undefined
-          ? await this.options.persistence.activePeerConversationCount()
+          ? await this.options.persistence.activePeerConversationCount(event.agentId)
           : 0;
         const branch = decidePeerConversationBranch({
           ...(active === undefined ? {} : { activeConversationId: active.id }),
