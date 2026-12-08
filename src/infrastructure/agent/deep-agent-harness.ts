@@ -50,7 +50,7 @@ export type AgentCorePromptView = z.infer<typeof AgentCorePromptViewSchema>;
 
 export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePromptView {
   return AgentCorePromptViewSchema.parse(toModelRecordView({
-    event: { kind: input.observation.kind, occurredAt: input.run.occurredAt, observation: observationForModel(input) },
+    event: { kind: input.observation.kind ?? "unknown", occurredAt: input.run.occurredAt, observation: observationForModel(input) },
     identity: input.currentSelf.identity,
     disposition: input.currentSelf.disposition,
     ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),

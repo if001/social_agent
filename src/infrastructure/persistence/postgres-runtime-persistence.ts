@@ -60,6 +60,16 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     return row === undefined ? undefined : { id: row.id, goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer" };
   }
 
+  async activePeerConversationCount(): Promise<number> {
+    const row = (await this.database.db.select({ count: sql<number>`count(*)::int` }).from(conversations).where(and(eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%"))))[0];
+    return Number(row?.count ?? 0);
+  }
+
+  async conversationContainsExternalMessage(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean> {
+    const row = (await this.database.db.select({ id: conversationMessages.externalMessageId }).from(conversationMessages).where(and(eq(conversationMessages.agentId, agentId), eq(conversationMessages.conversationId, conversationId), eq(conversationMessages.externalMessageId, externalMessageId))).limit(1))[0];
+    return row !== undefined;
+  }
+
   async activePeerAgentIds(event: DomainEvent): Promise<readonly string[]> {
     const rows = await this.database.db.select({ counterpart: conversations.counterpartSubjectId }).from(conversations)
       .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
