@@ -215,10 +215,11 @@ describe("Agent prompts", () => {
 
   it("FR-91: defines behavior for a peer post not addressed to self", () => {
     expect(socialMessageSkill).toContain("自分宛でない投稿");
-    expect(socialMessageSkill).toContain("原則は `no-external-action`");
-    expect(socialMessageSkill).toContain("相手の質問を横取りして答えること");
-    expect(socialMessageSkill).toContain("userへの返答を代行すること");
-    expect(socialMessageSkill).toContain("迷う場合は `no-external-action`");
+    expect(socialMessageSkill).toContain("Observation Gateはengage済み");
+    expect(socialMessageSkill).toContain("参加可否をここで再判定しない");
+    expect(socialMessageSkill).toContain("相手の質問を横取りして答えない");
+    expect(socialMessageSkill).toContain("userへの返答を代行しない");
+    expect(socialMessageSkill).toContain("具体的な内容がなければ `no-external-action`");
   });
 
   it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
