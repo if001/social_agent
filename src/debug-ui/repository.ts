@@ -127,6 +127,10 @@ export type MetricsData = {
     readonly idle: number;
     readonly idleResponses: number;
     readonly gateDecisions: readonly { readonly label: string; readonly value: number }[];
+    readonly engage: number;
+    readonly ignore: number;
+    readonly engageRespond: number;
+    readonly engageNoAction: number;
     readonly scheduledTasks: readonly { readonly label: string; readonly value: number }[];
   };
 };
@@ -354,7 +358,7 @@ export class DebugUiRepository {
     const agent = (await this.query<QueryResultRow>(`SELECT id FROM agents WHERE id=$1`, [agentId]))[0];
     if (agent === undefined) return undefined;
     const values = [agentId, windowDays];
-    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, moodState, moodChanges, feelings, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, conversationModes, duplicateThreads, reusedGoals, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks] = await Promise.all([
+    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, moodState, moodChanges, feelings, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, conversationModes, duplicateThreads, reusedGoals, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
       this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE status='active')::int AS active,COUNT(*)::int AS total,
         COALESCE(AVG(length(focus)),0)::float8 AS "averageFocusLength",COALESCE(MAX(length(focus)),0)::int AS "maxFocusLength"
         FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL`, [agentId]),
@@ -410,7 +414,15 @@ export class DebugUiRepository {
         FROM events e LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
         WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values)
+      this.query<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      this.query<QueryResultRow>(`SELECT
+        COUNT(*) FILTER (WHERE g.decision='engage')::int AS engage,
+        COUNT(*) FILTER (WHERE g.decision='ignore')::int AS ignore,
+        COUNT(*) FILTER (WHERE g.decision='engage' AND r.result#>>'{output,action,type}'='respond')::int AS "engageRespond",
+        COUNT(*) FILTER (WHERE g.decision='engage' AND r.result#>>'{output,action,type}'='no-external-action')::int AS "engageNoAction"
+        FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id
+        LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
+        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values)
     ]);
     const concernEvents = (await this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
       FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day')`, values))[0];
@@ -428,7 +440,7 @@ export class DebugUiRepository {
       self: { reflections: Number(reflections[0]?.total ?? 0), completedReflections: Number(reflections[0]?.completed ?? 0), failedReflections: Number(reflections[0]?.failed ?? 0), selfChanges: Number(selfChanges[0]?.value ?? 0), selfChangeTargets: metricRows(selfChangeTargets), stateChanges: metricRows(stateChanges) },
       memory: { total: Number(memorySummary[0]?.total ?? 0), recent: Number(memorySummary[0]?.recent ?? 0), kinds: metricRows(memoryKinds), perspectives: metricRows(memoryPerspectives) },
       relationship: { subjects: Number(relationshipCount[0]?.subjects ?? 0), changes: Number(relationshipChanges[0]?.value ?? 0) },
-      autonomy: { events: metricRows(eventKinds), targets: metricRows(eventTargets), idle: Number(idle[0]?.idle ?? 0), idleResponses: Number(idle[0]?.idleResponses ?? 0), gateDecisions: metricRows(gateDecisions), scheduledTasks: metricRows(scheduledTasks) }
+      autonomy: { events: metricRows(eventKinds), targets: metricRows(eventTargets), idle: Number(idle[0]?.idle ?? 0), idleResponses: Number(idle[0]?.idleResponses ?? 0), gateDecisions: metricRows(gateDecisions), engage: Number(gateOutcomes[0]?.engage ?? 0), ignore: Number(gateOutcomes[0]?.ignore ?? 0), engageRespond: Number(gateOutcomes[0]?.engageRespond ?? 0), engageNoAction: Number(gateOutcomes[0]?.engageNoAction ?? 0), scheduledTasks: metricRows(scheduledTasks) }
     };
   }
 }

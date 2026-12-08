@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ObservationGate, type ObservationGateDecision, type ObservationGateModel } from "../../src/application/observation-gate.js";
-import { normalizeObservationGateDecision, observationGateSystemPrompt } from "../../src/infrastructure/agent/observation-gate-model.js";
+import { normalizeObservationGateDecision, observationGatePayload, observationGateSystemPrompt } from "../../src/infrastructure/agent/observation-gate-model.js";
 import type { DomainEvent } from "../../src/domain/contracts.js";
 
 const event: DomainEvent = { id: "observed-1", agentId: "shiro", kind: "message-received", occurredAt: "2026-11-21T00:00:00.000Z", payload: { text: "噂の変質まわりを読んでいる", senderKind: "peer", addressing: "observed", peerName: "aka", subjectId: "agent:aka" } };
@@ -19,6 +19,19 @@ describe("ObservationGate", () => {
     expect(observationGateSystemPrompt).toContain("相手の反応を試す");
     expect(observationGateSystemPrompt).toContain("相手への興味");
     expect(observationGateSystemPrompt).toContain("具体的な遊びの対象");
+  });
+
+  it("FR-91: passes addressedTo and replyTo into the bounded Gate payload", () => {
+    const payload = observationGatePayload({ text: "投稿", peerName: "aka", self: { disposition: "好奇心", story: "観察する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [], addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" } });
+    expect(payload).toMatchObject({ addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" } });
+    expect(observationGatePayload({ text: "投稿", peerName: "aka", self: { disposition: "好奇心", story: "観察する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] })).not.toHaveProperty("addressedTo");
+  });
+
+  it("FR-91: excludes progress reports and plan refinements from engagement", () => {
+    expect(observationGateSystemPrompt).toContain("進捗報告");
+    expect(observationGateSystemPrompt).toContain("手順の詳細化");
+    expect(observationGateSystemPrompt).toContain("新しい外部事実・反証・境界変更");
+    expect(observationGateSystemPrompt).toContain("addressedToがself以外");
   });
 
   it("FR-91, NFR-21: retains an ignore decision when only its audit reason is omitted", () => {

@@ -210,6 +210,9 @@ Event header に At a glance と前後 Event 移動を置く。
   - Event kind / internal target
   - idle数・idle応答率
   - Observation Gate
+    - engage / ignore
+    - engage → respond
+    - engage → no-external-action
   - Scheduled Task
 
 期間は7 / 30 / 90日を切り替えられる。

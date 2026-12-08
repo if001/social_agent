@@ -220,6 +220,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("metrics-days");
     expect(page).toContain("/metrics?days=");
     expect(page).toContain("user-main (active/total)");
+    expect(page).toContain("engage → no-external-action");
     expect(page).toContain("history.pushState");
     expect(page).toContain("popstate");
     expect(page).toContain("data-link");
