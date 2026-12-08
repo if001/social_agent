@@ -172,11 +172,11 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     if (conversationGoal !== undefined && !existingConversation && peerConversation) {
       const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId, threadKey: conversations.threadKey, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
       const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId && (row.threadKey === threadKey || row.threadKey === "unknown"));
-      if (samePeer !== undefined && event.kind === "message-received") reusedPeerConversation = samePeer;
-      else {
-        if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
-        if (samePeer !== undefined) throw new DomainError("VALIDATION", "An active conversation with this peer already exists");
-      }
+      // A scheduled task can address a peer that already has an active
+      // Conversation. Reuse that Conversation instead of rejecting the
+      // execution merely because the Event kind is not message-received.
+      if (samePeer !== undefined) reusedPeerConversation = samePeer;
+      else if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
     }
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
       ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: reusedPeerConversation?.goal ?? conversationGoal, mode: (reusedPeerConversation?.mode ?? input.conversation?.mode ?? "inquiry") as "inquiry" | "share" | "play" | "know-peer", status: existingConversation ? terminal : "active" as const, threadKey, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
