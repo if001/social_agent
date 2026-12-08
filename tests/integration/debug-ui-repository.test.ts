@@ -46,7 +46,7 @@ describeDatabase("Debug UI repository", () => {
     const metrics = await repository.getMetrics("debug-agent", 30);
     expect(metrics?.windowDays).toBe(30);
     expect(metrics?.concern).toMatchObject({ active: 0, total: 0 });
-    expect(metrics?.conversation).toMatchObject({ total: 1, active: 1 });
+    expect(metrics?.conversation).toMatchObject({ total: 1, active: 1, peer: 1, user: 0, activePeer: 1, activeUser: 0 });
     expect(metrics?.memory.total).toBe(0);
     expect(metrics?.autonomy.idle).toBe(0);
   });
