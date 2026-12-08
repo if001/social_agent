@@ -4,6 +4,7 @@ import type { AgentHarness, IdGenerator, MessageQueue, PredictionService } from 
 import type { MemoryUpdateHandler } from "./memory-update.js";
 import type { ExperienceIntegrationSink } from "./experience-integration.js";
 import { AgentStatePatchService, type AgentStatePatchResult } from "./agent-state-patch.js";
+import { decidePeerConversationBranch } from "./peer-conversation-branch.js";
 import { DomainError, type AffectDynamics, type AgentAction, type AgentCoreInput, type AgentRunResult, type CurrentAgentState, type DomainEvent, type MessageEnvelope, type ToolExecutionRecord } from "../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 import type { CanonicalSubjectResolver } from "./canonical-subject.js";
@@ -214,17 +215,24 @@ export class AgentRuntime {
         const active = await this.options.persistence.activeConversation(event);
         const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
         const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
-        const branchBelongs = active === undefined
-          ? true
+        const repliedToActiveConversation = active === undefined
+          ? undefined
           : this.options.persistence.conversationContainsExternalMessage === undefined
             ? true
             : repliedTo === undefined
               ? false
               : await this.options.persistence.conversationContainsExternalMessage(event.agentId, active.id, repliedTo);
-        const capacityBlocked = active === undefined && this.options.peerConversationMaxActive !== undefined && this.options.persistence.activePeerConversationCount !== undefined
-          ? (await this.options.persistence.activePeerConversationCount()) >= this.options.peerConversationMaxActive
-          : false;
-        if (!branchBelongs || capacityBlocked) {
+        const activeCount = active === undefined && this.options.persistence.activePeerConversationCount !== undefined
+          ? await this.options.persistence.activePeerConversationCount()
+          : 0;
+        const branch = decidePeerConversationBranch({
+          ...(active === undefined ? {} : { activeConversationId: active.id }),
+          ...(repliedToActiveConversation === undefined ? {} : { repliedToActiveConversation }),
+          activePeerConversationCount: activeCount,
+          ...(this.options.peerConversationMaxActive === undefined ? {} : { maxActive: this.options.peerConversationMaxActive })
+        });
+        if (branch === "blocked") {
+          const capacityBlocked = active === undefined;
           eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: active?.id, repliedTo, capacityBlocked });
           const blockedInput = { ...input, conversation: undefined };
           const audit = { source: event.payload.addressing === "observed" ? "observed" as const : "direct" as const, reason: capacityBlocked ? "active peer Conversationの上限に達している" : "別のactive Conversationへの返信のため開始しない", modelCalls: 0, retrievalCount: 0 };
