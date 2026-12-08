@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, like, lte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, like, lte, lt, or, sql } from "drizzle-orm";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
@@ -12,7 +12,7 @@ import { agentRuns, conversationMessages, conversations, events, messageReceipts
 import type { ObservationGateAudit } from "../../application/observation-gate.js";
 import type { ConversationGoalCompositionAudit } from "../../application/conversation-goal.js";
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
-import { conversationKey } from "./conversation-key.js";
+import { conversationKey, conversationThreadKey } from "./conversation-key.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConversationTransition } from "../../application/conversation-lifecycle.js";
@@ -55,7 +55,8 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   async activeConversation(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined> {
     const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     if (subjectId === undefined) return undefined;
-    const row = (await this.database.db.select({ id: conversations.id, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
+    const threadKey = conversationThreadKey(event);
+    const row = (await this.database.db.select({ id: conversations.id, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId), or(eq(conversations.threadKey, threadKey), eq(conversations.threadKey, "unknown")))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
     return row === undefined ? undefined : { id: row.id, goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer" };
   }
 
@@ -165,11 +166,12 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const outgoingPeerAgentId = outgoing.map(({ payload }) => typeof payload.peer === "object" && payload.peer !== null ? (payload.peer as Record<string, unknown>).agentId : undefined).find((value): value is string => typeof value === "string");
     const eventSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const counterpartSubjectId = eventSubjectId ?? (outgoingPeerAgentId === undefined ? undefined : `agent:${outgoingPeerAgentId}`);
+    const threadKey = conversationThreadKey(event);
     const now = this.now();
     let reusedPeerConversation: { readonly id: string; readonly goal: string; readonly mode: string } | undefined;
     if (conversationGoal !== undefined && !existingConversation && peerConversation) {
-      const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
-      const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId);
+      const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId, threadKey: conversations.threadKey, goal: conversations.goal, mode: conversations.mode }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), like(conversations.counterpartSubjectId, "agent:%")));
+      const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId && (row.threadKey === threadKey || row.threadKey === "unknown"));
       if (samePeer !== undefined && event.kind === "message-received") reusedPeerConversation = samePeer;
       else {
         if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
@@ -177,7 +179,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       }
     }
     const conversation = conversationGoal !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: reusedPeerConversation?.goal ?? conversationGoal, mode: (reusedPeerConversation?.mode ?? input.conversation?.mode ?? "inquiry") as "inquiry" | "share" | "play" | "know-peer", status: existingConversation ? terminal : "active" as const, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+      ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: reusedPeerConversation?.goal ?? conversationGoal, mode: (reusedPeerConversation?.mode ?? input.conversation?.mode ?? "inquiry") as "inquiry" | "share" | "play" | "know-peer", status: existingConversation ? terminal : "active" as const, threadKey, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(terminal === "abandoned" ? { abandonedReason: "manual" as const } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const activeConcernId = input.state.concerns.find(({ status }) => status === "active")?.id;
     const committed = await this.#transaction.commit({
