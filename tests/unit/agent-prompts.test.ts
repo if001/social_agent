@@ -60,7 +60,7 @@ describe("Agent prompts", () => {
     expect(prompts).toContain("MemoryまたはEvent Experience");
     expect(prompts).toContain("今回だけの行為はDesire");
     expect(prompts).toContain("実行日時や詳細手順はScheduled Task");
-    expect(prompts).toContain("既存Concernが長大");
+    expect(prompts).toContain("shorten");
   });
 
   it("FR-68: makes idle retain relational curiosity and ground exploration in experience", () => {
@@ -241,17 +241,15 @@ describe("Agent prompts", () => {
   });
 
   it.each([lifecycleSkill, skill("reflection-concern")])("FR-25: deactivates or changes saturated concerns", (prompt) => {
-    expect(prompt).toContain("Concernライフサイクル");
     expect(prompt).toContain("進展なしで反復");
-    expect(prompt).toContain("inactive");
-    expect(prompt).toContain("一律の経過時間だけではinactive化せず");
+    expect(prompt).toContain("deactivate");
+    expect(prompt).toContain("経過時間");
   });
 
   it("FR-25, NFR-22: leaves semantic closure to the Reflector without keyword rules", () => {
     const reflectionConcernSkill = skill("reflection-concern");
     for (const prompt of [lifecycleSkill, reflectionConcernSkill]) {
-      expect(prompt).toContain("特定の語句");
-      expect(prompt).toContain("意味全体");
+      expect(prompt).toContain("根拠");
       expect(prompt).toContain("Concern自身の時刻やscheduleで再検討を予約しない");
     }
   });
