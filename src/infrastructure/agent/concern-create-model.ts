@@ -37,19 +37,19 @@ policyはindependent / deepen / bridge / distant のいずれか。focus、motiv
 
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
-    ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。relationshipsは現在の相手理解として使い、関係の続きや相手をもっと知る具体的な焦点を作れる。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
+    ? "親の未解決の問いから、踏み込んだ対象へ関心を移す。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。relationshipsは現在の相手理解として使い、関係の続きや相手をもっと知る具体的な焦点を作れる。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
     : policy === "bridge"
-      ? "親から性質を一つ抽象化し、その性質を共有する別領域の具体対象へ移る。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
+      ? "親の性質を一つ抽象化し、その性質を共有する別の対象へ関心を移す。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
       : policy === "distant"
-        ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事の具体対象を出発点にし、記事の要約はしない。"
+        ? "親から離れた対象へ関心を移す。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事のある対象を抽出し関心対象とする。記事の要約はしない。"
         : "親のない独立した関心を、Self・relationships・Mood・Desire・Memoryから作る。relationshipsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
   return `次の持続的Concernを一つ、指定されたfunction toolで返す。${concernInputGuide}
 
 手順:
 1. 選択済みのpolicyとparentの有無を確認する。
 2. parent、previousCloseReason、experience、explorationCandidates、seenArticleを読む。
-3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を1文（80〜160文字程度）で書く。会話固有の略語・造語・引用語を説明なしに使わず、引用語は同じ文で何を指すか説明する。入れ子の条件を避け、対象と緊張を一つずつ書く。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書かない。
-4. motiveKindsを1〜3件選ぶ。先頭を主motiveとし、2件目以降は本当に並立する場合だけ追加する。motiveの選択: curiosityは仮説・判定条件・対象関係がまだ定まっていない未知への関心にだけ使い、既定値にしない。既存の予測・仮説・合意・記録の成否を確かめるならverificationを主にする。特定の相手との関係を続ける・深める・相手を知るならrelationshipを主にする。約束・役割を守るならcommitment、伝えたいならexpression、遊びそのものを楽しむならplay、自分の連続性を保つならself-continuity、望まない結果を避けるならavoidanceを主にする。mood.curiosityが高くても、それだけでcuriosityを選ばない。focusに既存の仮説・検証・関係・約束がある場合は対応するmotiveを優先し、curiosityは本当に未知を開く場合だけにする。
+3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を短く簡潔（80〜160文字程度）に書く。会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
+4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとし、2件目以降は本当に並立する場合だけ追加する。motiveの選択: curiosityは仮説・判定条件・対象関係がまだ定まっていない未知への関心にだけ使い、既定値にしない。既存の予測・仮説・合意・記録の成否を確かめるならverificationを主にする。特定の相手との関係を続ける・深める・相手を知るならrelationshipを主にする。約束・役割を守るならcommitment、伝えたいならexpression、遊びそのものを楽しむならplay、自分の連続性を保つならself-continuity、望まない結果を避けるならavoidanceを主にする。mood.curiosityが高くても、それだけでcuriosityを選ばない。focusに既存の仮説・検証・関係・約束がある場合は対応するmotiveを優先し、curiosityは本当に未知の場合だけにする。
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
 6. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
 - policyは選択済みの作成方針として入力に含まれる。

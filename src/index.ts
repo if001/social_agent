@@ -25,7 +25,7 @@ export { PostgresEventTransaction } from "./infrastructure/persistence/event-tra
 export type { CommitEventInput, FailedEventInput } from "./infrastructure/persistence/event-transaction.js";
 export { PostgresRuntimePersistence } from "./infrastructure/persistence/postgres-runtime-persistence.js";
 export { PostgresReflectionRepository } from "./infrastructure/persistence/postgres-reflection.js";
-export { OllamaReflectionModel, reflectionSystemPrompt } from "./infrastructure/agent/reflection-harness.js";
+export { OllamaTargetedReflectionModel } from "./infrastructure/agent/reflection-harness.js";
 export { ScriptedAgentHarness } from "./application/scripted-agent-harness.js";
 export type { ScriptedStep } from "./application/scripted-agent-harness.js";
 export { DeepAgentHarness, checkOllamaChatCapability, createOllamaDeepAgentInvoker } from "./infrastructure/agent/deep-agent-harness.js";
@@ -57,8 +57,8 @@ export type { ConversationGoal, ConversationGoalContextLoader, ConversationGoalM
 export { PeerInitiationGate, PeerInitiationDecisionSchema } from "./application/peer-initiation-gate.js";
 export type { PeerCandidate, PeerInitiationDecision, PeerInitiationModel } from "./application/peer-initiation-gate.js";
 export { AgentEventRouter } from "./application/agent-event-router.js";
-export { Reflection, ReflectionInputSchema, ReflectionOutputSchema } from "./application/reflection.js";
-export type { ReflectionInput, ReflectionModel, ReflectionOutput, ReflectionRepository } from "./application/reflection.js";
+export { ReflectionInputSchema } from "./application/reflection.js";
+export type { ReflectionInput } from "./application/reflection.js";
 export { RuntimeEventPublisher } from "./application/runtime-event-publisher.js";
 export { TerminalAdapter } from "./infrastructure/ui/terminal-adapter.js";
 export type { TerminalMessage } from "./infrastructure/ui/terminal-adapter.js";

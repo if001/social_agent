@@ -42,20 +42,7 @@ export const ReflectionMemoryBatchSchema = z.object({
   batchIndex: z.number().int().nonnegative(),
   events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(1).max(16)
 }).strict();
-export type ReflectionMemoryBatch = z.infer<typeof ReflectionMemoryBatchSchema>;
-
-export const ReflectionOutputSchema = z.object({
-  memories: z.array(EpisodicMemorySchema.omit({ id: true, createdAt: true })),
-  concernChanges: z.array(ConcernChangeSchema),
-  relationshipChanges: z.array(RelationshipChangeSchema),
-  self: SelfSchema.optional(),
-  evidenceMemoryIds: z.array(Id).default([])
-}).superRefine((value, context) => {
-  if (value.self !== undefined && value.evidenceMemoryIds.length === 0) context.addIssue({ code: "custom", path: ["evidenceMemoryIds"], message: "Self changes require Memory evidence" });
-});
-export type ReflectionOutput = z.infer<typeof ReflectionOutputSchema>;
-
-export const ReflectionTargetStatusSchema = z.enum(["pending", "completed", "failed", "blocked"]);
+export type ReflectionMemoryBatch = z.infer<typeof ReflectionMemoryBatchSchema>;export const ReflectionTargetStatusSchema = z.enum(["pending", "completed", "failed", "blocked"]);
 export const ReflectionPlanSchema = z.object({
   memory: ReflectionTargetStatusSchema,
   reconciliation: ReflectionTargetStatusSchema.default("pending"),
@@ -63,41 +50,10 @@ export const ReflectionPlanSchema = z.object({
   relationship: ReflectionTargetStatusSchema,
   concern: ReflectionTargetStatusSchema,
   selfChange: ReflectionTargetStatusSchema.default("pending"),
-  errors: z.array(z.object({ target: z.enum(["memory", "reconciliation", "self", "relationship", "concern", "selfChange"]), message: Text })).default([])
+  errors: z.array(z.object({ target: z.enum(["memory", "reconciliation", "self", "relationship", "concern", "selfChange"]), message: z.string().trim().min(1).max(16_000) })).default([])
 }).strict();
 export type ReflectionPlan = z.infer<typeof ReflectionPlanSchema>;
 
-export interface ReflectionModel { reflect(input: ReflectionInput, signal: AbortSignal): Promise<ReflectionOutput>; }
-export interface ReflectionRepository {
-  load(reflectionId: string, agentId: string): Promise<ReflectionInput | undefined>;
-  commit(input: ReflectionInput, output: ReflectionOutput): Promise<"committed" | "duplicate">;
-  fail(input: ReflectionInput, error: unknown): Promise<void>;
-}
-
-export class Reflection {
-  constructor(private readonly repository: ReflectionRepository, private readonly model: ReflectionModel) {}
-
-  async process(reflectionId: string, agentId: string, signal: AbortSignal): Promise<ReflectionOutput | undefined> {
-    const loaded = await this.repository.load(reflectionId, agentId);
-    if (loaded === undefined) return undefined;
-    const input = ReflectionInputSchema.parse(loaded);
-    try {
-      const output = ReflectionOutputSchema.parse(await this.model.reflect(input, signal));
-      const knownMemories = new Set(input.memories.map(({ id }) => id));
-      if (output.evidenceMemoryIds.some((id) => !knownMemories.has(id))) throw new DomainError("VALIDATION", "Reflection referenced Memory outside its input");
-      const knownConcerns = new Set(input.state.concerns.map(({ id }) => id));
-      for (const change of output.concernChanges) {
-        const id = change.operation === "deactivate" ? change.id : change.concern.id;
-        if (!knownConcerns.has(id)) throw new DomainError("VALIDATION", `Reflection referenced an unknown Concern: ${id}`);
-      }
-      await this.repository.commit(input, output);
-      return output;
-    } catch (error) {
-      await this.repository.fail(input, error);
-      throw error;
-    }
-  }
-}
 
 /** A Reflection Session's maintenance targets.  These are deliberately not Agent
  * actions: every target may only return a persisted long-term-state delta. */
@@ -145,7 +101,7 @@ export const MemoryReconciliationOutputSchema = z.object({
 export const ConcernReflectorOutputSchema = z.object({
   concernChanges: z.array(z.discriminatedUnion("operation", [
     z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "inactive"]) }).strict(),
-    z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない") }).strict()
+    z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない"), closeReason: z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]).describe("終了理由。満足ならsatisfied、価値喪失ならabandoned、別の関心へ置換ならsuperseded、停滞ならstagnant、退屈ならbored、古くなったならstale") }).strict()
   ])).max(1).describe("現在のConcernだけを整理する差分。ID・根拠Memory IDは出力しない。非active化の後の新規形成はConcernLifecycle.createが担う。変更不要なら空配列")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
@@ -183,7 +139,7 @@ export interface TargetedReflectionRepository {
   failTarget(input: ReflectionInput, target: ReflectionTarget, error: unknown): Promise<void>;
   blockTarget(input: ReflectionInput, target: ReflectionTarget): Promise<void>;
   complete(input: ReflectionInput): Promise<void>;
-  fail(input: ReflectionInput, error: unknown): Promise<void>;
+  fail?(input: ReflectionInput, error: unknown): Promise<void>;
 }
 
 /**

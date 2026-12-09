@@ -1,4 +1,4 @@
-import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, Reflection, ReflectionOutputSchema, RelationshipReflectorOutputSchema, TargetedReflection, type ReflectionInput, type ReflectionOutput } from "../../src/application/reflection.js";
+import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, RelationshipReflectorOutputSchema, TargetedReflection, type ReflectionInput } from "../../src/application/reflection.js";
 
 const input: ReflectionInput = {
   reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2,
@@ -36,6 +36,11 @@ describe("Reflection", () => {
   it("FR-77: Relationship Reflector identifies an existing relationship by text, never subject ID", () => {
     expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "予定を確かめ合う" }] }).success).toBe(true);
     expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", subjectId: "user", description: "予定を確かめ合う" }] }).success).toBe(false);
+  });
+
+  it("FR-25: requires a closeReason for Concern deactivation", () => {
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "deactivate", currentFocus: "既存" }] }).success).toBe(false);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [{ operation: "deactivate", currentFocus: "既存", closeReason: "satisfied" }] }).success).toBe(true);
   });
 
   it("FR-44: Concern Reflector cannot create or derive a new Concern", () => {
@@ -212,47 +217,5 @@ describe("Reflection", () => {
     });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(concernInputs[0]?.memories.map(({ id }) => id)).toContain("memory-created");
-  });
-  it("FR-41: commits one maintenance result and treats a duplicate commit as success", async () => {
-    const output: ReflectionOutput = { memories: [], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] };
-    const commits: ReflectionOutput[] = [];
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: (_input, value) => { commits.push(value); return Promise.resolve("duplicate"); }, fail: () => Promise.resolve() }, { reflect: () => Promise.resolve(output) });
-    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).resolves.toEqual(output);
-    expect(commits).toEqual([output]);
-  });
-
-  it("FR-41, NFR-2: requires grounded evidence for a Self change", () => {
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, evidenceMemoryIds: [] }).success).toBe(false);
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [], relationshipChanges: [], self: { ...input.self, selfStory: "約束を重ねて信頼を育てている" }, evidenceMemoryIds: ["memory-1"] }).success).toBe(true);
-  });
-
-  it("NFR-1, NFR-2: rejects evidence outside the loaded Agent context and records failure", async () => {
-    const failures: unknown[] = [];
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: (_input, error) => { failures.push(error); return Promise.resolve(); } }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [], relationshipChanges: [], self: input.self, evidenceMemoryIds: ["foreign-memory"] }) });
-    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
-    expect(failures).toHaveLength(1);
-  });
-
-  it("FR-25, FR-41, FR-44: rejects a new Concern during Reflection", async () => {
-    const output = { memories: [], concernChanges: [{ operation: "create", concern: { focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] };
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve(output as unknown as ReflectionOutput) });
-    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow();
-  });
-
-  it("FR-25, FR-44: rejects any new Concern shape during Reflection", () => {
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [{ operation: "create", concern: { description: "新しい対象を調べる", whyItMatters: "知りたいため", status: "active" } }], relationshipChanges: [], evidenceMemoryIds: [] }).success).toBe(false);
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [{ operation: "create", concern: { description: "新しい対象を調べる", status: "active" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [{ operation: "create", concern: { description: "新しい対象を調べる", whyItMatters: "知りたいため", status: "satisfied" } }], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
-  });
-
-  it("FR-25, FR-44: rejects multiple new Concerns per Reflection", () => {
-    const create = (index: number) => ({ operation: "create" as const, concern: { description: `新しい対象${String(index)}`, whyItMatters: "知りたいため", status: "active" as const } });
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [create(1), create(2), create(3), create(4)], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
-    expect(ReflectionOutputSchema.safeParse({ memories: [], concernChanges: [create(1), create(2), create(3)], relationshipChanges: [], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
-  });
-
-  it("FR-25, FR-44: rejects upsert of an unknown existing Concern", async () => {
-    const reflection = new Reflection({ load: () => Promise.resolve(input), commit: () => Promise.resolve("committed"), fail: () => Promise.resolve() }, { reflect: () => Promise.resolve({ memories: [], concernChanges: [{ operation: "upsert", concern: { id: "new-concern", focus: "新しい対象", motiveKinds: ["curiosity"], status: "active" } }], relationshipChanges: [], evidenceMemoryIds: [] }) });
-    await expect(reflection.process("reflection-1", "agent-a", new AbortController().signal)).rejects.toThrow("unknown Concern");
   });
 });
