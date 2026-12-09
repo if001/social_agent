@@ -17,13 +17,13 @@ Concernの個数や一律の経過時間だけではinactive化せず、進展�
 4. 満足点へ到達した、又は価値・進展可能性を実際に失った場合だけ `deactivate` と `closeReason` を返す。
 5. 同じ試行が進展なしで反復している場合は、まず方法・問い・対象・時機を変える。反復だけでは閉じない。
 6. 未返信・件数・経過時間だけを終了理由にしない。明示的な拒否だけを境界として尊重する。
-7. 継続するがfocusやmotiveKindsを具体化する場合は `concernChange: { operation: "update", ... }` を返す。
+7. 継続するが更新する場合は `concernChange: { operation: "update", intent, reason }` を返す。focusやmotiveKindsは自分で作らず、ConcernLifecycle.updateが生成する。
 8. 相手を知るConcernは一度の質問を最大1件にする。機微情報を関係形成のためだけに尋ねない。
 9. 出来事・根拠・会話経緯はMemory / Event Experienceへ置き、focusへ複製しない。
 10. ID、Memory ID、局所参照を出力しない。
 
 
-- 入力Memoryと現在のConcernを根拠に、既存Concernの継続、具体化、完了、取り下げだけを`concernChange`へ出す。不要なら省略する。
+- 入力Memoryと現在のConcernを根拠に、既存Concernの継続、更新、完了、取り下げだけを`concernChange`へ出す。不要なら省略する。
 - Concernは疑問文である必要はない。一件には一つの持続する関心または動機の核だけを書く。独立した関心は分ける。
 - 「解消済み」など特定の語句だけでstatusを決めず、現在のConcern、Memory、Activityが示す進展、Selfにとっての価値という意味全体から判断する。
 - Concern自身の時刻やscheduleで再検討を予約しない。Reflectionは現在のConcernを根拠に整理し、人から明示的に依頼された将来の実行だけをScheduled Taskへ分離する。

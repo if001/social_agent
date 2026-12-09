@@ -109,8 +109,32 @@ export interface ConcernLifecycleRepository extends ConcernContextLoader {
 
 export type ConcernLifecycleDecision =
   | { readonly decision: "keep" }
-  | { readonly decision: "update"; readonly focus: string; readonly motiveKinds: readonly MotiveKind[] }
+  | { readonly decision: "update"; readonly intent: ConcernUpdateIntent; readonly reason: string }
   | { readonly decision: "close"; readonly closeReason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[] };
+
+export type ConcernUpdateIntent = "refine" | "shorten" | "correct" | "reframe";
+
+export type ConcernUpdateInput = {
+  readonly agentId: string;
+  readonly intent: ConcernUpdateIntent;
+  readonly reason: string;
+  readonly memories?: readonly { readonly content: string }[];
+  readonly concernContext?: unknown;
+  readonly now: string;
+  readonly evidenceMemoryIds?: readonly string[];
+  readonly eventId?: string;
+  readonly runId?: string;
+  readonly reflectionId?: string;
+};
+
+export type ConcernUpdateCandidate = {
+  readonly focus: string;
+  readonly motiveKinds: readonly MotiveKind[];
+};
+
+export interface ConcernUpdateGenerator {
+  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
+}
 
 export type ConcernLifecycleApplyInput = {
   readonly agentId: string;
@@ -121,6 +145,8 @@ export type ConcernLifecycleApplyInput = {
   readonly eventId?: string;
   readonly runId?: string;
   readonly reflectionId?: string;
+  readonly memories?: readonly { readonly content: string }[];
+  readonly concernContext?: unknown;
 };
 
 export type ConcernLifecycleApplyResult =
@@ -133,7 +159,7 @@ export type ConcernLifecycleApplyResult =
  * ConcernLifecycle.create after a successful close.
  */
 export class ConcernLifecycle {
-  constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer, private readonly creation?: ConcernLifecycleCreate) {}
+  constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer, private readonly creation?: ConcernLifecycleCreate, private readonly updater?: ConcernUpdateGenerator) {}
 
   async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
     if (this.creation === undefined) throw new Error("Concern creation is not configured");
@@ -143,25 +169,36 @@ export class ConcernLifecycle {
   async applyDecision(input: ConcernLifecycleApplyInput, decision: ConcernLifecycleDecision, signal: AbortSignal): Promise<ConcernLifecycleApplyResult> {
     if (decision.decision === "keep") return { applied: "keep" };
     if (decision.decision === "update") {
-      const concern = await this.repository.loadActive(input.agentId);
-      if (concern === undefined) throw new Error("Active Concern was not found");
-      if (input.concernId !== undefined && concern.id !== input.concernId) throw new Error("Active Concern changed");
-      await this.repository.update({
-        agentId: input.agentId,
-        concernId: concern.id,
-        focus: decision.focus,
-        motiveKinds: decision.motiveKinds,
-        now: input.now,
-        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
-        ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
-        ...(input.runId === undefined ? {} : { runId: input.runId }),
-        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
-      });
+      const concern = await this.update({ ...input, intent: decision.intent, reason: decision.reason }, signal);
       return { applied: "update", concernId: concern.id };
     }
     const closed = await this.deactivate({ ...input, explicitReason: decision.closeReason, ...(decision.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: decision.evidenceMemoryIds }) }, signal);
     if (!closed.closed) throw new Error(closed.reason);
     return { applied: "close", concernId: closed.concernId, reason: closed.reason };
+  }
+
+  async update(input: ConcernUpdateInput, signal: AbortSignal): Promise<Concern> {
+    if (this.updater === undefined) throw new Error("Concern update generator is not configured");
+    const concern = await this.repository.loadActive(input.agentId);
+    if (concern === undefined) throw new Error("Active Concern was not found");
+    const candidate = await this.generateUpdate({ ...input, concern }, signal);
+    await this.repository.update({
+      agentId: input.agentId,
+      concernId: concern.id,
+      focus: candidate.focus,
+      motiveKinds: candidate.motiveKinds,
+      now: input.now,
+      ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
+      ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
+    });
+    return { ...concern, focus: candidate.focus, motiveKinds: [...candidate.motiveKinds] };
+  }
+
+  async generateUpdate(input: ConcernUpdateInput & { readonly concern: Concern }, signal: AbortSignal): Promise<ConcernUpdateCandidate> {
+    if (this.updater === undefined) throw new Error("Concern update generator is not configured");
+    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }) }, signal);
   }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {

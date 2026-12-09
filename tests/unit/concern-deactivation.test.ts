@@ -28,9 +28,10 @@ function setup(overrides: {
   const loadSignals = vi.fn(() => Promise.resolve(signals));
   const close = vi.fn(overrides.close ?? (() => Promise.resolve()));
   const update = vi.fn(() => Promise.resolve());
+  const updater = { generate: vi.fn(() => Promise.resolve({ focus: "菌糸ネットワークの比較", motiveKinds: ["verification"] as const })) };
   const review = vi.fn(overrides.review ?? (() => Promise.resolve({ decision: "keep", reason: "まだ進められる" })));
-  const service = new ConcernLifecycle({ loadActive, loadSignals, close, update }, { review } as unknown as ConcernReviewer);
-  return { service, loadActive, loadSignals, close, update, review };
+  const service = new ConcernLifecycle({ loadActive, loadSignals, close, update }, { review } as unknown as ConcernReviewer, undefined, updater);
+  return { service, loadActive, loadSignals, close, update, updater, review };
 }
 
 const input = { agentId: "a", trigger: "concern-due" as const, now: "2026-02-10T00:00:00.000Z" };
@@ -83,7 +84,7 @@ describe("ConcernLifecycle", () => {
 
   it("FR-123: applies update through the lifecycle repository", async () => {
     const { service, update, close } = setup({ active: concern });
-    await expect(service.applyDecision(input, { decision: "update", focus: "菌糸ネットワークの比較", motiveKinds: ["verification"] }, new AbortController().signal)).resolves.toEqual({ applied: "update", concernId: "c1" });
+    await expect(service.applyDecision(input, { decision: "update", intent: "refine", reason: "具体的にする" }, new AbortController().signal)).resolves.toEqual({ applied: "update", concernId: "c1" });
     expect(update).toHaveBeenCalledWith({ agentId: "a", concernId: "c1", focus: "菌糸ネットワークの比較", motiveKinds: ["verification"], now: input.now });
     expect(close).not.toHaveBeenCalled();
   });

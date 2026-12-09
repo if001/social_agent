@@ -39,8 +39,8 @@ describe("Reflection", () => {
   });
 
   it("FR-25: requires a closeReason for Concern deactivation", () => {
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "deactivate", currentFocus: "既存" } }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "deactivate", currentFocus: "既存", closeReason: "satisfied" } }).success).toBe(true);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "deactivate" } }).success).toBe(false);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "deactivate", closeReason: "satisfied" } }).success).toBe(true);
   });
 
   it("FR-44: Concern Reflector cannot create or derive a new Concern", () => {
