@@ -148,8 +148,8 @@ function toolExecutionsFrom(error: unknown): readonly ToolExecutionRecord[] {
  * here because this Reflector is invoked independently. */
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
   if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / relationships / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のselfStoryの言い換えや自己紹介を書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
-  const concernBoundary = target === "concern" ? "既存のactive Concernだけを扱う。新規Concernの作成・派生はしない。activeは一件だけ。Concernは疑問文である必要はない。一件には一つの持続する関心または動機の核だけを書く。関心を生んだ出来事、発見、根拠、会話の経緯はMemoryまたはEvent Experienceへ置き、今回だけの行為はDesire、実行日時や詳細手順はScheduled Taskへ置く。既存Concernが長大でも関心が続くなら、その核を短くupsertする。件数・経過時間・未返信だけでは終了しない。明示的な拒否だけを境界として尊重する。終了する場合はcloseReasonを返す。詳細はreflection-concern skillに従う。" : "";
-  return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも空配列を含む有効な構造化出力を返します。`;
+  const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。" : "";
+  return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
 }
 
 /**
@@ -161,7 +161,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
   readonly #models: Readonly<Record<ReflectionTarget, TargetStructuredReflectionModel>>;
   constructor(config: OllamaChatConfig, logger: Logger = noopLogger, toolRegistry?: ToolRegistry) {
     const prompt = targetedReflectionSystemPrompt;
-    const repairPrompt = (target: ReflectionTarget) => `あなたはReflection Sessionの${target} Reflectorのrepair担当です。読み取りToolは利用できません。渡された固定入力、schema、validation issueだけを根拠にし、永続ID・局所参照・根拠IDを出力せず、必ず指定された構造化出力Toolを一度呼んで完了してください。本文、Markdown、通常Action、ユーザーへの発話、外部副作用は返しません。保存・変更不要なときも空配列を含む有効な構造化出力を返します。`;
+    const repairPrompt = (target: ReflectionTarget) => `あなたはReflection Sessionの${target} Reflectorのrepair担当です。読み取りToolは利用できません。渡された固定入力、schema、validation issueだけを根拠にし、永続ID・局所参照・根拠IDを出力せず、必ず指定された構造化出力Toolを一度呼んで完了してください。本文、Markdown、通常Action、ユーザーへの発話、外部副作用は返しません。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
     const schemas: Record<ReflectionTarget, z.ZodType> = { memory: MemoryReflectorOutputSchema, reconciliation: MemoryReconciliationOutputSchema, concern: ConcernReflectorOutputSchema, relationship: RelationshipReflectorOutputSchema, "self-mood": SelfMoodReflectorOutputSchema, "self-change": SelfChangeReflectorOutputSchema };
     this.#models = Object.fromEntries((["memory", "reconciliation", "concern", "relationship", "self-mood", "self-change"] as const).map((target) => [target, new TargetStructuredReflectionModel(
       createOllamaReflectionInvoker(config, logger, prompt(target), toolRegistry, schemas[target], true, target),
