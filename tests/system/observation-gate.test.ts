@@ -149,7 +149,7 @@ describe("peer observed Observation Gate", () => {
 
   it("FR-21, FR-76, FR-90: lets an engaged observed post end without a reply when its concrete motive is exhausted", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    const run = vi.fn<(input: AgentCoreInput) => Promise<{ output: { desire: { focus: string; intention: "avoid" }; action: { type: "no-external-action"; reason: string } }; toolExecutions: [] }>>().mockResolvedValue({ output: { desire: { focus: "二重タグ案", intention: "avoid" }, action: { type: "no-external-action", reason: "採用と同意だけで、具体的な問い・訂正・次行為の変更・自発表現がない" } }, toolExecutions: [] });
+    const run = vi.fn<(input: AgentCoreInput) => Promise<{ output: { desire: { focus: string; intention: "rest" }; action: { type: "no-external-action"; reason: string } }; toolExecutions: [] }>>().mockResolvedValue({ output: { desire: { focus: "二重タグ案", intention: "rest" }, action: { type: "no-external-action", reason: "採用と同意だけで、具体的な問い・訂正・次行為の変更・自発表現がない" } }, toolExecutions: [] });
     const enqueued: Omit<ExperienceIntegrationInput, "integrationId">[] = [];
     const enqueue = (input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void> => { enqueued.push(input); return Promise.resolve(); };
     const gate = new ObservationGate({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "共有した案の採用には認知価値がある" }) });
@@ -169,7 +169,7 @@ describe("peer observed Observation Gate", () => {
 
   it("FR-21, FR-76, FR-90: records a direct peer closure without replying when its Desire is already satisfied", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "予定確認", intention: "avoid" as const }, action: { type: "no-external-action" as const, reason: "新しい問いや対象がなく、会話目的は満たされた" } }, toolExecutions: [] }));
+    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "予定確認", intention: "rest" as const }, action: { type: "no-external-action" as const, reason: "新しい問いや対象がなく、会話目的は満たされた" } }, toolExecutions: [] }));
     const enqueued: Omit<ExperienceIntegrationInput, "integrationId">[] = [];
     const enqueue = (input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void> => { enqueued.push(input); return Promise.resolve(); };
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
@@ -207,7 +207,7 @@ describe("peer observed Observation Gate", () => {
 
   it("FR-92: routes recipient user from a peer Event to the owner instead of the peer or channel", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "この話", intention: "ask" as const }, action: { type: "respond" as const, recipient: "user" as const, content: "これ、君はどう思う？" } }, toolExecutions: [] }));
+    const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "この話", intention: "connect" as const }, action: { type: "respond" as const, recipient: "user" as const, content: "これ、君はどう思う？" } }, toolExecutions: [] }));
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
     const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", ownerDiscordUserId: "owner", queue: oneShotQueue, harness: { run }, persistence, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-peer-to-owner", "outbox-peer-to-owner"]), now: () => new Date("2026-11-21T00:00:00.000Z") });

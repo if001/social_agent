@@ -270,7 +270,7 @@ type Desire = {
 
 Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreには唯一のactive Concernを「現在の関心」として直接渡す。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
 
-Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・質問・表現・反論・接続・保護・回避・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
+Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・表現・反論・接続・保護・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
 
 Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から、今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
 
