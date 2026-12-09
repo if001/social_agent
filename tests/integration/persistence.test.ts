@@ -39,14 +39,10 @@ import { createCanonicalSubjectResolver } from "../../src/application/canonical-
 import { initializeAgent } from "../../src/operations/operations.js";
 import { MemoryWriteService } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
-import { normalizeOverfullMemoryEvidence } from "../../src/application/memory-evidence-normalization.js";
 import type { ReflectionInput } from "../../src/application/reflection.js";
 import { createIntegrationDatabase, integrationDatabaseConfigured } from "../support/integration-database.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
 import { agentFamilies, events, outboxMessages } from "../../src/infrastructure/persistence/schema.js";
-import { migrateNormalizedEventStorage } from "../../scripts/migrate-normalized-event-storage.js";
-import { migrateConcernReevaluationSignals } from "../../scripts/migrate-concern-reevaluation-signals.js";
-import { backfillReflectionToolExecutions } from "../../scripts/backfill-reflection-tool-executions.js";
 import { PostgresRetrievalService } from "../../src/infrastructure/persistence/postgres-retrieval-service.js";
 import { PostgresConversationRepository } from "../../src/infrastructure/persistence/postgres-conversation-repository.js";
 
@@ -102,25 +98,6 @@ describeDatabase("PostgreSQL persistence", () => {
     })).rejects.toThrow("rollback");
     expect((await pool.query("SELECT id FROM agent_families WHERE id='drizzle-rollback'")).rowCount).toBe(0);
     await pool.query("DELETE FROM agent_families WHERE id='drizzle-commit'");
-  });
-
-  it("normalizes an over-limit Memory before Reflection reloads it", async () => {
-    const evidence = Array.from({ length: 17 }, (_, index) => `stale-evidence-${String(index + 1)}`);
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,evidence_event_ids) VALUES ('over-limit-evidence','a','semantic','以前の根拠が過剰に蓄積した',now(),$1)", [JSON.stringify(evidence)]);
-    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('normalization-event','a','internal',$1,'test','completed',now())", [{ summary: "根拠を正規化した" }]);
-    await recordExperience("normalization-event", "根拠を正規化した");
-    await expect(normalizeOverfullMemoryEvidence(pool, { agentId: "a", apply: false })).resolves.toEqual({ scanned: 1, normalized: 0 });
-    await expect(normalizeOverfullMemoryEvidence(pool, { agentId: "a", apply: true })).resolves.toEqual({ scanned: 1, normalized: 1 });
-    expect((await pool.query<{ evidence_event_ids: string[] }>("SELECT evidence_event_ids FROM memories WHERE id='over-limit-evidence'")).rows[0]?.evidence_event_ids).toEqual([]);
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-11-14T00:00:00Z"));
-    const input = await repository.load("normalization-reflection", "a");
-    if (input === undefined) throw new Error("Reflection input was not created");
-    const refreshed = await repository.refresh(input);
-    expect(refreshed.reflectionId).toBe("normalization-reflection");
-    expect(refreshed.memories.find(({ id }) => id === "over-limit-evidence")?.evidenceEventIds).toEqual([]);
-    await pool.query("DELETE FROM reflection_runs WHERE id='normalization-reflection'");
-    await pool.query("DELETE FROM memories WHERE id='over-limit-evidence'");
-    await pool.query("DELETE FROM events WHERE id='normalization-event'");
   });
 
   it("FR-6, FR-7: initializes configured Self and preserves acquired experience on reapply", async () => {
@@ -285,7 +262,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-69, NFR-1: embeds active Concerns and backfills only the owning Agent's pending retrieval index", async () => {
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('concern-embedding-a','family','Concern embedding A','Calm'),('concern-embedding-b','family','Concern embedding B','Calm')");
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending'),('concern-embedding-inactive','concern-embedding-a','過去の関心','[]','inactive','pending')");
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding_status) VALUES ('concern-embedding-a','concern-embedding-a','変質の条件','[\"verification\"]','active','pending'),('concern-embedding-b','concern-embedding-b','別の関心','[\"curiosity\"]','active','pending'),('concern-embedding-inactive','concern-embedding-a','過去の関心','[\"curiosity\"]','inactive','pending')");
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const memoryEmbedding = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new FakeEmbeddingProvider({ "変質の条件": vector, "別の関心": vector }), "fake-embed");
     const lifecycle = new PostgresConcernEmbeddingLifecycle(createRuntimeDatabase(pool), memoryEmbedding);
@@ -488,16 +465,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ lease_until: Date | null }>("SELECT lease_until FROM autonomous_schedules WHERE id='external-change-due'")).rows[0]?.lease_until).toBeNull();
   });
 
-  it("FR-24, NFR-6: removes legacy concern-due and external-change schedules only when migration is applied", async () => {
-    const agentId = "legacy-signal-migration-agent";
-    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Legacy Signal Migration','Calm')", [agentId]);
-    await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ('legacy-concern-due',$1,'concern-due','old concern','2026-01-01'),('legacy-external-change',$1,'external-change','removed event','2026-01-01')", [agentId]);
-    await expect(migrateConcernReevaluationSignals(database.admin, { apply: false, agentId })).resolves.toMatchObject({ apply: false, agentId, concernDueSchedulesRemoved: 1, externalChangeSchedulesRemoved: 1, legacyBatchesCreated: 0 });
-    expect((await pool.query("SELECT 1 FROM autonomous_schedules WHERE agent_id=$1", [agentId])).rowCount).toBe(2);
-    await expect(migrateConcernReevaluationSignals(database.admin, { apply: true, agentId })).resolves.toMatchObject({ apply: true, agentId, concernDueSchedulesRemoved: 1, externalChangeSchedulesRemoved: 1 });
-    expect((await pool.query("SELECT 1 FROM autonomous_schedules WHERE agent_id=$1", [agentId])).rowCount).toBe(0);
-  });
-
   it("FR-24, NFR-6: coalesces pending experience batches for one Focus Concern, retains them on retry, and consumes them together", async () => {
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('batch-concern','a','比較の違い','[\"verification\"]','active') ON CONFLICT (id) DO NOTHING");
     await pool.query("INSERT INTO concern_reevaluation_batches(id,agent_id,source_kind,source_id,focus_concern_id,status,impact_reason,next_due_at) VALUES ('batch-1','a','test','one','batch-concern','pending','new experiences','2026-01-01'),('batch-2','a','test','two','batch-concern','pending','new experiences','2026-01-01')");
@@ -576,23 +543,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ retry_count: number }>("SELECT retry_count FROM reflection_runs WHERE id='reflection-retry-one'")).rows[0]?.retry_count).toBe(2);
     await pool.query("DELETE FROM reflection_runs WHERE id='reflection-retry-one'");
     await pool.query("DELETE FROM autonomous_schedules WHERE id='reflection:retry-one'");
-  });
-
-  it("FR-41, NFR-7, NFR-8: skips an incompatible stored Reflection retry and creates a current-session input", async () => {
-    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('legacy-retry-event','a','internal',$1,'test','completed',now())", [{ summary: "現行Stateから再開する出来事" }]);
-    await recordExperience("legacy-retry-event", "現行Stateから再開する出来事");
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-11-27T08:00:00.000Z"));
-    const seed = await repository.load("legacy-retry-seed", "a");
-    if (seed === undefined) throw new Error("Reflection seed was not created");
-    const legacyInput = { ...seed, state: { ...seed.state, concerns: [{ id: "legacy-concern", description: "旧形式のConcern", status: "active" }] } };
-    await pool.query("UPDATE reflection_runs SET input=$2,failure_reason='Reflection has retryable target failures',status='pending' WHERE id=$1", [seed.reflectionId, JSON.stringify(legacyInput)]);
-
-    const current = await repository.load("reflection-after-legacy-retry", "a");
-    expect(current?.reflectionId).toBe("reflection-after-legacy-retry");
-    expect((await pool.query<{ status: string; failure_reason: string | null }>("SELECT status,failure_reason FROM reflection_runs WHERE id='legacy-retry-seed'")).rows[0]).toEqual({ status: "completed", failure_reason: "Reflection retry skipped: stored input is incompatible with the current contract" });
-    expect((await pool.query<{ input: unknown }>("SELECT input FROM reflection_runs WHERE id='legacy-retry-seed'")).rows[0]?.input).toEqual(legacyInput);
-    await pool.query("DELETE FROM reflection_runs WHERE id IN ('legacy-retry-seed','reflection-after-legacy-retry')");
-    await pool.query("DELETE FROM events WHERE id='legacy-retry-event'");
   });
 
   it("NFR-10: shares correlation-loop and rate limits across Runtime instances", async () => {
@@ -699,33 +649,6 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM memories WHERE id='lineage-signal'");
   });
 
-  it("NFR-7: restores pending Integration traces from the canonical Run snapshot", async () => {
-    const core = agentCoreInputFixture();
-    const makeInput = (eventId: string, runId: string) => ({ ...core, run: { ...core.run, eventId, runId, agentId: "a" }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId: "a" }, state: { ...core.state, agentId: "a" } });
-    const current = makeInput("integration-current-event", "integration-current-run");
-    const legacy = makeInput("integration-legacy-event", "integration-legacy-run");
-    const namedRecipient = makeInput("integration-named-recipient-event", "integration-named-recipient-run");
-    legacy.recentExperiences = [{ eventId: "legacy-prior-event", runId: "legacy-prior-run", agentId: "a", occurredAt: fixtureInstant, eventKind: "message-received", observation: { summary: "旧peer形式で応答した", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "旧形式の返答", peer: { name: "aka", content: "旧形式の返答" } } as never }], progressChanged: false }];
-    for (const value of [current, legacy, namedRecipient]) {
-      await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,'a','user-message',$2,'test','completed',$3)", [value.run.eventId, JSON.stringify(value.observation), fixtureInstant]);
-      await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,'a',$2,0,$3,$4,$5,$5)", [value.run.runId, value.run.eventId, JSON.stringify(value), JSON.stringify({ output: { desire: { focus: "返答", intention: "express" }, action: { type: "respond", content: "了解" } }, toolExecutions: [] }), fixtureInstant]);
-    }
-    const toolExecutions = [{ callId: "stored-tool", runId: current.run.runId, eventId: current.run.eventId, name: "memory_search", input: { query: "予定" }, ok: true, result: { memories: [] }, startedAt: fixtureInstant, finishedAt: fixtureInstant }];
-    await pool.query("UPDATE agent_runs SET result=$2 WHERE id=$1", [current.run.runId, JSON.stringify({ output: { desire: { focus: "予定", intention: "verify" }, action: { type: "respond", content: "了解", recipient: "channel" } }, toolExecutions })]);
-    const legacyTools = toolExecutions.map((item) => ({ ...item, runId: legacy.run.runId, eventId: legacy.run.eventId }));
-    await pool.query("UPDATE agent_runs SET result=$2 WHERE id=$1", [legacy.run.runId, JSON.stringify({ output: { desire: { focus: "旧形式の返答", intention: "express" }, action: { type: "respond", content: "了解", peer: { name: "aka", content: "旧形式の返答" } } }, toolExecutions: legacyTools })]);
-    const namedRecipientTools = toolExecutions.map((item) => ({ ...item, runId: namedRecipient.run.runId, eventId: namedRecipient.run.eventId }));
-    await pool.query("UPDATE agent_runs SET result=$2 WHERE id=$1", [namedRecipient.run.runId, JSON.stringify({ output: { desire: { focus: "アカへ伝えること", intention: "express" }, action: { type: "respond", content: "了解", recipient: "アカ" } }, toolExecutions: namedRecipientTools })]);
-    await pool.query("INSERT INTO experience_integrations(id,source_run_id,status) VALUES ('integration-current',$1,'failed'),('integration-legacy',$2,'failed'),('integration-named-recipient',$3,'failed')", [current.run.runId, legacy.run.runId, namedRecipient.run.runId]);
-    const pending = await new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date(fixtureInstant)).pending("a");
-    expect(pending.find(({ integrationId }) => integrationId === "integration-current")?.result.toolExecutions).toEqual(toolExecutions);
-    expect(pending.find(({ integrationId }) => integrationId === "integration-current")?.result.output.action).toEqual({ type: "respond", content: "了解", recipient: "channel" });
-    expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.result.toolExecutions).toEqual(legacyTools);
-    expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.input.recentExperiences[0]?.steps[0]).toEqual({ type: "action", action: { type: "respond", content: "旧形式の返答" } });
-    expect(pending.find(({ integrationId }) => integrationId === "integration-legacy")?.result.output.action).toEqual({ type: "respond", content: "了解" });
-    expect(pending.find(({ integrationId }) => integrationId === "integration-named-recipient")?.result.output.action).toEqual({ type: "respond", content: "了解" });
-  });
-
   it("FR-82, FR-78: persists an Event Experience without a long-term Memory and exposes it to Reflection", async () => {
     const agentId = "experience-projection-agent";
     const eventId = "experience-projection-event";
@@ -744,7 +667,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(projection?.content_hash).toMatch(/^[a-f0-9]{64}$/u);
     expect(projection?.content).toContain("展示の予定を確かめた");
     expect(projection?.agent_id).toBe(agentId);
-    expect((await pool.query("SELECT 1 FROM concern_reevaluation_signal_sources WHERE agent_id=$1", [agentId])).rowCount).toBe(0);
     await expect((new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"))).load("experience-projection-reflection", agentId)).resolves.toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })] });
   });
 
@@ -793,35 +715,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM event_experiences WHERE event_id=$1", [eventId])).rowCount).toBe(0);
     expect((await pool.query("SELECT 1 FROM event_projections WHERE event_id=$1", [eventId])).rowCount).toBe(0);
     expect((await pool.query<{ status: string }>("SELECT status FROM experience_integrations WHERE id=$1", [request.integrationId])).rows[0]).toEqual({ status: "pending" });
-  });
-
-  it("FR-78, NFR-7: backfills searchable subjects and content hashes from legacy Event Experience rows", async () => {
-    const agentId = "normalized-storage-migration-agent";
-    const eventId = "normalized-storage-migration-event";
-    const missingProjectionEventId = "normalized-storage-missing-projection";
-    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Migration Agent','Careful')", [agentId]);
-    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "美術館の予定を思い出した" }, fixtureInstant]);
-    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ('normalized-storage-migration-run',$1,$2,0,$3,$4,$4)", [agentId, eventId, { output: { desire: "整理する", action: { type: "no-external-action", reason: "maintenance" } }, toolExecutions: [] }, fixtureInstant]);
-    await pool.query("INSERT INTO event_experiences(event_id,agent_id,summary,facts,subjects,occurred_at) VALUES ($1,$2,'美術館の予定を思い出した',$3,$4,$5)", [eventId, agentId, JSON.stringify(["来週に展示がある"]), JSON.stringify(["user-42"]), fixtureInstant]);
-    await pool.query("INSERT INTO event_projections(event_id,agent_id,kind,content,subjects,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ($1,$2,'internal','legacy projection',$3,$4,$5::vector,'legacy-model',768,'ready')", [eventId, agentId, JSON.stringify(["user-42"]), fixtureInstant, `[${Array.from({ length: 768 }, () => 0).join(",")}]`]);
-    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [missingProjectionEventId, agentId, { summary: "Projectionが欠けた経験" }, fixtureInstant]);
-    await pool.query("INSERT INTO event_experiences(event_id,agent_id,summary,facts,subjects,occurred_at) VALUES ($1,$2,'Projectionが欠けた経験','[]','[]',$3)", [missingProjectionEventId, agentId, fixtureInstant]);
-    await pool.query("INSERT INTO experience_integrations(id,source_run_id,status) VALUES ('normalized-storage-active','normalized-storage-migration-run','pending')");
-    await expect(migrateNormalizedEventStorage(database.admin, { apply: false, agentId })).resolves.toMatchObject({ apply: false, experiences: 2, subjects: 1, inconsistencies: 0, activeWorkItems: 1 });
-    expect((await pool.query("SELECT 1 FROM event_subjects WHERE event_id=$1", [eventId])).rowCount).toBe(0);
-    await expect(migrateNormalizedEventStorage(database.admin, { apply: true, agentId })).rejects.toThrow("active integration work items");
-    await pool.query("DELETE FROM experience_integrations WHERE id='normalized-storage-active'");
-    await expect(migrateNormalizedEventStorage(database.admin, { apply: true, agentId })).resolves.toMatchObject({ apply: true, experiences: 2, subjects: 1, inconsistencies: 0, activeWorkItems: 0 });
-    expect((await pool.query<{ subject_id: string }>("SELECT subject_id FROM event_subjects WHERE event_id=$1", [eventId])).rows).toEqual([{ subject_id: "user-42" }]);
-    const migratedProjection = (await pool.query<{ content_hash: string; embedding: string | null; embedding_status: string; embedding_model: string | null }>("SELECT content_hash,embedding::text,embedding_status,embedding_model FROM event_projections WHERE event_id=$1", [eventId])).rows[0];
-    expect(migratedProjection?.content_hash).toMatch(/^[a-f0-9]{64}$/u);
-    expect(migratedProjection).toMatchObject({ embedding: null, embedding_status: "pending", embedding_model: null });
-    expect((await pool.query<{ embedding_status: string }>("SELECT embedding_status FROM event_projections WHERE event_id=$1", [missingProjectionEventId])).rows[0]).toEqual({ embedding_status: "pending" });
-    const events = await new PostgresRetrievalService(pool).retrieveEvents({ agentId, query: "展示", subjectIds: ["user-42"], limit: 4 });
-    const migratedEvent = events.find(({ id }) => id === eventId);
-    expect(migratedEvent?.content).toContain("来週に展示がある");
-    expect(migratedEvent?.matchedBy).toEqual(expect.arrayContaining(["keyword", "subject", "recency"]));
-    expect(events.map(({ id }) => id)).toContain(missingProjectionEventId);
   });
 
   it("FR-82: repairs only the Event Experience of completed Integrations after the latest Reflection", async () => {
@@ -873,27 +766,6 @@ describeDatabase("PostgreSQL persistence", () => {
       toolExecutions: []
     })).resolves.toBeUndefined();
     expect((await pool.query<{ relationships: { subjectId: string; description: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]?.relationships).toEqual([{ subjectId: "user-main", description: "率直な訂正を受け止め、確かめ合える" }]);
-  });
-
-  it("FR-41, NFR-7: backfills legacy Reflection Tool arrays into one relational row per call", async () => {
-    const agentId = "legacy-reflection-tools-agent";
-    const execution = { callId: "legacy-tool-1", runId: "legacy-reflection-tools", eventId: "legacy-reflection-tools", name: "memory_search", input: { query: "展示" }, ok: true, result: { memories: [] }, startedAt: fixtureInstant, finishedAt: fixtureInstant };
-    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Legacy Tool Agent','Careful')", [agentId]);
-    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('legacy-reflection-tools',$1,0,'completed','{}',now())", [agentId]);
-    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,agent_id,target,status,input,tool_executions,completed_at) VALUES ('legacy-reflection-tools:concern','legacy-reflection-tools',$1,'concern','completed','{}',$2,now())", [agentId, JSON.stringify([execution])]);
-    await expect(backfillReflectionToolExecutions(database.admin, { apply: false, agentId })).resolves.toMatchObject({ sourceScopes: 1, validExecutions: 1, invalidExecutions: 0, inserted: 0 });
-    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('legacy-reflection-tools-active',$1,0,'pending','{}')", [agentId]);
-    await expect(backfillReflectionToolExecutions(database.admin, { apply: true, agentId })).rejects.toThrow("unfinished Reflection Sessions");
-    await pool.query("DELETE FROM reflection_runs WHERE id='legacy-reflection-tools-active'");
-    await expect(backfillReflectionToolExecutions(database.admin, { apply: true, agentId })).resolves.toMatchObject({ sourceScopes: 1, validExecutions: 1, inserted: 1, activeScopes: 0 });
-    expect((await pool.query<{ target: string; tool: string; tool_call_id: string }>("SELECT target,tool,tool_call_id FROM reflection_tool_executions WHERE reflection_id='legacy-reflection-tools'")).rows).toEqual([{ target: "concern", tool: "memory_search", tool_call_id: "legacy-tool-1" }]);
-    await pool.query("DELETE FROM reflection_tool_executions WHERE reflection_id='legacy-reflection-tools'");
-    await expect(backfillReflectionToolExecutions(database.admin, { apply: true, agentId })).resolves.toMatchObject({ sourceScopes: 0, inserted: 0 });
-    expect((await pool.query<{ tool_executions: unknown }>("SELECT tool_executions FROM reflection_attempts WHERE reflection_id='legacy-reflection-tools'")).rows[0]).toEqual({ tool_executions: null });
-    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('legacy-reflection-tools-invalid',$1,0,'completed','{}',now())", [agentId]);
-    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,agent_id,target,status,input,tool_executions,completed_at) VALUES ('legacy-reflection-tools-invalid:concern','legacy-reflection-tools-invalid',$1,'concern','completed','{}','[{\"bad\":true}]',now())", [agentId]);
-    await expect(backfillReflectionToolExecutions(database.admin, { apply: true, agentId })).rejects.toThrow("invalid legacy executions");
-    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
   it("AC-35, FR-129: stores a SelfChange in self_changes and records", async () => {

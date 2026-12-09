@@ -18,16 +18,15 @@ export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12)
  * writer still uses SelfSchema below, so newly persisted values converge on
  * the bounded shape without silently rewriting old state during a read.
  */
-export const PersistedCommitmentsSchema = z.array(NaturalLanguage).describe("永続化済みのCommitments。旧データを安全に読むため、writerより広い形を許す");
+export const PersistedCommitmentsSchema = CurrentCommitmentsSchema;
 export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("このAgentから見た相手の人物像と現在の関係理解を2〜4文で表す。価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感だけを書き、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果、Task名・ファイル名・channel名、現在のConcern、一時的なMood / Desire、Agent自身の行動計画は書かない。未確認は断定せず「〜と理解している」と書く");
 export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("複数Eventにわたり残る一つの関心対象。初見で意味が分かる具体的な対象を1文で書く。会話内の略語・造語・引用語は説明なしに使わない。検証・調査・理解などの行動は含めない。また、手順、日時、採点方法、結果、根拠、会話ログ、配送先は含めない。");
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 const MotiveKindOptionsDescription = MotiveKindCodes.map((code) => `\`${code}\`（${motiveKindLabels[code]}）`).join("、");
 export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。根拠の詳細や今回の行為は含めない`);
-/** Persisted legacy rows can have no reliable motive classification. */
-const PersistedConcernMotiveKindsSchema = z.array(MotiveKindSchema).max(3).default([]);
-const PersistedConcernFocusSchema = z.string().max(16_000).default("");
+const PersistedConcernMotiveKindsSchema = ConcernMotiveKindsSchema;
+const PersistedConcernFocusSchema = ConcernFocusSchema;
 export const DesireFocusSchema = z.string().trim().min(1).max(240).describe("今回働きかけたい具体的な対象。Action、Tool、配送先、根拠の詳細は含めない");
 export const DesireIntentionSchema = z.enum(["understand", "verify", "explore", "ask", "express", "challenge", "connect", "protect", "avoid", "play", "rest"]);
 export type DesireIntention = z.infer<typeof DesireIntentionSchema>;
@@ -67,11 +66,11 @@ export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
 export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
 
 export const PersistedSelfSchema = z.object({
-  identity: NaturalLanguage,
-  disposition: NaturalLanguage,
+  identity: CurrentSelfIdentitySchema,
+  disposition: CurrentDispositionSchema,
   selfStory: CurrentSelfStorySchema,
   commitments: PersistedCommitmentsSchema
-}).describe("永続化済みの現在Self。既存データを読むための互換形");
+}).describe("永続化済みの現在Self");
 export type PersistedSelf = z.infer<typeof PersistedSelfSchema>;
 
 /** Model-facing and write-side Self contract. */
@@ -85,20 +84,13 @@ export type Self = z.infer<typeof SelfSchema>;
 
 export const ConcernSchema = z.object({
   id: Id.describe("Concernを同一Agent内で識別する安定したID"),
-  focus: PersistedConcernFocusSchema.describe("永続化済みConcernの関心対象。inactiveの監査行は空でよい"),
-  motiveKinds: PersistedConcernMotiveKindsSchema,
+  focus: ConcernFocusSchema,
+  motiveKinds: ConcernMotiveKindsSchema,
   status: z.enum(["active", "inactive"]).describe("activeは現在の唯一の動機、inactiveは以前の関心の履歴")
-}).superRefine((value, context) => {
-  if (value.status !== "active") return;
-  if (value.focus.trim() === "") context.addIssue({ code: "custom", path: ["focus"], message: "active Concern requires a non-empty focus" });
-  // motiveKinds=[] denotes a pre-109 row. It remains readable until the explicit
-  // LLM migration compacts its legacy description into the current bounded focus.
-  else if (value.motiveKinds.length > 0 && !ConcernFocusSchema.safeParse(value.focus).success) context.addIssue({ code: "custom", path: ["focus"], message: "classified active Concern requires a bounded focus" });
 }).describe("Agentが複数Eventにわたり持続して気に掛ける事項");
 export type Concern = z.infer<typeof ConcernSchema>;
 
-/** Model-facing and write-side Concern contract. Persisted legacy Concerns
- * remain readable through ConcernSchema and are compacted when rewritten. */
+/** Model-facing and write-side Concern contract. */
 export const CurrentConcernFocusSchema = ConcernFocusSchema;
 
 export const ConcernCloseReasonSchema = z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale", "reset"]);

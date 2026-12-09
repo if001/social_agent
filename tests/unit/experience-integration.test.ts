@@ -19,14 +19,14 @@ describe("ExperienceIntegration", () => {
     const core = agentCoreInputFixture();
     const legacy = structuredClone(core) as unknown as Record<string, unknown>;
     legacy.recentExperiences = [{ eventId: "old-event", runId: "old-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "旧peer応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "旧形式の返答", peer: { name: "aka", content: "旧形式の返答" } } }], progressChanged: false }];
-    expect(parseDecisionInput(legacy).recentExperiences[0]?.steps[0]).toEqual({ type: "action", action: { type: "respond", content: "旧形式の返答" } });
+    expect(() => parseDecisionInput(legacy)).toThrow("peer");
   });
 
   it("FR-82: ignores an obsolete archived Conversation mode while restoring an Experience Integration input", () => {
     const legacy = structuredClone(agentCoreInputFixture()) as unknown as Record<string, unknown>;
     legacy.conversation = { goal: "旧形式の会話", mode: "peer", status: "active" };
 
-    expect(parseDecisionInput(legacy).conversation).toBeUndefined();
+    expect(() => parseDecisionInput(legacy)).toThrow("mode");
   });
 
   it("NFR-8: keeps rejecting an unrelated unknown Action field in a persisted snapshot", () => {

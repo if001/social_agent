@@ -40,8 +40,6 @@ const tables = [
   "app.reflection_runs",
   "app.concern_reevaluation_batch_memories",
   "app.concern_reevaluation_batches",
-  "app.concern_reevaluation_signal_sources",
-  "app.concern_reevaluation_signals",
   "app.concern_web_evidence",
   "app.concern_activities",
   "app.concerns",
