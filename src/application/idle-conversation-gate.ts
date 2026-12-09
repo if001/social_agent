@@ -28,6 +28,10 @@ export const IdleConversationDecisionSchema = z.discriminatedUnion("decision", [
 ]);
 export type GateRecentSummary = { readonly summary: string; readonly occurredAt: string };
 export interface GateRecentSummaryReader { recent(agentId: string, excludeEventId: string, limit: number): Promise<readonly GateRecentSummary[]>; }
+export interface GateConversationReader {
+  resumableConversations(input: { readonly agentId: string }): Promise<readonly ResumableConversation[]>;
+  activePeerAgentIds(input: { readonly agentId: string }): Promise<readonly string[]>;
+}
 
 export type IdleConversationDecision = z.infer<typeof IdleConversationDecisionSchema>;
 export type ConversationRouteAudit = {
@@ -52,16 +56,18 @@ export type IdleConversationGateResult = {
 
 /** Idle-only preflight. It never sends and never exposes IDs to the model. */
 export class IdleConversationGate {
-  constructor(private readonly model: IdleConversationModel, private readonly summaries: GateRecentSummaryReader = { recent: () => Promise.resolve([]) }) {}
-  async decide(input: AgentCoreInput, candidates: readonly ResumableConversation[], peers: readonly PeerCandidate[], signal: AbortSignal): Promise<IdleConversationGateResult> {
-    const recentSummaries = await this.summaries.recent(input.run.agentId, input.run.eventId, 4);
-    const decision = IdleConversationDecisionSchema.parse(await this.model.decide(input, candidates, peers.map(({ displayName }) => ({ displayName })), recentSummaries, signal));
+  constructor(private readonly model: IdleConversationModel, private readonly summaries: GateRecentSummaryReader = { recent: () => Promise.resolve([]) }, private readonly conversations: GateConversationReader = { resumableConversations: () => Promise.resolve([]), activePeerAgentIds: () => Promise.resolve([]) }) {}
+  async decide(input: AgentCoreInput, peers: readonly PeerCandidate[], signal: AbortSignal): Promise<IdleConversationGateResult> {
+    const [recentSummaries, candidates, activePeerIds] = await Promise.all([this.summaries.recent(input.run.agentId, input.run.eventId, 4), this.conversations.resumableConversations({ agentId: input.run.agentId }), this.conversations.activePeerAgentIds({ agentId: input.run.agentId })]);
+    const availablePeers = peers.filter(({ agentId }) => !activePeerIds.includes(agentId));
+    const views = candidates.map((candidate) => ({ peerName: peers.find(({ agentId }) => agentId === candidate.peerAgentId)?.displayName ?? candidate.peerName, goal: candidate.goal, mode: candidate.mode, lastInbound: candidate.lastInbound, lastOutbound: candidate.lastOutbound, lastActivityAt: candidate.lastActivityAt, remainingTurns: candidate.remainingTurns, burstRemaining: candidate.burstRemaining, ...(candidate.cooldownUntil === undefined ? {} : { cooldownUntil: candidate.cooldownUntil }), ...(candidate.burstCooldownUntil === undefined ? {} : { burstCooldownUntil: candidate.burstCooldownUntil }) }));
+    const decision = IdleConversationDecisionSchema.parse(await this.model.decide(input, views, availablePeers.map(({ displayName }) => ({ displayName })), recentSummaries, signal));
     if (decision.decision === "resume") {
       const candidate = candidates[decision.candidateIndex - 1];
       return candidate === undefined ? { decision: { decision: "ignore", reason: "resume候補のindexを解決できなかった" } } : { decision, candidate };
     }
     if (decision.decision === "initiate") {
-      const matches = peers.filter(({ displayName }) => displayName.normalize("NFKC").toLocaleLowerCase("ja") === decision.peerName.normalize("NFKC").toLocaleLowerCase("ja"));
+      const matches = availablePeers.filter(({ displayName }) => displayName.normalize("NFKC").toLocaleLowerCase("ja") === decision.peerName.normalize("NFKC").toLocaleLowerCase("ja"));
       const peer = matches[0];
       return matches.length === 1 && peer !== undefined ? { decision, peer } : { decision: { decision: "ignore", reason: "allowlist peerを一意に解決できなかった" } };
     }
