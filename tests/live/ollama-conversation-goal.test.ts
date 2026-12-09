@@ -12,7 +12,7 @@ const input = {
 
 describe("live Ollama Conversation Goal", () => {
   it("FR-13, FR-94: function calling returns a valid Goal for compose and repair", async () => {
-    const model = createOllamaConversationGoalModel((await loadConfig()).chat);
+    const model = createOllamaConversationGoalModel((await loadConfig()).auxChat);
     const signal = AbortSignal.timeout(300_000);
     await expect(model.compose(input, "相手の投稿の条件差が気になった", signal)).resolves.toMatchObject({ mode: expect.stringMatching(/^(inquiry|share|play|know-peer)$/), goal: expect.any(String) });
     await expect(model.repair!(input, "相手の投稿の条件差が気になった", "previous output was invalid", signal)).resolves.toMatchObject({ mode: expect.stringMatching(/^(inquiry|share|play|know-peer)$/), goal: expect.any(String) });

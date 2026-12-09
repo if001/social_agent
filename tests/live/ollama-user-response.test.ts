@@ -11,7 +11,7 @@ describe("live Ollama user response", () => {
   it("FR-11, FR-17: answers a cold-start greeting and asks one light question with real Ollama", async () => {
     const config = await loadConfig();
     const harness = new DeepAgentHarness({
-      invoker: createOllamaDeepAgentInvoker(config.chat),
+      invoker: createOllamaDeepAgentInvoker(config.agentChat),
       registeredToolNames: new Set(),
       maxRepairs: 1
     });
@@ -50,7 +50,7 @@ describe("live Ollama user response", () => {
   });
 
   it("FR-14, AC-2: uses real Ollama to repair an invalid first Agent Turn and then commits the response", async () => {
-    const config = await loadConfig(); const base = createOllamaDeepAgentInvoker(config.chat); let decisionCalls = 0;
+    const config = await loadConfig(); const base = createOllamaDeepAgentInvoker(config.agentChat); let decisionCalls = 0;
     const invoker: DeepAgentInvoker = {
       invoke: (input, options) => {
         decisionCalls += 1;

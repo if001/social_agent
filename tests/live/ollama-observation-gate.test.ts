@@ -3,7 +3,7 @@ import { createOllamaObservationGateModel } from "../../src/infrastructure/agent
 
 describe("live Ollama Observation Gate", () => {
   it("FR-91: ignores agreement-only follow-ups and engages a concrete new peer question", async () => {
-    const model = createOllamaObservationGateModel((await loadConfig()).chat);
+    const model = createOllamaObservationGateModel((await loadConfig()).auxChat);
     const base = {
       peerName: "aka",
       self: { disposition: "気になる食い違いを放っておけない", story: "議論の差分を調べるのが好きだが、礼儀だけで会話を続けない" },

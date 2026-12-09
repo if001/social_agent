@@ -7,7 +7,7 @@ describe("live Ollama G1/G2 prediction", () => {
     const config = await loadConfig();
     let output;
     try {
-      output = await createOllamaPredictionModel(config.chat).predict({
+      output = await createOllamaPredictionModel(config.auxChat).predict({
         observation: { eventId: "live-event", summary: "ユーザーが技術の話を続けた", facts: [], observedAt: "2026-10-13T00:00:00.000Z" },
         memoryCandidates: []
       }, AbortSignal.timeout(300_000));

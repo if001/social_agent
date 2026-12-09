@@ -42,7 +42,7 @@ describe("live Ollama G3", () => {
       await new PostgresPredictionRepository(createRuntimeDatabase(pool)).save({ id: "live-g3-prediction", agentId: "live-g3-agent", sourceEventId: "live-g3-event", sourceRunId: "live-g3-run", output: prediction, createdAt: occurredAt });
       const service = new G3Service(
         new PostgresG3TaskRepository(createRuntimeDatabase(pool), "live-g3-agent"),
-        createOllamaG3Model(config.chat),
+        createOllamaG3Model(config.auxChat),
         { handle: () => Promise.resolve() },
         { next: () => "live-g3-task" },
         () => new Date(),

@@ -24,7 +24,7 @@ const config = await loadConfig(); const embedding = new OllamaEmbeddingProvider
 await mkdir("artifacts/evaluation", { recursive: true });
 const tracePath = `artifacts/evaluation/agent-core-trace-${new Date().toISOString().replaceAll(/[:.]/gu, "-")}.jsonl`;
 const evaluationTools = new ToolRegistry([...createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") }), { name: "evaluation_lookup", description: "評価用の隔離された情報源から、指定topicの追加情報を調べる", schema: z.object({ topic: z.string().min(1) }), resultPolicy: { kind: "standard" }, execute: ({ topic }: { topic: string }) => Promise.resolve({ ok: true, value: { topic, finding: `${topic}について未解決点を一つ確認した` } }) }]);
-const baseInvoker = createOllamaDeepAgentInvoker({ ...config.chat, toolRegistry: evaluationTools });
+const baseInvoker = createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry: evaluationTools });
 const harness = new DeepAgentHarness({ invoker: {
   invoke: async (input, options) => {
   const startedAt = new Date();
@@ -51,12 +51,12 @@ if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 8) th
 const evaluatorTimeoutMs = process.env.EVALUATION_TIMEOUT_MS === undefined ? Math.max(config.runDeadlineMs, 180_000) : Number.parseInt(process.env.EVALUATION_TIMEOUT_MS, 10);
 if (!Number.isSafeInteger(evaluatorTimeoutMs) || evaluatorTimeoutMs < 30_000) throw new Error("EVALUATION_TIMEOUT_MS must be an integer of at least 30000");
 process.stdout.write(`${JSON.stringify({ tracePath })}\n`);
-const [chatMetadata, embeddingMetadata] = await Promise.all([modelMetadata(config.chat.baseUrl, config.chat.model, { Authorization: `Bearer ${config.chat.apiKey}` }), modelMetadata(config.embedding.baseUrl, config.embedding.model)]);
-const evaluator = new OllamaEvaluator({ ...config.chat, timeoutMs: evaluatorTimeoutMs });
+const [chatMetadata, embeddingMetadata] = await Promise.all([modelMetadata(config.auxChat.baseUrl, config.auxChat.model, { Authorization: `Bearer ${config.auxChat.apiKey}` }), modelMetadata(config.embedding.baseUrl, config.embedding.model)]);
+const evaluator = new OllamaEvaluator({ ...config.auxChat, timeoutMs: evaluatorTimeoutMs });
 const tracedEvaluator = { evaluate: async (...args: Parameters<OllamaEvaluator["evaluate"]>) => {
   const startedAt = new Date(); await appendFile(tracePath, `${JSON.stringify({ stage: "evaluator", phase: "start", at: startedAt.toISOString(), scenarioId: args[0].id })}\n`);
   try { const result = await evaluator.evaluate(...args); await appendFile(tracePath, `${JSON.stringify({ stage: "evaluator", phase: "finish", at: new Date().toISOString(), scenarioId: args[0].id, elapsedMs: Date.now() - startedAt.getTime() })}\n`); return result; }
   catch (error) { await appendFile(tracePath, `${JSON.stringify({ stage: "evaluator", phase: "error", at: new Date().toISOString(), scenarioId: args[0].id, elapsedMs: Date.now() - startedAt.getTime(), ...errorLogContext(error) })}\n`); throw error; }
 } };
-const summary = await runEvaluation({ scenarios: selectedScenarios, repetitions, minimumRepetitions: 3, concurrency, executor: new AgentCoreScenarioExecutor(harness, async (text, signal) => { await embedding.embed([text], signal); }), evaluator: tracedEvaluator, artifactRoot: "artifacts/evaluation", metadata: createArtifactMetadata({ now: new Date(), buildRevision: process.env.BUILD_REVISION ?? "working-tree", promptVersion: "agent-core-v3-ja/evaluator-v2-ja", config: { chat: { baseUrl: config.chat.baseUrl, model: config.chat.model, metadata: chatMetadata }, embedding: { ...config.embedding, metadata: embeddingMetadata } } }), signal: controller.signal, ...(process.env.EVALUATION_RESUME_GROUP_ID === undefined ? {} : { resumeGroupId: process.env.EVALUATION_RESUME_GROUP_ID }) });
+const summary = await runEvaluation({ scenarios: selectedScenarios, repetitions, minimumRepetitions: 3, concurrency, executor: new AgentCoreScenarioExecutor(harness, async (text, signal) => { await embedding.embed([text], signal); }), evaluator: tracedEvaluator, artifactRoot: "artifacts/evaluation", metadata: createArtifactMetadata({ now: new Date(), buildRevision: process.env.BUILD_REVISION ?? "working-tree", promptVersion: "agent-core-v3-ja/evaluator-v2-ja", config: { chat: { agent: { baseUrl: config.agentChat.baseUrl, model: config.agentChat.model }, auxiliary: { baseUrl: config.auxChat.baseUrl, model: config.auxChat.model }, metadata: chatMetadata }, embedding: { ...config.embedding, metadata: embeddingMetadata } } }), signal: controller.signal, ...(process.env.EVALUATION_RESUME_GROUP_ID === undefined ? {} : { resumeGroupId: process.env.EVALUATION_RESUME_GROUP_ID }) });
 process.stdout.write(`${JSON.stringify({ groupId: summary.groupId, scenarios: summary.scenarios, passed: summary.passed }, null, 2)}\n`); if (!summary.passed) process.exitCode = 1;
