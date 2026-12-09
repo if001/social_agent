@@ -4,11 +4,11 @@ import { ContextBuilder, type ContextBudget } from "../../application/context-bu
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSchema, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PreviousAssessmentSchema, PreviousDesireSchema, RecentExperienceSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type PreviousAssessment, type PreviousDesire, type RecentExperience, type RecentObservation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSchema, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PreviousAssessmentSchema, PreviousDesireSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type PreviousAssessment, type PreviousDesire, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, events, memories, observationGateDecisions, selfChanges, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
@@ -46,20 +46,6 @@ export type PostgresAgentContextLoaderOptions = {
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.trim() !== "" ? value : undefined; }
 const boundedText = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
-function recentObservation(value: Observation): RecentObservation {
-  const visible = modelObservationForAgentCore(value);
-  const facts = visible.facts.filter((fact) => fact !== visible.summary).slice(0, 4).map((fact) => boundedText(fact, 240));
-  const raw = typeof visible.content === "object" && visible.content !== null ? visible.content as Record<string, unknown> : {};
-  const schedulerContent = visible.source?.type === "scheduler" ? {
-    ...(typeof raw.targetKind === "string" ? { targetKind: raw.targetKind } : {}),
-    ...(Array.isArray(raw.explorationCandidates) ? { explorationCandidates: raw.explorationCandidates.filter((item): item is string => typeof item === "string").slice(0, 8).map((item) => boundedText(item, 120)) } : {})
-  } : undefined;
-  return { summary: boundedText(visible.summary, 800), facts, ...(visible.kind === undefined ? {} : { kind: visible.kind }), ...(visible.source === undefined ? {} : { source: visible.source }), ...(schedulerContent === undefined ? {} : { scheduler: schedulerContent }) };
-}
-function recentAction(value: ReturnType<typeof FinalActionSchema.parse>): ReturnType<typeof FinalActionSchema.parse> {
-  if (value.type === "respond") return { ...value, content: boundedText(value.content, 1_000) };
-  return { ...value, reason: boundedText(value.reason, 400) };
-}
 function readableAction(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   const record = value as Record<string, unknown>;
@@ -70,16 +56,6 @@ function readableAction(value: unknown): unknown {
   const content = typeof observed?.content === "string" ? observed.content : typeof peer?.content === "string" ? peer.content : undefined;
   if (content === undefined) return value;
   return { type: "respond", content };
-}
-function recentExperience(row: RecentExperienceRow, toolsRegistry: ToolRegistry, logger: Logger): RecentExperience | undefined {
-  const observation = ObservationSchema.safeParse(row.observation); if (!observation.success) { logger.log("warn", "context.invalid_recent_experience", { eventId: row.event_id, runId: row.run_id, reason: "invalid-observation" }); return undefined; }
-  const tools = Array.isArray(row.tools) ? row.tools : []; const steps: RecentExperience["steps"] = [];
-  for (const raw of tools) if (typeof raw === "object" && raw !== null) { const value = raw as Record<string, unknown>; if (typeof value.tool === "string") steps.push({ type: "tool", name: value.tool, input: toolsRegistry.projectInput(value.input), result: value.error === null || value.error === undefined ? toolsRegistry.projectResult(value.tool, value.result, "recent-experience") : failureView(value.tool, value.error), ok: value.error === null || value.error === undefined }); }
-  const result = typeof row.result === "object" && row.result !== null ? row.result as Record<string, unknown> : {}; const output = typeof result.output === "object" && result.output !== null ? result.output as Record<string, unknown> : {}; const action = FinalActionSchema.safeParse(readableAction(output.action));
-  if (action.success) steps.push({ type: "action", action: recentAction(action.data) }); else if (row.failure_reason !== null) steps.push({ type: "failure", reason: boundedText(row.failure_reason, 400) });
-  const parsed = RecentExperienceSchema.safeParse({ eventId: row.event_id, ...(row.run_id === null ? {} : { runId: row.run_id }), agentId: row.agent_id, occurredAt: row.occurred_at.toISOString(), eventKind: row.event_kind, observation: recentObservation(observation.data), steps, progressChanged: row.progress_changed });
-  if (!parsed.success) { logger.log("warn", "context.invalid_recent_experience", { eventId: row.event_id, runId: row.run_id, reason: "invalid-experience" }); return undefined; }
-  return parsed.data;
 }
 function previousAssessment(row: PreviousAssessmentRow | undefined): PreviousAssessment | undefined {
   if (row === undefined || typeof row.result !== "object" || row.result === null) return undefined;
@@ -140,6 +116,14 @@ export function modelObservationForAgentCore(value: Observation): Observation {
     ...(value.kind === undefined ? {} : { kind: value.kind }),
     ...(value.source === undefined ? {} : { source: { type: value.source.type, direct: value.source.direct } }),
     ...(semanticContent === undefined ? {} : { content: semanticContent }) });
+}
+
+export class PostgresGateSummaryReader {
+  constructor(private readonly database: RuntimeDatabase) {}
+  async recent(agentId: string, excludeEventId: string, limit: number): Promise<readonly { readonly summary: string; readonly occurredAt: string }[]> {
+    const rows = await this.database.db.select({ summary: eventExperiences.summary, occurredAt: eventExperiences.occurredAt }).from(eventExperiences).innerJoin(events, eq(events.id, eventExperiences.eventId)).where(and(eq(events.agentId, agentId), ne(events.id, excludeEventId), ne(events.kind, "tool-result"))).orderBy(desc(eventExperiences.occurredAt), desc(eventExperiences.eventId)).limit(limit);
+    return rows.flatMap(({ summary, occurredAt }) => summary.trim() === "" || occurredAt === null ? [] : [{ summary, occurredAt: occurredAt.toISOString() }]);
+  }
 }
 
 export class PostgresAgentContextLoader {
@@ -213,7 +197,6 @@ export class PostgresAgentContextLoader {
       if (action.success && action.data.type === "respond") messages.push({ role: "assistant", content: action.data.content.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
       return messages;
     }).slice(-8);
-    const recentExperiences = recentRows.flatMap((row) => { const value = recentExperience(row, this.options.tools, this.options.logger ?? noopLogger); return value === undefined ? [] : [value]; });
     const priorAssessment = previousAssessment(assessmentRows[0]);
     const priorDesire = previousDesire(desireRows[0], currentConcerns.find(({ status }) => status === "active")?.id);
     const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns, relationships: agent.relationships }) };
@@ -236,7 +219,7 @@ export class PostgresAgentContextLoader {
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
-      observation, recentExperiences, histories,
+      observation, histories,
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(priorDesire === undefined || event.payload.targetKind === "idle" ? {} : { previousDesire: priorDesire }),
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),

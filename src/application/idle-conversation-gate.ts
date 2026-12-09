@@ -26,6 +26,9 @@ export const IdleConversationDecisionSchema = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("initiate"), peerName: z.string().trim().min(1).max(120), reason: z.string().trim().min(1).max(240) }).strict(),
   z.object({ decision: z.literal("resume"), candidateIndex: z.number().int().positive(), reason: z.string().trim().min(1).max(240) }).strict()
 ]);
+export type GateRecentSummary = { readonly summary: string; readonly occurredAt: string };
+export interface GateRecentSummaryReader { recent(agentId: string, excludeEventId: string, limit: number): Promise<readonly GateRecentSummary[]>; }
+
 export type IdleConversationDecision = z.infer<typeof IdleConversationDecisionSchema>;
 export type ConversationRouteAudit = {
   readonly decision: "ignore" | "initiate" | "resume";
@@ -38,7 +41,7 @@ export type ConversationRouteAudit = {
 };
 
 export interface IdleConversationModel {
-  decide(input: AgentCoreInput, candidates: readonly ResumableConversation[], peers: readonly { readonly displayName: string }[], signal: AbortSignal): Promise<IdleConversationDecision>;
+  decide(input: AgentCoreInput, candidates: readonly ResumableConversation[], peers: readonly { readonly displayName: string }[], recentSummaries: readonly GateRecentSummary[], signal: AbortSignal): Promise<IdleConversationDecision>;
 }
 
 export type IdleConversationGateResult = {
@@ -49,9 +52,10 @@ export type IdleConversationGateResult = {
 
 /** Idle-only preflight. It never sends and never exposes IDs to the model. */
 export class IdleConversationGate {
-  constructor(private readonly model: IdleConversationModel) {}
+  constructor(private readonly model: IdleConversationModel, private readonly summaries: GateRecentSummaryReader = { recent: () => Promise.resolve([]) }) {}
   async decide(input: AgentCoreInput, candidates: readonly ResumableConversation[], peers: readonly PeerCandidate[], signal: AbortSignal): Promise<IdleConversationGateResult> {
-    const decision = IdleConversationDecisionSchema.parse(await this.model.decide(input, candidates, peers.map(({ displayName }) => ({ displayName })), signal));
+    const recentSummaries = await this.summaries.recent(input.run.agentId, input.run.eventId, 4);
+    const decision = IdleConversationDecisionSchema.parse(await this.model.decide(input, candidates, peers.map(({ displayName }) => ({ displayName })), recentSummaries, signal));
     if (decision.decision === "resume") {
       const candidate = candidates[decision.candidateIndex - 1];
       return candidate === undefined ? { decision: { decision: "ignore", reason: "resume候補のindexを解決できなかった" } } : { decision, candidate };

@@ -17,13 +17,12 @@ describe("PeerInitiationGate", () => {
     const input = agentCoreInputFixture();
     input.state.relationships = [{ subjectId: "agent:shiro", description: "遊びと競争の相手" }];
     input.memories = [{ id: "memory-1", agentId: input.run.agentId, kind: "common-ground", content: "一緒に変な発見を集めている", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [] }];
-    input.recentExperiences = [{ eventId: "experience-1", agentId: input.run.agentId, occurredAt: fixtureInstant, eventKind: "internal", observation: { summary: "変な発見を探した", facts: [] }, steps: [], progressChanged: false }];
 
-    const payload = peerInitiationGatePayload(input, [{ displayName: "シロ" }]);
+    const payload = peerInitiationGatePayload(input, [{ displayName: "シロ" }], [{ summary: "変な発見を探した" }]);
 
     expect(payload.relationships).toEqual(["遊びと競争の相手"]);
     expect(payload.memories).toEqual(["一緒に変な発見を集めている"]);
-    expect(payload.recentExperiences).toEqual(["変な発見を探した"]);
+    expect(payload.recentSummaries).toEqual(["変な発見を探した"]);
     expect(payload.peers).toEqual([{ displayName: "シロ" }]);
   });
 

@@ -335,7 +335,7 @@ export class AgentRuntime {
       }
     }
     const logger = eventLogger.child({ runId: input.run.runId });
-    logger.log("info", "context.loaded", { memoryCount: input.memories.length, recentExperienceCount: input.recentExperiences.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
+    logger.log("info", "context.loaded", { memoryCount: input.memories.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
     let pendingConcernLifecycle: { readonly kind: "formation" } | { readonly kind: "due"; readonly experience: { readonly summary: string; readonly facts: readonly string[] }; readonly evidence: readonly string[] } | undefined;
     try {

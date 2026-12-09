@@ -57,7 +57,8 @@ describe("AgentHarness contract", () => {
     let prompt = "";
     const invoker: DeepAgentInvoker = { invoke: (input) => { prompt = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output }); } };
     const harness = new DeepAgentHarness({ invoker, registeredToolNames: new Set() });
-    const input = agentCoreInputFixture(); input.recentExperiences = [{ eventId: "history-event", runId: "history-run", agentId: input.run.agentId, occurredAt: input.run.occurredAt, eventKind: "internal", observation: { summary: "history marker", facts: [] }, steps: [{ type: "tool", name: "lookup", input: { query: "same" }, result: { ok: true }, ok: true }, { type: "action", action: { type: "no-external-action", reason: "done" } }], progressChanged: false }];
+
+    const input = agentCoreInputFixture();
     await expect(harness.run(input, new AbortController().signal)).resolves.toMatchObject(result);
     expect(prompt).not.toContain("memoryRetrievalTrace");
     expect(prompt).not.toContain("recentView"); expect(prompt).not.toContain("history marker"); expect(prompt).not.toContain("recentExperiences"); expect(prompt).not.toContain("recentAttempts"); expect(prompt).not.toContain("recentObservations");

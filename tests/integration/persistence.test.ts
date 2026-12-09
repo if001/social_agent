@@ -357,21 +357,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(typeof input.previousDesire?.occurredAt).toBe("string");
     expect(input.memories).toEqual([]);
     expect(input.memoryRetrievalTrace).toEqual([]);
-    expect(input.recentExperiences).toHaveLength(2);
-    expect(input.recentExperiences.map(({ eventId }) => eventId)).toEqual(expect.arrayContaining(["attempt-event-a", "failed-experience-a"]));
-    expect(input.recentExperiences.map(({ eventId }) => eventId)).not.toContain("recent-a");
-    expect(input.recentExperiences.map(({ eventId }) => eventId)).not.toContain("recent-b");
-    expect(input.recentExperiences.map(({ eventId }) => eventId)).not.toContain("large-tool-result");
-    expect(input.recentExperiences.map(({ eventId }) => eventId)).not.toContain("attempt-event-b");
-    expect(input.recentExperiences.find(({ eventId }) => eventId === "failed-experience-a")?.steps).toEqual([
-      { type: "tool", name: "web_list", input: { q: "agent memory" }, result: "Web検索・取得で利用できる結果はなかった", ok: true },
-      { type: "tool", name: "file_read", input: { path: "notes.md", contentSummary: { characters: 4_300, preview: "raw input must not enter recent experiencesraw input must not enter recent experiencesraw input must not enter recent experiencesraw input must not enter recent…", sha256: "e92f5dbf0154a0a4" } }, result: { path: "notes.md", contentCharacters: 42, truncated: false }, ok: true },
-      { type: "tool", name: "web_page", input: { urls: "https://example.test/unavailable" }, result: { category: "external-unavailable", message: "外部取得サービスが今回利用できない。この会話中に同じ経路を繰り返しても新しい根拠は増えない。", nextStep: "取得済みの根拠で判断するか、別の関心へ移る" }, ok: false },
-      { type: "failure", reason: "provider timeout" }
-    ]);
-    expect(JSON.stringify(input.recentExperiences)).not.toContain("HTTP 500");
-    expect(JSON.stringify(input.recentExperiences)).not.toContain("raw file must not enter recent experiences");
-    expect(JSON.stringify(input.recentExperiences)).not.toContain("raw input must not enter recent experiences".repeat(5));
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
     expect(input.runtimeConstraints.join(" ")).not.toContain("Curious");
     expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "self_change_search", "substrate_get", "previous_desire_get", "concern_due_focus", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);

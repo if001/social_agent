@@ -18,7 +18,7 @@ import { DeepAgentHarness, createOllamaDeepAgentInvoker } from "../infrastructur
 import { OllamaTargetedReflectionModel } from "../infrastructure/agent/reflection-harness.js";
 import { createOllamaWebPageSummarizer } from "../infrastructure/agent/web-summary-harness.js";
 import { OllamaEmbeddingProvider } from "../infrastructure/embedding/ollama-embedding.js";
-import { PostgresAgentContextLoader } from "../infrastructure/persistence/postgres-agent-context-loader.js";
+import { PostgresAgentContextLoader, PostgresGateSummaryReader } from "../infrastructure/persistence/postgres-agent-context-loader.js";
 import { PostgresMemoryEmbeddingLifecycle } from "../infrastructure/persistence/postgres-memory-embedding.js";
 import { PostgresRetrievalService } from "../infrastructure/persistence/postgres-retrieval-service.js";
 import { PostgresPredictionRepository } from "../infrastructure/persistence/postgres-prediction-repository.js";
@@ -143,8 +143,9 @@ export function createBotComposition(options: BotCompositionOptions) {
   const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.auxChat, logger));
   const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.auxChat, logger), conversationMemoryContext);
   const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.auxChat, logger));
-  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger));
-  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger));
+  const gateSummaries = new PostgresGateSummaryReader(database);
+  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger), gateSummaries);
+  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger), gateSummaries);
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
     invoker: createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry, logger, now: () => clock.now() }), logger,
