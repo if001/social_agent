@@ -12,10 +12,9 @@ const skill = (name: string): string => readFileSync(join(process.cwd(), "skills
 const socialMessageSkill = skill("social-message");
 const userMessageSkill = skill("user-message");
 const idleSkill = skill("idle");
-const lifecycleSkill = skill("concern-lifecycle");
 const dueSkill = skill("concern-due");
 const scheduledTaskSkill = skill("scheduled-task");
-const socialPrompt = completeAgentCoreSystemPrompt + socialMessageSkill + userMessageSkill + idleSkill + lifecycleSkill;
+const socialPrompt = completeAgentCoreSystemPrompt + socialMessageSkill + userMessageSkill + idleSkill;
 
 describe("Agent prompts", () => {
   it("FR-26, FR-27: gives idle exploration modes concrete and distinct behavior", () => {
@@ -45,8 +44,7 @@ describe("Agent prompts", () => {
   it("FR-67: treats no reply as time for autonomous action and permits consecutive speech", () => {
     expect(idleSkill).toContain("自分の新たな発見、感情、Concern、関心から続けて話しかけてよい");
     expect(idleSkill).toContain("idleごとに自分で選んだ行為または考えを必ず発話します");
-    expect(idleSkill + lifecycleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
-    expect(lifecycleSkill).toContain("active Concernは一件だけ");
+    expect(idleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
     expect(skill("reflection-concern")).toContain("未返信");
     expect(skill("reflection-self-mood")).toContain("Task名");
     expect(skill("reflection-self-mood")).toContain("Task名");
@@ -54,12 +52,11 @@ describe("Agent prompts", () => {
   });
 
   it("FR-8: separates a persistent Concern core from Memory, Desire, and scheduling records", () => {
-    const prompts = lifecycleSkill + skill("reflection-concern") + targetedReflectionSystemPrompt("concern");
-    expect(prompts).toContain("疑問文である必要はない");
-    expect(prompts).toContain("一つの持続する関心");
-    expect(prompts).toContain("MemoryまたはEvent Experience");
-    expect(prompts).toContain("今回だけの行為はDesire");
-    expect(prompts).toContain("実行日時や詳細手順はScheduled Task");
+    const prompts = idleSkill + skill("reflection-concern") + targetedReflectionSystemPrompt("concern");
+    expect(prompts).toContain("現在一つのConcern");
+    expect(prompts).toContain("Memory");
+    expect(prompts).toContain("Desire");
+    expect(prompts).toContain("Scheduled Task");
     expect(prompts).toContain("shorten");
   });
 
@@ -73,7 +70,7 @@ describe("Agent prompts", () => {
 
   it("C-06, C-11: keeps Desire and Concern guidance on their current small contracts", () => {
     const formationSkill = skill("concern-formation");
-    const modelFacing = [agentCoreSystemPrompt, idleSkill, formationSkill, lifecycleSkill].join("\n");
+    const modelFacing = [agentCoreSystemPrompt, idleSkill, formationSkill].join("\n");
     expect(agentCoreSystemPrompt).toContain("focusとintentionだけ");
     expect(agentCoreSystemPrompt).toContain("根拠の詳細は入れず");
     expect(idleSkill).toContain("Desireの`focus`として具体化");
@@ -232,15 +229,12 @@ describe("Agent prompts", () => {
   });
 
   it("FR-25, FR-44, FR-67: keeps one grounded current Concern without a mechanical threshold", () => {
-    expect(lifecycleSkill).toContain("相手を知るConcernは同時に1件");
-    expect(lifecycleSkill).toContain("答えがなくても、それを拒絶、待機、Concernの減衰・終了の根拠にしない");
-    expect(lifecycleSkill).toContain("機微情報");
-    expect(lifecycleSkill).toContain("未解決課題だけに限らず");
     expect(idleSkill).toContain("現在一つのConcernを行動の向きとして持ちます");
-    expect(idleSkill + lifecycleSkill).not.toContain("3件未満");
+    expect(idleSkill).not.toContain("3件未満");
   });
 
-  it.each([lifecycleSkill, skill("reflection-concern")])("FR-25: deactivates or changes saturated concerns", (prompt) => {
+  it("FR-25: deactivates or changes saturated concerns", () => {
+    const prompt = skill("reflection-concern");
     expect(prompt).toContain("進展なしで反復");
     expect(prompt).toContain("deactivate");
     expect(prompt).toContain("経過時間");
@@ -248,25 +242,23 @@ describe("Agent prompts", () => {
 
   it("FR-25, NFR-22: leaves semantic closure to the Reflector without keyword rules", () => {
     const reflectionConcernSkill = skill("reflection-concern");
-    for (const prompt of [lifecycleSkill, reflectionConcernSkill]) {
-      expect(prompt).toContain("根拠");
-      expect(prompt).toContain("Concern自身の時刻やscheduleで再検討を予約しない");
-    }
+    expect(reflectionConcernSkill).toContain("根拠");
+    expect(reflectionConcernSkill).toContain("Concern自身の時刻やscheduleで再検討を予約しない");
   });
 
   it("FR-47, AC-10: loads SKILL.md metadata and allowed tools", () => {
     const skills = listSkills({ projectSkillsDir: join(process.cwd(), "skills") });
     const names = skills.map(({ name }) => name);
-    expect(names).toEqual(expect.arrayContaining(["social-message", "idle", "concern-formation", "concern-due", "scheduled-task", "concern-lifecycle"]));
+    expect(names).toEqual(expect.arrayContaining(["social-message", "idle", "concern-formation", "concern-due", "scheduled-task"]));
     expect(socialMessageSkill).toContain("interaction_context_get");
     expect(idleSkill).toContain("使うToolの目安: self_get");
   });
 
   it("FR-47, AC-10: routes Event kinds to separate skills", () => {
     expect(resolveEventSkills("message-received", undefined)).toEqual(["user-message", "social-message"]);
-    expect(resolveEventSkills("internal", "idle")).toEqual(["idle", "concern-lifecycle"]);
-    expect(resolveEventSkills("internal", "concern-due")).toEqual(["concern-due", "concern-lifecycle"]);
-    expect(resolveEventSkills("internal", "concern-formation")).toEqual(["concern-formation", "concern-lifecycle"]);
+    expect(resolveEventSkills("internal", "idle")).toEqual(["idle"]);
+    expect(resolveEventSkills("internal", "concern-due")).toEqual(["concern-due"]);
+    expect(resolveEventSkills("internal", "concern-formation")).toEqual(["concern-formation"]);
     expect(resolveEventSkills("internal", "prediction-g3-result")).toEqual(["prediction-g3-result"]);
     expect(resolveEventSkills("system", "scheduled-task")).toEqual(["scheduled-task"]);
     expect(completeAgentCoreSystemPrompt).not.toContain("external-change");

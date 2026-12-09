@@ -2,9 +2,9 @@ export type EventSkillRoute = { readonly label: string; readonly kind: string; r
 
 export const EVENT_SKILL_ROUTES: readonly EventSkillRoute[] = [
   { label: "message-received: 人間の直接発話なら user-message、他のエージェントなら social-message", kind: "message-received", skills: ["user-message", "social-message"] },
-  { label: "internal idle: 自律的に過ごす内部イベント（idle）", kind: "internal", targetKind: "idle", skills: ["idle", "concern-lifecycle"] },
-  { label: "internal concern-formation: 新しい長期的関心を作る内部イベント", kind: "internal", targetKind: "concern-formation", skills: ["concern-formation", "concern-lifecycle"] },
-  { label: "internal concern-due: 長期的関心を見直す内部イベント", kind: "internal", targetKind: "concern-due", skills: ["concern-due", "concern-lifecycle"] },
+  { label: "internal idle: 自律的に過ごす内部イベント（idle）", kind: "internal", targetKind: "idle", skills: ["idle"] },
+  { label: "internal concern-formation: 新しい長期的関心を作る内部イベント", kind: "internal", targetKind: "concern-formation", skills: ["concern-formation"] },
+  { label: "internal concern-due: 長期的関心を見直す内部イベント", kind: "internal", targetKind: "concern-due", skills: ["concern-due"] },
   { label: "internal prediction-g3-result: 補助調査（G3）の結果", kind: "internal", targetKind: "prediction-g3-result", skills: ["prediction-g3-result"] },
   { label: "system scheduled-task: 予定された処理", kind: "system", targetKind: "scheduled-task", skills: ["scheduled-task"] }
 ];
