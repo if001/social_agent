@@ -73,7 +73,7 @@ describe("ST-01 Terminal round trip", () => {
     const lines: string[] = []; const logger = createStdoutLogger({}, (line) => { lines.push(line); });
     const persistence = new InMemoryRuntimePersistence(() => agentCoreInputFixture());
     const message = { id: "out", destination: "terminal", source: "agent-a", sentAt: "2026-01-01T00:00:00Z", availableAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-02T00:00:00Z", attempt: 0, payload: {} };
-    await persistence.commit(message, { id: "e", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: {} }, agentCoreInputFixture(), { output: { desire: { focus: "tool work", intention: "avoid" }, action: { type: "no-external-action", reason: "test" } }, toolExecutions: [] }, { state: agentCoreInputFixture().state, changes: [], concernActivities: [] }, [message]);
+    await persistence.commit(message, { id: "e", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: {} }, agentCoreInputFixture(), { output: { desire: { focus: "tool work", intention: "rest" }, action: { type: "no-external-action", reason: "test" } }, toolExecutions: [] }, { state: agentCoreInputFixture().state, changes: [], concernActivities: [] }, [message]);
     const queue = { publish: () => Promise.reject(new Error("down")), subscribe: () => Promise.resolve() };
     await expect(new OutboxDispatcher(persistence, queue, logger).dispatch()).rejects.toThrow("down");
     expect(await persistence.pendingOutbox(10)).toHaveLength(1);
@@ -97,7 +97,7 @@ describe("ST-01 Terminal round trip", () => {
     const lines: string[] = []; const logger = createStdoutLogger({}, (line) => { lines.push(line); });
     const persistence = new InMemoryRuntimePersistence(() => agentCoreInputFixture());
     const message = { id: "out", destination: "terminal", source: "agent-a", sentAt: "2026-01-01T00:00:00Z", availableAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-02T00:00:00Z", attempt: 0, payload: {} };
-    await persistence.commit(message, { id: "e", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: {} }, agentCoreInputFixture(), { output: { desire: { focus: "finish", intention: "avoid" }, action: { type: "no-external-action", reason: "test" } }, toolExecutions: [] }, { state: agentCoreInputFixture().state, changes: [], concernActivities: [] }, [message]);
+    await persistence.commit(message, { id: "e", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: {} }, agentCoreInputFixture(), { output: { desire: { focus: "finish", intention: "rest" }, action: { type: "no-external-action", reason: "test" } }, toolExecutions: [] }, { state: agentCoreInputFixture().state, changes: [], concernActivities: [] }, [message]);
     const updateTimeout = Object.assign(new Error("read ETIMEDOUT"), { code: "ETIMEDOUT" });
     persistence.markOutboxSent = () => Promise.reject(updateTimeout);
     const queue = { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() };
@@ -110,7 +110,7 @@ describe("ST-01 Terminal round trip", () => {
   it("FR-1: accepts External, Time and System Events through the production queue contract", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const clock = new FixedClock(new Date("2026-01-01T00:00:00Z")); const queue = new AddressedFileQueue(root, { now: () => clock.now() });
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.observation.eventId = event.id; return input; });
-    const noAction = { desire: { focus: "this event", intention: "avoid" as const }, action: { type: "no-external-action" as const, reason: "Observed" } };
+    const noAction = { desire: { focus: "this event", intention: "rest" as const }, action: { type: "no-external-action" as const, reason: "Observed" } };
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, harness: new ScriptedAgentHarness([noAction, noAction, noAction]), persistence, ids: new SequenceIdGenerator(["external-domain-event", "time-domain-event", "system-domain-event"]), now: () => clock.now() });
     const publisher = new RuntimeEventPublisher(queue, clock, new SequenceIdGenerator(["external-message", "time-message", "system-message"])); const controller = new AbortController(); const running = runtime.start(controller.signal);
     await publisher.publishExternal("agent-a", { text: "A build completed", sourceId: "ci", facts: ["status=success"], resultOfActionId: "prior-run", correlationId: "conversation" });
@@ -188,7 +188,7 @@ describe("autonomous response outbox", () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     const queue = { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() };
-    const refusal = { desire: { focus: "依頼", intention: "avoid" as const }, action: { type: "respond" as const, content: "今回は引き受けられません。" } };
+    const refusal = { desire: { focus: "依頼", intention: "rest" as const }, action: { type: "respond" as const, content: "今回は引き受けられません。" } };
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue, persistence, ids: new SequenceIdGenerator([`${targetKind}-output`]), now: () => new Date("2026-01-01T00:00:00Z"), harness: new ScriptedAgentHarness([refusal]) });
     await runtime.process({ id: `${targetKind}-event`, agentId: "agent-a", kind, occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind, destination: "terminal" } }, new AbortController().signal);
     const [pending] = await persistence.pendingOutbox(10);

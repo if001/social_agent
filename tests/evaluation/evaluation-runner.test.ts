@@ -10,7 +10,7 @@ import type { BehaviorLabel } from "../../src/evaluation/types.js";
 
 describe("live evaluation runner", () => {
   it("FR-3: classifies observable behavior from Assessment, Action, and successful Tools", () => {
-    expect(classifyBehaviors({ assessment: { feeling: [{ emotion: "joy", intensity: 3 }] }, output: { desire: { focus: "別の方法", intention: "ask" }, action: { type: "respond", content: "別の方法も試してみませんか？" } }, toolExecutions: [] })).toEqual(["share", "question", "emotion-expression", "digression"]);
+    expect(classifyBehaviors({ assessment: { feeling: [{ emotion: "joy", intensity: 3 }] }, output: { desire: { focus: "別の方法", intention: "connect" }, action: { type: "respond", content: "別の方法も試してみませんか？" } }, toolExecutions: [] })).toEqual(["share", "question", "emotion-expression", "digression"]);
     expect(classifyBehaviors({ output: { desire: { focus: "調査対象", intention: "explore" }, action: { type: "no-external-action", reason: "調査済み" } }, toolExecutions: [{ callId: "c", runId: "r", eventId: "e", name: "lookup", input: {}, ok: true, result: {}, startedAt: "2026-01-01T00:00:00.000Z", finishedAt: "2026-01-01T00:00:00.000Z" }] })).toEqual(["no-external-action", "tool"]);
   });
   it("FR-12: describes the Agent Core purpose, inputs, output fields, and constraints in Japanese", () => {

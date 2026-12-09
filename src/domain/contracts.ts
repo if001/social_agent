@@ -28,11 +28,11 @@ export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).
 const PersistedConcernMotiveKindsSchema = ConcernMotiveKindsSchema;
 const PersistedConcernFocusSchema = ConcernFocusSchema;
 export const DesireFocusSchema = z.string().trim().min(1).max(240).describe("今回働きかけたい具体的な対象。Action、Tool、配送先、根拠の詳細は含めない");
-export const DesireIntentionSchema = z.enum(["understand", "verify", "explore", "ask", "express", "challenge", "connect", "protect", "avoid", "play", "rest"]).describe("今回のDesireの向き。必ず英語のenum値 understand / verify / explore / ask / express / challenge / connect / protect / avoid / play / rest のいずれかを返し、日本語ラベルは返さない");
+export const DesireIntentionSchema = z.enum(["understand", "verify", "explore", "express", "challenge", "connect", "protect", "play", "rest"]).describe("今回のDesireの向き。必ず英語のenum値 understand / verify / explore / express / challenge / connect / protect / play / rest のいずれかを返し、日本語ラベルは返さない");
 export type DesireIntention = z.infer<typeof DesireIntentionSchema>;
 export const AgentDesireSchema = z.object({
   focus: DesireFocusSchema,
-  intention: DesireIntentionSchema.describe("今回そのfocusに対してしたいこと。understand / verify / explore / ask / express / challenge / connect / protect / avoid / play / rest の英語値だけを使う。Action、Tool、配送先はここで決めない")
+  intention: DesireIntentionSchema.describe("今回そのfocusに対してしたいこと。understand / verify / explore / express / challenge / connect / protect / play / rest の英語値だけを使う。Action、Tool、配送先はここで決めない")
 }).strict().describe("今回のEventだけにおける、focusと意図からなる現在のDesire");
 export type AgentDesire = z.infer<typeof AgentDesireSchema>;
 const AgentContent = z.string().trim().min(1).max(6_000).describe("外部へ届ける唯一の本文。既定は2文以内・120文字以内。明示的な説明・比較・手順・レポート要求がある場合だけ長くし、その場合も最初の2文で結論を言う");

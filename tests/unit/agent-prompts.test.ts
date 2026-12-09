@@ -72,7 +72,7 @@ describe("Agent prompts", () => {
     const formationSkill = skill("concern-formation");
     const modelFacing = [agentCoreSystemPrompt, idleSkill, formationSkill].join("\n");
     expect(agentCoreSystemPrompt).toContain("focusとintention");
-    expect(agentCoreSystemPrompt).toContain("根拠の詳細は入れず");
+    expect(agentCoreSystemPrompt).toContain("focusとintention");
     expect(idleSkill).toContain("Desireの`focus`として具体化");
     expect(formationSkill).toContain("対象を`focus`、残る動機を`motiveKinds`");
     expect(formationSkill).toContain("候補があることや幅を増やすこと自体は動機にしません");

@@ -159,7 +159,7 @@ type Concern = {
 
 type Desire = {
   focus: string;
-  intention: "understand" | "verify" | "explore" | "ask" | "express" | "challenge" | "connect" | "protect" | "avoid" | "play" | "rest";
+  intention: "understand" | "verify" | "explore" | "express" | "challenge" | "connect" | "protect" | "play" | "rest";
 };
 
 type Relationship = {
