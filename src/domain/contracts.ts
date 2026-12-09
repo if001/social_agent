@@ -368,6 +368,13 @@ export const RecentObservationSchema = z.object({
   }).optional().describe("concern-formation Eventが関心地図の幅を作るために受け取る探索候補")
 }).strict().describe("Recent Experience専用の再判断材料。監査用メタデータや入力本文は含めない");
 export type RecentObservation = z.infer<typeof RecentObservationSchema>;
+export const HistoryRoleSchema = z.enum(["user", "assistant", "peer"]).describe("会話履歴の発話者。userは人間、assistantはAgent自身、peerは他のAgent");
+export const HistoryMessageSchema = z.object({
+  role: HistoryRoleSchema,
+  content: z.string().trim().min(1).max(2_000).describe("要約していない発話本文。Tool結果や監査metadataは含めない"),
+  occurredAt: Instant.describe("この発話の発生時刻")
+}).strict().describe("直近の会話履歴。交互を前提とせず、assistantのみの履歴も許容する");
+export type HistoryMessage = z.infer<typeof HistoryMessageSchema>;
 export const RecentExperienceSchema = z.object({
   eventId: Id,
   runId: Id.optional(),
@@ -492,6 +499,7 @@ export const AgentCoreInputSchema = z.object({
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
   recentExperiences: z.array(RecentExperienceSchema).max(8).default([]),
+  histories: z.array(HistoryMessageSchema).max(8).optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,

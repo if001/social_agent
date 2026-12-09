@@ -15,7 +15,7 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
@@ -42,6 +42,7 @@ export const AgentCorePromptViewSchema = z.object({
   currentConcern: z.string().optional(),
   conversation: z.string().optional(),
   persona: z.unknown().optional(),
+  histories: z.array(HistoryMessageSchema).max(8).default([]),
   recentView: z.object({ lastFeeling: z.object({ occurredAt: z.string(), feeling: z.string() }).strict() }).strict().optional(),
   runtimeConstraints: z.array(z.string()),
   predictionContext: z.unknown().optional()
@@ -56,6 +57,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
     ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
+    histories: input.histories ?? [],
     ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
     runtimeConstraints: input.runtimeConstraints,
     ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })

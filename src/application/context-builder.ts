@@ -1,4 +1,4 @@
-import type { AgentCoreInput, BotPersona, Memory, MemoryRetrievalTrace, Observation, PredictionContext, RecentExperience } from "../domain/contracts.js";
+import type { AgentCoreInput, BotPersona, HistoryMessage, Memory, MemoryRetrievalTrace, Observation, PredictionContext, RecentExperience } from "../domain/contracts.js";
 import { noopLogger, type Logger } from "../observability/logger.js";
 
 export type ContextBudget = { readonly maxTokens: number; readonly maxMemories: number; readonly maxSocialContexts: number };
@@ -77,6 +77,10 @@ export class ContextBuilder {
     }
     const selectedIds = new Set(selectedMemories.map(({ id }) => id));
     const memoryRetrievalTrace = source.memoryRetrievalTrace.map((item) => duplicateMemoryIds.has(item.memoryId) ? { ...item, selected: false, exclusionReason: "recent-experience-duplicate" as const } : item.selected && !selectedIds.has(item.memoryId) ? { ...item, selected: false, exclusionReason: "context-budget" as const } : item);
-    return { ...required, recentExperiences, memories: selectedMemories, memoryRetrievalTrace, availableTools: [...source.availableTools] };
+    const histories: HistoryMessage[] = (source.histories ?? [])
+      .filter(({ role }) => role === "user" || role === "assistant" || role === "peer")
+      .slice(-6)
+      .map((item) => ({ ...item, content: text(item.content, 1_000) }));
+    return { ...required, histories, recentExperiences, memories: selectedMemories, memoryRetrievalTrace, availableTools: [...source.availableTools] };
   }
 }

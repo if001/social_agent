@@ -4,7 +4,7 @@ import { ContextBuilder, type ContextBudget } from "../../application/context-bu
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSchema, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PreviousAssessmentSchema, PreviousDesireSchema, RecentExperienceSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type Observation, type PreviousAssessment, type PreviousDesire, type RecentExperience, type RecentObservation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSchema, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PreviousAssessmentSchema, PreviousDesireSchema, RecentExperienceSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type PreviousAssessment, type PreviousDesire, type RecentExperience, type RecentObservation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -170,7 +170,7 @@ export class PostgresAgentContextLoader {
     const socialConversationScope = event.kind !== "message-received" ? undefined : conversation === undefined || conversationCorrelationId === undefined ? sql`false` : eq(events.correlationId, conversationCorrelationId);
     const recentEvents = await this.options.database.db.select({ event: events }).from(events)
       .leftJoin(observationGateDecisions, eq(observationGateDecisions.eventId, events.id)).where(and(
-        eq(events.agentId, event.agentId), ne(events.kind, "tool-result"), sql`coalesce(${observationGateDecisions.decision}, 'engage') <> 'ignore'`, socialConversationScope
+        eq(events.agentId, event.agentId), ne(events.id, event.id), ne(events.kind, "tool-result"), sql`coalesce(${observationGateDecisions.decision}, 'engage') <> 'ignore'`, socialConversationScope
       )).orderBy(desc(events.occurredAt), desc(events.id)).limit(8);
     const recentRows: RecentExperienceRow[] = [];
     for (const { event: recentEvent } of recentEvents.reverse()) {
@@ -200,6 +200,19 @@ export class PostgresAgentContextLoader {
         .where(and(...priorBase, sql`coalesce(${agentRuns.result} #>> '{output,desire}','') <> ''`))
         .orderBy(desc(events.occurredAt), desc(events.id), desc(agentRuns.startedAt), desc(agentRuns.id)).limit(1)
     ]);
+    const histories: HistoryMessage[] = recentRows.flatMap((row) => {
+      const observation = ObservationSchema.safeParse(row.observation);
+      const messages: HistoryMessage[] = [];
+      if (row.event_kind === "message-received" && observation.success) {
+        const content = typeof observation.data.content === "object" && observation.data.content !== null ? observation.data.content as Record<string, unknown> : {};
+        messages.push({ role: content.senderKind === "peer" ? "peer" : "user", content: observation.data.summary.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
+      }
+      const result = typeof row.result === "object" && row.result !== null ? row.result as Record<string, unknown> : {};
+      const output = typeof result.output === "object" && result.output !== null ? result.output as Record<string, unknown> : {};
+      const action = FinalActionSchema.safeParse(readableAction(output.action));
+      if (action.success && action.data.type === "respond") messages.push({ role: "assistant", content: action.data.content.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
+      return messages;
+    }).slice(-8);
     const recentExperiences = recentRows.flatMap((row) => { const value = recentExperience(row, this.options.tools, this.options.logger ?? noopLogger); return value === undefined ? [] : [value]; });
     const priorAssessment = previousAssessment(assessmentRows[0]);
     const priorDesire = previousDesire(desireRows[0], currentConcerns.find(({ status }) => status === "active")?.id);
@@ -223,7 +236,7 @@ export class PostgresAgentContextLoader {
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
-      observation, recentExperiences,
+      observation, recentExperiences, histories,
       ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(priorDesire === undefined || event.payload.targetKind === "idle" ? {} : { previousDesire: priorDesire }),
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
