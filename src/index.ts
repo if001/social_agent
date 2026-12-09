@@ -57,8 +57,29 @@ export type { ConversationGoal, ConversationGoalContextLoader, ConversationGoalM
 export { PeerInitiationGate, PeerInitiationDecisionSchema } from "./application/peer-initiation-gate.js";
 export type { PeerCandidate, PeerInitiationDecision, PeerInitiationModel } from "./application/peer-initiation-gate.js";
 export { AgentEventRouter } from "./application/agent-event-router.js";
-export { ReflectionInputSchema } from "./application/reflection.js";
-export type { ReflectionInput } from "./application/reflection.js";
+export {
+  TargetedReflection,
+  ReflectionInputSchema,
+  ReflectionTargetSchema,
+  MemoryReflectorOutputSchema,
+  MemoryReconciliationOutputSchema,
+  ConcernReflectorOutputSchema,
+  RelationshipReflectorOutputSchema,
+  SelfMoodReflectorOutputSchema
+} from "./application/reflection.js";
+export type {
+  ReflectionInput,
+  ReflectionTarget,
+  TargetedReflectionModel,
+  TargetedReflectionRepository,
+  ReflectorResult
+} from "./application/reflection.js";
+export { SelfChangeReflectorOutputSchema } from "./application/self-change.js";
+export {
+  TargetStructuredReflectionModel,
+  targetedReflectionSystemPrompt,
+  reflectionStructuredOutputRepairMessageFor
+} from "./infrastructure/agent/reflection-harness.js";
 export { RuntimeEventPublisher } from "./application/runtime-event-publisher.js";
 export { TerminalAdapter } from "./infrastructure/ui/terminal-adapter.js";
 export type { TerminalMessage } from "./infrastructure/ui/terminal-adapter.js";
