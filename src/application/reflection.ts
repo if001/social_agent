@@ -100,9 +100,9 @@ export const MemoryReconciliationOutputSchema = z.object({
 }).strict();
 export const ConcernReflectorOutputSchema = z.object({
   concernChange: z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("update"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema }).strict(),
-    z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない"), closeReason: z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]).describe("終了理由。満足ならsatisfied、価値喪失ならabandoned、別の関心へ置換ならsuperseded、停滞ならstagnant、退屈ならbored、古くなったならstale") }).strict()
-  ]).optional().describe("現在のactive Concern 1件に対する変更。省略=keep、update=具体化、deactivate=終了。新規作成・派生はConcernLifecycle.createが担う。ID・根拠Memory IDは出力しない")
+    z.object({ operation: z.literal("update"), intent: z.enum(["refine", "shorten", "correct", "reframe"]).describe("更新方針。refine=より具体化、shorten=短い核へ整理、correct=対象の誤りを訂正、reframe=別角度へ捉え直す"), reason: z.string().trim().min(1).max(400).describe("更新方針を選んだ理由。ID、status、実行手順は書かない") }).strict(),
+    z.object({ operation: z.literal("deactivate"), closeReason: z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]).describe("終了理由。満足ならsatisfied、価値喪失ならabandoned、別の関心へ置換ならsuperseded、停滞ならstagnant、退屈ならbored、古くなったならstale") }).strict()
+  ]).optional().describe("現在のactive Concern 1件に対する、複数Eventにわたる、一つの関心対象への変更方針。会話ログや調査記録を複製しない。省略=keep、update=更新方針、deactivate=終了。focus/motiveKindsの具体化はConcernLifecycle.updateが行う")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
   relationshipChanges: z.array(z.discriminatedUnion("operation", [

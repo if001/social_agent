@@ -34,7 +34,7 @@ import { ConcernLifecycleCreate } from "../application/concern-create.js";
 import { PostgresConcernDeactivationRepository } from "../infrastructure/persistence/postgres-concern-deactivation.js";
 import { PostgresConcernCreationRepository } from "../infrastructure/persistence/postgres-concern-creation.js";
 import { createOllamaConcernReviewer } from "../infrastructure/agent/concern-deactivation-model.js";
-import { createOllamaConcernPolicySelector, createOllamaConcernGenerator } from "../infrastructure/agent/concern-create-model.js";
+import { createOllamaConcernPolicySelector, createOllamaConcernGenerator, createOllamaConcernUpdateGenerator } from "../infrastructure/agent/concern-create-model.js";
 import { createOllamaConcernImpactModel } from "../infrastructure/agent/concern-impact-harness.js";
 import { PostgresConcernReevaluationBatchRepository } from "../infrastructure/persistence/concern-reevaluation-batch-repository.js";
 import { PostgresReflectionRepository } from "../infrastructure/persistence/postgres-reflection.js";
@@ -121,7 +121,8 @@ export function createBotComposition(options: BotCompositionOptions) {
       new WebArchiveSeenArticleProvider(webArchive),
       Math.random,
       logger
-    )
+    ),
+    createOllamaConcernUpdateGenerator(config.chat, logger)
   );
   const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation, concernLifecycle), ids);
   const g3Service = new G3Service(new PostgresG3TaskRepository(database, config.botId), createOllamaG3Model({ ...config.chat, toolRegistry }), g3ResultSink, ids, () => clock.now(), config.runDeadlineMs, config.runDeadlineMs, 3);

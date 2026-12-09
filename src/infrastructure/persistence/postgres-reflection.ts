@@ -398,20 +398,33 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   async #commitConcernTarget(input: ReflectionInput, output: z.infer<typeof ConcernReflectorOutputSchema>): Promise<void> {
     const currentActive = input.state.concerns.find(({ status }) => status === "active");
     const change = output.concernChange;
-    const closeChange = currentActive === undefined || change === undefined ? undefined : change.currentFocus === currentActive.focus && change.operation === "deactivate" ? change : undefined;
+    const closeChange = change?.operation === "deactivate" ? change : undefined;
     const parentToClose = closeChange === undefined ? undefined : currentActive;
     const closeReason: ConcernCloseReason = closeChange === undefined ? "superseded" : closeChange.closeReason;
+    const updateCandidate = change?.operation === "update"
+      ? await (currentActive === undefined ? Promise.reject(new Error("Active Concern was not found")) : this.concernLifecycleRuntime?.generateUpdate({
+          agentId: input.agentId,
+          concern: currentActive,
+          intent: change.intent,
+          reason: change.reason,
+          memories: input.memories.map(({ summary }) => ({ content: summary })),
+          now: this.now().toISOString(),
+          reflectionId: input.reflectionId
+        }, AbortSignal.timeout(30_000)) ?? Promise.reject(new Error("Concern update generator is not configured")))
+      : undefined;
     await this.database.transaction(async (client) => {
       const state = await client.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
       const repository = new ConcernRepository(client);
       const current = await repository.list(input.agentId);
       const byFocus = new Map(current.map((concern) => [concern.focus, concern]));
-      const changes: Extract<ConcernChange, { operation: "upsert" }>[] = output.concernChange?.operation === "update" ? (() => {
-        const previous = byFocus.get(output.concernChange.currentFocus);
-        if (previous === undefined) return [];
-        return [{ operation: "upsert" as const, concern: { id: previous.id, focus: output.concernChange.focus, motiveKinds: output.concernChange.motiveKinds, status: "active" as const } }];
-      })() : [];
+      const changes: Extract<ConcernChange, { operation: "upsert" }>[] = updateCandidate !== undefined && currentActive !== undefined
+        ? (() => {
+            const previous = byFocus.get(currentActive.focus);
+            if (previous === undefined) return [];
+            return [{ operation: "upsert" as const, concern: { id: previous.id, focus: updateCandidate.focus, motiveKinds: [...updateCandidate.motiveKinds], status: "active" as const } }];
+          })()
+        : [];
       const reconciled = concernLifecycle.reconcile(current, changes);
       const applied = reconciled;
       const at = this.now();

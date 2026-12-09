@@ -86,8 +86,8 @@ describe("domain contracts", () => {
     expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
     expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(161), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] } }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "update", currentFocus: legacy.focus, focus: "d".repeat(241), motiveKinds: ["curiosity"] } }).success).toBe(false);
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "update", currentFocus: legacy.focus, focus: "関心", motiveKinds: ["curiosity"] } }).success).toBe(true);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "update", intent: "refine", reason: "関心を具体化する" } }).success).toBe(true);
+    expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "update", intent: "invalid", reason: "関心を具体化する" } }).success).toBe(false);
   });
 
   it("FR-69, NFR-7: permits lineage audit fields only on derived Concern Activity", () => {

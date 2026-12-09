@@ -1,4 +1,7 @@
 import type { ConcernCandidate, ConcernGenerationInput, ConcernGenerator, ConcernPolicyDecision, ConcernPolicyInput, ConcernPolicySelector } from "../../application/concern-create.js";
+import type { ConcernUpdateGenerator, ConcernUpdateInput } from "../../application/concern-deactivation.js";
+import { ConcernMotiveKindsSchema, CurrentConcernFocusSchema, type Concern } from "../../domain/contracts.js";
+import { z } from "zod";
 import { ConcernCandidateSchema, ConcernPolicyDecisionSchema } from "../../application/concern-create.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
@@ -119,6 +122,32 @@ export function createOllamaConcernPolicySelector(config: OllamaChatConfig, logg
       } catch (error) {
         const failure = providerFailure("Concern policy", error, signal);
         logger.log("warn", "concern_policy.failed", { agentId: input.agentId, ...errorLogContext(failure) });
+        throw failure;
+      }
+    }
+  };
+}
+
+const ConcernUpdateCandidateSchema = z.object({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema }).strict();
+type ConcernUpdateCandidate = z.infer<typeof ConcernUpdateCandidateSchema>;
+
+const concernUpdateSystemPrompt = `あなたは既存のactive Concernを、指定された更新方針に従って具体化するReflectorです。
+入力のconcern、intent、reason、memoriesを使い、focusとmotiveKindsだけを返してください。
+- focusは現在の関心の核を維持し、入力にない固有名詞・事実を作らない。
+- intent=refineはより具体的に、shortenは短い核へ整理、correctは対象の誤りを訂正、reframeは別角度へ捉え直す。
+- motiveKindsは1〜3件。先頭を主motiveとし、curiosityを既定値にしない。
+- 出来事・根拠・会話経緯・手順・日時・IDをfocusへ複製しない。
+- 出力は指定されたfunction toolを1回だけ呼ぶ。`;
+
+export function createOllamaConcernUpdateGenerator(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernUpdateGenerator {
+  const model = createOllamaFunctionCallingModel(ConcernUpdateCandidateSchema, "update_concern", config);
+  return {
+    async generate(input, signal) {
+      try {
+        return await invokeWithRepair<ConcernUpdateCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernUpdateSystemPrompt, "最終出力がSchema不一致です。focusとmotiveKindsだけを返してください。", { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16) }, ConcernUpdateCandidateSchema, (value) => normalizeModelOutput(ConcernUpdateCandidateSchema, value), signal, logger, "concern_update", input.concern.id);
+      } catch (error) {
+        const failure = providerFailure("Concern update", error, signal);
+        logger.log("warn", "concern_update.failed", { agentId: input.concern.id, ...errorLogContext(failure) });
         throw failure;
       }
     }
