@@ -347,46 +347,18 @@ export const MemoryRetrievalTraceSchema = z.object({
   matchedBy: z.array(z.enum(["vector", "keyword", "subject", "recency"])),
   kind: MemorySchema.shape.kind,
   selected: z.boolean(),
-  exclusionReason: z.enum(["rank-limit", "category-diversity", "context-budget", "recent-experience-duplicate"]).optional()
+  exclusionReason: z.enum(["rank-limit", "category-diversity", "context-budget"]).optional()
 });
 export type MemoryRetrievalTrace = z.infer<typeof MemoryRetrievalTraceSchema>;
 
-export const RecentExperienceStepSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("tool"), name: Id, input: z.unknown(), result: z.unknown(), ok: z.boolean() }),
-  z.object({ type: z.literal("action"), action: z.lazy(() => FinalActionSchema) }),
-  z.object({ type: z.literal("failure"), reason: NaturalLanguage })
-]);
-export const RecentObservationSchema = z.object({
-  summary: z.string().trim().min(1).max(800).describe("過去Eventから、今回の判断に再利用できる中心的な出来事を1〜2文で表したもの"),
-  facts: z.array(z.string().trim().min(1).max(240)).max(4).describe("summaryと重複しない、次の判断に必要な具体的事実"),
-  kind: EventKindSchema.optional().describe("観測元Eventの種類"),
-  actor: z.object({ id: Id, type: z.enum(["human", "agent", "tool", "system", "unknown"]) }).optional().describe("次の判断で相手の識別が必要な場合の行為者"),
-  source: z.object({ type: z.enum(["terminal", "discord", "agent", "tool", "scheduler", "system", "unknown"]), id: Id.optional(), direct: z.boolean() }).optional().describe("観測経路。UIや自律Eventの区別に用いる"),
-  scheduler: z.object({
-    targetKind: z.string().optional(),
-    explorationCandidates: z.array(z.string().trim().min(1).max(120)).max(8).optional()
-  }).optional().describe("concern-formation Eventが関心地図の幅を作るために受け取る探索候補")
-}).strict().describe("Recent Experience専用の再判断材料。監査用メタデータや入力本文は含めない");
-export type RecentObservation = z.infer<typeof RecentObservationSchema>;
-export const HistoryRoleSchema = z.enum(["user", "assistant", "peer"]).describe("会話履歴の発話者。userは人間、assistantはAgent自身、peerは他のAgent");
+export const HistoryRoleSchema = z.enum(["user", "assistant", "peer"]);
 export const HistoryMessageSchema = z.object({
   role: HistoryRoleSchema,
   content: z.string().trim().min(1).max(2_000).describe("要約していない発話本文。Tool結果や監査metadataは含めない"),
   occurredAt: Instant.describe("この発話の発生時刻")
 }).strict().describe("直近の会話履歴。交互を前提とせず、assistantのみの履歴も許容する");
 export type HistoryMessage = z.infer<typeof HistoryMessageSchema>;
-export const RecentExperienceSchema = z.object({
-  eventId: Id,
-  runId: Id.optional(),
-  agentId: Id,
-  occurredAt: Instant,
-  eventKind: EventKindSchema,
-  observation: RecentObservationSchema,
-  steps: z.array(RecentExperienceStepSchema),
-  effect: z.enum(["reduced", "unchanged", "increased", "unknown"]).optional(),
-  progressChanged: z.boolean()
-});
-export type RecentExperience = z.infer<typeof RecentExperienceSchema>;
+
 
 
 const ResponseRecipient = z.enum(["user", "channel", "peer"]).describe("省略時はEventの発話元、又はRuntimeが束縛したConversationの相手へreplyする。userはowner userへのmention、channelは非mention通常投稿、peerは現在のpeerへreplyする。自律Eventのpeer開始先とidle再開先はRuntimeがallowlistとConversationから決め、LLMはBot表示名やIDを指定しない");
@@ -498,7 +470,6 @@ export const AgentCoreInputSchema = z.object({
   previousDesire: PreviousDesireSchema.optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
-  recentExperiences: z.array(RecentExperienceSchema).max(8).default([]),
   histories: z.array(HistoryMessageSchema).max(8).optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
@@ -516,7 +487,7 @@ export const AgentCoreInputSchema = z.object({
   runtimeConstraints: z.array(NaturalLanguage),
   limits: RunLimitsSchema
 }).strict().superRefine((value, context) => {
-  const owners = [value.currentSelf.agentId, value.state.agentId, ...value.recentExperiences.map((item) => item.agentId), ...value.memories.map((item) => item.agentId)];
+  const owners = [value.currentSelf.agentId, value.state.agentId, ...value.memories.map((item) => item.agentId)];
   if (owners.some((owner) => owner !== value.run.agentId)) context.addIssue({ code: "custom", message: "context contains data owned by another agent" });
   if (value.predictionContext !== undefined && value.predictionContext.agentId !== value.run.agentId) context.addIssue({ code: "custom", message: "prediction context belongs to another agent" });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { AgentCoreInput } from "../domain/contracts.js";
+import type { GateRecentSummary, GateRecentSummaryReader } from "./idle-conversation-gate.js";
 
 export type PeerCandidate = { readonly agentId: string; readonly displayName: string; readonly discordUserId: string; readonly channelId: string; readonly replyTo?: string };
 export const PeerInitiationDecisionSchema = z.discriminatedUnion("decision", [
@@ -10,14 +11,15 @@ export const PeerInitiationDecisionSchema = z.discriminatedUnion("decision", [
 export type PeerInitiationDecision = z.infer<typeof PeerInitiationDecisionSchema>;
 
 export interface PeerInitiationModel {
-  decide(input: AgentCoreInput, peers: readonly { readonly displayName: string }[], signal: AbortSignal): Promise<PeerInitiationDecision>;
+  decide(input: AgentCoreInput, peers: readonly { readonly displayName: string }[], recentSummaries: readonly GateRecentSummary[], signal: AbortSignal): Promise<PeerInitiationDecision>;
 }
 
 /** Optional autonomous preflight. It may choose no peer, but it never sends. */
 export class PeerInitiationGate {
-  constructor(private readonly model: PeerInitiationModel) {}
+  constructor(private readonly model: PeerInitiationModel, private readonly summaries: GateRecentSummaryReader = { recent: () => Promise.resolve([]) }) {}
   async decide(input: AgentCoreInput, peers: readonly PeerCandidate[], signal: AbortSignal): Promise<{ readonly decision: PeerInitiationDecision; readonly peer?: PeerCandidate }> {
-    const decision = PeerInitiationDecisionSchema.parse(await this.model.decide(input, peers.map(({ displayName }) => ({ displayName })), signal));
+    const recentSummaries = await this.summaries.recent(input.run.agentId, input.run.eventId, 4);
+    const decision = PeerInitiationDecisionSchema.parse(await this.model.decide(input, peers.map(({ displayName }) => ({ displayName })), recentSummaries, signal));
     if (decision.decision === "ignore") return { decision };
     const matches = peers.filter(({ displayName }) => displayName.normalize("NFKC").toLocaleLowerCase("ja") === decision.peerName.normalize("NFKC").toLocaleLowerCase("ja"));
     const peer = matches.length === 1 ? matches[0] : undefined;

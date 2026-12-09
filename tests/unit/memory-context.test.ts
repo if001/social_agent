@@ -84,37 +84,16 @@ describe("embedding and context", () => {
     expect(result.state.relationships.every(({ description }) => description.length <= 600)).toBe(true);
   });
 
-  it("FR-30, FR-115: keeps recent experience as whole events and removes oldest events for budget", () => {
-    const input = agentCoreInputFixture();
-    input.recentExperiences = Array.from({ length: 10 }, (_, index) => ({ eventId: `history-${String(index)}`, runId: `run-${String(index)}`, agentId: input.run.agentId, occurredAt: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`, eventKind: index % 2 === 0 ? "user-message" as const : "internal" as const, observation: { summary: `event-${String(index)}-${"x".repeat(300)}`, facts: [] }, steps: [{ type: "action" as const, action: { type: "no-external-action" as const, reason: `result-${String(index)}` } }], progressChanged: false }));
-    const result = new ContextBuilder().build(input, { maxTokens: 3_000, maxMemories: 1, maxSocialContexts: 1 });
-    expect(result.recentExperiences.length).toBeLessThanOrEqual(4);
-    expect(result.recentExperiences.at(-1)?.eventId).toBe("history-9");
-    expect(result.recentExperiences.every(({ observation }) => observation.summary.endsWith("x".repeat(300)))).toBe(true);
-  });
-
   it("NFR-4: keeps the production 4,500 token context budget", () => {
     const input = agentCoreInputFixture();
     const memory = (id: string): Memory => ({ id, agentId: input.run.agentId, kind: "episodic", content: "記憶の本文。".repeat(400), occurredAt: input.run.occurredAt, createdAt: input.run.occurredAt, relatedSubjectIds: [], evidenceEventIds: [] });
     input.memories = Array.from({ length: 10 }, (_, index) => memory(`budget-${String(index)}`));
     input.memoryRetrievalTrace = input.memories.map((item, index) => ({ memoryId: item.id, finalRank: index + 1, matchedBy: ["recency" as const], kind: item.kind, selected: true }));
-    input.recentExperiences = Array.from({ length: 3 }, (_, index) => ({ eventId: `budget-event-${String(index)}`, runId: `budget-run-${String(index)}`, agentId: input.run.agentId, occurredAt: `2026-01-0${String(index + 1)}T00:00:00.000Z`, eventKind: "user-message" as const, observation: { summary: "x".repeat(2_000), facts: [] }, steps: [{ type: "action" as const, action: { type: "no-external-action" as const, reason: "done" } }], progressChanged: false }));
+    // removed recent experiences fixture
+    void 0; //, (_, index) => ({ eventId: `budget-event-${String(index)}`, runId: `budget-run-${String(index)}`, agentId: input.run.agentId, occurredAt: `2026-01-0${String(index + 1)}T00:00:00.000Z`, eventKind: "user-message" as const, observation: { summary: "x".repeat(2_000), facts: [] }, steps: [{ type: "action" as const, action: { type: "no-external-action" as const, reason: "done" } }], progressChanged: false }));
     const result = new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 });
     expect(estimateTokens(result)).toBeLessThanOrEqual(4_500);
     expect(result.memories.length).toBeLessThanOrEqual(5);
-  });
-
-  it("FR-29: deduplicates ordinary episodic Memory covered by Recent Experience", () => {
-    const input = agentCoreInputFixture(); const eventId = "recent-event";
-    input.recentExperiences = [{ eventId, runId: "recent-run", agentId: input.run.agentId, occurredAt: input.run.occurredAt, eventKind: "user-message", observation: { summary: "recent exchange", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "answer" } }], progressChanged: false }];
-    const makeMemory = (id: string, kind: Memory["kind"], evidenceEventIds: string[]): Memory => ({ id, agentId: input.run.agentId, kind, content: id, occurredAt: input.run.occurredAt, createdAt: input.run.occurredAt, relatedSubjectIds: [], evidenceEventIds });
-    input.memories = [makeMemory("duplicate", "episodic", [eventId]), makeMemory("another", "episodic", [eventId]), makeMemory("semantic", "semantic", [eventId]), makeMemory("older", "episodic", ["older-event"])];
-    input.memoryRetrievalTrace = input.memories.map((item, index) => ({ memoryId: item.id, finalRank: index + 1, matchedBy: ["recency" as const], kind: item.kind, selected: true }));
-    const logs: { message: string; context?: Readonly<Record<string, unknown>> }[] = []; const logger = { child: () => logger, log: (_level: string, message: string, context?: Readonly<Record<string, unknown>>) => { logs.push({ message, ...(context === undefined ? {} : { context }) }); } } as ConstructorParameters<typeof ContextBuilder>[0];
-    const result = new ContextBuilder(logger).build(input, { maxTokens: 8_000, maxMemories: 10, maxSocialContexts: 1 });
-    expect(result.memories.map(({ id }) => id)).toEqual(["semantic", "older"]);
-    expect(result.memoryRetrievalTrace.find(({ memoryId }) => memoryId === "duplicate")).toMatchObject({ selected: false, exclusionReason: "recent-experience-duplicate" });
-    expect(logs.find(({ message }) => message === "context.memory_duplicates_excluded")?.context?.count).toBe(2);
   });
 
   it("FR-62, NFR-14, AC-18: includes prediction context under the same owner and budget", () => {
