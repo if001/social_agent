@@ -38,6 +38,9 @@ describe("concern create model", () => {
     expect(concernGenerationSystemPrompt("independent")).toContain("mood.curiosityが高くても");
     expect(concernGenerationSystemPrompt("independent")).toContain("verificationを主");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
+    expect(concernGenerationSystemPrompt("independent")).toContain("explorationCandidateDetails");
+    expect(concernGenerationSystemPrompt("independent")).toContain("seenArticle");
+    expect(concernPolicySystemPrompt).toContain("explorationCandidateDetails");
   });
 
   it("FR-122: generator input carries the selected policy", () => {
@@ -64,5 +67,7 @@ describe("concern create model", () => {
     expect(ConcernCandidateSchema.safeParse({ focus: "", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
     expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(true);
     expect(ConcernCandidateSchema.safeParse({ focus: "関係性のあり方", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
+    expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x", evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
+    expect(ConcernCandidateSchema.shape.reason.description).toContain("focus");
   });
 });

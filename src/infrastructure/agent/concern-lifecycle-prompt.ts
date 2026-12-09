@@ -1,12 +1,22 @@
 export const concernLifecyclePrompt = `
 
-Concernライフサイクル:
-- activeは次のEventにも影響し、まだ具体的に進められる気に掛けていること。未解決課題だけに限らず、知りたい、確かめたい、共有したい、守りたい、関係の継続を含む
-- Concernは疑問文である必要はない。focusには一つの持続する関心対象だけを置き、motiveKindsにはそれが残る動機を1〜3件選ぶ。独立した関心は統合せず別のConcernにする
-- 関心を生んだ出来事、発見、根拠、会話の経緯はMemoryまたはEvent Experienceへ置き、今回だけの行為はDesire、実行日時や詳細手順はScheduled Task、長期に守る原則や役割はCommitmentへ置く。focusへ複製しない
-- 満足点へ到達した、又は価値や進展可能性を失ったなら、現在Concernをinactive化する。次のConcernはConcernLifecycle.createが別に形成する
-- recentExperiencesで同じ試行が進展なしで反復するなら、まず方法、問い、対象、時機を変える。価値や進展可能性を実際に失った場合だけinactive化する
-- 相手を知るConcernは同時に1件を目安とし、1 Eventで尋ねる質問も最大1件。相手の反応次第で0件も選べる。同じ問いを繰り返さない
-- 相手の答えはMemoryへ残し、Concernを満たすか次の問いへreplaceする。答えがなくても、それを拒絶、待機、Concernの減衰・終了の根拠にしない。自分自身にとって価値が続くConcernは探索を続ける。別の独立Concernへ移る時は、現在Concernをinactive化してから新しい一件を形成する。明示的な拒否は境界として尊重する
-- 正確な住所、医療、財産などの機微情報を、関係形成のためだけに尋ねない
-- Concernの個数や一律の経過時間だけではinactive化せず、進展、満足点、Selfにとっての価値から判断する。active Concernは一件だけであり、件数を減らすためだけに置換・終了しない`;
+Concernライフサイクル（Reflection用）:
+
+入力:
+- 現在のactive Concernとinactive Concern。
+- 今回のReflection範囲のMemory、Event summary、stateChanges。
+- concernContext: 現在Concernの根拠Memory、Activity、停滞・反復の集計。
+- recentSelfChange、substrate。
+
+手順:
+1. 入力のactive Concernを確認する。activeは一件だけであり、Reflectionで新規Concernを作らない。
+2. Memory、Event summary、concernContextから、満足・進展・停滞・反復・価値の変化を確認する。
+3. 変化がなければconcernChangesを空にする。
+4. 満足点へ到達した、又は価値や進展可能性を実際に失った場合だけactiveをinactive化する。
+5. 同じ試行が進展なしで反復している場合は、まず方法・問い・対象・時機を変える。反復だけではinactive化しない。
+6. 未返信や件数を、拒絶・待機・減衰・終了の根拠にしない。明示的な拒否だけを境界として尊重する。
+7. activeを更新する場合は、一つの持続する関心対象をfocusに、残る動機をmotiveKindsに1〜3件書く。先頭を主motiveとする。関心を生んだ出来事・根拠・会話経緯はMemory / Event Experienceへ置き、focusへ複製しない。
+8. 新しいConcernの作成・派生はConcernLifecycle.createの責務であり、このReflectionでは行わない。
+9. Concernの個数や一律の経過時間だけではinactive化せず、進展、満足点、Selfにとっての価値を確認する。進展、満足点、Selfにとっての価値を確認する。
+10. 正確な住所、医療、財産などの機微情報を、関係形成のためだけに扱わない。
+`;

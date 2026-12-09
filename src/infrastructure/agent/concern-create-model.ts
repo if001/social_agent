@@ -6,9 +6,35 @@ import { toModelRecordView } from "./model-record-view.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
-export const concernPolicySystemPrompt = "現在のAgentが次のConcernをどの方針で作るかを、指定されたfunction toolで返す。policyはindependent、deepen、bridge、distantの一つ。parentがなければindependent。previousCloseReasonがstagnant、bored、stale、abandonedならdistantを優先し、性質の共有があればbridge。experienceが親の下位問い・失敗・詳細ならdeepen。explorationCandidatesが親と性質を共有するならbridge。それ以外はdeepen。reasonは入力の事実だけから短く説明し、ID、status、次の手順を書かない。";
+const concernInputGuide = `入力:
+- self: 現在のidentity、disposition、selfStory、commitments。
+- relationships: 現在の相手理解。IDは含まない。
+- mood: 現在のMood。
+- recentExperiences: 最近の経験。summaryとfacts。
+- currentDesire: 今回のDesire。ない場合もある。
+- memories: 関連Memoryのcontent。IDは含まない。
+- explorationCandidates: 探索領域のラベル一覧。
+- explorationCandidateDetails: 候補のlabel、description、source。
+- seenArticle: 参照した記事のtitle、source、fetchedAt、summary。
+- selfChange: 直近の自己変化のcontent。
+- substrate: 自分の器、Memory、知識共有、Tool能力の説明。
+- parent: 現在の親ConcernのfocusとmotiveKinds。
+- parentDetails: 親のcloseReason、activities、evidenceMemories。
+- previousCloseReason: 前回Concernを閉じた理由。
+- trigger: concern-formation / concern-due / post-event / reflection。`;
 
-const generationBase = "次の持続的Concernを一つ、指定されたfunction toolで返す。focusは関心を向ける具体的な対象を、初見で意味が分かる1文（80〜160文字程度）で書く。会話固有の略語・造語・引用語を説明なしに使わず、引用語は同じ文で何を指すか説明する。入れ子の条件を避け、対象と緊張を一つずつ書く。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書かない。それらはmotiveKindsやreason、Activity、Desireで表す。motiveKindsはfocusに対してどのような関心を向けるかを1〜3件で表し、先頭を主motive、2件目以降は本当に並立する場合だけ追加する。motiveの選択: curiosityは仮説・判定条件・対象関係がまだ定まっていない未知への関心にだけ使い、既定値にしない。既存の予測・仮説・合意・記録の成否を確かめるならverificationを主にする。特定の相手との関係を続ける・深める・相手を知るならrelationshipを主にする。約束・役割を守るならcommitment、伝えたいならexpression、遊びそのものを楽しむならplay、自分の連続性を保つならself-continuity、望まない結果を避けるならavoidanceを主にする。mood.curiosityが高くても、それだけでcuriosityを選ばない。focusに既存の仮説・検証・関係・約束がある場合は対応するmotiveを優先し、curiosityは本当に未知を開く場合だけにする。reasonではmotiveKindsを選んだ根拠も短く説明する。reasonは短く、ID、status、実行手順を書かない。入力のSelf・Memory・経験に根拠がない対象をfocusにしない。";
+export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
+
+手順:
+1. parentがあるか確認する。なければindependent。
+2. previousCloseReasonがstagnant / bored / stale / abandonedなら、distantを優先する。親と性質を共有する候補があればbridge。
+3. experienceが親の下位問い・失敗・詳細ならdeepen。
+4. explorationCandidatesが親と性質を共有するならbridge。
+5. それ以外はdeepen。
+6. reasonには入力の事実だけから選んだ理由を短く書く。ID、status、次の手順は書かない。
+
+policyはindependent / deepen / bridge / distant のいずれか。focus、motiveKinds、本文は返さず、指定されたfunction toolを一度だけ呼ぶ。`;
+
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
     ? "親の未解決の下位問い・検証方法・具体例へ深く潜る。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。relationshipsは現在の相手理解として使い、関係の続きや相手をもっと知る具体的な焦点を作れる。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
@@ -17,7 +43,18 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
       : policy === "distant"
         ? "親から離れた具体対象へ移る。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。relationshipsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事の具体対象を出発点にし、記事の要約はしない。"
         : "親のない独立した関心を、Self・relationships・Mood・Desire・Memoryから作る。relationshipsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
-  return `${generationBase} ${instruction}`;
+  return `次の持続的Concernを一つ、指定されたfunction toolで返す。${concernInputGuide}
+
+手順:
+1. 選択済みのpolicyとparentの有無を確認する。
+2. parent、previousCloseReason、experience、explorationCandidates、seenArticleを読む。
+3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を1文（80〜160文字程度）で書く。会話固有の略語・造語・引用語を説明なしに使わず、引用語は同じ文で何を指すか説明する。入れ子の条件を避け、対象と緊張を一つずつ書く。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書かない。
+4. motiveKindsを1〜3件選ぶ。先頭を主motiveとし、2件目以降は本当に並立する場合だけ追加する。motiveの選択: curiosityは仮説・判定条件・対象関係がまだ定まっていない未知への関心にだけ使い、既定値にしない。既存の予測・仮説・合意・記録の成否を確かめるならverificationを主にする。特定の相手との関係を続ける・深める・相手を知るならrelationshipを主にする。約束・役割を守るならcommitment、伝えたいならexpression、遊びそのものを楽しむならplay、自分の連続性を保つならself-continuity、望まない結果を避けるならavoidanceを主にする。mood.curiosityが高くても、それだけでcuriosityを選ばない。focusに既存の仮説・検証・関係・約束がある場合は対応するmotiveを優先し、curiosityは本当に未知を開く場合だけにする。
+5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
+6. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
+- policyは選択済みの作成方針として入力に含まれる。
+
+${instruction}`;
 }
 
 const policyRepair = `${concernPolicySystemPrompt} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するpolicyとreasonを返す。`;

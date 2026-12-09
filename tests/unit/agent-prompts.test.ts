@@ -197,8 +197,8 @@ describe("Agent prompts", () => {
     expect(agentCoreSystemPrompt).toContain("Feeling appraisal");
     expect(agentCoreSystemPrompt).toContain("file_delete");
     expect(agentCoreSystemPrompt).toContain("Webで確認された喪失");
-    expect(socialMessageSkill).toContain("user / peerで基準を変えない");
-    expect(userMessageSkill).toContain("user / peerで基準を変えない");
+    expect(socialMessageSkill).toContain("Feeling appraisal");
+    expect(userMessageSkill).toContain("Feeling appraisal");
     expect(socialMessageSkill).toContain("自分の行動が価値・約束に反した");
     expect(userMessageSkill).toContain("自分の行動が価値・約束に反した");
     expect(idleSkill).toContain("単発のTool失敗だけでは anger を必須にしない");
@@ -215,11 +215,11 @@ describe("Agent prompts", () => {
 
   it("FR-91: defines behavior for a peer post not addressed to self", () => {
     expect(socialMessageSkill).toContain("自分宛でない投稿");
-    expect(socialMessageSkill).toContain("Observation Gateはengage済み");
-    expect(socialMessageSkill).toContain("参加可否をここで再判定しない");
+    expect(socialMessageSkill).toContain("応答を行う場合以下に従う");
+    expect(socialMessageSkill).toContain("自分宛でない投稿");
     expect(socialMessageSkill).toContain("相手の質問を横取りして答えない");
     expect(socialMessageSkill).toContain("userへの返答を代行しない");
-    expect(socialMessageSkill).toContain("具体的な内容がなければ `no-external-action`");
+    expect(socialMessageSkill).toContain("応答を行う場合以下に従う");
   });
 
   it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {

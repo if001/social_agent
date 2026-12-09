@@ -15,23 +15,22 @@ import {
   type PersistedSelf
 } from "../domain/contracts.js";
 
-export const CreationPolicySchema = z.enum(["independent", "deepen", "bridge", "distant"]);
+export const CreationPolicySchema = z.enum(["independent", "deepen", "bridge", "distant"]).describe("parentをどう扱うか。parentがなければindependent、親の下位問いへ潜るならdeepen、性質を共有する別領域へ移るならbridge、親から離れた対象へ移るならdistant");
 export type CreationPolicy = z.infer<typeof CreationPolicySchema>;
 
 export const ConcernPolicyDecisionSchema = z.object({
-  policy: CreationPolicySchema,
-  reason: z.string().trim().min(1).max(400)
-}).strict();
+  policy: CreationPolicySchema.describe("入力のparent、previousCloseReason、experience、explorationCandidatesの関係から選ぶ作成方針"),
+  reason: z.string().trim().min(1).max(400).describe("入力の事実だけからpolicyを選んだ理由。ID、status、実行手順、次の質問は書かない")
+}).strict().describe("次のConcernをどの方針で作るか。focusやmotiveKindsは返さない");
 export type ConcernPolicyDecision = z.infer<typeof ConcernPolicyDecisionSchema>;
 
 export const ConcernCandidateSchema = z.object({
-  focus: CurrentConcernFocusSchema,
+  focus: CurrentConcernFocusSchema.describe("複数Eventにわたり残る一つの具体的な関心対象。初見で意味が分かる1文。手順・日時・採点方法・結果・根拠・会話ログ・配送先・IDは書かない"),
   motiveKinds: ConcernMotiveKindsSchema,
-  reason: z.string().trim().min(1).max(400),
-  evidenceMemoryIds: z.array(z.string().min(1)).max(8).optional()
+  reason: z.string().trim().min(1).max(400).describe("focusとmotiveKindsを入力のどのMemory・経験・関係から選んだか。ID、status、実行手順、次の質問は書かない")
 }).strict().superRefine((value, context) => {
   if (isAbstractOnly(value.focus)) context.addIssue({ code: "custom", path: ["focus"], message: "focus must contain a concrete object or condition, not only abstract framing" });
-});
+}).describe("次に残す一つのConcern候補。focus、motiveKinds、reasonだけを返し、Memory IDや永続IDは返さない");
 export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
 
 export type ConcernCreationContext = {
