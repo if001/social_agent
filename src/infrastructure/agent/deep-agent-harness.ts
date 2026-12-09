@@ -331,7 +331,8 @@ export async function checkOllamaChatCapability(config: Pick<OllamaDeepAgentConf
   const body: unknown = await response.json().catch((error: unknown) => { throw new DomainError("EXTERNAL", "Ollama capability response was invalid", { cause: error }); });
   const models: unknown[] = typeof body === "object" && body !== null && "models" in body && Array.isArray(body.models) ? body.models as unknown[] : [];
   const available = models.some((entry) => typeof entry === "object" && entry !== null && "name" in entry && entry.name === config.model);
-  if (!available) throw new DomainError("VALIDATION", `Configured Ollama chat model is unavailable: ${config.model}`);
+  // Ollama Cloud models are callable without appearing in the local /api/tags list.
+  if (!available && !config.model.endsWith(":cloud")) throw new DomainError("VALIDATION", `Configured Ollama chat model is unavailable: ${config.model}`);
 }
 
 export function createDefaultDeepAgentFactory(skillsRoot: string, deepAgent: typeof createDeepAgent = createDeepAgent): ReusableDeepAgentFactory {

@@ -333,6 +333,8 @@ describe("AgentHarness contract", () => {
     await expect(checkOllamaChatCapability({ baseUrl: "https://ollama.example", apiKey: "secret", model: "cloud-model" }, fetcher)).resolves.toBeUndefined();
     expect(String(requests[0])).not.toContain("secret");
     await expect(checkOllamaChatCapability({ baseUrl: "https://ollama.example", apiKey: "secret", model: "missing" }, fetcher)).rejects.toMatchObject({ code: "VALIDATION" });
+    const cloudFetcher: typeof fetch = () => Promise.resolve(new Response(JSON.stringify({ models: [] }), { status: 200 }));
+    await expect(checkOllamaChatCapability({ baseUrl: "https://ollama.example", apiKey: "secret", model: "kimi-k2.6:cloud" }, cloudFetcher)).resolves.toBeUndefined();
   });
 
   it("FR-12, FR-22: describes Interaction decisions without duplicating the output schema", () => {
