@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MotiveKind } from "../domain/contracts.js";
 
 import { type Concern, type ConcernCloseReason, type Observation } from "../domain/contracts.js";
 import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-create.js";
@@ -86,6 +87,17 @@ export interface ConcernContextLoader {
 }
 
 export interface ConcernLifecycleRepository extends ConcernContextLoader {
+  update(input: {
+    readonly agentId: string;
+    readonly concernId: string;
+    readonly focus: string;
+    readonly motiveKinds: readonly MotiveKind[];
+    readonly evidenceMemoryIds?: readonly string[];
+    readonly eventId?: string;
+    readonly runId?: string;
+    readonly reflectionId?: string;
+    readonly now: string;
+  }): Promise<void>;
   close(input: {
     readonly agentId: string;
     readonly concernId: string;
@@ -94,6 +106,27 @@ export interface ConcernLifecycleRepository extends ConcernContextLoader {
     readonly now: string;
   }): Promise<void>;
 }
+
+export type ConcernLifecycleDecision =
+  | { readonly decision: "keep" }
+  | { readonly decision: "update"; readonly focus: string; readonly motiveKinds: readonly MotiveKind[] }
+  | { readonly decision: "close"; readonly closeReason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[] };
+
+export type ConcernLifecycleApplyInput = {
+  readonly agentId: string;
+  readonly concernId?: string;
+  readonly trigger: "concern-due" | "post-event" | "reflection" | "stale" | "reset" | "manual";
+  readonly now: string;
+  readonly evidenceMemoryIds?: readonly string[];
+  readonly eventId?: string;
+  readonly runId?: string;
+  readonly reflectionId?: string;
+};
+
+export type ConcernLifecycleApplyResult =
+  | { readonly applied: "keep" }
+  | { readonly applied: "update"; readonly concernId: string }
+  | { readonly applied: "close"; readonly concernId: string; readonly reason: ConcernCloseReason };
 
 /**
  * The single close operation. It does not create a successor; callers invoke
@@ -105,6 +138,30 @@ export class ConcernLifecycle {
   async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
     if (this.creation === undefined) throw new Error("Concern creation is not configured");
     return this.creation.create(input, signal);
+  }
+
+  async applyDecision(input: ConcernLifecycleApplyInput, decision: ConcernLifecycleDecision, signal: AbortSignal): Promise<ConcernLifecycleApplyResult> {
+    if (decision.decision === "keep") return { applied: "keep" };
+    if (decision.decision === "update") {
+      const concern = await this.repository.loadActive(input.agentId);
+      if (concern === undefined) throw new Error("Active Concern was not found");
+      if (input.concernId !== undefined && concern.id !== input.concernId) throw new Error("Active Concern changed");
+      await this.repository.update({
+        agentId: input.agentId,
+        concernId: concern.id,
+        focus: decision.focus,
+        motiveKinds: decision.motiveKinds,
+        now: input.now,
+        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
+        ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+        ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
+      });
+      return { applied: "update", concernId: concern.id };
+    }
+    const closed = await this.deactivate({ ...input, explicitReason: decision.closeReason, ...(decision.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: decision.evidenceMemoryIds }) }, signal);
+    if (!closed.closed) throw new Error(closed.reason);
+    return { applied: "close", concernId: closed.concernId, reason: closed.reason };
   }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {

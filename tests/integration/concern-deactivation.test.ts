@@ -34,6 +34,16 @@ describeDatabase("Concern deactivation persistence", () => {
   });
 
 
+  it("FR-123: updates focus and motiveKinds through the lifecycle repository", async () => {
+    await database.admin.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('c3','a','古い関心',$1,'active')", [JSON.stringify(["curiosity"])]);
+    await repository.update({ agentId: "a", concernId: "c3", focus: "新しい具体的な関心", motiveKinds: ["verification"], evidenceMemoryIds: ["m3"], now: "2026-02-10T00:00:00.000Z" });
+    const concern = (await database.pool.query<{ focus: string; motive_kinds: string[] }>("SELECT focus,motive_kinds FROM concerns WHERE id='c3'")).rows[0];
+    expect(concern).toMatchObject({ focus: "新しい具体的な関心", motive_kinds: ["verification"] });
+    const activity = (await database.pool.query<{ kind: string; evidence_memory_ids: string[] }>("SELECT kind,evidence_memory_ids FROM concern_activities WHERE concern_id='c3'")).rows[0];
+    expect(activity).toMatchObject({ kind: "reviewed", evidence_memory_ids: ["m3"] });
+    await database.admin.query("UPDATE concerns SET status='inactive' WHERE id='c3'");
+  });
+
   it("FR-123: collects Concern-scoped review, memory and Mood boredom signals", async () => {
     await database.admin.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at,updated_at) VALUES ('c2','a','菌糸ネットワークの比較','[\"curiosity\"]','active','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')");
     await database.admin.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('ca2','c2','focused','2026-01-11T00:00:00.000Z'),('ca3','c2','presented','2026-01-12T00:00:00.000Z')");

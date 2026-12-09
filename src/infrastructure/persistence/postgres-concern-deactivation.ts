@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 
 import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../application/concern-deactivation.js";
-import { AgentRunResultSchema, ConcernSchema, DomainError, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
+import { AgentRunResultSchema, ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agentStates, concernActivities, concerns, memories, toolExecutions } from "./schema.js";
 
@@ -97,6 +97,28 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
       ...(lastReview === undefined ? {} : { lastReviewAt: lastReview.occurredAt.toISOString() }),
       reviewCount: reviews.length
     };
+  }
+
+  async update(input: { readonly agentId: string; readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly MotiveKind[]; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
+    await this.database.transaction(async (transaction) => {
+      const updated = await transaction.update(concerns).set({ focus: input.focus, motiveKinds: [...input.motiveKinds], version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
+        eq(concerns.agentId, input.agentId),
+        eq(concerns.id, input.concernId),
+        eq(concerns.status, "active"),
+        isNull(concerns.deletedAt)
+      )).returning({ id: concerns.id });
+      if (updated.length === 0) throw new DomainError("CONFLICT", `Active Concern was not found: ${input.concernId}`);
+      await transaction.insert(concernActivities).values({
+        id: `update:${input.agentId}:${input.concernId}:${input.now}`,
+        concernId: input.concernId,
+        kind: "reviewed",
+        evidenceMemoryIds: [...(input.evidenceMemoryIds ?? [])],
+        ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+        ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
+        occurredAt: new Date(input.now)
+      }).onConflictDoNothing({ target: concernActivities.id });
+    });
   }
 
   async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {

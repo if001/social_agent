@@ -27,9 +27,10 @@ function setup(overrides: {
   const loadActive = vi.fn(() => Promise.resolve(overrides.active));
   const loadSignals = vi.fn(() => Promise.resolve(signals));
   const close = vi.fn(overrides.close ?? (() => Promise.resolve()));
+  const update = vi.fn(() => Promise.resolve());
   const review = vi.fn(overrides.review ?? (() => Promise.resolve({ decision: "keep", reason: "まだ進められる" })));
-  const service = new ConcernLifecycle({ loadActive, loadSignals, close }, { review } as unknown as ConcernReviewer);
-  return { service, loadActive, loadSignals, close, review };
+  const service = new ConcernLifecycle({ loadActive, loadSignals, close, update }, { review } as unknown as ConcernReviewer);
+  return { service, loadActive, loadSignals, close, update, review };
 }
 
 const input = { agentId: "a", trigger: "concern-due" as const, now: "2026-02-10T00:00:00.000Z" };
@@ -71,6 +72,28 @@ describe("ConcernLifecycle", () => {
     const { service, review } = setup({ active: concern });
     await service.deactivate(input, new AbortController().signal);
     expect(review).toHaveBeenCalledWith({ agentId: "a", concern, signals }, expect.anything());
+  });
+
+  it("FR-123: applies keep as a no-op", async () => {
+    const { service, update, close } = setup({ active: concern });
+    await expect(service.applyDecision(input, { decision: "keep" }, new AbortController().signal)).resolves.toEqual({ applied: "keep" });
+    expect(update).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("FR-123: applies update through the lifecycle repository", async () => {
+    const { service, update, close } = setup({ active: concern });
+    await expect(service.applyDecision(input, { decision: "update", focus: "菌糸ネットワークの比較", motiveKinds: ["verification"] }, new AbortController().signal)).resolves.toEqual({ applied: "update", concernId: "c1" });
+    expect(update).toHaveBeenCalledWith({ agentId: "a", concernId: "c1", focus: "菌糸ネットワークの比較", motiveKinds: ["verification"], now: input.now });
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("FR-123: applies close through deactivate", async () => {
+    const { service, update, close, review } = setup({ active: concern });
+    await expect(service.applyDecision(input, { decision: "close", closeReason: "stale" }, new AbortController().signal)).resolves.toEqual({ applied: "close", concernId: "c1", reason: "stale" });
+    expect(review).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith({ agentId: "a", concernId: "c1", reason: "stale", now: input.now });
   });
 
   it("FR-123: propagates close failure so the caller can keep the active Concern", async () => {
