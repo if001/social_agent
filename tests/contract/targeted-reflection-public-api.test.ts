@@ -12,6 +12,6 @@ describe("Targeted Reflection public API", () => {
     expect(typeof TargetedReflection).toBe("function");
     expect(typeof TargetStructuredReflectionModel).toBe("function");
     expect(targetedReflectionSystemPrompt("concern")).toContain("reflection-concern");
-    expect(ConcernReflectorOutputSchema.safeParse({ concernChanges: [] }).success).toBe(true);
+    expect(ConcernReflectorOutputSchema.safeParse({}).success).toBe(true);
   });
 });

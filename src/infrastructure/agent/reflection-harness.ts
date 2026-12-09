@@ -40,7 +40,7 @@ const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_s
 export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTarget): string {
   if (target === "memory") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は memories 配列だけで、最大4件です。5件以上の候補がある場合は重要度と根拠の強さで4件に選別してください。各 target は episodic / semantic / self-related / common-ground のいずれか一つを正確に指定し、self / user は perspective にだけ使います。保存不要なら {\"memories\":[]} を返してください。";
   if (target === "reconciliation") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は changes 配列だけです。変更根拠Eventはanchorより後のものだけを指定し、変更不要なら keep を返してください。";
-  if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChanges と evidenceMemoryIds だけです。変更不要なら両方を空配列にしてください。";
+  if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChange だけです。変更不要なら concernChange を省略し、変更する場合は update または deactivate を1件だけ返してください。";
   if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は relationshipChanges 配列だけです。変更不要なら空配列にしてください。";
   if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
   if (target === "self-change") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。selfChange は changed / preserved / reason / uncertainty だけを持つか、変更なしなら省略してください。";

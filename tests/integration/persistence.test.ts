@@ -855,7 +855,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = await repository.load("reflection-no-create", "a");
     if (input === undefined) throw new Error("Reflection input was not created");
     await repository.beginTarget(input, "concern");
-    await expect(repository.commitTarget(input, "concern", { output: { concernChanges: [{ operation: "create", focus: "新規Concern", motiveKinds: ["curiosity"] }] }, toolExecutions: [] })).rejects.toThrow();
+    await expect(repository.commitTarget(input, "concern", { output: { concernChange: { operation: "create", focus: "新規Concern", motiveKinds: ["curiosity"] } }, toolExecutions: [] })).rejects.toThrow();
     expect(await getConcerns("a")).toEqual([expect.objectContaining({ id: "existing-concern" })]);
     expect((await pool.query("SELECT id FROM concerns WHERE id='forbidden-concern'")).rowCount).toBe(0);
   });

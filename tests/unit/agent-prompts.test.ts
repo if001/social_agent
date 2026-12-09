@@ -342,6 +342,6 @@ describe("Agent prompts", () => {
     }
     expect(agentCoreStructuredOutputRepairMessage).toContain("唯一の本文をcontent");
     expect(agentCoreStructuredOutputRepairMessage).toContain("recipient");
-    expect(reflectionStructuredOutputRepairMessageFor("concern")).toContain("concernChanges");
+    expect(reflectionStructuredOutputRepairMessageFor("concern")).toContain("concernChange");
   });
 });
