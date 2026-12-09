@@ -144,8 +144,8 @@ export function createBotComposition(options: BotCompositionOptions) {
   const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.auxChat, logger), conversationMemoryContext);
   const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.auxChat, logger));
   const gateSummaries = new PostgresGateSummaryReader(database);
-  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger), gateSummaries);
-  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger), gateSummaries);
+  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger), gateSummaries, persistence);
+  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger), gateSummaries, persistence);
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
     invoker: createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry, logger, now: () => clock.now() }), logger,
