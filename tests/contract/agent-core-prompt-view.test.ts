@@ -44,4 +44,17 @@ describe("Agent Core prompt view", () => {
       expect(inView, `${term} is in prompt but not in AgentCorePromptView`).toBe(inPrompt);
     }
   });
+
+  it("keeps recent conversation histories without requiring alternating roles", () => {
+    const input = agentCoreInputFixture();
+    input.histories = [
+      { role: "user", content: "展示の予定を確認した", occurredAt: "2026-01-01T00:00:00.000Z" },
+      { role: "assistant", content: "土曜の午後が空いています", occurredAt: "2026-01-01T00:00:01.000Z" },
+      { role: "assistant", content: "比較条件をもう少し見たい", occurredAt: "2026-01-01T00:05:00.000Z" }
+    ];
+    const view = buildAgentCorePromptView(input);
+    expect(view.histories).toEqual(input.histories);
+    expect(JSON.stringify(view)).toContain("比較条件をもう少し見たい");
+    expect(JSON.stringify(view)).not.toContain("tool");
+  });
 });
