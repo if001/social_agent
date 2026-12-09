@@ -21,7 +21,7 @@ describe("live Ollama targeted Reflection", () => {
     };
     let result;
     try {
-      result = await new OllamaTargetedReflectionModel(config.chat, undefined, new ToolRegistry(createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") })))
+      result = await new OllamaTargetedReflectionModel(config.auxChat, undefined, new ToolRegistry(createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") })))
         .reflect("memory", input, AbortSignal.timeout(300_000));
     } catch (error) {
       throw new Error(`Live targeted Reflection failed: ${JSON.stringify(errorLogContext(error))}`);

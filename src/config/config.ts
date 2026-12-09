@@ -55,7 +55,10 @@ const ConfigSchema = z.object({
   SIMPLE_CLIENT_BASE_URL: HttpUrl,
   OLLAMA_BASE_URL: HttpUrl,
   OLLAMA_API_KEY: z.string().min(1),
-  OLLAMA_CHAT_MODEL: z.string().min(1),
+  OLLAMA_CHAT_MODEL: z.string().min(1).optional(),
+  OLLAMA_AGENT_MODEL: z.string().min(1).optional(),
+  OLLAMA_AUX_MODEL: z.string().min(1).optional(),
+  OLLAMA_AGENT_THINK: z.enum(["low", "true"]).default("low"),
   OLLAMA_EMBEDDING_BASE_URL: HttpUrl,
   OLLAMA_EMBEDDING_MODEL: z.string().min(1),
   OLLAMA_EMBEDDING_DIMENSION: z.coerce.number().int().positive().max(65_535),
@@ -92,6 +95,12 @@ const ConfigSchema = z.object({
   if (discordEnabled && !discordComplete) {
     context.addIssue({ code: "custom", path: ["DISCORD_BOT_TOKEN"], message: "Discord settings must be supplied together" });
   }
+  if (value.OLLAMA_AGENT_MODEL === undefined && value.OLLAMA_CHAT_MODEL === undefined) {
+    context.addIssue({ code: "custom", path: ["OLLAMA_AGENT_MODEL"], message: "OLLAMA_AGENT_MODEL is required" });
+  }
+  if (value.OLLAMA_AUX_MODEL === undefined && value.OLLAMA_CHAT_MODEL === undefined) {
+    context.addIssue({ code: "custom", path: ["OLLAMA_AUX_MODEL"], message: "OLLAMA_AUX_MODEL is required" });
+  }
 });
 
 export type AppConfig = {
@@ -102,7 +111,8 @@ export type AppConfig = {
   readonly explorationDomains: readonly string[];
   readonly peers: AgentPeers;
   readonly database: { readonly url: string; readonly adminUrl: string };
-  readonly chat: { readonly baseUrl: string; readonly apiKey: string; readonly model: string };
+  readonly agentChat: { readonly baseUrl: string; readonly apiKey: string; readonly model: string; readonly think: "low" | true };
+  readonly auxChat: { readonly baseUrl: string; readonly apiKey: string; readonly model: string; readonly think: false };
   readonly embedding: { readonly baseUrl: string; readonly model: string; readonly dimension: number };
   readonly web: { readonly baseUrl: string };
   readonly discord?: { readonly token: string; readonly botUserId: string; readonly ownerIds: readonly string[]; readonly guildIds: readonly string[]; readonly channelIds: readonly string[]; readonly queueDestination: string };
@@ -174,7 +184,8 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
     explorationDomains,
     peers,
     database: { url: value.POSTGRES_URL, adminUrl: value.ADMIN_POSTGRES_URL },
-    chat: { baseUrl: value.OLLAMA_BASE_URL, apiKey: value.OLLAMA_API_KEY, model: value.OLLAMA_CHAT_MODEL },
+    agentChat: { baseUrl: value.OLLAMA_BASE_URL, apiKey: value.OLLAMA_API_KEY, model: value.OLLAMA_AGENT_MODEL ?? value.OLLAMA_CHAT_MODEL ?? "", think: value.OLLAMA_AGENT_THINK === "true" ? true : "low" },
+    auxChat: { baseUrl: value.OLLAMA_BASE_URL, apiKey: value.OLLAMA_API_KEY, model: value.OLLAMA_AUX_MODEL ?? value.OLLAMA_CHAT_MODEL ?? "", think: false },
     embedding: { baseUrl: value.OLLAMA_EMBEDDING_BASE_URL, model: value.OLLAMA_EMBEDDING_MODEL, dimension: value.OLLAMA_EMBEDDING_DIMENSION },
     web: { baseUrl: value.SIMPLE_CLIENT_BASE_URL },
     ...(value.DISCORD_BOT_TOKEN !== undefined && value.DISCORD_BOT_USER_ID !== undefined && channelIds.length > 0

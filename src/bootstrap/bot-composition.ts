@@ -88,7 +88,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   const retrievalService = new PostgresRetrievalService(pool, embeddingProvider);
   const memoryEmbedding = new PostgresMemoryEmbeddingLifecycle(database, embeddingProvider, config.embedding.model);
   const predictionRepository = new PostgresPredictionRepository(database);
-  const concernReevaluation = new ConcernReevaluation(new PostgresConcernReevaluationBatchRepository(database, ids, () => clock.now(), config.schedulerTimings.concernReevaluationAggregationMs), createOllamaConcernImpactModel(config.chat, logger));
+  const concernReevaluation = new ConcernReevaluation(new PostgresConcernReevaluationBatchRepository(database, ids, () => clock.now(), config.schedulerTimings.concernReevaluationAggregationMs), createOllamaConcernImpactModel(config.auxChat, logger));
   const memoryUpdateHandler = new MemoryUpdateHandler(new PostgresMemoryUpdateRepository(database, ids, () => clock.now(), retrievalService, memoryEmbedding), concernReevaluation);
   const memoryUpdateSink = new DirectMemoryUpdateSink(memoryUpdateHandler, () => clock.now());
   const subjects = createCanonicalSubjectResolver(config.discord?.ownerIds ?? [], config.peers.peers);
@@ -98,7 +98,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     if (runtimeRef.current === undefined) { await fallbackG3Result.handle(result, g3Input); return; }
     await runtimeRef.current.process({ id: `${g3Input.sourcePredictionId}:g3-result`, agentId: g3Input.agentId, kind: "internal", occurredAt: clock.now().toISOString(), payload: { targetKind: "prediction-g3-result", output: result.output, toolEvidence: result.toolEvidence, sourcePredictionId: g3Input.sourcePredictionId, ...(g3Input.subjectId === undefined ? {} : { subjectId: g3Input.subjectId }) } }, AbortSignal.timeout(config.runDeadlineMs));
   } };
-  const webArchive = new PostgresWebArchive(database, embeddingProvider, createOllamaWebPageSummarizer(config.chat, logger), ids, () => clock.now(), config.embedding.model, config.webArchiveRoot);
+  const webArchive = new PostgresWebArchive(database, embeddingProvider, createOllamaWebPageSummarizer(config.auxChat, logger), ids, () => clock.now(), config.embedding.model, config.webArchiveRoot);
   let substrateViewRef: SubstrateView | undefined;
   const configuredTools = [
     ...createAgentContextTools(new PostgresAgentContextToolRepository(database, retrievalService), subjects, () => substrateViewRef),
@@ -113,21 +113,21 @@ export function createBotComposition(options: BotCompositionOptions) {
   substrateViewRef = substrateView(buildAgentSubstrate(substrateProfile, configuredTools.map(({ name }) => name), substrateCapabilities));
   const concernLifecycle = new ConcernLifecycle(
     new PostgresConcernDeactivationRepository(database),
-    createOllamaConcernReviewer(config.chat, logger),
+    createOllamaConcernReviewer(config.auxChat, logger),
     new ConcernLifecycleCreate(
       new PostgresConcernCreationRepository(database, { explorationDomains: config.explorationDomains, tools: configuredTools.map(({ name }) => name), substrateProfile, substrateCapabilities }),
-      createOllamaConcernPolicySelector(config.chat, logger),
-      createOllamaConcernGenerator(config.chat, logger),
+      createOllamaConcernPolicySelector(config.auxChat, logger),
+      createOllamaConcernGenerator(config.auxChat, logger),
       new WebArchiveSeenArticleProvider(webArchive),
       Math.random,
       logger
     ),
-    createOllamaConcernUpdateGenerator(config.chat, logger)
+    createOllamaConcernUpdateGenerator(config.auxChat, logger)
   );
-  const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.chat, toolRegistry }, logger), subjects, concernReevaluation, concernLifecycle), ids);
-  const g3Service = new G3Service(new PostgresG3TaskRepository(database, config.botId), createOllamaG3Model({ ...config.chat, toolRegistry }), g3ResultSink, ids, () => clock.now(), config.runDeadlineMs, config.runDeadlineMs, 3);
+  const experienceIntegration = new DirectExperienceIntegrationSink(new ExperienceIntegration(new PostgresExperienceIntegrationRepository(database, ids, () => clock.now(), memoryEmbedding, subjects), createOllamaExperienceIntegrationModel({ ...config.auxChat, toolRegistry }, logger), subjects, concernReevaluation, concernLifecycle), ids);
+  const g3Service = new G3Service(new PostgresG3TaskRepository(database, config.botId), createOllamaG3Model({ ...config.auxChat, toolRegistry }), g3ResultSink, ids, () => clock.now(), config.runDeadlineMs, config.runDeadlineMs, 3);
   const g3Sink = new DirectG3Sink(g3Service, config.runDeadlineMs);
-  const prediction = new PredictionLoop({ repository: predictionRepository, model: createOllamaPredictionModel(config.chat, logger), ids, now: () => clock.now(), retrieval: retrievalService, g3Sink, limits: { deadlineMs: 180_000, maxAttempts: 1 }, logger });
+  const prediction = new PredictionLoop({ repository: predictionRepository, model: createOllamaPredictionModel(config.auxChat, logger), ids, now: () => clock.now(), retrieval: retrievalService, g3Sink, limits: { deadlineMs: 180_000, maxAttempts: 1 }, logger });
   const contextLoader = new PostgresAgentContextLoader({
     database, ids, tools: toolRegistry,
     embedding: embeddingProvider,
@@ -139,21 +139,21 @@ export function createBotComposition(options: BotCompositionOptions) {
   });
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding, config.peerConversation, logger);
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
-  const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.chat, logger));
-  const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.chat, logger));
-  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.chat, logger), conversationMemoryContext);
-  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.chat, logger));
-  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.chat, logger));
-  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.chat, logger));
+  const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.auxChat, logger));
+  const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.auxChat, logger));
+  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.auxChat, logger), conversationMemoryContext);
+  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.auxChat, logger));
+  const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger));
+  const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger));
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
-    invoker: createOllamaDeepAgentInvoker({ ...config.chat, toolRegistry, logger, now: () => clock.now() }), logger,
+    invoker: createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry, logger, now: () => clock.now() }), logger,
     registeredToolNames: new Set(toolRegistry.definitions().map(({ name }) => name)),
     maxRepairs: 2, graphRecursionLimit: config.agentGraphRecursionLimit
   });
   const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, idleConversationGate, peers: config.peers.peers, subjects });
   runtimeRef.current = runtime;
-  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle, configuredTools.map(({ name }) => name), substrateProfile, substrateCapabilities), new OllamaTargetedReflectionModel(config.chat, logger, toolRegistry));
+  const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle, configuredTools.map(({ name }) => name), substrateProfile, substrateCapabilities), new OllamaTargetedReflectionModel(config.auxChat, logger, toolRegistry));
   const router = new AgentEventRouter(runtime);
   const outbox = new OutboxDispatcher(persistence, queue, logger);
   return { queue, clock, ids, limits, toolRegistry, contextLoader, persistence, harness, runtime, reflection, router, outbox, experienceIntegration, conversationRepository, g3: g3Service };

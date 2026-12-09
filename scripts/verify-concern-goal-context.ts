@@ -21,9 +21,9 @@ const config = await loadConfig({ environmentFile: process.env.VERIFY_ENV_FILE ?
 const pool = new Pool({ connectionString: config.database.url });
 const database = createRuntimeDatabase(pool);
 const logger = noopLogger;
-const generator = createOllamaConcernGenerator(config.chat, logger);
+const generator = createOllamaConcernGenerator(config.auxChat, logger);
 const retrieval = { retrieve: async () => [] };
-const goalModel = createOllamaConversationGoalModel(config.chat, logger);
+const goalModel = createOllamaConversationGoalModel(config.auxChat, logger);
 const signal = AbortSignal.timeout(300_000);
 const output: { agentId: string; generatedAt: string; concerns: unknown[]; goals: unknown[] } = { agentId, generatedAt: new Date().toISOString(), concerns: [], goals: [] };
 try {

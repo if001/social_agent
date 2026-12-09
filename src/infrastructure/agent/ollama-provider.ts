@@ -1,7 +1,7 @@
 import { ChatOllama } from "@langchain/ollama";
 import { DomainError } from "../../domain/contracts.js";
 
-export type OllamaThinkingLevel = "low" | "high" | "max";
+export type OllamaThinkingLevel = "low" | "high" | "max" | boolean;
 export type OllamaChatConfig = { readonly baseUrl: string; readonly apiKey: string; readonly model: string; readonly think?: OllamaThinkingLevel };
 
 export function createOllamaChatModel(config: OllamaChatConfig): ChatOllama {

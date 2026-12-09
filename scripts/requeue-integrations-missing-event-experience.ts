@@ -36,7 +36,7 @@ async function main(): Promise<void> {
     const candidates = await repository.missingEventExperienceCandidates(config.agentId);
     let completed = 0; let failed = 0;
     if (config.apply) {
-      const model = createOllamaEventExperienceRepairModel(app.chat);
+      const model = createOllamaEventExperienceRepairModel(app.auxChat);
       for (const input of await repository.completedByIds(candidates.map(({ id }) => id))) {
         try { await repository.repairEventExperience(input, EventExperienceSchema.parse(await model.integrate(input, AbortSignal.timeout(60_000)))); completed += 1; }
         catch { failed += 1; }
