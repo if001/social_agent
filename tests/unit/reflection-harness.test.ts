@@ -7,16 +7,12 @@ import {
   MAX_REFLECTION_MODEL_INPUT_TOKENS,
   REFLECTION_MAX_MODEL_CALLS,
   REFLECTION_RECURSION_LIMIT,
-  ReflectionModelOutputJsonSchema,
-  ReflectionModelOutputSchema,
-  StructuredReflectionModel,
   TargetStructuredReflectionModel,
   reflectionStructuredOutputRepairMessageFor,
   reflectionConcernContext,
   reflectionToolResultView,
   reflectionToolResultForModel,
   reflectionToolRunScope,
-  reflectionSystemPrompt,
   targetedReflectionSystemPrompt,
   targetedReflectorRepairInput,
   type ReflectionInvoker
@@ -164,110 +160,4 @@ describe("structured Reflection model", () => {
     expect(payload).not.toHaveProperty("allowedMemoryIds");
   });
 
-  it("FR-42: repairs an invalid first output and converts flat changes to the strict Domain output", async () => {
-    const prompts: string[] = [];
-    const recursionLimits: number[] = [];
-    const outputs: unknown[] = [
-      { reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2 },
-      {
-        memories: [],
-        concernChanges: [{ operation: "upsert", currentFocus: "設計意図", focus: "約束", motiveKinds: ["commitment"], status: "active" }],
-        relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "約束を守り合う関係" }],
-        evidenceMemoryIds: []
-      }
-    ];
-    const invoker: ReflectionInvoker = { invoke: (messages, options) => {
-      prompts.push(messages[0]?.content ?? "");
-      recursionLimits.push(options.recursionLimit);
-      return Promise.resolve({ structuredResponse: outputs.shift() });
-    } };
-
-    const result = await new StructuredReflectionModel(invoker).reflect({ ...input, state: { ...input.state, concerns: [{ id: "concern-1", focus: "設計意図", motiveKinds: ["curiosity"], status: "active" }] } }, new AbortController().signal);
-
-    expect(prompts).toHaveLength(2);
-    expect(recursionLimits).toEqual([REFLECTION_RECURSION_LIMIT, REFLECTION_RECURSION_LIMIT]);
-    expect(prompts[1]).toContain("validationIssues");
-    expect(prompts[1]).toContain("invalidOutput");
-    expect(result).toMatchObject({
-      concernChanges: [{ operation: "upsert", concern: { id: "concern-1", status: "active" } }],
-      relationshipChanges: [{ operation: "upsert", relationship: { subjectId: "user" } }],
-    });
-  });
-
-  it("FR-25, FR-44: rejects a create Concern from the legacy combined Reflection path", async () => {
-    await expect(new StructuredReflectionModel({ invoke: () => Promise.resolve({ structuredResponse: {
-      memories: [],
-      concernChanges: [{ operation: "create", description: "新しい設計意図を確かめる", whyItMatters: "探索役としての役割に関わる" }],
-      relationshipChanges: [],
-      evidenceMemoryIds: ["memory-1"]
-    } }) }).reflect(input, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
-  });
-
-  it("FR-42: fails without a valid commit value after the configured repair", async () => {
-    let calls = 0;
-    const model = new StructuredReflectionModel({ invoke: () => {
-      calls += 1;
-      return Promise.resolve({ structuredResponse: { action: "not-a-reflection" } });
-    } });
-    await expect(model.reflect(input, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
-    expect(calls).toBe(2);
-  });
-
-  it("FR-42: rejects incomplete Self updates, non-ISO timestamps, and overlong Concerns before domain conversion", () => {
-    const base = { memories: [], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] };
-    expect(ReflectionModelOutputSchema.safeParse({ ...base, selfChangeReason: "理由だけ" }).success).toBe(false);
-    expect(ReflectionModelOutputSchema.safeParse({ ...base, memories: [{ summary: "経験", subjects: [], occurredAt: "2026-01-01" }] }).success).toBe(false);
-    expect(ReflectionModelOutputSchema.safeParse({ ...base, concernChanges: [{ operation: "create", description: "長".repeat(801), whyItMatters: "理由" }], evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
-  });
-
-  it("FR-42: logs schema paths without logging the invalid output value", async () => {
-    const logs: { readonly step: string; readonly context?: Readonly<Record<string, string | number | boolean | null | undefined>> }[] = [];
-    const logger = { child: () => logger, log: (_level: string, step: string, context?: Readonly<Record<string, string | number | boolean | null | undefined>>) => { logs.push({ step, ...(context === undefined ? {} : { context }) }); } };
-    const model = new StructuredReflectionModel({ invoke: () => Promise.resolve({ structuredResponse: { memories: [{}], concernChanges: [], relationshipChanges: [], evidenceMemoryIds: [] } }) }, logger, 0);
-    await expect(model.reflect(input, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
-    expect(logs.find(({ step }) => step === "reflection.output_invalid")?.context?.validationIssues).toContain("memories");
-  });
-
-  it("FR-42: describes every model-facing property and removes provider-only regex constraints", () => {
-    const missing: string[] = [];
-    const visit = (value: unknown, path: string): void => {
-      if (typeof value !== "object" || value === null) return;
-      const object = value as Record<string, unknown>;
-      if (typeof object.properties === "object" && object.properties !== null) {
-        for (const [name, property] of Object.entries(object.properties as Record<string, unknown>)) {
-          if (typeof property !== "object" || property === null || typeof (property as Record<string, unknown>).description !== "string") missing.push(path + name);
-          visit(property, path + name + ".");
-        }
-      }
-      if (object.items !== undefined) visit(object.items, path + "[]");
-      if (typeof object.$defs === "object" && object.$defs !== null) for (const [name, definition] of Object.entries(object.$defs as Record<string, unknown>)) visit(definition, path + name + ".");
-    };
-    visit(ReflectionModelOutputJsonSchema, "");
-    expect(missing).toEqual([]);
-    expect(JSON.stringify(ReflectionModelOutputJsonSchema)).not.toContain('"pattern":');
-    const properties = ReflectionModelOutputJsonSchema.properties as Record<string, Record<string, unknown>>;
-    expect(properties.memories?.description).toContain("Context検索");
-    expect(properties.concernChanges?.description).toContain("気に掛けていること");
-    expect(properties.relationshipChanges?.description).toContain("関係が変わらなければ");
-    expect(properties.mood).toBeUndefined();
-    expect(properties.selfDisposition?.description).toContain("意味づけの傾向");
-    expect(properties.evidenceMemoryIds?.description).toContain("Runtimeが検証");
-    expect(reflectionSystemPrompt).toContain("空のmaintenance結果は正しい");
-    expect(reflectionSystemPrompt).toContain("新規Concernの作成");
-    expect(reflectionSystemPrompt).toContain("入力Eventを網羅的に要約しない");
-  });
-
-  it("FR-42, NFR-4: rejects an oversized Reflection prompt before invoking the model", async () => {
-    let invoked = false;
-    const model = new StructuredReflectionModel({ invoke: () => { invoked = true; return Promise.resolve({}); } });
-    const oversized: ReflectionInput = {
-      ...input,
-      events: Array.from({ length: 32 }, (_, index) => ({ id: `event-${String(index)}`, occurredAt: "2026-01-01T00:00:00Z", summary: "長".repeat(16_000) }))
-    };
-    const error = await model.reflect(oversized, new AbortController().signal).catch((reason: unknown) => reason);
-    expect(error).toMatchObject({ code: "LIMIT_EXCEEDED" });
-    expect(error).toBeInstanceOf(Error);
-    if (error instanceof Error) expect(error.message).toContain(String(MAX_REFLECTION_MODEL_INPUT_TOKENS));
-    expect(invoked).toBe(false);
-  });
 });

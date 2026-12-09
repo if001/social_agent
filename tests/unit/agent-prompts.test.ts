@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AgentCoreModelOutputJsonSchema, agentCoreStructuredOutputRepairMessage, completeAgentCoreSystemPrompt, createDefaultDeepAgentFactory } from "../../src/infrastructure/agent/deep-agent-harness.js";
 import { agentCoreSystemPrompt, resolveEventSkills } from "../../src/infrastructure/agent/deep-agent-prompt.js";
-import { reflectionStructuredOutputRepairMessage, reflectionSystemPrompt, targetedReflectionSystemPrompt } from "../../src/infrastructure/agent/reflection-harness.js";
+import { reflectionStructuredOutputRepairMessageFor, targetedReflectionSystemPrompt } from "../../src/infrastructure/agent/reflection-harness.js";
 import { createSkillTools } from "../../src/infrastructure/tools/skill-tools.js";
 import { stripSkillsSystemPrompt } from "../../src/infrastructure/agent/deep-agent-middleware.js";
 import { SystemMessage } from "langchain";
@@ -47,15 +47,14 @@ describe("Agent prompts", () => {
     expect(idleSkill).toContain("idleごとに自分で選んだ行為または考えを必ず発話します");
     expect(idleSkill + lifecycleSkill).not.toContain("答えがなければ拒絶と推測せず減衰・終了");
     expect(lifecycleSkill).toContain("active Concernは一件だけ");
-    expect(reflectionSystemPrompt).toContain("未返信や件数を理由に終了しない");
-    expect(reflectionSystemPrompt).toContain("selfStory");
-    expect(reflectionSystemPrompt).toContain("Task名");
+    expect(skill("reflection-concern")).toContain("未返信");
+    expect(skill("reflection-self-mood")).toContain("Task名");
     expect(skill("reflection-self-mood")).toContain("Task名");
     expect(skill("reflection-self-mood")).toContain("2〜4文");
   });
 
   it("FR-8: separates a persistent Concern core from Memory, Desire, and scheduling records", () => {
-    const prompts = lifecycleSkill + reflectionSystemPrompt + targetedReflectionSystemPrompt("concern");
+    const prompts = lifecycleSkill + skill("reflection-concern") + targetedReflectionSystemPrompt("concern");
     expect(prompts).toContain("疑問文である必要はない");
     expect(prompts).toContain("一つの持続する関心");
     expect(prompts).toContain("MemoryまたはEvent Experience");
@@ -241,7 +240,7 @@ describe("Agent prompts", () => {
     expect(idleSkill + lifecycleSkill).not.toContain("3件未満");
   });
 
-  it.each([lifecycleSkill, reflectionSystemPrompt])("FR-25: deactivates or changes saturated concerns", (prompt) => {
+  it.each([lifecycleSkill, skill("reflection-concern")])("FR-25: deactivates or changes saturated concerns", (prompt) => {
     expect(prompt).toContain("Concernライフサイクル");
     expect(prompt).toContain("進展なしで反復");
     expect(prompt).toContain("inactive");
@@ -335,7 +334,7 @@ describe("Agent prompts", () => {
   });
 
   it("FR-14, FR-42: keeps provider errors and stack traces out of structured-output repair prompts", () => {
-    for (const prompt of [agentCoreStructuredOutputRepairMessage, reflectionStructuredOutputRepairMessage]) {
+    for (const prompt of [agentCoreStructuredOutputRepairMessage, reflectionStructuredOutputRepairMessageFor("concern")]) {
       expect(prompt).not.toContain("検証エラー:");
       expect(prompt).not.toContain("DynamicStructuredTool");
       expect(prompt).not.toContain("Error:");
@@ -343,6 +342,6 @@ describe("Agent prompts", () => {
     }
     expect(agentCoreStructuredOutputRepairMessage).toContain("唯一の本文をcontent");
     expect(agentCoreStructuredOutputRepairMessage).toContain("recipient");
-    expect(reflectionStructuredOutputRepairMessage).toContain("変更がなければ空配列");
+    expect(reflectionStructuredOutputRepairMessageFor("concern")).toContain("concernChanges");
   });
 });
