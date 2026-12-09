@@ -17,10 +17,10 @@ evidenceMemoryIdsはLLM入力に存在しないMemory IDを要求していた。
 
 ## Scope
 
-- focus/motiveKindsの既存descriptionを維持
+- focus/motiveKindsの既存description変更を維持
 - reason/policyのdescriptionを追加
 - evidenceMemoryIdsをLLM出力から削除
-- promptに入力fieldの意味と手順を追加
+- promptに入力fieldの意味と作成手順を追加
 - lifecycle promptをReflection用の手続きへ整理
 - tests/docs更新
 
