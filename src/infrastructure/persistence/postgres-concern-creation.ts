@@ -115,7 +115,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
         ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
         ...(input.runId === undefined ? {} : { runId: input.runId }),
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
-        evidenceMemoryIds: [...(input.candidate.evidenceMemoryIds ?? [])],
+        evidenceMemoryIds: [],
         occurredAt: at
       });
       if (input.seenArticleSnapshotId !== undefined) await transaction.insert(concernWebEvidence).values({ concernId: id, snapshotId: input.seenArticleSnapshotId, role: "seed", createdAt: at });

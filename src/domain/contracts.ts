@@ -20,11 +20,11 @@ export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12)
  */
 export const PersistedCommitmentsSchema = z.array(NaturalLanguage).describe("永続化済みのCommitments。旧データを安全に読むため、writerより広い形を許す");
 export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("このAgentから見た相手の人物像と現在の関係理解を2〜4文で表す。価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感だけを書き、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果、Task名・ファイル名・channel名、現在のConcern、一時的なMood / Desire、Agent自身の行動計画は書かない。未確認は断定せず「〜と理解している」と書く");
-export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("複数Eventにわたって残る一つの関心対象。初見で意味が分かる具体的な対象を1文で書き、会話内の略語・造語・引用語は説明なしに使わない。検証・調査・理解という行為、手順、日時、採点方法、結果、根拠、会話ログ、配送先は含めない。どのような関心を向けるかはmotiveKindsで表す");
+export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("複数Eventにわたり残る一つの関心対象。初見で意味が分かる具体的な対象を1文で書く。会話内の略語・造語・引用語は説明なしに使わない。検証・調査・理解などの行動は含めない。また、手順、日時、採点方法、結果、根拠、会話ログ、配送先は含めない。");
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 const MotiveKindOptionsDescription = MotiveKindCodes.map((code) => `\`${code}\`（${motiveKindLabels[code]}）`).join("、");
-export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。検証・調査・理解などの行為や手順はfocusではなくここで表す。根拠の詳細や今回の行為は含めない`);
+export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。根拠の詳細や今回の行為は含めない`);
 /** Persisted legacy rows can have no reliable motive classification. */
 const PersistedConcernMotiveKindsSchema = z.array(MotiveKindSchema).max(3).default([]);
 const PersistedConcernFocusSchema = z.string().max(16_000).default("");
