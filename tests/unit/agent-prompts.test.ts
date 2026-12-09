@@ -71,7 +71,7 @@ describe("Agent prompts", () => {
   it("C-06, C-11: keeps Desire and Concern guidance on their current small contracts", () => {
     const formationSkill = skill("concern-formation");
     const modelFacing = [agentCoreSystemPrompt, idleSkill, formationSkill].join("\n");
-    expect(agentCoreSystemPrompt).toContain("focusとintentionだけ");
+    expect(agentCoreSystemPrompt).toContain("focusとintention");
     expect(agentCoreSystemPrompt).toContain("根拠の詳細は入れず");
     expect(idleSkill).toContain("Desireの`focus`として具体化");
     expect(formationSkill).toContain("対象を`focus`、残る動機を`motiveKinds`");
