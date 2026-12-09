@@ -7,22 +7,12 @@ import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/por
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { errorLogContext } from "../../observability/logger.js";
 import type { ConcernReevaluationSource } from "../../application/concern-reevaluation.js";
-import { AgentCoreInputSchema, AgentRunResultSchema, ConversationModeSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentRunResultSchema, type DomainEvent, type MemoryIntent } from "../../domain/contracts.js";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations } from "./schema.js";
 
 type PendingIntegrationRow = { id: string; agent_id: string; source_event_id: string; source_run_id: string; kind: DomainEvent["kind"]; occurred_at: Date; observation: Record<string, unknown>; input_snapshot: unknown; result: Record<string, unknown>; integration_input: unknown };
-const LegacyPeerActionSchema = z.object({
-  type: z.literal("respond"),
-  content: z.string().trim().min(1).max(6_000).optional(),
-  peer: z.object({ name: z.string().trim().min(1).max(120), content: z.string().trim().min(1).max(6_000) }).strict()
-}).strict();
-const LegacyNamedRecipientActionSchema = z.object({
-  type: z.literal("respond"),
-  content: z.string().trim().min(1).max(6_000),
-  recipient: z.string().trim().min(1).max(120)
-}).strict();
 const experienceContent = (experience: { readonly summary: string; readonly facts: readonly string[] }) => `${experience.summary}\n${experience.facts.join("\n")}`;
 const experienceHash = (experience: { readonly summary: string; readonly facts: readonly string[] }) => createHash("sha256").update(experienceContent(experience)).digest("hex");
 const sourceActor = (event: DomainEvent): { readonly id: string; readonly type: "human" | "agent" | "tool" | "system" | "unknown" } | undefined => {
@@ -31,66 +21,9 @@ const sourceActor = (event: DomainEvent): { readonly id: string; readonly type: 
   const actorType: "human" | "agent" | "tool" | "system" | "unknown" = type === "human" || type === "agent" || type === "tool" || type === "system" ? type : "unknown";
   return actorId === undefined ? undefined : { id: actorId, type: actorType };
 };
-function normalizeLegacyResponseAction(action: unknown): unknown {
-  if (typeof action !== "object" || action === null) return action;
-  const record = action as Record<string, unknown>;
-  if (record.type !== "respond") return action;
-  if ("peer" in record) {
-    const legacy = LegacyPeerActionSchema.safeParse(record);
-    return legacy.success ? { type: "respond", content: legacy.data.content ?? legacy.data.peer.content } : action;
-  }
-  if (record.recipient === "user" || record.recipient === "channel" || !("recipient" in record)) return action;
-  const legacy = LegacyNamedRecipientActionSchema.safeParse(record);
-  return legacy.success ? { type: "respond", content: legacy.data.content } : action;
-}
-function normalizeLegacyRecentActions(value: Record<string, unknown>): Record<string, unknown> {
-  if (!Array.isArray(value.recentExperiences)) return value;
-  return { ...value, recentExperiences: (value.recentExperiences as unknown[]).map((experience: unknown): unknown => {
-    if (typeof experience !== "object" || experience === null) return experience;
-    const record = experience as Record<string, unknown>;
-    if (!Array.isArray(record.steps)) return experience;
-    return { ...record, steps: (record.steps as unknown[]).map((step: unknown): unknown => {
-      if (typeof step !== "object" || step === null) return step;
-      const stepRecord = step as Record<string, unknown>;
-      const action = stepRecord.action;
-      if (stepRecord.type !== "action" || typeof action !== "object" || action === null) return step;
-      const normalized = normalizeLegacyResponseAction(action);
-      return normalized === action ? step : { ...stepRecord, action: normalized };
-    }) };
-  }) };
-}
-
-/**
- * Conversation is auxiliary context for Experience Integration. Archived Runs
- * can predate the fixed ConversationMode contract, so an obsolete mode must
- * not prevent restoring the Event's durable experience.
- */
-function discardInvalidLegacyConversation(value: Record<string, unknown>): Record<string, unknown> {
-  const conversation = value.conversation;
-  if (typeof conversation !== "object" || conversation === null) return value;
-  const mode = (conversation as Record<string, unknown>).mode;
-  if (ConversationModeSchema.safeParse(mode).success) return value;
-  const normalized = { ...value };
-  delete normalized.conversation;
-  return normalized;
-}
-
-function normalizeLegacyRunResult(value: unknown): unknown {
-  if (typeof value !== "object" || value === null) return value;
-  const result = value as Record<string, unknown>;
-  if (typeof result.output !== "object" || result.output === null) return value;
-  const output = result.output as Record<string, unknown>;
-  const action = normalizeLegacyResponseAction(output.action);
-  if (action === output.action) return value;
-  return { ...result, output: { ...output, action } };
-}
-
-/** Removes known legacy fields before strictly restoring the canonical Core input. */
+/** Restores the canonical Core input for an archived Integration. */
 export function parseDecisionInput(value: unknown) {
-  if (typeof value !== "object" || value === null) return AgentCoreInputSchema.parse(value);
-  const coreInput = { ...(value as Record<string, unknown>) };
-  delete coreInput.persistentState;
-  return AgentCoreInputSchema.parse(discardInvalidLegacyConversation(normalizeLegacyRecentActions(coreInput)));
+  return AgentCoreInputSchema.parse(value);
 }
 
 export class PostgresExperienceIntegrationRepository implements ExperienceIntegrationRepository {
@@ -177,7 +110,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
   }
   #restorePending(rows: readonly PendingIntegrationRow[]): readonly ExperienceIntegrationInput[] {
     return rows.map((row) => {
-      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(normalizeLegacyRunResult(row.result)) };
+      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(row.result) };
     });
   }
   async #inputs(statuses: readonly string[], ids?: readonly string[], agentId?: string): Promise<PendingIntegrationRow[]> {

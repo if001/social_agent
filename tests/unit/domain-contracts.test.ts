@@ -59,12 +59,12 @@ describe("domain contracts", () => {
     expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "あ".repeat(801), selfStory: "対話から学んできた", commitments: [] }).success).toBe(false);
   });
 
-  it("FR-6: keeps legacy persisted Self readable while enforcing the bounded writer contract", () => {
+  it("FR-6: enforces the bounded Self contract for persisted and model-facing reads", () => {
     const legacy = { identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: Array.from({ length: 13 }, () => "あ".repeat(401)) };
-    expect(PersistedSelfSchema.safeParse(legacy).success).toBe(true);
+    expect(PersistedSelfSchema.safeParse(legacy).success).toBe(false);
     expect(SelfSchema.safeParse(legacy).success).toBe(false);
     const input = agentCoreInputFixture();
-    expect(AgentCoreInputSchema.safeParse({ ...input, currentSelf: { ...input.currentSelf, ...legacy } }).success).toBe(true);
+    expect(AgentCoreInputSchema.safeParse({ ...input, currentSelf: { ...input.currentSelf, ...legacy } }).success).toBe(false);
   });
 
   it("FR-6: applies the writer contract when initial configuration becomes Self", () => {
@@ -79,11 +79,10 @@ describe("domain contracts", () => {
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
   });
 
-  it("C-06, FR-93: preserves legacy unknown motives while bounding model-facing focus and motiveKinds", () => {
-    const legacy = { id: "c1", focus: "d".repeat(1_000), motiveKinds: [], status: "active" as const };
-    expect(ConcernSchema.safeParse(legacy).success).toBe(true);
-    expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(true);
-    expect(ConcernSchema.safeParse({ id: "invalid-active", focus: "", motiveKinds: [], status: "active" }).success).toBe(false);
+  it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {
+    expect(ConcernSchema.safeParse({ id: "legacy", focus: "d".repeat(1_000), motiveKinds: [], status: "active" }).success).toBe(false);
+    expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(false);
+    expect(ConcernSchema.safeParse({ id: "valid", focus: "関心", motiveKinds: ["curiosity"], status: "active" }).success).toBe(true);
     expect(ConcernChangeSchema.safeParse({ operation: "create", concern: { focus: "d".repeat(161), motiveKinds: ["curiosity"], status: "active" } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "create", focus: "新しい関心", motiveKinds: ["curiosity"] } }).success).toBe(false);
     expect(ConcernReflectorOutputSchema.safeParse({ concernChange: { operation: "update", intent: "refine", reason: "関心を具体化する" } }).success).toBe(true);

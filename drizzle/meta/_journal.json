@@ -547,6 +547,13 @@
       "when": 1796725742367,
       "tag": "0077_conversation_thread_key",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796805973248,
+      "tag": "0078_remove_legacy_compat",
+      "breakpoints": true
     }
   ]
 }
