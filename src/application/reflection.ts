@@ -99,10 +99,10 @@ export const MemoryReconciliationOutputSchema = z.object({
   changes: z.array(MemoryReconciliationChangeSchema).max(1).describe("Runtimeが暗黙に束縛した一件のanchor Memoryの再検討結果。anchor・根拠Event・関連MemoryのIDは出力しない。変更不要ならkeepを一件だけ返す")
 }).strict();
 export const ConcernReflectorOutputSchema = z.object({
-  concernChanges: z.array(z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("upsert"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema, status: z.enum(["active", "inactive"]) }).strict(),
+  concernChange: z.discriminatedUnion("operation", [
+    z.object({ operation: z.literal("update"), currentFocus: Text.describe("更新対象を示す現在のConcern focus。IDや局所参照ではない"), focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema }).strict(),
     z.object({ operation: z.literal("deactivate"), currentFocus: Text.describe("非active化する現在Concernのfocus。IDや局所参照ではない"), closeReason: z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]).describe("終了理由。満足ならsatisfied、価値喪失ならabandoned、別の関心へ置換ならsuperseded、停滞ならstagnant、退屈ならbored、古くなったならstale") }).strict()
-  ])).max(1).describe("現在のConcernだけを整理する差分。ID・根拠Memory IDは出力しない。非active化の後の新規形成はConcernLifecycle.createが担う。変更不要なら空配列")
+  ]).optional().describe("現在のactive Concern 1件に対する変更。省略=keep、update=具体化、deactivate=終了。新規作成・派生はConcernLifecycle.createが担う。ID・根拠Memory IDは出力しない")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
   relationshipChanges: z.array(z.discriminatedUnion("operation", [

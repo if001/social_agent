@@ -397,22 +397,21 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
 
   async #commitConcernTarget(input: ReflectionInput, output: z.infer<typeof ConcernReflectorOutputSchema>): Promise<void> {
     const currentActive = input.state.concerns.find(({ status }) => status === "active");
-    const closeChange = currentActive === undefined ? undefined : output.concernChanges.find((change) => change.currentFocus === currentActive.focus && (change.operation === "deactivate" || (change.status === "inactive")));
+    const change = output.concernChange;
+    const closeChange = currentActive === undefined || change === undefined ? undefined : change.currentFocus === currentActive.focus && change.operation === "deactivate" ? change : undefined;
     const parentToClose = closeChange === undefined ? undefined : currentActive;
-    const closeReason: ConcernCloseReason = closeChange?.operation === "deactivate" ? closeChange.closeReason : "superseded";
+    const closeReason: ConcernCloseReason = closeChange === undefined ? "superseded" : closeChange.closeReason;
     await this.database.transaction(async (client) => {
       const state = await client.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
       const repository = new ConcernRepository(client);
       const current = await repository.list(input.agentId);
       const byFocus = new Map(current.map((concern) => [concern.focus, concern]));
-      const changes: Extract<ConcernChange, { operation: "upsert" }>[] = output.concernChanges.flatMap<Extract<ConcernChange, { operation: "upsert" }>>((change) => {
-        const previous = byFocus.get(change.currentFocus);
+      const changes: Extract<ConcernChange, { operation: "upsert" }>[] = output.concernChange?.operation === "update" ? (() => {
+        const previous = byFocus.get(output.concernChange.currentFocus);
         if (previous === undefined) return [];
-        if (change.operation === "deactivate") return [];
-        if (previous.status === "active" && change.status === "inactive") return [];
-        return [{ operation: "upsert" as const, concern: { id: previous.id, focus: change.focus, motiveKinds: change.motiveKinds, status: change.status } }];
-      });
+        return [{ operation: "upsert" as const, concern: { id: previous.id, focus: output.concernChange.focus, motiveKinds: output.concernChange.motiveKinds, status: "active" as const } }];
+      })() : [];
       const reconciled = concernLifecycle.reconcile(current, changes);
       const applied = reconciled;
       const at = this.now();
