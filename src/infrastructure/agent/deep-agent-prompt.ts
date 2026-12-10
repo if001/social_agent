@@ -25,6 +25,7 @@ Desire Selectorが決めたDesireを入力として、今回のFeelingとAction�
 - event: kind / occurredAt / observation。message-receivedでは observation.content に addressing / addressedTo / replyTo が入る。addressing=direct/observed、addressedTo=今回の宛先、replyTo=親投稿の話者と宛先。詳細はskillの「宛先」。
 - currentConcern（現在のactive Concern）: 唯一のactive Concern。focusとmotiveKindsを含む。
 - desire: Desire Selectorが決めた今回のfocusとintention。今回の行動の向きとして読む。
+- desirePolicy: そのintentionでAgentが行う方針。Tool選択とActionの内容に反映する。
 - histories: 直近の会話履歴。role（user / assistant / peer）、content、occurredAtを持つ。交互を前提とせず、assistantのみの履歴も含む。Tool結果や監査metadataは含まない。
 - conversation: 現在のConversation Goalとmode。会話中だけ存在する。
 - identity / disposition: 現在の自己の最小情報。
@@ -48,8 +49,8 @@ Desire Selectorが決めたDesireを入力として、今回のFeelingとAction�
    - 器・Memoryの永続性・知識共有・Tool能力が判断に影響する: substrate_getを使う。
    - 現在の相手の既知情報・Relationshipが必要: interaction_context_getを使う。ユーザーのRelationshipはrelationship_searchを使う。
    - 過去のMemory・経験が判断を変える: retrieval_search / memory_search / event_searchを使う。
-5. desireのfocusとintentionを今回の行動の向きとして読み、現在のactive Concernとの関係を確認する。Desireを変更・再出力しない。
-6. desireと現在のactive Concernを踏まえてActionを決める。現在のactive Concernを優先する。respondかno-external-actionを選び、必要ならcontentとrecipientを決める。
+5. desireとdesirePolicyを今回の行動の向きとして読み、現在のactive Concernとの関係を確認する。
+6. desire、desirePolicy、現在のactive Concernを踏まえてActionを決める。現在のactive Concernを優先する。respondかno-external-actionを選び、必要ならcontentとrecipientを決める。
 
 制約:
 - 過去の予測と補助調査（G3）は参考情報です。確認できた事実と未確認の推測を分けます。

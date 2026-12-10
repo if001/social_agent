@@ -1,5 +1,5 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
-import type { DesireSelector } from "../../application/desire-selector.js";
+import { desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
@@ -25,7 +25,7 @@ Conversation Goalとhistoriesがある場合も、現在のEventとの関係を�
 export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Logger = noopLogger): DesireSelector {
   const model = createOllamaFunctionCallingModel(AgentDesireSchema, "select_desire", config);
   return {
-    async select(input: AgentCoreInput, signal: AbortSignal): Promise<AgentDesire> {
+    async select(input: AgentCoreInput, signal: AbortSignal): Promise<DesireSelection> {
       const payload = {
         event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
         currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
@@ -37,7 +37,8 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       };
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
-        return AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
+        const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
+        return { desire, policy: desireIntentPolicy(desire.intention) };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

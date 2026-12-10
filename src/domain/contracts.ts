@@ -463,6 +463,7 @@ export const AgentCoreInputSchema = z.object({
   observation: ObservationSchema,
   previousAssessment: PreviousAssessmentSchema.optional(),
   desire: AgentDesireSchema.optional(),
+  desirePolicy: z.string().trim().min(1).max(1_000).optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),

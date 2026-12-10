@@ -354,8 +354,8 @@ export class AgentRuntime {
         result = { output: { desire: { focus: "既存の関心を続ける", intention: "rest" }, action: { type: "no-external-action", reason: "active Concernがあるため形成しない" } }, toolExecutions: [] };
       } else {
         if (this.options.desireSelector !== undefined) {
-          const desire = await this.options.desireSelector.select(input, signal);
-          input = { ...input, desire };
+          const selection = await this.options.desireSelector.select(input, signal);
+          input = { ...input, desire: selection.desire, desirePolicy: selection.policy };
         }
         logger.log("info", "agent_core.started");
         result = await this.options.harness.run(input, signal);
