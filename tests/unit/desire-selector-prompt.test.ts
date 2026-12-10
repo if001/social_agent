@@ -24,6 +24,10 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("curiosity: understand / explore");
     expect(desireSelectorSystemPrompt).toContain("avoidance: rest / protect");
     expect(desireSelectorSystemPrompt).toContain("predictionContext");
+    expect(desireSelectorSystemPrompt).toContain("modeは「そのGoalをどの方向で進めるか」");
+    expect(desireSelectorSystemPrompt).toContain("inquiry: 確かめる方向");
+    expect(desireSelectorSystemPrompt).toContain("mode単独でintentionを決めない");
+    expect(desireSelectorSystemPrompt).toContain("modeとmotiveKindsが同じintentionを指しても、二重に加点しない");
     expect(desireSelectorSystemPrompt).toContain("G3 finding");
     expect(desireSelectorSystemPrompt).toContain("予測候補だけでfocusやintentionを決めない");
   });

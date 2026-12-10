@@ -343,6 +343,21 @@ Desireは、今回のEventを受けて「今、何をしたいか」を表す今
 
 Concernは、現在気に掛けていて、次のEventにも残る事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を含む。
 
+### 12.1 Goal、mode、motiveKind、intentionの責務
+
+| 概念 | 責務 | 時間範囲 | 決めるもの |
+|---|---|---|---|
+| Conversation Goal | このreply chainで成し遂げたい目的 | 会話 | 対象と達成したいこと |
+| Conversation mode | そのGoalを進める方向 | 会話 | inquiry / share / play / know-peer |
+| Concern.focus | 長期的に関心を向ける対象 | 複数Event | 対象 |
+| Concern.motiveKinds | focusへ向ける関心の方向 | 複数Event | curiosity / verification / relationship / commitment / expression / play / self-continuity / avoidance |
+| Desire.focus | 今回働きかける対象 | 今回Event | 具体的対象 |
+| Desire.intention | 今回の行動方向 | 今回Event | understand / verify / explore / express / challenge / connect / protect / play / rest |
+
+Goalとmodeは目的と方向の組であり、modeをGoalから自動導出しない。同じGoalでも、相手を知るのか事実を確かめるのかでmodeは変わる。motiveKindsはConcernが残る理由の説明ではなく、focusへ向ける関心の方向である。
+
+Desire Selectorは、Eventの事実・依頼、Conversation Goalの目的、Conversation modeの方向、Concern.focusとmotiveKinds、Mood、PredictionContextを総合してintentionを決める。modeは会話の方向を外れないための制約として使い、modeとmotiveKindsが同じintentionを指しても二重に加点しない。EventとruntimeConstraintsは常に優先する。
+
 Conversation Goalは一つのDiscord reply chainでAgentが得たいものを表す。`conversations`をAgent所有のGoal・状態・開始／最終Event・終了時刻の正本、`conversation_messages`を外部messageとの対応とする。進捗・未解決点はEvent、Desire、Memoryから導出し重複保存しない。Observation Gateは通常peer投稿を扱うかと理由だけを決め、専用Goal Composerが開始AgentごとのGoalを短いJSONで作る。新しいrootのComposerは、今回の受信投稿又は自律開始根拠から軽量Modelが作るqueryでConversation Memoryを取得して入力に使う。通常受信には同じ相手との直近最大4発話の短期対話viewも渡す。これは受信本文とcommit済み自Bot本文だけを時系列で示し、Tool・結果・内部判断・Goal・全履歴を含めない。Conversation表・他Conversation履歴・既存Goalとの類似度比較を直接使わず、重複禁止判定も持たない。未対応directもComposerから開始する。各Agentは自分の最初の外部発話前にだけGoalを設定し、2発話目以降は既存GoalをContext Builder経由でAgent Coreへ渡して再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。recipientは配送先だけであり、会話中の`user`又は`channel`配送は既存Goalを置換・closeしない。別Conversationの持続的な内容はMemoryとして取得できた場合だけ使う。
 
 Conversation Goalの設定タイミングは、参加するAgentごとに次のとおり。

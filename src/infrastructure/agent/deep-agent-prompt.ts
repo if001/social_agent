@@ -52,7 +52,7 @@ Agent Coreが決めること:
 8. 結論、根拠または不確実性、次の問いのいずれかを含むcontentとrecipientを決める。
 
 Tool:
-- 複数のToolを組み合わせて、必要な確認・検証・実行に十分に使うこと。
+- 複数のToolを組み合わせてよい。必要な確認・検証・実行に十分に使うこと。
 - 現在のContextだけで確信できない場合は、関連するToolで確認する。
 - 同じToolを機械的に繰り返さない。ただし、作成・変更・取消の前後の状態確認など、確認のために再度取得することはよい。
 - 使えるToolはavailableToolsに列挙されたものだけ。存在しないToolや結果を捏造しない。
@@ -63,6 +63,8 @@ Tool:
 - 器・永続性・Tool能力: substrate_get
 - 外部情報: web_list / web_page / file_read
 - 将来の実行依頼: schedule_taskが実際に利用可能な場合だけ使う。
+  - 作成・変更・取消の前にscheduled_task_listで既存予約を確認する。
+  - 作成・変更・取消の後にscheduled_task_listで保存結果を確認してから報告する。
 - 手順・skill: skill_read
 
 Feeling:
