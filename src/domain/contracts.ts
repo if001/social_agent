@@ -152,10 +152,7 @@ export const EventAssessmentSchema = z.object({
   feeling: EventFeeling.optional()
 }).strict().describe("今回のEvent処理終了時に残る短期的なFeeling。持続するMoodはRuntimeが算出する");
 export type EventAssessment = z.infer<typeof EventAssessmentSchema>;
-export const PreviousAssessmentSchema = EventAssessmentSchema.extend({
-  occurredAt: Instant.describe("このAssessmentが確定したEventの発生時刻")
-}).strict().describe("直近の成功Event終了時のFeeling。経過時間と現在Eventとの関連を踏まえ、残っている影響だけを使う");
-export type PreviousAssessment = z.infer<typeof PreviousAssessmentSchema>;
+
 
 
 
@@ -461,7 +458,6 @@ export const AgentCoreInputSchema = z.object({
     transport: z.object({ expiresAt: Instant, replyTo: Id.optional() }).optional()
   }),
   observation: ObservationSchema,
-  previousAssessment: PreviousAssessmentSchema.optional(),
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().trim().min(1).max(1_000).optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),

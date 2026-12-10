@@ -134,10 +134,9 @@ describe("AgentHarness contract", () => {
     const invoker: DeepAgentInvoker = {
       invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: { ...output, feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] }, modelCalls: 1 }); }
     };
-    const input = agentCoreInputFixture(); input.previousAssessment = { occurredAt: "2026-01-02T02:54:05.000Z", feeling: [{ emotion: "anger", intensity: 3 }] };
+    const input = agentCoreInputFixture();
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
     expect(decisionInput).not.toContain("recentView");
-    expect(decisionInput).not.toContain("previousAssessment");
     expect(decisionInput).not.toContain('"emotion":"anger"');
     expect(result.assessment).toEqual({ feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] });
     expect(result.budget?.consumed.modelCalls).toBe(1);

@@ -351,8 +351,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.substrate?.description).toContain("memory");
     expect(input.state).toMatchObject({ agentId: "a", concerns: [], relationships: [{ subjectId: "owner" }] });
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
-    expect(input.previousAssessment).toMatchObject({ feeling: [{ emotion: "anger", intensity: 2 }] });
-    expect(typeof input.previousAssessment?.occurredAt).toBe("string");
     expect(input.memories).toEqual([]);
     expect(input.memoryRetrievalTrace).toEqual([]);
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
