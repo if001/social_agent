@@ -10,7 +10,7 @@ export interface ScheduledTaskToolRepository {
   create(input: { readonly id: string; readonly agentId: string; readonly executeAt: Date; readonly instruction: string; readonly recurrence?: ScheduledTaskRecurrence; readonly idempotencyKey: string; readonly eventId: string; readonly runId: string }): Promise<ScheduledTaskRecord | undefined>;
   list(agentId: string, status: string | undefined, limit: number): Promise<readonly ScheduledTaskRecord[]>;
   cancel(agentId: string, taskId: string): Promise<ScheduledTaskRecord | undefined>;
-  update(agentId: string, taskId: string, input: { readonly executeAt?: Date; readonly instruction?: string }): Promise<ScheduledTaskRecord | undefined>;
+  update(agentId: string, taskId: string, input: { readonly executeAt?: Date; readonly instruction?: string; readonly recurrence?: ScheduledTaskRecurrence | null }): Promise<ScheduledTaskRecord | undefined>;
 }
 
 const result = (row: ScheduledTaskRecord) => ({ id: row.id, executeAt: row.executeAt.toISOString(), instruction: row.instruction, recurrence: row.recurrence ?? null, status: row.status, attempt: row.attempt });
@@ -32,8 +32,9 @@ const CancelSchema = z.object({ taskId: z.string().trim().min(1).describe("取�
 const UpdateSchema = z.object({
   taskId: z.string().trim().min(1).describe("変更するScheduled TaskのID"),
   executeAt: z.iso.datetime({ offset: true }).optional().describe("変更後の将来のISO 8601実行日時"),
-  instruction: z.string().trim().min(1).max(1_000).optional().describe(instructionDescription)
-}).strict().refine(({ executeAt, instruction }) => executeAt !== undefined || instruction !== undefined, { message: "At least one field to update is required" });
+  instruction: z.string().trim().min(1).max(1_000).optional().describe(instructionDescription),
+  recurrence: ScheduledTaskRecurrenceSchema.nullable().optional().describe("繰り返し設定。オブジェクトで日次/曜日繰り返しへ変更、nullで一度だけへ戻す")
+}).strict().refine(({ executeAt, instruction, recurrence }) => executeAt !== undefined || instruction !== undefined || recurrence !== undefined, { message: "At least one field to update is required" });
 
 export function createScheduledTaskTools(repository: ScheduledTaskToolRepository, ids: IdGenerator, now: () => Date): readonly RegisteredTool[] {
   const create: RegisteredTool<z.infer<typeof CreateSchema>> = {
@@ -66,8 +67,16 @@ export function createScheduledTaskTools(repository: ScheduledTaskToolRepository
     name: "scheduled_task_update", description: "自分が所有する未実行のScheduled Taskだけを変更する。会話の次の一手や単なる再検討をScheduled Taskへ変換するためには使わない。", resultPolicy: { kind: "standard", modelView: taskView },
     schema: UpdateSchema,
     execute: async (input, context) => {
-      if (input.executeAt !== undefined && new Date(input.executeAt).getTime() <= now().getTime()) throw new DomainError("VALIDATION", "executeAt must be in the future");
-      const row = await repository.update(context.agentId, input.taskId, { ...(input.executeAt === undefined ? {} : { executeAt: new Date(input.executeAt) }), ...(input.instruction === undefined ? {} : { instruction: input.instruction }) }); if (row === undefined) throw new DomainError("NOT_FOUND", "Scheduled Task was not found or cannot be updated");
+      if (input.recurrence === null && input.executeAt === undefined) throw new DomainError("VALIDATION", "executeAt is required when clearing recurrence");
+      const nextExecuteAt = input.recurrence !== undefined && input.recurrence !== null && input.executeAt === undefined
+        ? nextScheduledTaskOccurrence(input.recurrence, now())
+        : input.executeAt === undefined ? undefined : new Date(input.executeAt);
+      if (nextExecuteAt !== undefined && nextExecuteAt.getTime() <= now().getTime()) throw new DomainError("VALIDATION", "executeAt must be in the future");
+      const row = await repository.update(context.agentId, input.taskId, {
+        ...(nextExecuteAt === undefined ? {} : { executeAt: nextExecuteAt }),
+        ...(input.instruction === undefined ? {} : { instruction: input.instruction }),
+        ...(input.recurrence === undefined ? {} : { recurrence: input.recurrence })
+      }); if (row === undefined) throw new DomainError("NOT_FOUND", "Scheduled Task was not found or cannot be updated");
       return { ok: true, value: result(row) };
     }
   };

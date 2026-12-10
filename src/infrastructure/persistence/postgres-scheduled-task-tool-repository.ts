@@ -52,6 +52,7 @@ export class PostgresScheduledTaskToolRepository implements ScheduledTaskToolRep
     const values: Partial<typeof scheduledTasks.$inferInsert> = { updatedAt: new Date() };
     if (input.executeAt !== undefined) values.executeAt = input.executeAt;
     if (input.instruction !== undefined) values.instruction = input.instruction;
+    if (input.recurrence !== undefined) values.recurrence = input.recurrence;
     const rows = await this.database.db.update(scheduledTasks).set(values).where(and(
       eq(scheduledTasks.id, taskId), eq(scheduledTasks.agentId, agentId),
       eq(scheduledTasks.status, "scheduled")

@@ -52,6 +52,14 @@ describe("Scheduled Task tools", () => {
     await expect(registry.execute("schedule_task", { executeAt: "2026-01-02T00:00:00Z", instruction: "a".repeat(1_001) }, { ...context, idempotencyKey: "over-limit-create" }, new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
+  it("FR-40: updates a Task to a recurring schedule", async () => {
+    const updates: unknown[] = [];
+    const repository: ScheduledTaskToolRepository = { create: () => Promise.resolve(undefined), list: () => Promise.resolve([]), cancel: () => Promise.resolve(undefined), update: (_agentId, _taskId, input) => { updates.push(input); return Promise.resolve({ id: "task-1", executeAt: input.executeAt ?? new Date("2026-01-02T00:00:00Z"), instruction: "毎日確認", status: "scheduled", attempt: 0, recurrence: input.recurrence }); } };
+    const registry = new ToolRegistry(createScheduledTaskTools(repository, new SequenceIdGenerator([]), () => new Date("2026-01-01T00:00:00Z")));
+    await expect(registry.execute("scheduled_task_update", { taskId: "task-1", recurrence: { frequency: "daily", time: "09:00", timeZone: "Asia/Tokyo" } }, { agentId: "agent-a", runId: "run-1", eventId: "event-1", idempotencyKey: "update-recurrence" }, new AbortController().signal)).resolves.toMatchObject({ ok: true, value: { id: "task-1" } });
+    expect(updates[0]).toMatchObject({ recurrence: { frequency: "daily", time: "09:00" } });
+  });
+
   it("FR-40: updates only an owned scheduled Task and validates the requested change", async () => {
     const updates: unknown[] = []; const repository: ScheduledTaskToolRepository = { create: () => Promise.resolve(undefined), list: () => Promise.resolve([]), cancel: () => Promise.resolve(undefined), update: (_agentId, _taskId, input) => { updates.push(input); return Promise.resolve({ id: "task-1", executeAt: new Date("2026-01-03T00:00:00Z"), instruction: "更新後の指示", status: "scheduled", attempt: 0 }); } };
     const registry = new ToolRegistry(createScheduledTaskTools(repository, new SequenceIdGenerator([]), () => new Date("2026-01-01T00:00:00Z")));
