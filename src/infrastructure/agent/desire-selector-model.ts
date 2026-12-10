@@ -32,6 +32,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
         histories: input.histories ?? [],
         conversation: input.conversation === undefined ? undefined : { goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status },
         self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
+        commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
         relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
         mood: input.state.mood
       };
