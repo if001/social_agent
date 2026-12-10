@@ -1,6 +1,6 @@
 import type { IdGenerator, RetrievalService } from "./ports.js";
 import type { G3Input, G3Output, G3Sink } from "./g3.js";
-import type { PredictionModel, PredictionRepository, PredictionService, PredictionServiceInput } from "./prediction.js";
+import type { PredictionRecord, PredictionModel, PredictionRepository, PredictionService, PredictionServiceInput } from "./prediction.js";
 import type { PredictionOutput } from "../domain/contracts.js";
 import { DomainError } from "../domain/contracts.js";
 import { describeConcern } from "../domain/agent-state-view.js";
@@ -32,7 +32,7 @@ export type PredictionLoopOptions = {
 };
 
 export class PredictionLoop implements PredictionService {
-  private readonly prepared = new Map<string, PredictionOutput>();
+  private readonly prepared = new Map<string, { readonly output: PredictionOutput; readonly predictionId: string }>();
   constructor(private readonly options: PredictionLoopOptions) {}
 
   async beforeResponse(input: PredictionServiceInput, signal: AbortSignal): Promise<{ readonly prediction: PredictionOutput; readonly g3?: G3Output } | undefined> {
@@ -45,7 +45,9 @@ export class PredictionLoop implements PredictionService {
       ...(previous === undefined ? {} : { previousPrediction: { id: previous.id, createdAt: previous.createdAt, output: previous.output }, ...(previous.sourceAction === undefined ? {} : { previousAction: previous.sourceAction }) }),
       memoryCandidates
     }, signal);
-    this.prepared.set(input.event.id, output);
+    const predictionId = this.options.ids.next();
+    await this.options.repository.save({ id: predictionId, agentId: input.event.agentId, sourceEventId: input.event.id, sourceRunId: input.input.run.runId, output, createdAt: this.options.now().toISOString() });
+    this.prepared.set(input.event.id, { output, predictionId });
     if (output.investigation === undefined || this.options.g3 === undefined) return { prediction: output };
     const currentConcern = (input.input.state?.concerns ?? []).find((concern) => concern.status === "active");
     const g3 = await this.options.g3.investigate({
@@ -53,7 +55,8 @@ export class PredictionLoop implements PredictionService {
       ...(subjectId === undefined ? {} : { subjectId }),
       sourceEventId: input.event.id,
       sourceRunId: input.input.run.runId,
-      sourcePredictionId: `pre:${input.input.run.runId}`,
+      sourcePredictionId: predictionId,
+      phase: "pre-response",
       observation: input.input.observation,
       ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }),
       investigationReason: output.investigation.reason,
@@ -73,7 +76,7 @@ export class PredictionLoop implements PredictionService {
     if (!isG3Result && (input.event.kind !== "message-received" || input.event.payload.addressing !== "direct")) return;
     const logger = (this.options.logger ?? noopLogger).child({ agentId: input.event.agentId, eventId: input.event.id, runId: input.input.run.runId });
     if (signal.aborted) return;
-    const preparedOutput = this.prepared.get(input.event.id);
+    const prepared = this.prepared.get(input.event.id);
     this.prepared.delete(input.event.id);
     let remaining = this.options.limits.maxAttempts;
     while (remaining > 0) {
@@ -87,7 +90,7 @@ export class PredictionLoop implements PredictionService {
         });
         const deadline = AbortSignal.timeout(this.options.limits.deadlineMs);
         const predictionSignal = AbortSignal.any([signal, deadline]);
-        const output = preparedOutput ?? await withDeadline(this.options.model.predict({
+        const output = prepared?.output ?? await withDeadline(this.options.model.predict({
           observation: input.input.observation,
           ...(previous === undefined ? {} : {
             previousPrediction: { id: previous.id, createdAt: previous.createdAt, output: previous.output },
@@ -95,8 +98,8 @@ export class PredictionLoop implements PredictionService {
           }),
           memoryCandidates
         }, predictionSignal), this.options.limits.deadlineMs);
-        const predictionId = this.options.ids.next();
-        await this.options.repository.save({
+        const predictionId = prepared?.predictionId ?? this.options.ids.next();
+        if (prepared === undefined) await this.options.repository.save({
           id: predictionId,
           agentId: input.event.agentId,
           sourceEventId: input.event.id,
@@ -106,7 +109,7 @@ export class PredictionLoop implements PredictionService {
         });
         logger.log("info", "prediction.saved", { g1Count: output.predictions.g1.candidates.length, g2Count: output.predictions.g2.candidates.length, evaluationCount: output.predictionEvaluations.length, investigation: output.investigation !== undefined });
         const currentConcern = (input.input.state?.concerns ?? []).find((concern) => concern.status === "active");
-        if (preparedOutput === undefined && !isG3Result && output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }), investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
+        if (prepared === undefined && !isG3Result && output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }), investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
         return;
       } catch (error) {
         logger.log("warn", "prediction.attempt_failed", { remainingAttempts: remaining, ...errorLogContext(error) });

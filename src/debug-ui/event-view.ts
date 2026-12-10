@@ -59,7 +59,7 @@ export function eventPostProcessView(detail: Detail): Row {
     derivedEvents: rows(detail.derivedEvents).map((item) => ({ event: text(item.kind), summary: text((item.observation as Row | undefined)?.summary), status: text(item.status) })),
     predictions: rows(detail.predictions).map((item) => ({ id: text(item.id), createdAt: item.createdAt })),
     predictionEvaluations: rows(detail.predictionEvaluations),
-    g3Tasks: rows(detail.g3Tasks).map((item) => ({ status: text(item.status), failureReason: item.failureReason })),
+    g3Tasks: rows(detail.g3Tasks).map((item) => { const input = item.input as Row | undefined; const output = item.output as Row | undefined; return { status: text(item.status), phase: text(input?.phase, 'post-response'), findings: Array.isArray(output?.findings) ? output.findings.length : 0, hypotheses: Array.isArray(output?.hypotheses) ? output.hypotheses.length : 0, failureReason: item.failureReason }; }),
     scheduledTasks: rows(detail.scheduledTasks).map((item) => ({ instruction: text(item.instruction), executeAt: item.executeAt, status: text(item.status), failureReason: item.failureReason }))
   };
 }
