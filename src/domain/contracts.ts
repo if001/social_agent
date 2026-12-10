@@ -449,6 +449,14 @@ export type MemoryUpdatePayload = z.infer<typeof MemoryUpdatePayloadSchema>;
 export const ConversationModeSchema = z.enum(["inquiry", "share", "play", "know-peer"]);
 export type ConversationMode = z.infer<typeof ConversationModeSchema>;
 
+export const DesireExpressionToneSchema = z.enum(["angry", "sad", "bored", "anxious", "joyful", "calm", "neutral"]);
+export const DesireExpressionIntensitySchema = z.enum(["low", "medium", "high"]);
+export const DesireExpressionSchema = z.object({
+  tone: DesireExpressionToneSchema,
+  intensity: DesireExpressionIntensitySchema,
+  guidance: z.string().trim().min(1).max(1_000)
+}).strict();
+export type DesireExpression = z.infer<typeof DesireExpressionSchema>;
 export const AgentCoreInputSchema = z.object({
   run: z.object({
     runId: Id,
@@ -460,6 +468,7 @@ export const AgentCoreInputSchema = z.object({
   observation: ObservationSchema,
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().trim().min(1).max(1_000).optional(),
+  expressionPolicy: DesireExpressionSchema.optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),

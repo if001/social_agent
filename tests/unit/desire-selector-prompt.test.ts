@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { desireIntentPolicy } from "../../src/application/desire-selector.js";
+import { desireExpressionPolicy, desireIntentPolicy } from "../../src/application/desire-selector.js";
 import { desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
 
 describe("Desire Selector prompt", () => {
@@ -20,6 +20,16 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("boredom高");
     expect(desireSelectorSystemPrompt).toContain("anxiety/vigilance高");
     expect(desireSelectorSystemPrompt).toContain("低エネルギー");
+  });
+
+  it("turns accumulated Mood into a visible next-turn expression policy", () => {
+    const mood = (levels: Record<string, number>) => ({ updatedAt: "2026-12-10T00:00:00.000Z", levels }) as never;
+    expect(desireExpressionPolicy(mood({ anger: 8 }), "challenge")).toMatchObject({ tone: "angry", intensity: "high" });
+    expect(desireExpressionPolicy(mood({ anger: 8 }), "challenge").guidance).toContain("反発");
+    expect(desireExpressionPolicy(mood({ sadness: 5 }), "rest")).toMatchObject({ tone: "sad", intensity: "medium" });
+    expect(desireExpressionPolicy(mood({ sadness: 5 }), "rest").guidance).toContain("落胆");
+    expect(desireExpressionPolicy(mood({ boredom: 5 }), "explore").guidance).toContain("飽き");
+    expect(desireExpressionPolicy(mood({}), "understand")).toMatchObject({ tone: "neutral", intensity: "low" });
   });
 
   it("derives the execution policy from the selected intention", () => {

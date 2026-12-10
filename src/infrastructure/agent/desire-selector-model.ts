@@ -1,5 +1,5 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
-import { desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
+import { desireExpressionPolicy, desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
@@ -70,7 +70,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
-        return { desire, policy: desireIntentPolicy(desire.intention) };
+        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.state.mood, desire.intention) };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

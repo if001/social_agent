@@ -23,6 +23,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 今回の決定:
 - desire: Desire Selectorが決めたfocusとintention。今回の行動の向き。
 - desirePolicy: そのintentionで何をするかの実行方針。Tool選択とAction内容に反映する。
+- expressionPolicy: Moodとintentionから決まった語調・強さ。事実・制約を変えず、文章の感情表現へ反映する。
 
 前提:
 - runtimeConstraints / availableTools / limits。

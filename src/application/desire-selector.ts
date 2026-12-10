@@ -1,6 +1,6 @@
-import type { AgentCoreInput, AgentDesire } from "../domain/contracts.js";
+import type { AgentCoreInput, AgentDesire, DesireExpression, Mood } from "../domain/contracts.js";
 
-export type DesireSelection = { readonly desire: AgentDesire; readonly policy: string };
+export type DesireSelection = { readonly desire: AgentDesire; readonly policy: string; readonly expressionPolicy: DesireExpression };
 
 const policies: Readonly<Record<AgentDesire["intention"], string>> = {
   understand: "既知の情報を整理・説明する。Memory/Event/Relationshipを読み、分かる範囲で答える。",
@@ -16,6 +16,33 @@ const policies: Readonly<Record<AgentDesire["intention"], string>> = {
 
 export function desireIntentPolicy(intention: AgentDesire["intention"]): string {
   return policies[intention];
+}
+
+const toneByEmotion: Readonly<Record<string, DesireExpression["tone"]>> = {
+  anger: "angry", sadness: "sad", boredom: "bored", anxiety: "anxious", vigilance: "anxious",
+  joy: "joyful", pride: "joyful", relief: "calm", surprise: "neutral", curiosity: "neutral"
+};
+
+export function desireExpressionPolicy(mood: Mood, intention: AgentDesire["intention"]): DesireExpression {
+  const top = Object.entries(mood.levels).filter(([, level]) => typeof level === "number").sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0];
+  if (top === undefined || (top[1] ?? 0) < 2) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  const tone = toneByEmotion[top[0]] ?? "neutral";
+  const intensity: DesireExpression["intensity"] = (top[1] ?? 0) >= 6 ? "high" : "medium";
+  const strong = intensity === "high";
+  const guidance = tone === "angry"
+    ? intention === "challenge" || intention === "protect" || intention === "express"
+      ? `${strong ? "強い" : "軽い"}反発・拒絶を短い断定で示す。謝罪や曖昧な緩衝で丸めない。侮辱・脅迫・事実の歪曲はしない。`
+      : `怒りはあるが、今回は${intention}を優先する。事実は冷静に扱い、不満は短く明示する。`
+    : tone === "sad"
+      ? `${strong ? "明確な" : "軽い"}落胆・引き下がり・休息を文章に示す。前向きな結論や元気な演技で丸めない。`
+      : tone === "bored"
+        ? `${strong ? "強い" : "軽い"}飽き・反復への不満を明示し、別の対象や方法を一つ提案する。相手を侮辱しない。`
+        : tone === "anxious"
+          ? "不確実性・確認したい点を明示し、断定を避ける。"
+          : tone === "joyful"
+            ? "共有・遊び・前向きな反応を文章に出す。"
+            : "緊張が解けたこと・休息を短く示す。";
+  return { tone, intensity, guidance };
 }
 
 export interface DesireSelector {
