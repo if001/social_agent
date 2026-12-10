@@ -129,16 +129,15 @@ describe("AgentHarness contract", () => {
     const invoker: DeepAgentInvoker = { invoke: () => Promise.resolve({ structuredResponse: output, modelCalls: 2 }) };
     await expect(new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal)).rejects.toMatchObject({ code: "EXTERNAL", cause: { modelCalls: 2 } });
   });
-  it("FR-3, FR-9: passes the previous Assessment into Agent Core and returns its final Assessment in one call", async () => {
+  it("FR-3, FR-9: returns the final Assessment without passing previous Feeling", async () => {
     let decisionInput = "";
     const invoker: DeepAgentInvoker = {
       invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: { ...output, feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] }, modelCalls: 1 }); }
     };
     const input = agentCoreInputFixture(); input.previousAssessment = { occurredAt: "2026-01-02T02:54:05.000Z", feeling: [{ emotion: "anger", intensity: 3 }] };
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
-    expect(decisionInput).toContain("recentView");
+    expect(decisionInput).not.toContain("recentView");
     expect(decisionInput).not.toContain("previousAssessment");
-    expect(decisionInput).toContain("怒り（強さ 3）");
     expect(decisionInput).not.toContain('"emotion":"anger"');
     expect(result.assessment).toEqual({ feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] });
     expect(result.budget?.consumed.modelCalls).toBe(1);
