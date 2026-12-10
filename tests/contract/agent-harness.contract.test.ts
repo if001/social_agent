@@ -64,7 +64,7 @@ describe("AgentHarness contract", () => {
     expect(prompt).not.toContain("recentView"); expect(prompt).not.toContain("history marker"); expect(prompt).not.toContain("recentExperiences"); expect(prompt).not.toContain("recentAttempts"); expect(prompt).not.toContain("recentObservations");
   });
 
-  it("FR-62, AC-18: includes predictionContext in the MainAgent prompt", async () => {
+  it("FR-62, AC-18: excludes predictionContext from the MainAgent prompt", async () => {
     let prompt = "";
     const invoker: DeepAgentInvoker = { invoke: (input) => { prompt = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output }); } };
     const input = agentCoreInputFixture();
@@ -82,7 +82,7 @@ describe("AgentHarness contract", () => {
     };
     await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
     expect(prompt).not.toContain("prediction-1");
-    expect(prompt).toContain("prediction marker");
+    expect(prompt).not.toContain("prediction marker");
   });
 
   it("FR-33: does not duplicate registered Tools in the Agent input prompt", async () => {

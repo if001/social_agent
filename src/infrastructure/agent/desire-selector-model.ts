@@ -16,6 +16,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 5. Self: identity、disposition、selfStory、commitments。
 6. Relationship: 現在の相手理解。
 7. Mood: 現在の情緒的な背景。
+8. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
 
 手順:
 1. Eventの事実・依頼・宛先を確認する。
@@ -23,7 +24,13 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. conversationがある場合、そのGoalとmodeの範囲を確認する。
 4. historiesから直近の流れを確認する。現在のEventを優先する。
 5. Selfの価値・CommitmentsとRelationshipを確認する。
-6. currentConcern.motiveKindsごとに、今回のEventが刺激する方向を確認する。
+6. predictionContextがある場合、前回予測と今回のEventの差、G3のfinding/hypothesisを確認する。
+   - 予測と実際が一致: 現在のDesireを維持しやすい。
+   - predictionEvaluationがsurprise: verify / understand / exploreを候補にする。
+   - G3 finding: 確認済み事実としてverify / understandへ反映する。
+   - G3 hypothesis: 未確定としてexploreへ反映する。
+   - 予測候補だけでfocusやintentionを決めない。
+7. currentConcern.motiveKindsごとに、今回のEventが刺激する方向を確認する。
    motiveKindは「focusに対して何をしたいか」であり、intentionそのものではない。
    - curiosity: understand / explore。未知を整理するか広げるかはEventで決める。
    - verification: verify。既存の主張・仮説・記憶を確かめる。
@@ -33,12 +40,12 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - play: play / explore。遊ぶか、遊びの対象を広げる。
    - self-continuity: understand / protect / express。自分らしさを確認・保持・表明する。
    - avoidance: rest / protect。関与を控えるか、境界を守るか。
-7. motiveKindが複数ある場合は、Eventが直接刺激するものを主motiveとする。
+8. motiveKindが複数ある場合は、Eventが直接刺激するものを主motiveとする。
    主motiveに対応するintentionを第一候補にし、Event・Goal・Relationshipが別のintentionを要求する場合だけ別候補を選ぶ。
-8. Eventと関係しないmotiveKindを無理に使わない。motiveKindだけでfocusやintentionを決めない。
-9. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
-10. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
-11. 複数のintention候補がある場合のMood別方針:
+9. Eventと関係しないmotiveKindを無理に使わない。motiveKindだけでfocusやintentionを決めない。
+10. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
+11. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
+12. 複数のintention候補がある場合のMood別方針:
    - boredom高: explore/play/expressを優先。同じ検索・作業の反復を避ける。
    - curiosity高: explore/understand/playを優先。
    - anxiety/vigilance高: verify/understand/protectを優先。不確実性を減らす。
@@ -47,8 +54,8 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - joy/pride高: express/play/connectを優先。
    - relief高: rest/express/connectを優先。
    - 低エネルギー: rest/短いexpress/小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
-12. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
-13. 入力にない事実・関係・動機を作らない。
+13. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
+14. 入力にない事実・関係・動機を作らない。
 
 intentionは以下の英語値のみです。
 - understand: 既知を整理・説明する
@@ -78,7 +85,8 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
         self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
         commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
         relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
-        mood: input.state.mood
+        mood: input.state.mood,
+        predictionContext: input.predictionContext
       };
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });

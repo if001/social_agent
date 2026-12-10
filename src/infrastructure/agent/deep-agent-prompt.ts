@@ -31,7 +31,6 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - histories: 直近の会話履歴。roleはuser / assistant / peer。交互を前提としない。Tool結果は含まない。同じ質問・説明の繰り返しを避け、現在のEventの事実を優先する。
 - identity / disposition: 現在の自己の最小情報。
 - persona: 性格キャラクターを必ず守る。personaは発話表現にだけ適用し、personaだけを事実、Feeling、Desireの根拠にしません。
-- predictionContext: 参考情報。確定事実ではない。
 
 現在の事実:
 - event: kind / occurredAt / observation。observationにはsummary、facts、contentが入る。contentのaddressing / addressedTo / replyToは宛先判定に使う。

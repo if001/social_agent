@@ -23,6 +23,9 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("motiveKindは「focusに対して何をしたいか」");
     expect(desireSelectorSystemPrompt).toContain("curiosity: understand / explore");
     expect(desireSelectorSystemPrompt).toContain("avoidance: rest / protect");
+    expect(desireSelectorSystemPrompt).toContain("predictionContext");
+    expect(desireSelectorSystemPrompt).toContain("G3 finding");
+    expect(desireSelectorSystemPrompt).toContain("予測候補だけでfocusやintentionを決めない");
   });
 
   it("turns accumulated Mood into a visible next-turn expression policy", () => {
