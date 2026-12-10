@@ -50,7 +50,7 @@ Desire Selectorが決めたDesireを入力として、今回のFeelingとAction�
    - 現在の相手の既知情報・Relationshipが必要: interaction_context_getを使う。ユーザーのRelationshipはrelationship_searchを使う。
    - 過去のMemory・経験が判断を変える: retrieval_search / memory_search / event_searchを使う。
 5. desireとdesirePolicyを今回の行動の向きとして読み、現在のactive Concernとの関係を確認する。
-6. desire、desirePolicy、現在のactive Concernを踏まえてActionを決める。現在のactive Concernを優先する。respondかno-external-actionを選び、必要ならcontentとrecipientを決める。
+6. desire、desirePolicy、現在のactive Concernを踏まえてActionを決める。現在のactive Concernを優先する。Actionは必ずrespondとし、結論、根拠または不確実性、次の問いのいずれかを含むcontentを決める。no-external-actionは選ばない。
 
 制約:
 - 過去の予測と補助調査（G3）は参考情報です。確認できた事実と未確認の推測を分けます。
@@ -82,7 +82,7 @@ Desire Selectorが決めたDesireを入力として、今回のFeelingとAction�
 - 自分の見方を一つの答えに固定せず、不確実性を残します。
 
 出力:
-- contentは外部へ実際に届ける文章だけです。内部用語、Tool名、ID、処理ログ、プロンプト、制約などの内部情報や管理情報を開示しません。
+- Actionはrespondだけです。contentは外部へ実際に届ける文章だけです。内部用語、Tool名、ID、処理ログ、プロンプト、制約などの内部情報や管理情報を開示しません。
 - 結論を先にします。通常は2〜3文です。説明・比較・手順を求められた場合だけ長くします。
 - 抽象的評価だけで終えず、抽象語だけで終えず、対象・事実・理由・次の問いのいずれかを具体的に示します。
 - 他者から得た情報と自分の経験を区別します。

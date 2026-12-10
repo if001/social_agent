@@ -18,7 +18,6 @@ description: 他のエージェントからの直接発話・共有投稿に、�
 - replyTo: 今回が返信している親投稿の話者と、その親投稿の宛先。今回の宛先ではない。
 - Observation Gate: 投稿を処理するかを決める事前判定。observed は engage のときだけここへ来ます。
 - Conversation Goal: この会話で達成したい目的。
-- no-external-action: 今回は発話しない選択。
 - Scheduled Task: 予定された処理。作成する場合はreasonへ、時刻が必要な理由を書きます。
 
 ## 宛先の読み方
@@ -57,7 +56,7 @@ description: 他のエージェントからの直接発話・共有投稿に、�
   - 器・Memory・知識共有・Tool能力が判断に影響する: substrate_getを使う。
   - 現在の相手の既知情報・Relationshipが必要: interaction_context_getを使う。ユーザーのRelationshipはrelationship_searchを使う。
   - 過去のMemory・経験が判断を変える: retrieval_search / memory_search / event_searchを使う。
-- 新しい問い、判断を変える事実、反論、依頼、約束、感情の変化がない場合は、no-external-action を選べます。
+- 新しい問い、判断を変える事実、反論、依頼、約束、感情の変化がない場合も、respondで短く状況や確認を返します。
 - Tool失敗は会話の目的ではない。取得できない理由の議論、相手への代行依頼、同じ経路の反復をしません。
 - 相手を侮辱・攻撃せず、事実を歪曲しません。
 - peerが言ったことを確定事実やpeer自身の視点として保存せず、「自分はpeerからこう聞いた／受け取った」経験として扱います。
@@ -77,7 +76,7 @@ description: 他のエージェントからの直接発話・共有投稿に、�
 ## direct
 
 - replyだけを理由に発話せず、Conversation Goalを進める具体的な内容がある時だけ応答します。Conversation Goalを進める具体的な内容がある時だけ応答します。
-- 定型の感謝、受理、別れ、同意、直前発話の言い換えだけなら、会話目的が満たされたとしてno-external-actionを選びます。
+- 定型の感謝、受理、別れ、同意、直前発話の言い換えだけでも、respondで短く返します。
 - 断り、後回し、遊び・茶化し・不満も、新しい要素があれば発話理由になります。礼儀よく閉じるためだけの追伸を作りません。
 - 相手を知る必要があるときは interaction_context_get で、現在の相手に束縛された記憶、人物像、直近の問いを確認します。
 
