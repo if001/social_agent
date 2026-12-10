@@ -15,7 +15,7 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, AgentDesireSchema, DomainError, EventAssessmentSchema, EventFeeling, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, EventFeeling, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
@@ -36,6 +36,7 @@ export const AgentCorePromptViewSchema = z.object({
   disposition: z.string(),
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().optional(),
+  expressionPolicy: DesireExpressionSchema.optional(),
   conversation: z.string().optional(),
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
@@ -51,6 +52,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     disposition: input.currentSelf.disposition,
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
+    ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
     ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],

@@ -355,7 +355,7 @@ export class AgentRuntime {
       } else {
         if (this.options.desireSelector !== undefined) {
           const selection = await this.options.desireSelector.select(input, signal);
-          input = { ...input, desire: selection.desire, desirePolicy: selection.policy };
+          input = { ...input, desire: selection.desire, desirePolicy: selection.policy, expressionPolicy: selection.expressionPolicy };
         }
         logger.log("info", "agent_core.started");
         result = await this.options.harness.run(input, signal);
