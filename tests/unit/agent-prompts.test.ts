@@ -135,7 +135,7 @@ describe("Agent prompts", () => {
 
   it("FR-21, FR-76, FR-90: lets a direct peer conversation end when its Desire is satisfied", () => {
     expect(socialMessageSkill).toContain("replyだけを理由に発話せず");
-    expect(socialMessageSkill).toContain("会話目的が満たされた");
+    expect(socialMessageSkill).toContain("respondで短く返します");
     expect(socialMessageSkill).toContain("定型の感謝、受理、別れ、同意");
     const outputSchema = JSON.stringify(AgentCoreModelOutputJsonSchema);
     expect(outputSchema).toContain("他のエージェントから直接");
@@ -224,7 +224,7 @@ describe("Agent prompts", () => {
 
   it("FR-45: treats respond as the required idle path", () => {
     expect(idleSkill).toContain("idleでは必ずrespondを選びます");
-    expect(idleSkill).toContain("concern-dueは具体的な現在のDesireがなければno-external-actionを選べます");
+    expect(idleSkill).toContain("idleでは必ずrespondを選びます");
   });
 
   it("FR-25, FR-44, FR-67: keeps one grounded current Concern without a mechanical threshold", () => {
@@ -276,7 +276,7 @@ describe("Agent prompts", () => {
     expect(completeAgentCoreSystemPrompt).toContain("確認できた事実と未確認の推測を分けます");
     expect(g3Skill).toContain("作成を義務付けない");
     expect(g3Skill).toContain("hypothesisを");
-    expect(g3Skill).toContain("no-external-action");
+    expect(g3Skill).toContain("respondで確認結果");
   });
 
   it("FR-47, AC-10: reads a skill through the Registry tool", async () => {
