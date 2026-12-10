@@ -238,6 +238,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("3. Desire Selector");
     expect(page).toContain("4. Agent Core");
     expect(page).toContain("5. Core後処理");
+    expect(page).toContain("kvHtml");
+    expect(page).toContain("class=\"chip\"");
     expect(page).toContain("3-3. Commit（内部処理）");
     expect(page).toContain("item.name||item.tool");
     expect(page).toContain("status==='ignored'");
