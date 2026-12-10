@@ -38,7 +38,7 @@ const UpdateSchema = z.object({
 
 export function createScheduledTaskTools(repository: ScheduledTaskToolRepository, ids: IdGenerator, now: () => Date): readonly RegisteredTool[] {
   const create: RegisteredTool<z.infer<typeof CreateSchema>> = {
-      name: "schedule_task", description: "主として人から明示された将来依頼を予約する。executeAtだけなら一度だけ、recurrenceを指定すると日次または指定曜日の時刻に繰り返す。recurrence指定時はexecuteAtを省略でき、次回実行時刻はToolが計算する。作成前後にscheduled_task_listで既存予約と保存結果を確認する。会話の次の一手や単なる再検討には使わず、予約時には実行しない。", resultPolicy: { kind: "standard", modelView: taskView },
+      name: "schedule_task", description: "主として人から明示された将来依頼を予約する。executeAtだけなら一度だけ、recurrenceを指定すると日次または指定曜日の時刻に繰り返す。recurrence指定時はexecuteAtを省略でき、次回実行時刻はToolが計算する。作成前後にscheduled_task_listで既存予約と保存結果を確認する。会話の次の一手や単なる再検討には使わず、予約時には実行しない。recurrence例: {\"frequency\":\"daily\",\"time\":\"09:00\",\"timeZone\":\"Asia/Tokyo\"}、weeklyは{\"frequency\":\"weekly\",\"time\":\"18:30\",\"weekdays\":[1,4],\"timeZone\":\"Asia/Tokyo\"}。", resultPolicy: { kind: "standard", modelView: taskView },
       schema: CreateSchema,
       execute: async (input, context) => {
         if (context.eventId === undefined) throw new DomainError("VALIDATION", "schedule_task requires an Event context");

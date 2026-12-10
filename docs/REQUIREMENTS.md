@@ -190,7 +190,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 ## R6. Tool
 
-- FR-33：実装済みToolをRegistryからDeep Agentへ複数登録し、Eventとinteractionの実行contextをmiddleware経由で渡す。Concernの一覧・本文・履歴をIDで読むToolは公開しない。通常Agent Core、G3、ReflectionはRuntimeが渡す唯一のactive Concernだけを扱い、inactive ConcernはDBとDebug監査にだけ残す。`concern_due_focus`はconcern-dueだけへ公開する。`concern_propose`は持たない。`interaction_context_get`は当該Eventの解決済みhuman又はpeer subjectだけのMemory、Relationship、直近の問いを返し、LLMはIDを指定しない。peer/observedは返信義務を持たず、同じ相手文脈を取得できる。非表示Toolが直接呼ばれても実行せず、Tool failureとして返す。（C-06, C-16, C-27）
+- FR-33：実装済みToolをRegistryからDeep Agentへ複数登録し、Eventとinteractionの実行contextをmiddleware経由で渡す。Tool入力がschemaに一致しない場合は、Tool名と該当field/pathを含むvalidation detailをAgentへ返し、汎用のschema不一致メッセージだけにしない。Concernの一覧・本文・履歴をIDで読むToolは公開しない。通常Agent Core、G3、ReflectionはRuntimeが渡す唯一のactive Concernだけを扱い、inactive ConcernはDBとDebug監査にだけ残す。`concern_due_focus`はconcern-dueだけへ公開する。`concern_propose`は持たない。`interaction_context_get`は当該Eventの解決済みhuman又はpeer subjectだけのMemory、Relationship、直近の問いを返し、LLMはIDを指定しない。peer/observedは返信義務を持たず、同じ相手文脈を取得できる。非表示Toolが直接呼ばれても実行せず、Tool failureとして返す。（C-06, C-16, C-27）
 - FR-34：Tool説明と全入力fieldへ、モデルが用途と値を判断できる具体的な説明を付ける。（C-16、追加：説明の具体度は実装判断）
 - FR-35：RuntimeはTool入力、権限、最大call数、冪等性、結果サイズ、実行記録を管理する。（C-16, C-27, C-28）
 - FR-36：Tool Resultは同じAgent loopへ返すが、別Interactionとして自動再投入して二重実行しない。（C-16）
