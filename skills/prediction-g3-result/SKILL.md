@@ -1,19 +1,14 @@
 ---
 name: prediction-g3-result
-description: G3の調査結果を、Agent自身の次の判断の補助信号として扱う
+description: 補助調査G3の結果を今回の判断へ反映する
 ---
 
 # prediction-g3-result
 
-G3 = 補助的な調査。predictionContext = 過去の予測とその結果。
+G3は補助調査の結果であり、確定事実ではありません。
 
-`predictionContext.g3Summary` を確認する。G3の結果は、Agentが必要に応じて
-自分のFeeling、Desire、Actionを見直すための材料であり、発話・Memory保存・Concern
-作成を義務付けない。
-
-- Toolや入力で裏付けられた finding と、未確定の hypothesis を区別する。hypothesisを
-  事実、相手との共有経験、相手の恒久的属性として扱わない。
-- 現在のObservation、Self、Memory、Concern、Relationshipに照らして意味がある時だけ、
-  追加の確認、探索、または発話を行い、respondで返す。
-- 結果が古い、現在の会話と無関係、又は自分に共有・確認したい動機がない時は、
-  respondで確認結果を短く返す。
+- 確認できた事実と未確定の解釈を分ける。
+- `desire`と`desirePolicy`に照らし、今回の発話を変える情報だけを使う。
+- 追加確認が必要なら最小限のToolを使う。
+- 結果をそのまま報告するのではなく、今回のConcern・会話・判断への意味を返す。
+- `respond`だけを選ぶ。
