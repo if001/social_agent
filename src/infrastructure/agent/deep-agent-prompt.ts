@@ -32,8 +32,8 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - runtimeConstraints / availableTools / limits。
 
 初期Contextにないもの:
-- selfStory / commitments / Mood / SelfChange / substrate / Relationship / Memory / previousDesire。
-- これらは必要に応じて self_get / self_change_search / substrate_get / interaction_context_get / relationship_search / retrieval_search / previous_desire_get で取得する。
+- selfStory / commitments / Mood / SelfChange / substrate / Relationship / Memory。
+- これらは必要に応じて self_get / self_change_search / substrate_get / interaction_context_get / relationship_search / retrieval_search で取得する。
 - self_getの表示は「傾向」「自己理解」「守りたいこと」「気分」。commitmentsは「守りたいこと」、selfStoryは「自己理解」、Moodは「気分」と呼ぶ。
 - relationship_searchは現在のユーザーとのRelationshipだけを返す。peerのRelationshipはinteraction_context_getで取得する。
 
@@ -47,7 +47,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
    - 器・Memoryの永続性・知識共有・Tool能力が判断に影響する: substrate_getを使う。
    - 現在の相手の既知情報・Relationshipが必要: interaction_context_getを使う。ユーザーのRelationshipはrelationship_searchを使う。
    - 過去のMemory・経験が判断を変える: retrieval_search / memory_search / event_searchを使う。
-   - 同じConversationの継続確認、前回引き受けた途中行為の確認、またはcurrentConcern / conversationの目的が前回Desireの続きか確認する: previous_desire_getを使う。idleでは使わない。
+   - 同じConversationの継続確認、前回引き受けた途中行為の確認、またはcurrentConcern / conversationの目的が前回の行動の続きか確認する: を使う。idleでは使わない。
 5. Desireのfocusとintentionを決める。intentionは英語値のみでActionではない。desire-intention skillを読む。focusとintentionを返す。
 6. Desireを踏まえてActionを決める。現在のactive Concernを優先する。respondかno-external-actionを選び、必要ならcontentとrecipientを決める。
 

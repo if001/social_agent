@@ -157,12 +157,7 @@ export const PreviousAssessmentSchema = EventAssessmentSchema.extend({
 }).strict().describe("直近の成功Event終了時のFeeling。経過時間と現在Eventとの関連を踏まえ、残っている影響だけを使う");
 export type PreviousAssessment = z.infer<typeof PreviousAssessmentSchema>;
 
-export const PreviousDesireSchema = z.object({
-  desire: AgentDesireSchema.describe("直近の成功Eventで確定したDesire"),
-  occurredAt: Instant.describe("このDesireが確定したEventの発生時刻"),
-  fromDifferentConcern: z.boolean().optional().describe("このDesireが現在のactive Concernとは別のConcernで作られた場合true")
-}).strict().describe("直近の成功Eventで確定したDesire。経過時間と現在Eventとの関連を踏まえ、まだ現在の意図か判断する");
-export type PreviousDesire = z.infer<typeof PreviousDesireSchema>;
+
 
 export const RunLimitsSchema = z.object({
   deadlineMs: z.number().int().positive(),
@@ -467,7 +462,7 @@ export const AgentCoreInputSchema = z.object({
   }),
   observation: ObservationSchema,
   previousAssessment: PreviousAssessmentSchema.optional(),
-  previousDesire: PreviousDesireSchema.optional(),
+  desire: AgentDesireSchema.optional(),
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),
@@ -493,7 +488,7 @@ export const AgentCoreInputSchema = z.object({
 });
 export type AgentCoreInput = z.infer<typeof AgentCoreInputSchema>;
 
-export const AgentCoreOutputSchema = AgentTurnSchema.describe("前回Feelingと今回の経験を踏まえて決めたDesireと最終Action。MemoryとRelationshipの持続的更新は応答commit後のExperience Integrationが判断し、MoodはRuntimeが今回のFeelingから更新する");
+export const AgentCoreOutputSchema = z.object({ action: FinalActionSchema }).strict().describe("Agent Coreが決めた最終Action。DesireはDesire Selectorが決め、MemoryとRelationshipの更新はExperience Integrationが判断する");
 export type AgentCoreOutput = z.infer<typeof AgentCoreOutputSchema>;
 
 
@@ -514,9 +509,10 @@ export const ToolExecutionRecordSchema = z.object({
 });
 export type ToolExecutionRecord = z.infer<typeof ToolExecutionRecordSchema>;
 
+export const AgentRunOutputSchema = z.object({ desire: AgentDesireSchema.optional(), action: FinalActionSchema }).strict();
 export const AgentRunResultSchema = z.object({
   assessment: EventAssessmentSchema.optional(),
-  output: AgentCoreOutputSchema,
+  output: AgentRunOutputSchema,
   toolExecutions: z.array(ToolExecutionRecordSchema),
   budget: z.object({
     limits: RunLimitsSchema.pick({ deadlineMs: true, maxSteps: true, maxToolCalls: true }),

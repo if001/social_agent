@@ -353,13 +353,11 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.previousAssessment).toMatchObject({ feeling: [{ emotion: "anger", intensity: 2 }] });
     expect(typeof input.previousAssessment?.occurredAt).toBe("string");
-    expect(input.previousDesire).toMatchObject({ desire: { focus: "探索方法を変えたい", intention: "explore" } });
-    expect(typeof input.previousDesire?.occurredAt).toBe("string");
     expect(input.memories).toEqual([]);
     expect(input.memoryRetrievalTrace).toEqual([]);
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
     expect(input.runtimeConstraints.join(" ")).not.toContain("Curious");
-    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "self_change_search", "substrate_get", "previous_desire_get", "concern_due_focus", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
+    expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "self_change_search", "substrate_get", "concern_due_focus", "interaction_context_get", "memory_search", "event_search", "event_tool_results_get", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
     const formationInput = await loader.load({ id: "formation-context-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { targetKind: "concern-formation", reason: "現在の関心を形成する" } });
     expect(formationInput.formationMemories).toEqual([{ content: "以前、展示記録の変質を気にしていた。" }]);
     expect(formationInput.memories).toEqual([]);
@@ -383,7 +381,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(allowed.availableTools.map(({ name }) => name)).toEqual(input.availableTools.map(({ name }) => name));
     const other = await loader.load({ id: "context-event-b", agentId: "b", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
     expect(other.currentSelf.disposition).toBe("Careful learner");
-    expect(other.previousDesire).toBeUndefined();
     const saved = await getConcerns("a");
     await pool.query("DELETE FROM concerns WHERE agent_id='a'");
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('invalid-concern','a','不正なConcern','[]','invalid')");

@@ -218,8 +218,7 @@ describe("Agent prompts", () => {
     expect(socialMessageSkill).toContain("応答を行う場合以下に従う");
   });
 
-  it("FR-3, FR-43: keeps previous Desire behind a Tool", () => {
-    expect(completeAgentCoreSystemPrompt).toContain("previous_desire_get");
+  it("FR-3: keeps the current Concern as the primary direction", () => {
     expect(completeAgentCoreSystemPrompt).toContain("現在のactive Concernを優先");
   });
 

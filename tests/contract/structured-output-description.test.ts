@@ -27,7 +27,6 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
   });
 
   it("keeps MainAgent and G1/G2 schema descriptions available for DeepAgent toolStrategy", () => {
-    expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).toContain("今回のfocus");
     expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).toContain("今回確定するAction");
     expect(JSON.stringify(modelJsonSchema(PredictionOutputSchema))).toContain("G1/G2の予測");
   });

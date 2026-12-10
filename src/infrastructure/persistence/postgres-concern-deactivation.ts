@@ -52,7 +52,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         else if (affect.emotion === "anger") frustration += 1;
         else if (affect.emotion === "anxiety") restlessness += 1;
       }
-      const intention = parsed.data.output.desire.intention;
+      const intention = parsed.data.output.desire?.intention;
       if (intention === "rest") { rest += 1; avoid += 1; }
       else if (intention === "play") play += 1;
     }

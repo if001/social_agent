@@ -52,13 +52,6 @@ describe("embedding and context", () => {
     expect(result.observation.content).toEqual({ targetKind: "prediction-g3-result" });
   });
 
-  it("FR-3, FR-43: passes previous Desire with occurredAt and bounds its text", () => {
-    const input = agentCoreInputFixture();
-    input.previousDesire = { occurredAt: "2026-01-02T02:54:05.000Z", desire: { focus: "d".repeat(240), intention: "express" } };
-    const result = new ContextBuilder().build(input, { maxTokens: 4_000, maxMemories: 1, maxSocialContexts: 1 });
-    expect(result.previousDesire).toEqual({ occurredAt: input.previousDesire.occurredAt, desire: { focus: "d".repeat(240), intention: "express" } });
-  });
-
   it("FR-9: keeps only the explicit previous Assessment as minimal affective context", () => {
     const input = agentCoreInputFixture();
     input.previousAssessment = { occurredAt: "2026-01-02T02:54:05.000Z", feeling: [{ emotion: "anger", intensity: 2 }] };
