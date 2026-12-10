@@ -5,7 +5,7 @@ import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from ".
 import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
-import { describeConcern, describeConversation, describeFeeling } from "../../domain/agent-state-view.js";
+import { describeConcern, describeConversation } from "../../domain/agent-state-view.js";
 import { EmotionCodes } from "../../domain/agent-state-metadata.js";
 import { createDeepAgent, FilesystemBackend } from "deepagents";
 import { resolve } from "node:path";
@@ -30,10 +30,6 @@ const AgentCoreFlatOutputSchema = z.object({
 }).strict().describe("今回のFeeling・Actionだけを埋める。長期記憶と相手の人物像の保存は応答後の処理へ渡す");
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
-function recentView(input: AgentCoreInput): Record<string, unknown> | undefined {
-  if (input.previousAssessment === undefined) return undefined;
-  return { lastFeeling: { occurredAt: input.previousAssessment.occurredAt, feeling: describeFeeling(input.previousAssessment.feeling) } };
-}
 export const AgentCorePromptViewSchema = z.object({
   event: z.object({ kind: z.string(), occurredAt: z.string(), observation: z.unknown() }).strict(),
   identity: z.string(),
@@ -43,7 +39,6 @@ export const AgentCorePromptViewSchema = z.object({
   conversation: z.string().optional(),
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
-  recentView: z.object({ lastFeeling: z.object({ occurredAt: z.string(), feeling: z.string() }).strict() }).strict().optional(),
   runtimeConstraints: z.array(z.string()),
   predictionContext: z.unknown().optional()
 }).strict();
@@ -59,7 +54,6 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
-    ...(recentView(input) === undefined ? {} : { recentView: recentView(input) }),
     runtimeConstraints: input.runtimeConstraints,
     ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
   }));
