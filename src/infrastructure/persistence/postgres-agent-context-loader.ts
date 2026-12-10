@@ -4,7 +4,7 @@ import { ContextBuilder, type ContextBudget } from "../../application/context-bu
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, EventAssessmentSchema, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PreviousAssessmentSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type PreviousAssessment, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -23,7 +23,6 @@ type AgentRow = {
   shared_disposition: string; base_instruction: string;
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
-type PreviousAssessmentRow = { occurred_at: Date; result: unknown };
 
 export type PostgresAgentContextLoaderOptions = {
   readonly database: RuntimeDatabase;
@@ -56,14 +55,6 @@ function readableAction(value: unknown): unknown {
   if (content === undefined) return value;
   return { type: "respond", content };
 }
-function previousAssessment(row: PreviousAssessmentRow | undefined): PreviousAssessment | undefined {
-  if (row === undefined || typeof row.result !== "object" || row.result === null) return undefined;
-  const result = row.result as Record<string, unknown>;
-  const assessment = EventAssessmentSchema.safeParse(result.assessment);
-  if (assessment.success) return PreviousAssessmentSchema.parse({ occurredAt: row.occurred_at.toISOString(), ...assessment.data });
-  return undefined;
-}
-
 function transport(event: DomainEvent): AgentCoreInput["run"]["transport"] {
   const value = event.payload.transport;
   if (typeof value !== "object" || value === null) return undefined;
@@ -162,13 +153,6 @@ export class PostgresAgentContextLoader {
       )).limit(1);
       recentRows.push({ event_id: recentEvent.id, agent_id: recentEvent.agentId, event_kind: recentEvent.kind as DomainEvent["kind"], observation: recentEvent.observation, occurred_at: recentEvent.occurredAt, run_id: run?.id ?? null, result: run?.result ?? null, failure_reason: run?.failureReason ?? null, tools, progress_changed: progress.length > 0 });
     }
-    const priorBase = [eq(agentRuns.agentId, event.agentId), isNotNull(agentRuns.finishedAt), isNull(agentRuns.failureReason), ...(socialConversationScope === undefined ? [] : [socialConversationScope])];
-    const [assessmentRows] = await Promise.all([
-      this.options.database.db.select({ occurred_at: events.occurredAt, result: agentRuns.result, active_concern_id: agentRuns.activeConcernId }).from(agentRuns)
-        .innerJoin(events, and(eq(events.id, agentRuns.eventId), eq(events.agentId, agentRuns.agentId)))
-        .where(and(...priorBase, sql`${agentRuns.result} ? 'assessment'`))
-        .orderBy(desc(events.occurredAt), desc(events.id), desc(agentRuns.startedAt), desc(agentRuns.id)).limit(1),
-    ]);
     const histories: HistoryMessage[] = recentRows.flatMap((row) => {
       const observation = ObservationSchema.safeParse(row.observation);
       const messages: HistoryMessage[] = [];
@@ -182,7 +166,6 @@ export class PostgresAgentContextLoader {
       if (action.success && action.data.type === "respond") messages.push({ role: "assistant", content: action.data.content.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
       return messages;
     }).slice(-8);
-    const priorAssessment = previousAssessment(assessmentRows[0]);
     const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns, relationships: agent.relationships }) };
     const availableTools = this.options.tools.definitions();
     const formationMemories = event.payload.targetKind !== "concern-formation" || this.options.retrievalService === undefined
@@ -204,7 +187,6 @@ export class PostgresAgentContextLoader {
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, histories,
-      ...(priorAssessment === undefined ? {} : { previousAssessment: priorAssessment }),
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),

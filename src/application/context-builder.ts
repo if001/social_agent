@@ -53,7 +53,7 @@ export class ContextBuilder {
         }
       })
     };
-    const required = { run: source.run, observation: observation(source.observation), ...(predictionContext === undefined ? {} : { predictionContext }), ...(source.previousAssessment === undefined ? {} : { previousAssessment: source.previousAssessment }), ...(source.selfChange === undefined ? {} : { selfChange: source.selfChange }), ...(source.substrate === undefined ? {} : { substrate: source.substrate }), ...(boundedPersona === undefined ? {} : { persona: boundedPersona }), ...(source.conversation === undefined ? {} : { conversation: source.conversation }), currentSelf, state, runtimeConstraints: texts(source.runtimeConstraints, 16, 1_000), limits: source.limits };
+    const required = { run: source.run, observation: observation(source.observation), ...(predictionContext === undefined ? {} : { predictionContext }), ...(source.selfChange === undefined ? {} : { selfChange: source.selfChange }), ...(source.substrate === undefined ? {} : { substrate: source.substrate }), ...(boundedPersona === undefined ? {} : { persona: boundedPersona }), ...(source.conversation === undefined ? {} : { conversation: source.conversation }), currentSelf, state, runtimeConstraints: texts(source.runtimeConstraints, 16, 1_000), limits: source.limits };
     const histories: HistoryMessage[] = (source.histories ?? [])
       .filter(({ role }) => role === "user" || role === "assistant" || role === "peer")
       .slice(-6)
