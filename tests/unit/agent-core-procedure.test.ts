@@ -16,6 +16,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("Goalに沿ってrespond");
     expect(agentCoreSystemPrompt).toContain("同じ質問・説明の繰り返しを避け");
+    expect(agentCoreSystemPrompt).toContain("複数のToolを組み合わせてよい");
+    expect(agentCoreSystemPrompt).toContain("scheduled_task_list");
+    expect(agentCoreSystemPrompt).toContain("保存結果を確認");
     expect(agentCoreSystemPrompt).toContain("通常はrespond");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
