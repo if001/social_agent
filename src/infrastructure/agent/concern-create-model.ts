@@ -14,6 +14,8 @@ const concernInputGuide = `入力:
 - relationships: 現在の相手理解。IDは含まない。
 - mood: 現在のMood。
 - recentExperiences: 最近の経験。summaryとfacts。
+- experience: 今回のEventで確定した経験。summaryとfacts。
+- observation: 今回のEventの観測。summaryとfacts。
 - currentDesire: 今回のDesire。ない場合もある。
 - memories: 関連Memoryのcontent。IDは含まない。
 - explorationCandidates: 探索領域のラベル一覧。
@@ -24,7 +26,8 @@ const concernInputGuide = `入力:
 - parent: 現在の親ConcernのfocusとmotiveKinds。
 - parentDetails: 親のcloseReason、activities、evidenceMemories。
 - previousCloseReason: 前回Concernを閉じた理由。
-- trigger: concern-formation / concern-due / post-event / reflection。`;
+- trigger: concern-formation / concern-due / post-event / reflection。
+  concern-formationは新規関心、concern-dueは既存関心の見直し、post-eventは今回の経験後の形成、reflectionはReflection後の形成として扱う。`;
 
 
 const motiveKindDetermination = `motiveKindsの決定:
@@ -48,7 +51,7 @@ focusを決めた後、focusに対して自分が何をしたいかを、入力�
 export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
 
 手順:
-1. parentがあるか確認する。なければindependent。
+1. trigger、observation、experience、parentを確認する。parentがなければindependent。
 2. previousCloseReasonがstagnant / bored / stale / abandonedなら、distantを優先する。親と性質を共有する候補があればbridge。
 3. experienceが親の下位問い・失敗・詳細ならdeepen。
 4. explorationCandidatesが親と性質を共有するならbridge。
@@ -69,12 +72,13 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
 
 手順:
 1. 選択済みのpolicyとparentの有無を確認する。
-2. parent、previousCloseReason、experience、explorationCandidates、seenArticleを読む。
+2. trigger、observation、experience、parent、previousCloseReason、explorationCandidates、seenArticleを読む。
 3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を短く簡潔（80〜160文字程度）に書く。会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
 4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
 ${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
-6. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
+6. observationは今回のEvent、experienceは今回確定した経験としてfocusの根拠にする。triggerがconcern-dueなら既存parentの見直し、post-eventなら今回の経験、concern-formationなら新規の長期関心として扱う。
+7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
 - policyは選択済みの作成方針として入力に含まれる。
 
 ${instruction}`;
