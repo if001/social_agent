@@ -27,7 +27,7 @@ const AgentCoreFlatOutputSchema = z.object({
   content: z.string().trim().min(1).max(6_000).optional().describe("respondで配送する唯一の本文。拒否、保留、非実行を伝える場合も本文として書く。respondでは必須。内部判断、管理情報、Schema、ID、Tool traceを含めない。既定は2〜3文・120文字以内、句点は最大3つ。明示的な説明・比較・手順・レポート要求がある場合だけ長くし、その場合も最初の2文で結論を言う"),
   recipient: z.enum(["user", "channel", "peer"]).optional().describe("respondの返信先。省略時は今回の発話元へreplyする。userはユーザーへの返信、channelはチャンネルへの通常投稿、peerは他のエージェントへの返信。Bot名やDiscord情報は指定しない"),
   reason: z.string().trim().min(1).max(800).optional().describe("no-external-actionの内部理由。このActionでは必須。他のエージェントとの会話では、会話目的が満たされたこと、又は具体的な問い・差分・次行為・自発表現がないことを書く。ユーザーへ配送するcontentには混ぜない")
-}).strict().describe("今回のFeeling・Actionだけを埋める。DesireはDesire Selectorが決め、長期記憶と相手の人物像の保存は応答後の処理へ渡す");
+}).strict().describe("今回のFeeling・Actionだけを埋める。長期記憶と相手の人物像の保存は応答後の処理へ渡す");
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
 function recentView(input: AgentCoreInput): Record<string, unknown> | undefined {
