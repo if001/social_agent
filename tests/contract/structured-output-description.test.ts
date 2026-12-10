@@ -23,7 +23,7 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
     const g3 = modelJsonSchema(G3OutputSchema);
     expect(JSON.stringify(g3)).toContain("確認済みの情報");
     expect(JSON.stringify(g3)).toContain("未確定の解釈");
-    expect(Object.keys((g3.properties ?? {}) as Record<string, unknown>)).toEqual(["findings", "hypotheses"]);
+    expect(Object.keys((g3.properties ?? {}) as Record<string, unknown>)).toEqual(["findings", "hypotheses", "evaluations"]);
   });
 
   it("keeps MainAgent and G1/G2 schema descriptions available for DeepAgent toolStrategy", () => {

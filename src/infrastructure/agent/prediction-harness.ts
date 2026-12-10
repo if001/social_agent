@@ -19,7 +19,22 @@ export const predictionSystemPrompt = `あなたはAgentのG1/G2予測担当で�
 - predictions.g1.candidates: 表層の予測候補。最大1件
 - predictions.g2.candidates: 意味・会話行為の予測候補。最大1件
 - predictionEvaluations: 前回予測の評価。group、match、surprise、interpretationだけを返す
-- investigation: 追加調査が必要な時だけ { reason } を返す
+- investigation: 追加調査が必要な時だけ次を返す
+  - reason: G3で調べる具体的な不確かさ
+  - uncertainty: none / low / medium / high
+  - importance: low / medium / high
+  - goalRelevance: none / related / direct
+  - target: next-user-turn / previous-response / interpretation
+
+investigationの判断:
+- predictionEvaluationsのsurprise、match、interpretationを見る。
+- 予測とのずれが大きい、解釈が不確実、会話上の重要度が高い、
+  Conversation Goalに直接関係する場合にG3を検討する。
+- 単なる低確率候補の的中だけではG3を出さない。
+- targetは調べる対象を一つ選ぶ。
+  next-user-turn: 次の相手発話
+  previous-response: 前回のAgent応答の前提・根拠
+  interpretation: 今回の発話解釈
 
 制約:
 - Feeling、感情の最終判断、Meaningは出力しない。それらはMainAgentが決める
