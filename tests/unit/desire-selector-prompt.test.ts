@@ -20,6 +20,9 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("boredom高");
     expect(desireSelectorSystemPrompt).toContain("anxiety/vigilance高");
     expect(desireSelectorSystemPrompt).toContain("低エネルギー");
+    expect(desireSelectorSystemPrompt).toContain("motiveKindは「focusに対して何をしたいか」");
+    expect(desireSelectorSystemPrompt).toContain("curiosity: understand / explore");
+    expect(desireSelectorSystemPrompt).toContain("avoidance: rest / protect");
   });
 
   it("turns accumulated Mood into a visible next-turn expression policy", () => {

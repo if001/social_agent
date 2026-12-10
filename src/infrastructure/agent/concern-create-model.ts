@@ -26,6 +26,25 @@ const concernInputGuide = `入力:
 - previousCloseReason: 前回Concernを閉じた理由。
 - trigger: concern-formation / concern-due / post-event / reflection。`;
 
+
+const motiveKindDetermination = `motiveKindsの決定:
+focusを決めた後、focusに対して自分が何をしたいかを、入力の根拠から一つずつ確認する。
+- curiosity: focusの対象関係・判定条件・仮説がまだ定まっておらず、まず知る・広げる必要がある。既存の予測・合意・記録の成否を確かめる場合は選ばない。
+- verification: 既存の予測・仮説・合意・記録・主張の成否を確かめたい。EventやMemoryに確認対象がある場合だけ選ぶ。
+- relationship: 特定の相手との関係を続ける・深める・相手を知りたい。相手が特定でき、Relationshipや会話に根拠がある場合だけ選ぶ。
+- commitment: 約束・役割・価値を守りたい。self.commitmentsや入力中の約束・役割に根拠がある場合だけ選ぶ。
+- expression: 自分の発見・感情・考えを伝えたい。伝える内容がMemory・経験・Desireにある場合だけ選ぶ。
+- play: 遊びそのものを楽しみたい。対象・ルール・相手のいずれかが入力にある場合だけ選ぶ。
+- self-continuity: 自分の連続性・一貫性を保ちたい。selfStory・selfChange・過去の判断との関係がある場合だけ選ぶ。
+- avoidance: 望まない結果を避けたい。避ける対象と理由が入力にある場合だけ選ぶ。
+
+選び方:
+1. focusと入力根拠を照合し、上の条件に実際に当てはまるmotiveKindだけを候補にする。
+2. 複数候補がある場合、focusに対して最も強く働くものを主motiveとして先頭にする。
+3. 2件目以降は、主motiveとは別の行為方向が独立した根拠を持つ場合だけ追加する。近い意味のmotiveを並べない。
+4. Mood・currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
+5. reasonには、どの入力（Memory・経験・Relationship・commitment・selfChangeなど）がmotiveKindの根拠かを書く。`;
+
 export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
 
 手順:
@@ -52,7 +71,8 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
 1. 選択済みのpolicyとparentの有無を確認する。
 2. parent、previousCloseReason、experience、explorationCandidates、seenArticleを読む。
 3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を短く簡潔（80〜160文字程度）に書く。会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
-4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとし、2件目以降は本当に並立する場合だけ追加する。motiveの選択: curiosityは仮説・判定条件・対象関係がまだ定まっていない未知への関心にだけ使い、既定値にしない。既存の予測・仮説・合意・記録の成否を確かめるならverificationを主にする。特定の相手との関係を続ける・深める・相手を知るならrelationshipを主にする。約束・役割を守るならcommitment、伝えたいならexpression、遊びそのものを楽しむならplay、自分の連続性を保つならself-continuity、望まない結果を避けるならavoidanceを主にする。mood.curiosityが高くても、それだけでcuriosityを選ばない。focusに既存の仮説・検証・関係・約束がある場合は対応するmotiveを優先し、curiosityは本当に未知の場合だけにする。
+4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
+${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
 6. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
 - policyは選択済みの作成方針として入力に含まれる。
@@ -136,6 +156,8 @@ const concernUpdateSystemPrompt = `あなたは既存のactive Concernを、指�
 - focusは現在の関心の核を維持し、入力にない固有名詞・事実を作らない。
 - intent=refineはより具体的に、shortenは短い核へ整理、correctは対象の誤りを訂正、reframeは別角度へ捉え直す。
 - motiveKindsは1〜3件。先頭を主motiveとし、curiosityを既定値にしない。
+${motiveKindDetermination}
+- intent=refine/shorten/correct/reframeでfocusが変わっても、現在のmotiveKindが新しいfocusに当てはまるなら主motiveを維持する。当てはまらない場合だけ変更する。
 - 出来事・根拠・会話経緯・手順・日時・IDをfocusへ複製しない。
 - 出力は指定されたfunction toolを1回だけ呼ぶ。`;
 

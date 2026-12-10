@@ -35,8 +35,8 @@ describe("concern create model", () => {
     expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
     expect(concernGenerationSystemPrompt("independent")).toContain("初見で意味が分かる");
     expect(concernGenerationSystemPrompt("independent")).toContain("先頭を主motive");
-    expect(concernGenerationSystemPrompt("independent")).toContain("mood.curiosityが高くても");
-    expect(concernGenerationSystemPrompt("independent")).toContain("verificationを主");
+    expect(concernGenerationSystemPrompt("independent")).toContain("Mood・currentDesire・話題の分類だけからmotiveKindを選ばない");
+    expect(concernGenerationSystemPrompt("independent")).toContain("verification: 既存の予測");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
     expect(concernGenerationSystemPrompt("independent")).toContain("explorationCandidateDetails");
     expect(concernGenerationSystemPrompt("independent")).toContain("seenArticle");

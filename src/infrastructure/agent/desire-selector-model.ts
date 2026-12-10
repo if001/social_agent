@@ -23,9 +23,22 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. conversationがある場合、そのGoalとmodeの範囲を確認する。
 4. historiesから直近の流れを確認する。現在のEventを優先する。
 5. Selfの価値・CommitmentsとRelationshipを確認する。
-6. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
-7. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
-8. 複数のintention候補がある場合のMood別方針:
+6. currentConcern.motiveKindsごとに、今回のEventが刺激する方向を確認する。
+   motiveKindは「focusに対して何をしたいか」であり、intentionそのものではない。
+   - curiosity: understand / explore。未知を整理するか広げるかはEventで決める。
+   - verification: verify。既存の主張・仮説・記憶を確かめる。
+   - relationship: connect / understand。相手との関係を進めるか、相手を理解するか。
+   - commitment: protect / express。守るか、約束を伝えるか。
+   - expression: express / connect / challenge。伝える、共有する、違和感を伝える。
+   - play: play / explore。遊ぶか、遊びの対象を広げる。
+   - self-continuity: understand / protect / express。自分らしさを確認・保持・表明する。
+   - avoidance: rest / protect。関与を控えるか、境界を守るか。
+7. motiveKindが複数ある場合は、Eventが直接刺激するものを主motiveとする。
+   主motiveに対応するintentionを第一候補にし、Event・Goal・Relationshipが別のintentionを要求する場合だけ別候補を選ぶ。
+8. Eventと関係しないmotiveKindを無理に使わない。motiveKindだけでfocusやintentionを決めない。
+9. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
+10. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
+11. 複数のintention候補がある場合のMood別方針:
    - boredom高: explore/play/expressを優先。同じ検索・作業の反復を避ける。
    - curiosity高: explore/understand/playを優先。
    - anxiety/vigilance高: verify/understand/protectを優先。不確実性を減らす。
@@ -34,8 +47,8 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - joy/pride高: express/play/connectを優先。
    - relief高: rest/express/connectを優先。
    - 低エネルギー: rest/短いexpress/小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
-9. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
-10. 入力にない事実・関係・動機を作らない。
+12. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
+13. 入力にない事実・関係・動機を作らない。
 
 intentionは以下の英語値のみです。
 - understand: 既知を整理・説明する
