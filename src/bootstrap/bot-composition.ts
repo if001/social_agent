@@ -19,7 +19,7 @@ import { DeepAgentHarness, createOllamaDeepAgentInvoker } from "../infrastructur
 import { OllamaTargetedReflectionModel } from "../infrastructure/agent/reflection-harness.js";
 import { createOllamaWebPageSummarizer } from "../infrastructure/agent/web-summary-harness.js";
 import { OllamaEmbeddingProvider } from "../infrastructure/embedding/ollama-embedding.js";
-import { outboxMessages } from "../infrastructure/persistence/schema.js";
+import { conversationMessages, outboxMessages } from "../infrastructure/persistence/schema.js";
 import { PostgresAgentContextLoader, PostgresGateSummaryReader } from "../infrastructure/persistence/postgres-agent-context-loader.js";
 import { createOllamaDesireSelector } from "../infrastructure/agent/desire-selector-model.js";
 import { PostgresMemoryEmbeddingLifecycle } from "../infrastructure/persistence/postgres-memory-embedding.js";
@@ -103,10 +103,17 @@ export function createBotComposition(options: BotCompositionOptions) {
       eq(outboxMessages.agentId, g3Input.agentId),
       sql`${outboxMessages.envelope}#>>'{payload,action,id}' = ${g3Input.sourceRunId}`
     )).orderBy(outboxMessages.createdAt, outboxMessages.id).limit(1))[0];
+    const external = (await database.db.select({ externalMessageId: conversationMessages.externalMessageId, correlationId: conversationMessages.correlationId }).from(conversationMessages).where(and(
+      eq(conversationMessages.agentId, g3Input.agentId),
+      eq(conversationMessages.runId, g3Input.sourceRunId),
+      eq(conversationMessages.direction, "outbound")
+    )).orderBy(conversationMessages.createdAt).limit(1))[0];
+    const responseEnvelope = response?.envelope as Record<string, unknown> | undefined;
+    const envelopeReply = typeof responseEnvelope?.replyContext === "object" && responseEnvelope.replyContext !== null ? responseEnvelope.replyContext as Record<string, unknown> : undefined;
     const responseReplyContext = response === undefined ? undefined : {
       ...(g3Input.replyContext ?? {}),
-      ...(typeof config.discord?.channelIds[0] === "string" ? { channelId: config.discord.channelIds[0] } : {}),
-      messageId: response.id
+      ...(typeof envelopeReply?.channelId === "string" ? { channelId: envelopeReply.channelId } : {}),
+      ...(external === undefined ? {} : { messageId: external.externalMessageId })
     };
     await runtimeRef.current.process({ id: `${g3Input.sourcePredictionId}:g3-result`, agentId: g3Input.agentId, kind: "internal", occurredAt: clock.now().toISOString(), payload: { targetKind: "prediction-g3-result", output: result.output, toolEvidence: result.toolEvidence, sourcePredictionId: g3Input.sourcePredictionId, ...(g3Input.investigation === undefined ? {} : { investigation: g3Input.investigation }), ...(g3Input.previousAction === undefined ? {} : { previousAction: g3Input.previousAction }), ...(responseReplyContext === undefined ? {} : { replyContext: responseReplyContext }), ...(g3Input.sourceOccurredAt === undefined ? {} : { sourceOccurredAt: g3Input.sourceOccurredAt }), ...(g3Input.subjectId === undefined ? {} : { subjectId: g3Input.subjectId }) } }, AbortSignal.timeout(config.runDeadlineMs));
   } };
@@ -146,7 +153,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     predictionRepository,
     retrievalService,
     budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 }, substrateProfile, substrateCapabilities,
-    limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs,
+    limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs, reconsiderationStaleMs: config.reconsiderationStaleMs,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding, config.peerConversation, logger);

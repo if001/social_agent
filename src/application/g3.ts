@@ -30,6 +30,7 @@ export type G3Input = {
   /** Source Event's reply/thread metadata; runtime-only, never model-facing. */
   readonly replyContext?: Readonly<Record<string, unknown>>;
   /** Source Event time; used to suppress stale reconsideration. */
+  readonly phase?: "pre-response" | "post-response";
   readonly sourceOccurredAt?: string;
 };
 /** Raw Tool evidence remains a Runtime-only audit pool.  The model never emits
@@ -69,8 +70,22 @@ export class G3Service {
     return claimed === undefined ? undefined : this.#process(claimed, signal);
   }
   async investigate(input: G3Input, signal: AbortSignal): Promise<G3Output | undefined> {
-    const result = await this.model.analyze(input, signal);
-    return result.output;
+    const startedAt = this.now();
+    const task: G3Task = { id: this.ids.next(), agentId: input.agentId, sourcePredictionId: input.sourcePredictionId, sourceEventId: input.sourceEventId, sourceRunId: input.sourceRunId, status: "pending", attempt: 0, deadlineAt: new Date(startedAt.getTime() + this.taskDeadlineMs).toISOString(), input, createdAt: startedAt.toISOString() };
+    await this.repository.save(task);
+    const claimed = await this.repository.claim(task.id, startedAt.toISOString(), new Date(startedAt.getTime() + this.leaseMs).toISOString(), 1);
+    if (claimed === undefined) return undefined;
+    const leaseToken = claimed.leaseUntil;
+    if (leaseToken === undefined) return undefined;
+    try {
+      const result = await this.model.analyze(input, signal);
+      if (!await this.repository.saveResult(task.id, leaseToken, result)) return undefined;
+      await this.repository.complete(task.id, leaseToken, result, this.now().toISOString());
+      return result.output;
+    } catch (error) {
+      await this.repository.retryOrFail(task.id, leaseToken, g3FailureReason(error), this.now().toISOString(), 1);
+      return undefined;
+    }
   }
 
   async drain(signal: AbortSignal, limit = 20): Promise<void> {
