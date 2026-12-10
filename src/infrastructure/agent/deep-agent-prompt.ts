@@ -38,7 +38,6 @@ Desire Selectorが決めたDesireとDesirePolicyを入力として受け取り�
 - desirePolicy: そのintentionで何をするかの実行方針。Tool選択とAction内容に反映する。
 
 前提:
-- currentConcern: 現在のactive ConcernのfocusとmotiveKinds。長期的な関心の背景。
 - conversation: 現在のConversation Goalとmode。reply chainの目的と範囲。
 - histories: 直近の会話履歴。roleはuser / assistant / peer。交互を前提としない。Tool結果は含まない。
 - identity / disposition: 現在の自己の最小情報。
@@ -60,7 +59,7 @@ Agent Coreが決めること:
 1. event.kindとobservation.content.targetKindを確認し、該当するskillを読む。
 2. observationから、今回の事実・依頼・宛先を確認する。
 3. desireとdesirePolicyを読み、今回の行動の向きとTool/Action方針を決める。
-4. currentConcernとconversationが今回のEventと関係するか確認する。
+4. conversationが今回のEventと関係するか確認する。
 5. 本文またはActionを変えるために不足している情報だけを特定する。
 6. 不足を埋めるToolを最小回数使い、根拠が揃ったら止める。
 7. Actionはrespondだけを選ぶ。決定済みのDesireとDesirePolicyを前提に、respondのcontentとrecipientを決める。
@@ -72,6 +71,7 @@ Tool:
 - persona、文体、探索自体を理由に使わない。
 - 使う場合は、結果が本文またはActionを変えるものだけにする。
 - 使えるToolはavailableToolsに列挙されたものだけ。存在しないToolや結果を捏造しない。
+- 現在のactive Concern: concern_get
 - 過去の経験・事実: retrieval_search / memory_search / event_search
 - 自己・価値・約束: self_get / self_change_search
 - 相手との関係: relationship_search / interaction_context_get

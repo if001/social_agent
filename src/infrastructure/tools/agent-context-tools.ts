@@ -4,7 +4,7 @@ import type { EventRetrievalInput, RetrievedEvent, RetrievalInput } from "../../
 import type { SubstrateView } from "../../application/substrate.js";
 import { userMainSubjectId, type CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
-import { PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
+import { ConcernSchema, PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
 import { MoodSchema } from "../../domain/contracts.js";
 import { describeConcern, describeMood } from "../../domain/agent-state-view.js";
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
@@ -83,6 +83,17 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       schema: z.object({}).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => text(record(value).description) ?? "substrate情報は利用できない" },
       execute: async () => { const view = substrate?.(); return success(view === undefined ? { available: false } : { available: true, description: view.description }); }
+    },
+    {
+      name: "concern_get",
+      description: "現在のactive ConcernのfocusとmotiveKindsを必要な時だけ取得する。Concenの作成・終了はしない。",
+      schema: z.object({}).strict(),
+      resultPolicy: { kind: "standard", modelView: (value) => { const item = record(value); if (item.available !== true) return "現在のactive Concernはない"; return `現在のConcern:\n${text(item.focus) ?? "不明"}\n動機: ${strings(item.motiveKinds).join(", ") || "なし"}`; } },
+      execute: async (_input, context) => {
+        const state = await repository.loadState(context.agentId);
+        const concern = z.array(ConcernSchema).parse(state?.concerns ?? []).find(({ status }) => status === "active");
+        return concern === undefined ? success({ available: false }) : success({ available: true, focus: concern.focus.slice(0, 240), motiveKinds: concern.motiveKinds });
+      }
     },
     {
       name: "concern_due_focus",

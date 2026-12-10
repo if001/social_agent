@@ -58,13 +58,13 @@ flowchart TB
   Selector --> Policy
   Selector --> AgentCore
   Policy --> AgentCore
-  Concern --> AgentCore
   Goal --> AgentCore
   Histories --> AgentCore
   Self --> AgentCore
   Relationship --> AgentCore
   Mood --> AgentCore
   AgentCore --> Tools
+  Tools -->|concern_get| Concern
   Tools --> AgentCore
   AgentCore --> Respond
   AgentCore --> Feeling
