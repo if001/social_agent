@@ -14,7 +14,7 @@ describe("Scheduled Task tools", () => {
     expect(create?.description).toContain("人から明示された将来依頼");
     expect(create?.description).toContain("会話の次の一手や単なる再検討には使わず");
     expect(update?.description).toContain("会話の次の一手や単なる再検討");
-    expect(properties?.["executeAt"]?.description).toBe("実行する将来のISO 8601日時");
+    expect(properties?.["executeAt"]?.description).toContain("実行する将来のISO 8601日時");
     expect(properties?.["instruction"]).toMatchObject({
       description: "期限到来時に実行する仕事だけを1〜2文で書く。必要なら対象、参照する情報、期待する結果を含める。実行日時、予約理由、送信先、Toolの使い方、共通動作規則は書かない",
       maxLength: 1_000

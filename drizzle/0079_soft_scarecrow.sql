@@ -1,0 +1,1 @@
+ALTER TABLE "app"."scheduled_tasks" ADD COLUMN "recurrence" jsonb;

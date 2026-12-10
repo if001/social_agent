@@ -3,16 +3,17 @@ import { z } from "zod";
 import type { IdGenerator } from "../../application/ports.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
 import { DomainError } from "../../domain/contracts.js";
+import { ScheduledTaskRecurrenceSchema, nextScheduledTaskOccurrence, type ScheduledTaskRecurrence } from "../../domain/scheduled-task-recurrence.js";
 
-export type ScheduledTaskRecord = { readonly id: string; readonly executeAt: Date; readonly instruction: string; readonly status: string; readonly attempt: number };
+export type ScheduledTaskRecord = { readonly id: string; readonly executeAt: Date; readonly instruction: string; readonly status: string; readonly attempt: number; readonly recurrence?: unknown };
 export interface ScheduledTaskToolRepository {
-  create(input: { readonly id: string; readonly agentId: string; readonly executeAt: Date; readonly instruction: string; readonly idempotencyKey: string; readonly eventId: string; readonly runId: string }): Promise<ScheduledTaskRecord | undefined>;
+  create(input: { readonly id: string; readonly agentId: string; readonly executeAt: Date; readonly instruction: string; readonly recurrence?: ScheduledTaskRecurrence; readonly idempotencyKey: string; readonly eventId: string; readonly runId: string }): Promise<ScheduledTaskRecord | undefined>;
   list(agentId: string, status: string | undefined, limit: number): Promise<readonly ScheduledTaskRecord[]>;
   cancel(agentId: string, taskId: string): Promise<ScheduledTaskRecord | undefined>;
   update(agentId: string, taskId: string, input: { readonly executeAt?: Date; readonly instruction?: string }): Promise<ScheduledTaskRecord | undefined>;
 }
 
-const result = (row: ScheduledTaskRecord) => ({ id: row.id, executeAt: row.executeAt.toISOString(), instruction: row.instruction, status: row.status, attempt: row.attempt });
+const result = (row: ScheduledTaskRecord) => ({ id: row.id, executeAt: row.executeAt.toISOString(), instruction: row.instruction, recurrence: row.recurrence ?? null, status: row.status, attempt: row.attempt });
 const taskView = (value: unknown): string => {
   const row = typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
   const tasks = Array.isArray(row.tasks) ? row.tasks : [row];
@@ -23,7 +24,7 @@ const taskView = (value: unknown): string => {
   }).join("\n");
 };
 const instructionDescription = "期限到来時に実行する仕事だけを1〜2文で書く。必要なら対象、参照する情報、期待する結果を含める。実行日時、予約理由、送信先、Toolの使い方、共通動作規則は書かない";
-const CreateSchema = z.object({ executeAt: z.iso.datetime({ offset: true }).describe("実行する将来のISO 8601日時"), instruction: z.string().trim().min(1).max(1_000).describe(instructionDescription) }).strict();
+const CreateSchema = z.object({ executeAt: z.iso.datetime({ offset: true }).optional().describe("実行する将来のISO 8601日時。recurrence指定時は初回日時として省略可"), recurrence: ScheduledTaskRecurrenceSchema.optional().describe("日次・曜日指定の繰り返し。指定時はexecuteAtを次回時刻として自動計算する"), instruction: z.string().trim().min(1).max(1_000).describe(instructionDescription) }).strict().refine((value) => value.executeAt !== undefined || value.recurrence !== undefined, { message: "executeAtまたはrecurrenceが必要" });
 const ListSchema = z.object({ status: z.enum(["scheduled", "running", "completed", "cancelled", "failed"]).optional().describe("指定した状態だけに絞る。全件なら省略する"), limit: z.number().int().min(1).max(50).default(20).describe("返す最大件数") }).strict();
 const CancelSchema = z.object({ taskId: z.string().trim().min(1).describe("取り消すScheduled TaskのID") }).strict();
 const UpdateSchema = z.object({
@@ -38,8 +39,9 @@ export function createScheduledTaskTools(repository: ScheduledTaskToolRepository
       schema: CreateSchema,
       execute: async (input, context) => {
         if (context.eventId === undefined) throw new DomainError("VALIDATION", "schedule_task requires an Event context");
-        const executeAt = new Date(input.executeAt); if (executeAt.getTime() <= now().getTime()) throw new DomainError("VALIDATION", "executeAt must be in the future");
-        const row = await repository.create({ id: ids.next(), agentId: context.agentId, executeAt, instruction: input.instruction, idempotencyKey: context.idempotencyKey, eventId: context.eventId, runId: context.runId }); if (row === undefined) throw new DomainError("EXTERNAL", "Scheduled Task was not stored");
+        const executeAt = input.executeAt === undefined ? nextScheduledTaskOccurrence(input.recurrence!, now()) : new Date(input.executeAt);
+        if (input.recurrence === undefined && executeAt.getTime() <= now().getTime()) throw new DomainError("VALIDATION", "executeAt must be in the future");
+        const row = await repository.create({ id: ids.next(), agentId: context.agentId, executeAt, instruction: input.instruction, ...(input.recurrence === undefined ? {} : { recurrence: input.recurrence }), idempotencyKey: context.idempotencyKey, eventId: context.eventId, runId: context.runId }); if (row === undefined) throw new DomainError("EXTERNAL", "Scheduled Task was not stored");
         return { ok: true, value: result(row) };
       }
     };

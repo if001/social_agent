@@ -7,7 +7,7 @@ import { scheduledTasks } from "./schema.js";
 type Row = typeof scheduledTasks.$inferSelect;
 const record = (row: Row): ScheduledTaskRecord => ({
   id: row.id, executeAt: row.executeAt, instruction: row.instruction,
-  status: row.status, attempt: row.attempt
+  status: row.status, attempt: row.attempt, recurrence: row.recurrence ?? undefined
 });
 
 /** PostgreSQL adapter; Tool definitions only depend on ScheduledTaskToolRepository. */
@@ -17,7 +17,7 @@ export class PostgresScheduledTaskToolRepository implements ScheduledTaskToolRep
   async create(input: Parameters<ScheduledTaskToolRepository["create"]>[0]): Promise<ScheduledTaskRecord | undefined> {
     const rows = await this.database.db.insert(scheduledTasks).values({
       id: input.id, agentId: input.agentId, executeAt: input.executeAt,
-      instruction: input.instruction, idempotencyKey: input.idempotencyKey,
+      instruction: input.instruction, recurrence: input.recurrence ?? null, idempotencyKey: input.idempotencyKey,
       sourceEventId: input.eventId, sourceRunId: input.runId
     }).onConflictDoNothing({
       target: [scheduledTasks.agentId, scheduledTasks.idempotencyKey]
