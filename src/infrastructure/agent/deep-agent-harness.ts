@@ -40,6 +40,7 @@ export const AgentCorePromptViewSchema = z.object({
   disposition: z.string(),
   currentConcern: z.string().optional(),
   desire: AgentDesireSchema.optional(),
+  desirePolicy: z.string().optional(),
   conversation: z.string().optional(),
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
@@ -56,6 +57,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     disposition: input.currentSelf.disposition,
     ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
     ...(input.desire === undefined ? {} : { desire: input.desire }),
+    ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
@@ -68,7 +70,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
 export const AgentCoreModelOutputJsonSchema = modelOutputJsonSchema(AgentCoreFlatOutputSchema);
-export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ指定します。no-external-actionならreasonを指定してください。Memory、Relationship、Moodは出力しません。";
+export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ指定します。no-external-actionならreasonを指定してください。";
 
 function domainOutputFromFlat(value: unknown): unknown {
   const parsed = AgentCoreFlatOutputSchema.safeParse(value);
@@ -240,7 +242,7 @@ export class DeepAgentHarness implements AgentHarness {
         logger.log("info", "agent_core.model_attempt_started", { attempt: attempt + 1, repair: attempt > 0 });
         const content = attempt === 0
           ? JSON.stringify({ promptVersion: "agent-core-v3-ja", input: promptInput })
-          : JSON.stringify({ instruction: "元の入力Contextと今回のTool結果を根拠に、直前の無効な出力をAgent Coreのフラット出力Schemaへ適合するよう修正してください。新しい調査や通常Tool呼び出しは行わず、構造化出力専用Toolを1件だけ呼び出してください。action objectは出力せず、actionTypeと、そのActionに必要なcontent、recipient、reasonだけをトップレベルへ出力してください。Memory、Relationship、Moodは出力しません。Contextを推測せず、与えられた内容だけを使ってください。", input: promptInput, toolEvidence: repairToolEvidence(observedToolExecutions), outputSchema: AgentCoreModelOutputJsonSchema, validationIssues, invalidOutput: agentCoreModelView(raw) });
+          : JSON.stringify({ instruction: "元の入力Contextと今回のTool結果を根拠に、直前の無効な出力をAgent Coreのフラット出力Schemaへ適合するよう修正してください。新しい調査や通常Tool呼び出しは行わず、構造化出力専用Toolを1件だけ呼び出してください。action objectは出力せず、actionTypeと、そのActionに必要なcontent、recipient、reasonだけをトップレベルへ出力してください。Contextを推測せず、与えられた内容だけを使ってください。", input: promptInput, toolEvidence: repairToolEvidence(observedToolExecutions), outputSchema: AgentCoreModelOutputJsonSchema, validationIssues, invalidOutput: agentCoreModelView(raw) });
         const modelBudget = modelInputBudget(input, content);
         logger.log("info", "agent_core.model_input_budget", { estimatedTokens: modelBudget.total, budgetComponents: JSON.stringify(modelBudget.components) });
         if (modelBudget.total > MAX_MODEL_INPUT_TOKENS) logger.log("warn", "agent_core.model_input_budget_exceeded", { estimatedTokens: modelBudget.total, warningThreshold: MAX_MODEL_INPUT_TOKENS, budgetComponents: JSON.stringify(modelBudget.components) });
