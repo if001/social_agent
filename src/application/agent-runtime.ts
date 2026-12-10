@@ -353,6 +353,25 @@ export class AgentRuntime {
       } else if (event.payload.targetKind === "concern-formation") {
         result = { output: { desire: { focus: "既存の関心を続ける", intention: "rest" }, action: { type: "no-external-action", reason: "active Concernがあるため形成しない" } }, toolExecutions: [] };
       } else {
+        if (this.options.prediction?.beforeResponse !== undefined) {
+          try {
+            const prepared = await this.options.prediction.beforeResponse({ event, input }, signal);
+            if (prepared !== undefined) {
+              const context = input.predictionContext ?? { agentId: input.run.agentId, memoryCandidates: [] };
+              input = {
+                ...input,
+                predictionContext: {
+                  ...context,
+                  previousPrediction: { id: `pre:${input.run.runId}`, createdAt: event.occurredAt, output: prepared.prediction },
+                  ...(prepared.g3 === undefined ? {} : {
+                    g3: { findings: [...prepared.g3.findings], hypotheses: [...prepared.g3.hypotheses], evaluations: [...(prepared.g3.evaluations ?? [])] },
+                    g3Summary: [...prepared.g3.findings.map((finding) => `finding: ${finding}`), ...prepared.g3.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`)].join("\n").slice(0, 4_000)
+                  })
+                }
+              };
+            }
+          } catch (error) { logger.log("warn", "prediction.before_response_failed", { ...errorLogContext(error) }); }
+        }
         if (this.options.desireSelector !== undefined) {
           const selection = await this.options.desireSelector.select(input, signal);
           input = { ...input, desire: selection.desire, desirePolicy: selection.policy, expressionPolicy: selection.expressionPolicy };

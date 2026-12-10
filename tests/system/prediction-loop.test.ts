@@ -78,6 +78,26 @@ describe("FR-48, FR-49, FR-63, NFR-16, AC-11, AC-18: G1/G2 prediction loop", () 
     expect(g3Calls).toBe(0);
   });
 
+  it("FR-48: prepares a prediction before response and reuses it after commit", async () => {
+    const { repo, saved } = repository();
+    let calls = 0;
+    const loop = new PredictionLoop({ repository: repo, model: { predict: () => { calls += 1; return Promise.resolve(output); } }, ids: { next: () => "new-prediction" }, now: () => new Date("2026-10-31T01:00:00+00:00"), limits: { deadlineMs: 1_000, maxAttempts: 1 } });
+    const prepared = await loop.beforeResponse({ event, input }, new AbortController().signal);
+    expect(prepared?.prediction).toEqual(output);
+    await loop.afterResponse({ event, input }, new AbortController().signal);
+    expect(calls).toBe(1);
+    expect(saved).toHaveLength(1);
+  });
+
+  it("FR-51: runs G3 synchronously before response when investigation is present", async () => {
+    const { repo } = repository();
+    const investigations: unknown[] = [];
+    const loop = new PredictionLoop({ repository: repo, model: model({ ...output, investigation: { reason: "intent uncertainty" } }), ids: { next: () => "new-prediction" }, now: () => new Date("2026-10-31T01:00:00+00:00"), g3: { investigate: (value) => { investigations.push(value); return Promise.resolve({ findings: ["found"], hypotheses: ["h"], evaluations: [] }); } }, limits: { deadlineMs: 1_000, maxAttempts: 1 } });
+    const prepared = await loop.beforeResponse({ event, input }, new AbortController().signal);
+    expect(investigations).toHaveLength(1);
+    expect(prepared?.g3?.findings).toEqual(["found"]);
+  });
+
   it("FR-63, AC-11: skips non-user events and does not throw when the model fails", async () => {
     const { repo, saved } = repository();
     const loop = new PredictionLoop({ repository: repo, model: { predict: () => Promise.reject(new Error("provider")) }, ids: { next: () => "new" }, now: () => new Date(), limits: { deadlineMs: 1_000, maxAttempts: 1 } });
