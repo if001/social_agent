@@ -16,8 +16,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("Goalに沿ってrespond");
     expect(agentCoreSystemPrompt).toContain("同じ質問・説明の繰り返しを避け");
-    expect(agentCoreSystemPrompt).toContain("Actionはrespond");
-    expect(agentCoreSystemPrompt).not.toContain("no-external-action");
+    expect(agentCoreSystemPrompt).toContain("通常はrespond");
+    expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
+    expect(agentCoreSystemPrompt).toContain("no-external-action");
   });
 
   it("routes events to their specific skills", () => {
@@ -29,7 +30,7 @@ describe("Agent Core procedure", () => {
   it("keeps event skills limited to event-specific actions", () => {
     const response = skill("response");
     expect(response).toContain("必ず`respond`");
-    expect(response).not.toContain("no-external-action");
+    expect(response).toContain("prediction-g3-result");
     expect(response).toContain("まず依頼・質問へ答える");
     expect(response).toContain("addressing");
     expect(skill("scheduled-task")).toContain("Tool trace");

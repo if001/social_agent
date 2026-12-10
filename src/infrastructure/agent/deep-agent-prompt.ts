@@ -37,7 +37,8 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - 現在のEventの事実・依頼・宛先は、履歴・Concern・predictionより優先する。
 
 Agent Coreが決めること:
-- respondのcontentとrecipient
+- 通常はrespondのcontentとrecipient
+- prediction-g3-resultではrespond / no-external-action
 - Feeling
 
 判断手順:
@@ -47,7 +48,7 @@ Agent Coreが決めること:
 4. conversationが今回のEventと関係するか確認する。
 5. 本文またはActionを変えるために不足している情報だけを特定する。
 6. 不足を埋めるToolを最小回数使い、根拠が揃ったら止める。
-7. Actionはrespondだけを選ぶ。決定済みのDesireとDesirePolicyを前提に、respondのcontentとrecipientを決める。
+7. 通常はrespondを選ぶ。prediction-g3-resultだけは、訂正・新しい問い・仮説・感情・確認要求のいずれも不要ならno-external-actionを選び、reasonを付ける。決定済みのDesireとDesirePolicyを前提に、respondのcontentとrecipientを決める。
 8. 結論、根拠または不確実性、次の問いのいずれかを含むcontentとrecipientを決める。
 
 Tool:
