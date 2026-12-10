@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { and, eq, sql } from "drizzle-orm";
 
 import { resolve } from "node:path";
 import { AgentEventRouter } from "../application/agent-event-router.js";
@@ -18,6 +19,7 @@ import { DeepAgentHarness, createOllamaDeepAgentInvoker } from "../infrastructur
 import { OllamaTargetedReflectionModel } from "../infrastructure/agent/reflection-harness.js";
 import { createOllamaWebPageSummarizer } from "../infrastructure/agent/web-summary-harness.js";
 import { OllamaEmbeddingProvider } from "../infrastructure/embedding/ollama-embedding.js";
+import { outboxMessages } from "../infrastructure/persistence/schema.js";
 import { PostgresAgentContextLoader, PostgresGateSummaryReader } from "../infrastructure/persistence/postgres-agent-context-loader.js";
 import { createOllamaDesireSelector } from "../infrastructure/agent/desire-selector-model.js";
 import { PostgresMemoryEmbeddingLifecycle } from "../infrastructure/persistence/postgres-memory-embedding.js";
@@ -97,7 +99,16 @@ export function createBotComposition(options: BotCompositionOptions) {
   const fallbackG3Result: G3ResultSink = new MemoryG3ResultSink();
   const g3ResultSink: G3ResultSink = { async handle(result, g3Input) {
     if (runtimeRef.current === undefined) { await fallbackG3Result.handle(result, g3Input); return; }
-    await runtimeRef.current.process({ id: `${g3Input.sourcePredictionId}:g3-result`, agentId: g3Input.agentId, kind: "internal", occurredAt: clock.now().toISOString(), payload: { targetKind: "prediction-g3-result", output: result.output, toolEvidence: result.toolEvidence, sourcePredictionId: g3Input.sourcePredictionId, ...(g3Input.investigation === undefined ? {} : { investigation: g3Input.investigation }), ...(g3Input.previousAction === undefined ? {} : { previousAction: g3Input.previousAction }), ...(g3Input.replyContext === undefined ? {} : { replyContext: g3Input.replyContext }), ...(g3Input.sourceOccurredAt === undefined ? {} : { sourceOccurredAt: g3Input.sourceOccurredAt }), ...(g3Input.subjectId === undefined ? {} : { subjectId: g3Input.subjectId }) } }, AbortSignal.timeout(config.runDeadlineMs));
+    const response = (await database.db.select({ id: outboxMessages.id, envelope: outboxMessages.envelope }).from(outboxMessages).where(and(
+      eq(outboxMessages.agentId, g3Input.agentId),
+      sql`${outboxMessages.envelope}#>>'{payload,action,id}' = ${g3Input.sourceRunId}`
+    )).orderBy(outboxMessages.createdAt, outboxMessages.id).limit(1))[0];
+    const responseReplyContext = response === undefined ? undefined : {
+      ...(g3Input.replyContext ?? {}),
+      ...(typeof config.discord?.channelIds[0] === "string" ? { channelId: config.discord.channelIds[0] } : {}),
+      messageId: response.id
+    };
+    await runtimeRef.current.process({ id: `${g3Input.sourcePredictionId}:g3-result`, agentId: g3Input.agentId, kind: "internal", occurredAt: clock.now().toISOString(), payload: { targetKind: "prediction-g3-result", output: result.output, toolEvidence: result.toolEvidence, sourcePredictionId: g3Input.sourcePredictionId, ...(g3Input.investigation === undefined ? {} : { investigation: g3Input.investigation }), ...(g3Input.previousAction === undefined ? {} : { previousAction: g3Input.previousAction }), ...(responseReplyContext === undefined ? {} : { replyContext: responseReplyContext }), ...(g3Input.sourceOccurredAt === undefined ? {} : { sourceOccurredAt: g3Input.sourceOccurredAt }), ...(g3Input.subjectId === undefined ? {} : { subjectId: g3Input.subjectId }) } }, AbortSignal.timeout(config.runDeadlineMs));
   } };
   const webArchive = new PostgresWebArchive(database, embeddingProvider, createOllamaWebPageSummarizer(config.auxChat, logger), ids, () => clock.now(), config.embedding.model, config.webArchiveRoot);
   let substrateViewRef: SubstrateView | undefined;
