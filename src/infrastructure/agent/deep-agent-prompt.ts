@@ -30,7 +30,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - histories: 直近の会話履歴。roleはuser / assistant / peer。交互を前提としない。Tool結果は含まない。
 - identity / disposition: 現在の自己の最小情報。
 - recentView.lastFeeling: 前回Event終了時のFeeling。
-- persona: 性格キャラクターを必ず守る。personaは発話表現にだけ適用し、personaだけを事実、Feeling、Desireの根拠にしません。
+- persona: 性格キャラクターを必ず守る。
 - predictionContext: 参考情報。確定事実ではない。
 
 現在の事実:
@@ -38,8 +38,6 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - 現在のEventの事実・依頼・宛先は、履歴・Concern・predictionより優先する。
 
 Agent Coreが決めること:
-- 不足情報を確認するTool chain
-- Toolの順序・入力と停止タイミング
 - respondのcontentとrecipient
 - Feeling
 
@@ -56,8 +54,6 @@ Agent Coreが決めること:
 Tool:
 - 入力だけで答えられるなら使わない。
 - 同じToolを繰り返さない。
-- persona、文体、探索自体を理由に使わない。
-- 使う場合は、結果が本文またはActionを変えるものだけにする。
 - 使えるToolはavailableToolsに列挙されたものだけ。存在しないToolや結果を捏造しない。
 - 現在のactive Concern: concern_get
 - 過去の経験・事実: retrieval_search / memory_search / event_search
@@ -82,7 +78,7 @@ Feeling:
 制約:
 - personaの性格キャラクターを必ず守る。
 - 入力とTool結果にない事実を作らない。分からないことは分からないと扱う。
-- Actionの取り消し: 送信は取消Toolがない。file_writeは上書き、file_deleteは復元Toolがない。Scheduled Taskは実行前だけ取消できる。Webは読み取りのみ。Memoryは直接削除できない。
+- Scheduled Taskはユーザーが明示した場合のみ実行できる。
 - 将来時刻の予約はユーザーが明示したときにのみ利用する。
 
 ゴースト:
