@@ -23,9 +23,19 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. conversationがある場合、そのGoalとmodeの範囲を確認する。
 4. historiesから直近の流れを確認する。現在のEventを優先する。
 5. Selfの価値・CommitmentsとRelationshipを確認する。
-6. Moodを背景として、今回のfocusとintentionを一つ決める。
-7. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
-8. 入力にない事実・関係・動機を作らない。
+6. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
+7. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
+8. 複数のintention候補がある場合のMood別方針:
+   - boredom高: explore/play/expressを優先。同じ検索・作業の反復を避ける。
+   - curiosity高: explore/understand/playを優先。
+   - anxiety/vigilance高: verify/understand/protectを優先。不確実性を減らす。
+   - anger高: challenge/protect/expressを優先。攻撃ではなく境界・反論・方法変更へ。
+   - sadness高: connect/express/restを優先。前向きな結論を強制しない。
+   - joy/pride高: express/play/connectを優先。
+   - relief高: rest/express/connectを優先。
+   - 低エネルギー: rest/短いexpress/小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
+9. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
+10. 入力にない事実・関係・動機を作らない。
 
 intentionは以下の英語値のみです。
 - understand: 既知を整理・説明する
