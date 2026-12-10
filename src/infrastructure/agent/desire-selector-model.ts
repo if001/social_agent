@@ -29,6 +29,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - predictionEvaluationがsurprise: verify / understand / exploreを候補にする。
    - G3 finding: 確認済み事実としてverify / understandへ反映する。
    - G3 hypothesis: 未確定としてexploreへ反映する。
+   - G3 evaluation=refuted: challenge / verify / exploreを候補にする。
+   - G3 evaluation=supported: 現在のDesireを維持しやすい。
+   - G3 evaluation=unknown: verify / exploreを候補にする。
+   - predictionContext.reconsideration.target=previous-response:
+     前回応答の誤り・前提を訂正するDesireを検討する。
    - 予測候補だけでfocusやintentionを決めない。
 7. currentConcern.motiveKindsごとに、今回のEventが刺激する方向を確認する。
    motiveKindは「focusに対して何をしたいか」であり、intentionそのものではない。

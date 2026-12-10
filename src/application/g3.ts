@@ -1,5 +1,5 @@
 import type { IdGenerator } from "./ports.js";
-import type { Observation, PredictionEvaluation } from "../domain/contracts.js";
+import type { AgentAction, Observation, PredictionEvaluation, PredictionOutput } from "../domain/contracts.js";
 import { errorLogContext } from "../observability/logger.js";
 
 export type G3Output = {
@@ -17,8 +17,15 @@ export type G3Input = {
   readonly currentConcern?: string;
   /** The explicit uncertainty selected by G1/G2; it is G3's only objective. */
   readonly investigationReason: string;
+  readonly investigation?: PredictionOutput["investigation"];
   /** Minimal context for that uncertainty, not a second copy of prediction candidates. */
   readonly predictionEvaluations: readonly PredictionEvaluation[];
+  /** G2 interpretation that motivated the investigation. */
+  readonly interpretation?: string;
+  /** Compact G1/G2 predictions; bounded to the investigated uncertainty. */
+  readonly predictions?: PredictionOutput["predictions"];
+  /** Previous Agent response, for previous-response reconsideration. */
+  readonly previousAction?: AgentAction;
 };
 /** Raw Tool evidence remains a Runtime-only audit pool.  The model never emits
  * its IDs and later model calls only receive the ID-free projection. */

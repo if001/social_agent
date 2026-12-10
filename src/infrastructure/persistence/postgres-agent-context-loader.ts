@@ -180,6 +180,8 @@ export class PostgresAgentContextLoader {
       ...basePredictionContext,
       agentId: event.agentId,
       g3Summary: [...g3Output.data.findings.map((finding) => `finding: ${finding}`), ...g3Output.data.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`)].join("\n").slice(0, 4_000),
+      g3: { findings: g3Output.data.findings, hypotheses: g3Output.data.hypotheses, evaluations: g3Output.data.evaluations },
+      ...(typeof event.payload.investigation === "object" && event.payload.investigation !== null && typeof (event.payload.investigation as Record<string, unknown>).target === "string" ? { reconsideration: { target: (event.payload.investigation as Record<string, unknown>).target as "previous-response" | "interpretation" | "next-user-turn", ...(typeof event.payload.previousAction === "object" && event.payload.previousAction !== null ? { previousAction: FinalActionSchema.parse(event.payload.previousAction) } : {}), ...(typeof (event.payload.investigation as Record<string, unknown>).reason === "string" ? { reason: (event.payload.investigation as Record<string, unknown>).reason as string } : {}) } } : {}),
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];

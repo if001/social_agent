@@ -416,7 +416,13 @@ export const PredictionOutputSchema = z.object({
     g2: z.object({ candidates: z.array(G2PredictionCandidateSchema).max(1).describe("G2の予測候補。最大1件") }).strict()
   }).strict().describe("G1/G2の予測。必ずg1とg2を持つobjectで、配列を直接置かない"),
   predictionEvaluations: z.array(PredictionEvaluationSchema).max(2).describe("前回予測の層ごとの最小評価。前回予測がなければ空配列"),
-  investigation: z.object({ reason: NaturalLanguage.describe("G3で追加調査する具体的な不確かさ又は矛盾") }).strict().optional().describe("必要な場合だけG3を起動する調査理由")
+  investigation: z.object({
+    reason: NaturalLanguage.describe("G3で追加調査する具体的な不確かさ又は矛盾"),
+    uncertainty: z.enum(["none", "low", "medium", "high"]).describe("今回の解釈・予測の不確実性").optional(),
+    importance: z.enum(["low", "medium", "high"]).describe("会話上の重要度").optional(),
+    goalRelevance: z.enum(["none", "related", "direct"]).describe("Conversation Goalとの関連").optional(),
+    target: z.enum(["next-user-turn", "previous-response", "interpretation"]).describe("追加調査の対象").optional()
+  }).strict().optional().describe("必要な場合だけG3を起動する調査理由と判断根拠")
 }).strict().describe("G1/G2の1回の構造化出力。predictions.g1.candidatesとpredictions.g2.candidatesを必ず持つ");
 export type PredictionOutput = z.infer<typeof PredictionOutputSchema>;
 
@@ -425,13 +431,35 @@ export const PredictionContextSchema = z.object({
   previousPrediction: z.object({ id: Id, createdAt: Instant, output: PredictionOutputSchema }).optional(),
   previousAction: FinalActionSchema.optional().describe("前回Predictionを作ったsource Runで確定したAction。今回の発話が前回応答にどう反応したかを読む補助信号であり、現在のActionを拘束しない"),
   g3Summary: NaturalLanguage.optional().describe("G3のfindingとhypothesisを区別して並べた短い要約。findingは取得済み根拠に基づく情報、hypothesisは未確定の解釈であり、どちらも発話・Feeling・保存を強制しない"),
+  reconsideration: z.object({
+    target: z.enum(["previous-response", "interpretation", "next-user-turn"]),
+    previousAction: FinalActionSchema.optional(),
+    reason: NaturalLanguage.optional()
+  }).strict().optional(),
+  g3: z.object({
+    findings: z.array(NaturalLanguage).max(5),
+    hypotheses: z.array(NaturalLanguage).max(5),
+    evaluations: z.array(z.object({
+      hypothesis: NaturalLanguage,
+      verdict: z.enum(["supported", "refuted", "unknown"]),
+      evidence: NaturalLanguage,
+      uncertainty: z.enum(["low", "medium", "high"])
+    }).strict()).max(5).default([])
+  }).strict().optional(),
   memoryCandidates: z.array(RetrievedItemSchema).max(5).default([])
 }).strict();
 export type PredictionContext = z.infer<typeof PredictionContextSchema>;
 
+export const G3EvaluationSchema = z.object({
+  hypothesis: NaturalLanguage.describe("評価対象の仮説"),
+  verdict: z.enum(["supported", "refuted", "unknown"]).describe("取得根拠による仮説の支持・反証・判断不能"),
+  evidence: NaturalLanguage.describe("verdictの根拠。取得したTool結果又はMemoryに基づく"),
+  uncertainty: z.enum(["low", "medium", "high"]).describe("評価の不確実性")
+}).strict();
 export const G3OutputSchema = z.object({
   findings: z.array(NaturalLanguage).max(5).describe("取得済みTool又はMemory根拠に基づく確認済みの情報。根拠が足りなければ空配列にする"),
-  hypotheses: z.array(NaturalLanguage).max(5).describe("findingから導く未確定の解釈又は次に確かめたい仮説。事実として書かない")
+  hypotheses: z.array(NaturalLanguage).max(5).describe("findingから導く未確定の解釈又は次に確かめたい仮説。事実として書かない"),
+  evaluations: z.array(G3EvaluationSchema).max(5).default([]).describe("各hypothesisの支持・反証・判断不能。hypothesisがなければ空配列")
 }).strict().describe("G3の構造化出力。Memory候補、永続ID、更新操作は含めない");
 export type G3EvaluationOutput = z.infer<typeof G3OutputSchema>;
 

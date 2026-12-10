@@ -19,12 +19,21 @@ export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相
 - observation: 今回のdirect入力
 - currentConcern: 現在の関心。存在する場合だけ、今回の不確かさとの関係を判断する補助にする
 - investigationReason: 今回調べる唯一の理由
+- investigation: G1/G2が選んだ不確実性・重要度・Goal関連・target
 - predictionEvaluations: この理由に至った最小の予測誤差評価
+- interpretation: G1/G2が今回の発話をどう解釈したか
+- predictions: 調査対象に必要なG1/G2の予測候補
+- previousAction: target=previous-responseの時だけ参照する前回Agent応答
 
 出力:
 - findings: 取得済み根拠から確認できた情報
 - hypotheses: findingから導く未確定の解釈又は次に確かめたい仮説
-- 2つの配列を常に返す。該当しない項目は空配列にする
+- evaluations: hypothesesごとの supported / refuted / unknown
+  - hypothesis: 評価対象
+  - verdict: supported / refuted / unknown
+  - evidence: 取得したTool結果又はMemoryに基づく根拠
+  - uncertainty: low / medium / high
+- findings / hypotheses / evaluationsを常に返す。該当しない項目は空配列にする
 
 制約:
 - Memoryを直接書き換えない
@@ -52,7 +61,7 @@ export function createOllamaG3Model(config: OllamaChatConfig & { readonly toolRe
   const tools = createDeepAgentTools(registry, () => new Date(), logger, (name, value) => projectToolResultForModel(name, value, registry, "immediate"));
   const responseFormat = toolStrategy(modelOutputJsonSchema(G3OutputSchema), { handleError: (error) => {
     logger.log("warn", "g3.structured_output_invalid", errorLogContext(error));
-    return "最終出力がSchema不一致です。本文やMarkdownを返さず、構造化出力専用Toolを1回だけ呼んでください。findings と hypotheses の2配列を必ず返します。findingsは取得済み根拠に基づく情報だけ、hypothesesは未確定の解釈だけを入れ、該当しなければ空配列にします。";
+    return "最終出力がSchema不一致です。本文やMarkdownを返さず、構造化出力専用Toolを1回だけ呼んでください。findings / hypotheses / evaluations を必ず返します。findingsは取得済み根拠、hypothesesは未確定の解釈、evaluationsは各hypothesisの支持・反証・判断不能です。該当しなければ空配列にします。";
   } });
   const agent = createDeepAgent({ model, tools, systemPrompt: g3SystemPrompt, responseFormat, contextSchema: DeepAgentToolRunContextSchema, middleware: [createAgentCoreMiddleware(registry, logger, () => new Date(), { allowUnregisteredTools: false })] });
   return {
