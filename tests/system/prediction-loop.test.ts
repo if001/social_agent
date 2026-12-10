@@ -68,6 +68,16 @@ describe("FR-48, FR-49, FR-63, NFR-16, AC-11, AC-18: G1/G2 prediction loop", () 
     expect(enqueued).toEqual([expect.objectContaining({ currentConcern: "関心: 展示記録の変質\n動機: 知りたい" })]);
   });
 
+  it("FR-52: continues G1/G2 after a G3 result without re-enqueuing G3", async () => {
+    const g3Event = { ...event, kind: "internal", payload: { targetKind: "prediction-g3-result", subjectId: "user-main" } } as unknown as DomainEvent;
+    const { repo, saved } = repository();
+    let g3Calls = 0;
+    const loop = new PredictionLoop({ repository: repo, model: model({ ...output, investigation: { reason: "still uncertain" } }), ids: { next: () => "new-prediction" }, now: () => new Date("2026-10-31T01:00:00+00:00"), g3Sink: { enqueue: () => { g3Calls += 1; return Promise.resolve(); } }, limits: { deadlineMs: 1_000, maxAttempts: 1 } });
+    await loop.afterResponse({ event: g3Event, input }, new AbortController().signal);
+    expect(saved).toHaveLength(1);
+    expect(g3Calls).toBe(0);
+  });
+
   it("FR-63, AC-11: skips non-user events and does not throw when the model fails", async () => {
     const { repo, saved } = repository();
     const loop = new PredictionLoop({ repository: repo, model: { predict: () => Promise.reject(new Error("provider")) }, ids: { next: () => "new" }, now: () => new Date(), limits: { deadlineMs: 1_000, maxAttempts: 1 } });
