@@ -182,5 +182,5 @@ export function createDeepAgentTools(registry: ToolRegistry, now: () => Date = (
   return registry.registered().map((registered) => tool(async (rawInput, runtime: ToolRuntime<unknown, DeepAgentToolRunContext>) => {
     const context = DeepAgentToolRunContextSchema.parse(runtime.context);
     return executeDeepAgentTool(registry, registered.name, rawInput as Record<string, unknown>, context, now, baseLogger, modelResultProjection);
-  }, { name: registered.name, description: registered.description, schema: modelJsonSchema(registered.schema) }));
+  }, { name: registered.name, description: registered.description, schema: modelJsonSchema(registered.schema), verboseParsingErrors: true }));
 }
