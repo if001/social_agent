@@ -41,7 +41,6 @@ export const AgentCorePromptViewSchema = z.object({
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
   runtimeConstraints: z.array(z.string()),
-  predictionContext: z.unknown().optional()
 }).strict();
 export type AgentCorePromptView = z.infer<typeof AgentCorePromptViewSchema>;
 
@@ -57,7 +56,6 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
     runtimeConstraints: input.runtimeConstraints,
-    ...(input.predictionContext === undefined ? {} : { predictionContext: input.predictionContext })
   }));
 }
 
