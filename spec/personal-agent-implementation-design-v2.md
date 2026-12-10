@@ -367,7 +367,7 @@ type Concern = {
 
 Experience Integration後には、同一Agentのactive Concernだけを対象に、experience batch内の全Memoryと`focus`のvector / keyword関連性からRuntimeが最大一件を束縛する。Concernにcanonicalなsubject・時刻の正本はないため、推測した情報を候補除外には使わない。束縛後の意味的impactは軽量LLMが判断し、`motiveKinds`はその判断の入力としてだけ使う。
 
-Agent Coreは、保存済みConcern、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`から今回のDesireを形成する。保存済みConcernが空でも行動を止めない。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。ただしuser-messageでは、保存済みConcernの取得・作成を行わず、今回のEvent、Self、Memory、Relationship、Mood、`previousDesire`からDesireを形成する。
+Desire Selectorは、Gate後に今回のEvent、現在のConcern、Histories、Self、Relationship、Moodから今回のDesireを形成する。Desire Selectorの出力をDesireの正本とし、Agent CoreはDesireを入力として受け取り、Tool利用とActionだけを決める。DesireはConcernの言い換えではなく、具体的な対象と今回の向きを持つ。
 
 ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。 ConversationはAgentごとに独立した`active | completed | abandoned`とcounterを持ち、pausedを持たない。peer会話はAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst対象外。idleではAgent Core前のIdleConversationGateがID-free候補から`ignore | initiate | resume`を選び、resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ保存済みGoal / modeで継続する。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
 
@@ -381,7 +381,7 @@ ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作�
 type Desire = string;
 ```
 
-保存済みConcernを選ぶか、今回のEvent、Self、Mood、Memory、Relationship、`previousDesire`から今回限りのDesireを形成する。ただしuser-messageでは保存済みConcernを選ばず、今回のEvent、Self、Mood、Memory、Relationship、`previousDesire`からDesireを形成する。`previousDesire`は経過時間、前回Actionの結果、現在Eventとの関連から、まだ現在の意図か判断する。DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。今回の意味づけ、Feeling、実行制約と合わせ、Tool利用・応答・質問・共有・拒否などの具体的行動を実行する。Concernが空であることは停止理由にならない。
+Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、Self、Relationship、MoodからDesireを一つ決める。Agent CoreはそのDesireを入力として受け取り、Tool利用・応答・質問・共有・拒否などのActionだけを決める。DesireはConcernの言い換えではなく、具体的な対象と今回の向きを持つ。Concernが空であることは停止理由にならない。
 
 最終Actionは次の2種類である。
 
@@ -554,11 +554,8 @@ type AgentCoreInput = {
     occurredAt: string;
     feeling?: string;
   };
-  previousDesire?: {
-    occurredAt: string;
-    desire: string;
-  };
-  recentExperiences: RecentExperience[];
+  desire?: Desire;
+  histories?: HistoryMessage[];
   persona?: BotPersona;
   currentSelf: CurrentSelf;
   state: CurrentAgentState;
@@ -598,7 +595,7 @@ type AgentRunResult = {
 };
 ```
 
-モデル向けにはFeeling、Desire、Actionを一つのフラットな構造化出力として要求する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desireはrun-localの現在のコミットメントであり、次の判断には`previousDesire`として1件だけ渡す。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。直近の成功runのFeelingは時刻付き `previousAssessment` として次のAgent Coreへ1件だけ渡す。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
+Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent CoreはFeelingとActionを構造化出力する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desire Selectorの出力をRun結果へ保存し、Agent Coreはそれを入力として使う。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。直近の成功runのFeelingは時刻付き `previousAssessment` として次のAgent Coreへ1件だけ渡す。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
 
 最終Actionは `respond` または `no-external-action` のいずれかである。拒否、保留、非実行通知は`respond`の本文として表現する。ただしidleでは`no-external-action`を選択できない。peer/directではDesireで表した会話目的が満たされていれば、peer/observedではGateが`engage`した後にも具体的な問い、判断を変える差分、次行為又は自発表現がなければ、`no-external-action`を具体的Actionとして選べる。Tool callはDeep Agent内部の中間操作であり、最終ActionからRuntimeへ実行依頼する経路は持たない。Interactionでは、発話又は根拠付きの`no-external-action`を必須とする。
 

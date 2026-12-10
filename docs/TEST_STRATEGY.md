@@ -95,7 +95,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 - refusal: 競合Concernによる受諾・拒否差
 - curiosity: ConcernとMemoryによる自律Tool利用差
 - individuality: 異なる経験から形成されたSelf Storyと行動差
-- desire-handoff / desire-stale / desire-satisfied: previousDesireの直近性・満足性によるDesire採用差
+- desire-handoff / desire-stale / desire-satisfied: Desire SelectorのEvent・Concern・HistoriesによるDesire差
 - prediction-error: 予測誤差の有無でFeeling、Desire、Actionが変わる
 - prediction-key: 同じ予測誤差でもSelf、Disposition、Concern、Relationship、Background Experienceで反応が変わる
 - memory-update-effect: Memoryのcreate、update、no-opの後、同じような状況の次のpredictionEvaluationが変わる
@@ -120,7 +120,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-6 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/unit/config-lifecycle.test.ts`, `tests/integration/persistence.test.ts` | Self の契約と初期化 |
 | FR-7 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/integration/persistence.test.ts` | State の契約と永続化 |
 | FR-8 | Unit | `tests/unit/memory-context.test.ts`, `tests/unit/domain-contracts.test.ts` | Concern の契約と上限 |
-| FR-43 | Unit, Contract, Integration, Evaluation | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts`, `tests/evaluation/evaluation-runner.test.ts` | previousDesire の引き継ぎ、上限、時間差scenario |
+| FR-43 | Unit, Contract, Integration | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts` | Desire SelectorとAgent Core Actionの分離 |
 | FR-9 | Contract, Unit, Live | `tests/contract/agent-harness.contract.test.ts`, `tests/unit/memory-context.test.ts`, `tests/live/ollama-user-response.test.ts` | Feeling の短期性と Assessment 引継ぎ |
 | FR-10 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | Memory の契約と検索、Reflection Memoryごとの根拠Event選別 |
 | FR-71 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 古い順の16 Event Formation、既存Memory非複写、古い根拠による更新禁止 |
@@ -244,7 +244,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-3 | Live | `tests/live/production-context-user-response.test.ts` | production-like E2E |
 | AC-4 | Evaluation | `tests/evaluation/evaluation-runner.test.ts` | paired live evaluation |
 | AC-5 | System, Unit | `tests/system/tool-loop.test.ts`, `tests/unit/agent-prompts.test.ts` | Event種別ごとのTool公開と実行拒否 |
-| AC-6 | Unit, Contract, Integration, System, Evaluation | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts`, `tests/evaluation/evaluation-runner.test.ts` | previousDesire（満足済み含む）と Reflection 新規Concern |
+| AC-6 | Unit, Contract, Integration, System, Evaluation | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts`, `tests/evaluation/evaluation-runner.test.ts` | Desire Selectorと Reflection 新規Concern |
 | AC-7 | Unit | `tests/unit/scheduler.test.ts`, `tests/unit/agent-prompts.test.ts` | idle の沈黙・通知後の再開と通常経路 |
 | AC-8 | Unit | `tests/unit/agent-prompts.test.ts` | 共通の社会基盤と質問しない選択 |
 | AC-9 | Unit | `tests/unit/agent-prompts.test.ts` | 実効system prompt 4,500 |

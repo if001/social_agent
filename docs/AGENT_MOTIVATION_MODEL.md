@@ -1,6 +1,6 @@
 # Agentの動機・感情・行動モデル
 
-> Runtimeは完全なEvent / Run / Experienceを監査用に保持してよいが、Agent Coreのpromptには直近Feeling、直近Desire、最大2 Eventの事実と結果からなる短い`recentView`だけを渡す。以下の`previousAssessment`、`previousDesire`、Recent ExperienceはRuntimeの由来を示す語であり、モデルへ別々の完全Recordを複写する意味ではない。
+> Runtimeは完全なEvent / Run / Experienceを監査用に保持してよいが、Agent Coreのpromptには直近Feeling、直近Desire、最大2 Eventの事実と結果からなる短い`recentView`だけを渡す。以下の`previousAssessment`、Recent ExperienceはRuntimeの由来を示す語であり、モデルへ別々の完全Recordを複写する意味ではない。
 
 この文書は、再設計後の正規モデルにおいて、AgentのSelf、持続状態、Event内の意味・感情・欲求・行動、経験の長期反映がどうつながるかを示す。あわせて、SchedulerがどのEventを生成し、何が各状態を変更できるかを明確にする。旧Motive、activeMotive、Social Context、Post-process、Long-term Candidateは使用しない。
 
@@ -42,7 +42,7 @@ flowchart LR
     RF --> ST
 ```
 
-通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の成功Event終了時の`previousAssessment`と`previousDesire`、唯一のactive Concernを受ける。今回のEventを処理し、必要なTool結果も見た後で、`desire`、最終`action`、今回終了時の構造化`feeling`を同じ構造化出力で確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、Mood、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
+通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の`previousAssessment`と唯一のactive Concernを受け、Gate後にDesire Selectorが決めたDesireを入力として、必要なTool結果も見た後で最終`action`と構造化`feeling`を確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、Mood、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
 
 予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、MoodはRuntimeがFeelingから更新する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
 
@@ -73,7 +73,7 @@ flowchart LR
 
 Conversation Goalは実際のreply commitで開始する。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は同じreply chainで再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。Goalは返信を生成したEventのCompositionに属し、inbound rootはGoalを持たない。Goalは1文・1目的・80文字以内に限定する。継続・完了・放棄は即時commit層のConversationLifecycleServiceが判断し、無発話だけでは終了しない。新しいrootのComposerは、軽量Modelが作る短いqueryで検索できたConversation Memoryを入力に使う。通常受信では、同じ相手との直近最大4発話の短期対話viewも使える。これは受信本文とcommit済み自Bot本文だけを時系列で示す短期文脈であり、Tool・結果・内部判断・Goal・全履歴は含めない。別Conversationの持続的な意味はMemory経由に限り、Conversation表やGoal表、既存Goalとの類似度比較を直接渡さず、重複禁止判定も持たない。同じGoalのrootが頻発した時は、Memory保存・query・RAG・Composer入力を調査する。idleではAgent Core前のIdleConversationGateがactive peer ConversationのID-free候補から`ignore | initiate | resume`を選ぶ。`resume`は最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。peer ConversationはAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownを持ち、maxTurns / 24時間無活動は`abandoned`で再開不可。human会話はturn / burst対象外。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。Scheduled Taskは主として人から明示された将来・定期依頼に使い、Agent自身の予約は時刻が本質的な例外に限る。
 
-Commitmentは長期的に大切にする原則・役割・約束、Concernは現在気に掛けていて次のEventにも残る一つの関心・動機の核である。疑問文や未解決課題だけに限らない。根拠と経緯はMemory / Event Experience、今回の行為はDesire、日時と手順はScheduled Task、関係の安定した前提はRelationshipへ置き、Concernを研究ログにしない。直前のDesireは`previousDesire`として時刻付きで1件だけ渡す。Initial Dispositionに書かれた具体的な好みは探索の初期の種であり、経験後の現在の重心はConversation Memory、Concern、Self Story、現在のDispositionの組合せで決まる。
+Commitmentは長期的に大切にする原則・役割・約束、Concernは現在気に掛けていて次のEventにも残る一つの関心・動機の核である。疑問文や未解決課題だけに限らない。根拠と経緯はMemory / Event Experience、今回の行為はDesire、日時と手順はScheduled Task、関係の安定した前提はRelationshipへ置き、Concernを研究ログにしない。Desire Selectorの出力をDesireの正本とする。Initial Dispositionに書かれた具体的な好みは探索の初期の種であり、経験後の現在の重心はConversation Memory、Concern、Self Story、現在のDispositionの組合せで決まる。
 
 ## 予測誤差と感情・動機
 
