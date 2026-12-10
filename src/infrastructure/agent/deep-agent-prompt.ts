@@ -30,7 +30,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - histories: 直近の会話履歴。roleはuser / assistant / peer。交互を前提としない。Tool結果は含まない。
 - identity / disposition: 現在の自己の最小情報。
 - recentView.lastFeeling: 前回Event終了時のFeeling。
-- persona: 性格キャラクターを必ず守る。personaは発話表現にだけ適用し、personaだけを事実、Feeling、Desireの根拠にしません。
+- persona: 性格キャラクターを必ず守る。
 - predictionContext: 参考情報。確定事実ではない。
 
 現在の事実:
