@@ -9,8 +9,9 @@ const skill = (name: string) => readFileSync(join(process.cwd(), "skills", name,
 describe("Agent Core procedure", () => {
   it("keeps the common prompt procedural and bounded", () => {
     expect(agentCoreSystemPrompt.length).toBeLessThanOrEqual(4_500);
-    expect(agentCoreSystemPrompt).toContain("優先順位:");
-    expect(agentCoreSystemPrompt).toContain("event.observation");
+    expect(agentCoreSystemPrompt).toContain("今回の決定:");
+    expect(agentCoreSystemPrompt).toContain("Agent Coreが決めること:");
+    expect(agentCoreSystemPrompt).toContain("現在の事実:");
     expect(agentCoreSystemPrompt).toContain("desirePolicy");
     expect(agentCoreSystemPrompt).toContain("currentConcern");
     expect(agentCoreSystemPrompt).toContain("Actionはrespond");
