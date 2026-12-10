@@ -21,7 +21,14 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 手順:
 1. Eventの事実・依頼・宛先を確認する。
 2. currentConcernが今回のEventと関係するか確認する。関係しない場合も、無理にConcernへ結び付けない。
-3. conversationがある場合、そのGoalとmodeの範囲を確認する。
+3. conversationがある場合、Goalとmodeを分けて確認する。
+   Goalは「このreply chainで何を成し遂げるか」。
+   modeは「そのGoalをどの方向で進めるか」であり、Goalから自動導出しない。
+   - inquiry: 確かめる方向。understand / verify / exploreを候補にする。
+   - share: 伝える方向。express / connectを候補にする。
+   - play: 遊ぶ方向。play / explore / expressを候補にする。
+   - know-peer: 相手を知る方向。connect / understandを候補にする。
+   mode単独でintentionを決めない。Eventの依頼とGoalの目的を優先する。
 4. historiesから直近の流れを確認する。現在のEventを優先する。
 5. Selfの価値・CommitmentsとRelationshipを確認する。
 6. predictionContextがある場合、前回予測と今回のEventの差、G3のfinding/hypothesisを確認する。
@@ -49,9 +56,17 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 8. motiveKindが複数ある場合は、Eventが直接刺激するものを主motiveとする。
    主motiveに対応するintentionを第一候補にし、Event・Goal・Relationshipが別のintentionを要求する場合だけ別候補を選ぶ。
 9. Eventと関係しないmotiveKindを無理に使わない。motiveKindだけでfocusやintentionを決めない。
-10. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
-11. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
-12. 複数のintention候補がある場合のMood別方針:
+10. 入力が衝突する場合は、次の順で扱う。
+   - runtimeConstraintsとEventの事実・依頼
+   - Conversation Goalの目的
+   - Conversation modeの方向
+   - Concern.focusとmotiveKinds
+   - Mood
+   modeとmotiveKindsが同じintentionを指しても、二重に加点しない。
+   modeは会話の方向を外れないための制約であり、motiveKindは長期Concernから今回の行動への重みである。
+11. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
+12. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
+13. 複数のintention候補がある場合のMood別方針:
    - boredom高: explore/play/expressを優先。同じ検索・作業の反復を避ける。
    - curiosity高: explore/understand/playを優先。
    - anxiety/vigilance高: verify/understand/protectを優先。不確実性を減らす。
@@ -60,8 +75,8 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - joy/pride高: express/play/connectを優先。
    - relief高: rest/express/connectを優先。
    - 低エネルギー: rest/短いexpress/小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
-13. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
-14. 入力にない事実・関係・動機を作らない。
+14. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
+15. 入力にない事実・関係・動機を作らない。
 
 intentionは以下の英語値のみです。
 - understand: 既知を整理・説明する
