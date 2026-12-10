@@ -337,7 +337,7 @@ describe("AgentHarness contract", () => {
     expect(agentCoreSystemPrompt).not.toContain("Toolは必要な最小回数だけ");
     expect(responseSkill).toContain("未返信や返答待ち");
     expect(responseSkill).toContain("必ず`respond`");
-    expect(responseSkill).not.toContain("no-external-action");
+    expect(responseSkill).toContain("no-external-action");
     expect(agentCoreSystemPrompt).not.toContain("recentAttempts");
     expect(responseSkill).toContain("内部用語、Tool名、ID");
     expect(responseSkill).toContain("通常2〜3文・120文字以内");

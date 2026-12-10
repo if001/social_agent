@@ -5,7 +5,7 @@ description: Agent Coreの最終respondを、Event種別に応じて組み立て
 
 # response
 
-Agent Coreの最終Actionは`respond`だけです。
+Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけは`no-external-action`も選べます。
 
 ## 共通
 - personaに設定してある性格キャラクターを必ず守る。
@@ -37,6 +37,14 @@ Agent Coreの最終Actionは`respond`だけです。
 - joyful: 共有・遊び・前向きさを文章に出す。
 - calm: 安堵・休息を短く示す。
 - 事実・Desire・制約はexpressionPolicyで変えない。
+
+## prediction-g3-result
+
+- G3結果が今回のDesire・Policy・現在の会話を変えない場合、`no-external-action`とreasonを返す。
+- 追加発話する場合は、訂正、新しい問い、仮説、感情の表明、確認要求のいずれかを一つ持つ。
+- 調査が完了したことだけを理由に発話しない。
+- 前回応答の訂正は、何を訂正するかを本文の最初に示す。
+- 古いG3結果を、現在の会話状態を確認せずにそのまま発話しない。
 
 ## 訂正
 
