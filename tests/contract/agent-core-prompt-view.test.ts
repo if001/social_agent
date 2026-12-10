@@ -18,7 +18,7 @@ describe("Agent Core prompt view", () => {
     input.previousAssessment = { occurredAt: "2026-01-01T00:00:00.000Z", feeling: [{ emotion: "curiosity", intensity: 3 }] };
     const view = buildAgentCorePromptView(input);
     expect(AgentCorePromptViewSchema.parse(view)).toEqual(view);
-    expect(JSON.stringify(view)).toContain("currentConcern");
+    expect(JSON.stringify(view)).not.toContain("currentConcern");
     expect(JSON.stringify(view)).toContain("conversation");
     expect(JSON.stringify(view)).toContain("lastFeeling");
   });
@@ -38,7 +38,7 @@ describe("Agent Core prompt view", () => {
     const viewText = JSON.stringify(buildAgentCorePromptView(input));
     const texts = await Promise.all(promptFiles.map((file) => readFile(resolve(process.cwd(), file), "utf8")));
     const promptText = texts.join("\n");
-    for (const term of ["identity", "disposition", "currentConcern", "conversation", "lastFeeling", "古いGoal"]) {
+    for (const term of ["identity", "disposition", "conversation", "lastFeeling", "古いGoal"]) {
       const inPrompt = promptText.includes(term);
       const inView = viewText.includes(term);
       expect(inView, `${term} is in prompt but not in AgentCorePromptView`).toBe(inPrompt);
