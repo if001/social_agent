@@ -82,7 +82,7 @@ export class ExperienceIntegration {
           trigger: "post-event",
           observation: input.input.observation,
           experience: output.experience,
-          currentDesire: input.result.output.desire,
+          ...(input.result.output.desire === undefined ? {} : { currentDesire: input.result.output.desire }),
           createdMemories: output.memories.map(({ content }) => ({ content })),
           eventId: input.sourceEvent.id,
           runId: input.sourceRunId,
@@ -96,7 +96,7 @@ export class ExperienceIntegration {
             trigger: "post-event",
             observation: input.input.observation,
             experience: output.experience,
-            currentDesire: input.result.output.desire,
+            ...(input.result.output.desire === undefined ? {} : { currentDesire: input.result.output.desire }),
             eventId: input.sourceEvent.id,
             runId: input.sourceRunId,
             now: input.sourceEvent.occurredAt

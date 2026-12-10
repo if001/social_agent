@@ -40,6 +40,7 @@ export const AgentCorePromptViewSchema = z.object({
   identity: z.string(),
   disposition: z.string(),
   currentConcern: z.string().optional(),
+  desire: AgentDesireSchema.optional(),
   conversation: z.string().optional(),
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
@@ -55,6 +56,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     identity: input.currentSelf.identity,
     disposition: input.currentSelf.disposition,
     ...(input.state.concerns[0] === undefined ? {} : { currentConcern: describeConcern(input.state.concerns[0].focus, input.state.concerns[0].motiveKinds) }),
+    ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
@@ -74,7 +76,7 @@ function domainOutputFromFlat(value: unknown): unknown {
   if (!parsed.success) return value;
   const flat = parsed.data;
   const action = flat.actionType === "respond" ? { type: flat.actionType, content: flat.content, ...(flat.recipient === undefined ? {} : { recipient: flat.recipient }) } : { type: flat.actionType, reason: flat.reason };
-  return { ...(flat.feeling === undefined ? {} : { feeling: flat.feeling }), desire: flat.desire, action };
+  return { ...(flat.feeling === undefined ? {} : { feeling: flat.feeling }), action };
 }
 
 const AgentCoreDecisionSchema = AgentCoreOutputSchema.extend({
