@@ -234,10 +234,10 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("function eventDecisionView");
     expect(page).toContain("function eventCommitView");
     expect(page).toContain("function eventPostProcessView");
-    expect(page).toContain("1. Event 発生");
-    expect(page).toContain("2. Agent Core 前処理");
-    expect(page).toContain("3. Agent Core");
-    expect(page).toContain("4. Core後処理");
+    expect(page).toContain("1. Event");
+    expect(page).toContain("3. Desire Selector");
+    expect(page).toContain("4. Agent Core");
+    expect(page).toContain("5. Core後処理");
     expect(page).toContain("3-3. Commit（内部処理）");
     expect(page).toContain("item.name||item.tool");
     expect(page).toContain("status==='ignored'");
