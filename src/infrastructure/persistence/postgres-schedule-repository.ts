@@ -2,11 +2,12 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle
 
 import type { ScheduleRepository, ScheduledTarget } from "../../application/scheduler.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
+import { nextScheduledTaskOccurrence } from "../../domain/scheduled-task-recurrence.js";
 import { autonomousSchedules, concernReevaluationBatches, concernReevaluationBatchMemories, concerns, eventExperiences, memories, reflectionRuns, scheduledTasks } from "./schema.js";
 
 type DueAutonomousRow = { id: string; agentId: string; kind: "idle" | "concern-formation" | "reflection"; reason: string };
 type DueConcernBatchRow = { id: string; agentId: string; focusConcernId: string; focus: string; motiveKinds: unknown; impactReason: string | null; sourceEventId: string | null };
-type DueTaskRow = { id: string; agentId: string; instruction: string };
+type DueTaskRow = { id: string; agentId: string; instruction: string; recurrence: unknown };
 
 export class PostgresScheduleRepository implements ScheduleRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly leaseMs = 60_000, private readonly agentId?: string, private readonly retryDelayMs = 300_000) {}
@@ -15,7 +16,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
     const leasedUntil = new Date(now.getTime() + this.leaseMs);
     return this.database.transaction(async (tx) => {
       const taskCandidates = await tx.select({
-        id: scheduledTasks.id, agentId: scheduledTasks.agentId, instruction: scheduledTasks.instruction,
+        id: scheduledTasks.id, agentId: scheduledTasks.agentId, instruction: scheduledTasks.instruction, recurrence: scheduledTasks.recurrence,
         attempt: scheduledTasks.attempt
       }).from(scheduledTasks).where(and(
         eq(scheduledTasks.status, "scheduled"), lte(scheduledTasks.executeAt, now),
@@ -97,7 +98,7 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         return { id: `concern-due:${first.agentId}:${first.focusConcernId}`, agentId: first.agentId, kind: "concern-due", reason: first.impactReason ?? "新しい経験がConcernの派生を促した", batchIds, focusConcernId: first.focusConcernId, focusConcern: { focus: first.focus, motiveKinds: Array.isArray(first.motiveKinds) ? first.motiveKinds.filter((value): value is string => typeof value === "string") : [] }, evidenceMemoryIds: memoryRows.map(({ id }) => id), experienceSummaries };
       }));
       return [
-        ...taskRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: "scheduled-task", reason: "Scheduled Taskの期限到来", instruction: row.instruction })),
+        ...taskRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: "scheduled-task", reason: "Scheduled Taskの期限到来", instruction: row.instruction, ...(row.recurrence === null || row.recurrence === undefined ? {} : { recurrence: row.recurrence as ScheduledTarget & { kind: "scheduled-task" } extends { recurrence?: infer R } ? R : never }) })),
         ...autonomousRows.map((row): ScheduledTarget => ({ id: row.id, agentId: row.agentId, kind: row.kind, reason: row.reason })),
         ...signalTargets.flatMap((target): ScheduledTarget[] => target === undefined ? [] : [target])
       ];
@@ -106,10 +107,17 @@ export class PostgresScheduleRepository implements ScheduleRepository {
 
   async complete(target: ScheduledTarget, nextReviewAt: Date | null, executionEventId?: string): Promise<void> {
     if (target.kind === "scheduled-task") {
-      await this.database.db.update(scheduledTasks).set({
-        status: "completed", leaseUntil: null, failureReason: null,
-        executionEventId: executionEventId ?? null, updatedAt: new Date()
-      }).where(and(eq(scheduledTasks.id, target.id), eq(scheduledTasks.agentId, target.agentId)));
+      if (target.recurrence !== undefined) {
+        await this.database.db.update(scheduledTasks).set({
+          status: "scheduled", executeAt: nextScheduledTaskOccurrence(target.recurrence, new Date()), attempt: 0,
+          leaseUntil: null, failureReason: null, executionEventId: executionEventId ?? null, updatedAt: new Date()
+        }).where(and(eq(scheduledTasks.id, target.id), eq(scheduledTasks.agentId, target.agentId)));
+      } else {
+        await this.database.db.update(scheduledTasks).set({
+          status: "completed", leaseUntil: null, failureReason: null,
+          executionEventId: executionEventId ?? null, updatedAt: new Date()
+        }).where(and(eq(scheduledTasks.id, target.id), eq(scheduledTasks.agentId, target.agentId)));
+      }
       return;
     }
     if (target.kind === "concern-due") {

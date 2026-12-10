@@ -1,9 +1,10 @@
 import type { Clock, IdGenerator } from "./ports.js";
 import type { AgentAction, DomainEvent } from "../domain/contracts.js";
+import { nextScheduledTaskOccurrence, type ScheduledTaskRecurrence } from "../domain/scheduled-task-recurrence.js";
 import type { ProcessLifecycle } from "../bootstrap/lifecycle.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 
-type ScheduleTargetBase = { readonly id: string; readonly agentId: string; readonly reason: string; readonly instruction?: string };
+type ScheduleTargetBase = { readonly id: string; readonly agentId: string; readonly reason: string; readonly instruction?: string; readonly recurrence?: ScheduledTaskRecurrence };
 export type ScheduledTarget = ScheduleTargetBase & (
   | { readonly kind: "idle" }
   | { readonly kind: "concern-due"; readonly batchIds: readonly string[]; readonly focusConcernId: string; readonly focusConcern: { readonly focus: string; readonly motiveKinds: readonly string[] }; readonly evidenceMemoryIds: readonly string[]; readonly experienceSummaries: readonly string[] }

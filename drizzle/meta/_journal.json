@@ -554,6 +554,13 @@
       "when": 1796806686734,
       "tag": "0078_chief_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796909048491,
+      "tag": "0079_soft_scarecrow",
+      "breakpoints": true
     }
   ]
 }
