@@ -23,5 +23,6 @@ describe("hierarchical prediction prompts", () => {
     expect(desireSelectorSystemPrompt).toContain("G3 evaluation=refuted");
     expect(desireSelectorSystemPrompt).toContain("G3 evaluation=supported");
     expect(desireSelectorSystemPrompt).toContain("reconsideration.target=previous-response");
+    expect(desireSelectorSystemPrompt).toContain("reconsideration.stale=true");
   });
 });

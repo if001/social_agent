@@ -434,7 +434,9 @@ export const PredictionContextSchema = z.object({
   reconsideration: z.object({
     target: z.enum(["previous-response", "interpretation", "next-user-turn"]),
     previousAction: FinalActionSchema.optional(),
-    reason: NaturalLanguage.optional()
+    reason: NaturalLanguage.optional(),
+    sourceOccurredAt: Instant.optional(),
+    stale: z.boolean().optional()
   }).strict().optional(),
   g3: z.object({
     findings: z.array(NaturalLanguage).max(5),
