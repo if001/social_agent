@@ -12,7 +12,6 @@ import { createSkillTools } from "../../src/infrastructure/tools/skill-tools.js"
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
 
 const finalOutput: AgentCoreOutput = {
-  desire: { focus: "the question", intention: "express" },
   action: { type: "respond", content: "The result is 42" }
 };
 

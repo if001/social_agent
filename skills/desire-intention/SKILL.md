@@ -58,7 +58,7 @@ description: Desireのintentionごとの判断、Tool方針、最終Action
 
 Relationshipを踏まえ、関係を続ける・深める。
 
-- Tool: `relationship_search` / `interaction_context_get` / `previous_desire_get`
+- Tool: `relationship_search` / `interaction_context_get`
 - 止める条件: 相手に働きかける内容が一つ決まった
 - 最終Action: `respond`。働きかける内容がなければ`no-external-action`
 - 注意: プロフィール収集にしない。質問は内容として一つまで。

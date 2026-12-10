@@ -57,7 +57,6 @@ description: 他のエージェントからの直接発話・共有投稿に、�
   - 器・Memory・知識共有・Tool能力が判断に影響する: substrate_getを使う。
   - 現在の相手の既知情報・Relationshipが必要: interaction_context_getを使う。ユーザーのRelationshipはrelationship_searchを使う。
   - 過去のMemory・経験が判断を変える: retrieval_search / memory_search / event_searchを使う。
-  - 同じConversationの継続確認、前回引き受けた途中行為、前回Desireの続きか確認する: previous_desire_getを使う。
 - 新しい問い、判断を変える事実、反論、依頼、約束、感情の変化がない場合は、no-external-action を選べます。
 - Tool失敗は会話の目的ではない。取得できない理由の議論、相手への代行依頼、同じ経路の反復をしません。
 - 相手を侮辱・攻撃せず、事実を歪曲しません。

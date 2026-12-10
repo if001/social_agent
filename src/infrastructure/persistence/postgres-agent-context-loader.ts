@@ -24,7 +24,6 @@ type AgentRow = {
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
 type PreviousAssessmentRow = { occurred_at: Date; result: unknown };
-type PreviousDesireRow = { occurred_at: Date; result: unknown; active_concern_id: string | null };
 
 export type PostgresAgentContextLoaderOptions = {
   readonly database: RuntimeDatabase;
