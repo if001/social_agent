@@ -34,6 +34,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - G3 evaluation=unknown: verify / exploreを候補にする。
    - predictionContext.reconsideration.target=previous-response:
      前回応答の誤り・前提を訂正するDesireを検討する。
+     reconsideration.stale=trueなら古い訂正を避け、rest / 短い確認を優先する。
    - 予測候補だけでfocusやintentionを決めない。
 7. currentConcern.motiveKindsごとに、今回のEventが刺激する方向を確認する。
    motiveKindは「focusに対して何をしたいか」であり、intentionそのものではない。

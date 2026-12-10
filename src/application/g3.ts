@@ -26,6 +26,10 @@ export type G3Input = {
   readonly predictions?: PredictionOutput["predictions"];
   /** Previous Agent response, for previous-response reconsideration. */
   readonly previousAction?: AgentAction;
+  /** Source Event's reply/thread metadata; runtime-only, never model-facing. */
+  readonly replyContext?: Readonly<Record<string, unknown>>;
+  /** Source Event time; used to suppress stale reconsideration. */
+  readonly sourceOccurredAt?: string;
 };
 /** Raw Tool evidence remains a Runtime-only audit pool.  The model never emits
  * its IDs and later model calls only receive the ID-free projection. */
