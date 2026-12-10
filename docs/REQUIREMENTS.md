@@ -131,7 +131,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-10：Memoryはepisodic / semantic / self-related / common-ground、出来事・得たこと・今後の意味が読める短い検索可能な内容、perspective、時刻、subject、根拠Event / Memoryを保持する。importance、retrievalPriority、purpose、sourceAgentIdは持たない。（C-10, C-49）
 - FR-46：共通の社会基盤として、応答優先、相手の開示より1段だけ深い話題、現在の話題・共有文脈・Memoryからの共通点、質問最大1件/0件、機微話題の関係根拠、低圧な非同期、Memoryにない共有体験の不在を守る。個体差はDispositionで表現し、数値パラメータを持たない。（C-01, C-02, C-11, C-12）
 - FR-47：単一のAgent Coreで、Event種別ごとのruntime skill（`skills/*/SKILL.md`）を選んで読み、Tool利用、Flow、出力方針を切り替える。system promptは共通規則とskillルーティングだけを持ち、skillの本文を常時埋め込まない。（C-02, C-17）
-- FR-43：直前の成功runのDesireを`occurredAt`付きで`previousDesire`として1件受け、経過時間、前回Actionの結果、現在Eventとの関連から、現在のDesireとして使うか判断する。新しい永続fieldやtableを持たない。（C-06）
+- FR-43：Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、Self、Relationship、Moodから今回のDesireを一つ決める。Agent CoreはそのDesireを入力としてActionを決める。Desire Selectorの出力をDesireの正本とする。（C-06）
 - NFR-1：Contextと更新対象へ別Agent所有のSelf、State、Recent Experience、Memoryを混入させない。（C-26, C-28）
 - NFR-2：通常InteractionはSelfを直接変更しない。ReflectionによるSelf変更にはMemory根拠と理由を要求する。（C-24, C-25）
 
@@ -187,7 +187,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-35：RuntimeはTool入力、権限、最大call数、冪等性、結果サイズ、実行記録を管理する。（C-16, C-27, C-28）
 - FR-36：Tool Resultは同じAgent loopへ返すが、別Interactionとして自動再投入して二重実行しない。（C-16）
 - FR-114：RuntimeはAgent向けTool Resultを、canonicalな構造値から決定論的に生成した短い自然言語viewとして返す。Tool入力、Runtime内部値、Agent Coreの構造化最終出力は従来どおり検証可能な構造を保つ。Concern、Feeling、Mood、Memory、Relationship、検索結果など、Agentが意味として読む値はfield名・enum code・JSON objectだけを返さず、用途に応じた自然言語へ整形する。後続Toolの対象指定、ページング、ファイル探索・操作に必要な安定参照だけは明示的に併記できる。viewは保存の正本でもLLM出力でもなく、監査の生値は保持する。enum表示名はDomain metadataの一か所で管理し、未知値・表示名欠落時は元codeを表示してTool失敗にしない。Skill / system promptは個別fieldやenum意味を複写せず、Tool Resultを判断材料として読む規則だけを持つ。（C-16, C-21）
-- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近のFeeling・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessment、previousDesire、RecentExperience完全Recordを重複して複写しない。（C-20, C-21, C-22, C-23）
+- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近のFeeling・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessmentやRecentExperience完全Recordを重複して複写しない。（C-20, C-21, C-22, C-23）
 - FR-116：因果・所有権・状態遷移・version・idempotency・retryを辿るIDと状態は監査に残す。一方、更新理由だけの自由文、更新前後JSON、LLM intentの複写はMemory Mutation、Concern Activity、State Changeの正本に保存しない。（C-25）
 - FR-37：完全なTool入出力は監査用に保持し、Recent ExperienceにはTool固有の要約、または識別子・状態・件数と本文のpreview/hashだけを保存する。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（C-10, C-16、追加：保存形式は実装判断）
 - FR-38：Tool成否と通知判断の整合性をRuntimeで結合しない。（C-17）
@@ -312,7 +312,7 @@ Conversation Goalの設定タイミングは、参加するAgentごとに次の�
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、Mood、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）
-- AC-6：`previousDesire`の即時引き継ぎ、時間経過、満足済みDesire、Reflectionが既存Concernだけを整理することを自動testで確認する。（FR-43, FR-44）
+- AC-6：Desire Selectorが現在Event・Concern・HistoriesからDesireを決め、Agent CoreがそのDesireを入力にActionを決めることを自動testで確認する。（FR-43, FR-44）
 - AC-7：idleのno-external-action拒否、再開間隔、夜間時間帯のidle Event抑制をUnit/Contract testで確認する。（FR-22, FR-45）
 - AC-8：共通の社会基盤を満たしつつ、質問しない選択とDispositionによる個体差を許容することをUnit testで確認する。（FR-46）
 - AC-9：Agent Coreの実効system promptは4,500文字以下を保つ。SkillsMiddlewareのskill catalogはモデルへ渡す前に除去する。（NFR-4）

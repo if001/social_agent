@@ -91,7 +91,7 @@ UI層はEventの送受信だけを担い、認知・状態更新・永続化を�
 ## 正規Agent Loop
 
 1. Runtimeが受信EnvelopeをEventへ正規化し、重複受信、TTL、rate limit、Agent単位lockを検査する。
-2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、Recent Experience、関連するConversation Memory、Background Experience、`previousDesire`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
+2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、Recent Experience、関連するConversation Memory、Background Experience、`histories`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
 3. MainAgentがContextからFinal Feeling、`desire`、最終`action`、任意の`patch`、任意の`remember`（MemoryIntent）を一つの構造化出力で決める。Toolを使う場合も同じDeep Agent内でTool resultを受けて続行する。
 4. RuntimeがFeelingをAssessmentへ分離し、出力、参照、ActionとTool実績の整合性、Patchの更新範囲、rememberのevidenceとtargetを検証する。
 5. Event、Run、Tool execution、State change、Receipt、Outboxを一つのtransactionで確定する。長期経験はこの後のExperience IntegrationがMemoryWriteServiceを通して統合する。Runtimeが同じEventでFocusしたConcernがある場合だけ、Experience Integrationは共通Concern lifecycle commitを通してその1件の即時進展・満足・明確な放棄を確定できる。Integration失敗は初回commitを巻き戻さない。
