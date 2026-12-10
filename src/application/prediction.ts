@@ -1,4 +1,5 @@
 import type { AgentAction, AgentCoreInput, DomainEvent, PredictionContext, PredictionOutput, RetrievedItem } from "../domain/contracts.js";
+import type { G3Output } from "./g3.js";
 
 export type PredictionRecord = {
   readonly id: string;
@@ -32,6 +33,12 @@ export type PredictionServiceInput = {
   readonly input: AgentCoreInput;
 };
 
+export type PredictionPreparation = {
+  readonly prediction: PredictionOutput;
+  readonly g3?: G3Output;
+};
+
 export interface PredictionService {
+  beforeResponse?(input: PredictionServiceInput, signal: AbortSignal): Promise<PredictionPreparation | undefined>;
   afterResponse(input: PredictionServiceInput, signal: AbortSignal): Promise<void>;
 }

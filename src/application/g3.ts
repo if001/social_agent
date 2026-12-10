@@ -1,10 +1,11 @@
 import type { IdGenerator } from "./ports.js";
-import type { AgentAction, Observation, PredictionEvaluation, PredictionOutput } from "../domain/contracts.js";
+import type { AgentAction, G3Evaluation, Observation, PredictionEvaluation, PredictionOutput } from "../domain/contracts.js";
 import { errorLogContext } from "../observability/logger.js";
 
 export type G3Output = {
   readonly findings: readonly string[];
   readonly hypotheses: readonly string[];
+  readonly evaluations?: readonly G3Evaluation[];
 };
 export type G3Input = {
   readonly agentId: string;
@@ -67,6 +68,11 @@ export class G3Service {
     const claimed = await this.repository.claim(task.id, startedAt.toISOString(), new Date(startedAt.getTime() + this.leaseMs).toISOString(), this.maxAttempts);
     return claimed === undefined ? undefined : this.#process(claimed, signal);
   }
+  async investigate(input: G3Input, signal: AbortSignal): Promise<G3Output | undefined> {
+    const result = await this.model.analyze(input, signal);
+    return result.output;
+  }
+
   async drain(signal: AbortSignal, limit = 20): Promise<void> {
     for (let index = 0; index < limit; index += 1) {
       const claimedAt = this.now();

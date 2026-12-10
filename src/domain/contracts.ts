@@ -458,6 +458,7 @@ export const G3EvaluationSchema = z.object({
   evidence: NaturalLanguage.describe("verdictの根拠。取得したTool結果又はMemoryに基づく"),
   uncertainty: z.enum(["low", "medium", "high"]).describe("評価の不確実性")
 }).strict();
+export type G3Evaluation = z.infer<typeof G3EvaluationSchema>;
 export const G3OutputSchema = z.object({
   findings: z.array(NaturalLanguage).max(5).describe("取得済みTool又はMemory根拠に基づく確認済みの情報。根拠が足りなければ空配列にする"),
   hypotheses: z.array(NaturalLanguage).max(5).describe("findingから導く未確定の解釈又は次に確かめたい仮説。事実として書かない"),
