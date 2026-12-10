@@ -33,7 +33,8 @@ export class PredictionLoop implements PredictionService {
   constructor(private readonly options: PredictionLoopOptions) {}
 
   async afterResponse(input: PredictionServiceInput, signal: AbortSignal): Promise<void> {
-    if (input.event.kind !== "message-received" || input.event.payload.addressing !== "direct") return;
+    const isG3Result = input.event.kind === "internal" && input.event.payload.targetKind === "prediction-g3-result";
+    if (!isG3Result && (input.event.kind !== "message-received" || input.event.payload.addressing !== "direct")) return;
     const logger = (this.options.logger ?? noopLogger).child({ agentId: input.event.agentId, eventId: input.event.id, runId: input.input.run.runId });
     if (signal.aborted) return;
     let remaining = this.options.limits.maxAttempts;
@@ -67,7 +68,7 @@ export class PredictionLoop implements PredictionService {
         });
         logger.log("info", "prediction.saved", { g1Count: output.predictions.g1.candidates.length, g2Count: output.predictions.g2.candidates.length, evaluationCount: output.predictionEvaluations.length, investigation: output.investigation !== undefined });
         const currentConcern = input.input.state.concerns.find((concern) => concern.status === "active");
-        if (output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }), investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
+        if (!isG3Result && output.investigation !== undefined && this.options.g3Sink !== undefined) await this.options.g3Sink.enqueue({ agentId: input.event.agentId, ...(subjectId === undefined ? {} : { subjectId }), sourceEventId: input.event.id, sourceRunId: input.input.run.runId, sourcePredictionId: predictionId, observation: input.input.observation, ...(currentConcern === undefined ? {} : { currentConcern: describeConcern(currentConcern.focus, currentConcern.motiveKinds) }), investigationReason: output.investigation.reason, predictionEvaluations: output.predictionEvaluations });
         return;
       } catch (error) {
         logger.log("warn", "prediction.attempt_failed", { remainingAttempts: remaining, ...errorLogContext(error) });
