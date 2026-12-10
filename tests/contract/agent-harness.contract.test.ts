@@ -11,7 +11,7 @@ import { summarizeModelResponse } from "../../src/infrastructure/agent/model-res
 import { ScriptedAgentHarness } from "../../src/application/scripted-agent-harness.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
 import { AgentCoreOutputSchema, DomainError, type AgentCoreOutput } from "../../src/domain/contracts.js";
-const idleSkill = readFileSync(join(process.cwd(), "skills", "idle", "SKILL.md"), "utf8");
+const responseSkill = readFileSync(join(process.cwd(), "skills", "response", "SKILL.md"), "utf8");
 
 const output: AgentCoreOutput = { action: { type: "respond", content: "Hello" } };
 const result = { output, toolExecutions: [] };
@@ -332,17 +332,17 @@ describe("AgentHarness contract", () => {
     expect(agentCoreSystemPrompt).not.toContain("構造化出力専用Tool");
     expect(agentCoreSystemPrompt).not.toContain("最小引数例");
     expect(agentCoreSystemPrompt).toContain("schedule_taskが実際に利用可能な場合だけ");
-    expect(idleSkill).toContain("idle Event");
+    expect(responseSkill).toContain("## idle");
     expect(agentCoreSystemPrompt).toContain("desire");
     expect(agentCoreSystemPrompt).not.toContain("waitは返しません");
     expect(agentCoreSystemPrompt).not.toContain("Toolを使うかどうかと、ユーザーへ発話するかどうかは独立");
     expect(agentCoreSystemPrompt).not.toContain("Toolは必要な最小回数だけ");
-    expect(idleSkill).toContain("未返信や返答待ち");
-    expect(idleSkill).toContain("必ず`respond`");
-    expect(idleSkill).not.toContain("no-external-action");
+    expect(responseSkill).toContain("未返信や返答待ち");
+    expect(responseSkill).toContain("必ず`respond`");
+    expect(responseSkill).not.toContain("no-external-action");
     expect(agentCoreSystemPrompt).not.toContain("recentAttempts");
-    expect(agentCoreSystemPrompt).toContain("内部用語、Tool名、ID");
-    expect(agentCoreSystemPrompt).toContain("通常2〜3文・120文字以内");
-    expect(agentCoreSystemPrompt).toContain("説明・比較・手順を求められた場合だけ長くする");
+    expect(responseSkill).toContain("内部用語、Tool名、ID");
+    expect(responseSkill).toContain("通常2〜3文・120文字以内");
+    expect(responseSkill).toContain("説明・比較・手順を求められた場合だけ長くする");
   });
 });

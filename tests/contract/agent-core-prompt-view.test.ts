@@ -7,8 +7,7 @@ import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
 const promptFiles = [
   "src/infrastructure/agent/deep-agent-prompt.ts",
-  "skills/idle/SKILL.md",
-  "skills/social-message/SKILL.md"
+  "skills/response/SKILL.md"
 ];
 
 describe("Agent Core prompt view", () => {

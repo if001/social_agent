@@ -201,7 +201,7 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
     ]);
     const runContext = context(new AbortController().signal, 8); const [skillRead, fileRead] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
     if (skillRead === undefined || fileRead === undefined) throw new Error("tools were not registered");
-    await skillRead.invoke({ name: "user-message" }, { context: runContext });
+    await skillRead.invoke({ name: "response" }, { context: runContext });
     await skillRead.invoke({ name: "idle" }, { context: runContext });
     const result = await fileRead.invoke({ path: "note" }, { context: runContext });
     expect(result).not.toContain("CONTENT_READ_LIMIT_REACHED");

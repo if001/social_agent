@@ -13,23 +13,23 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("Agent Coreが決めること:");
     expect(agentCoreSystemPrompt).toContain("現在の事実:");
     expect(agentCoreSystemPrompt).toContain("desirePolicy");
-    expect(agentCoreSystemPrompt).toContain("currentConcern");
+    expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("Actionはrespond");
     expect(agentCoreSystemPrompt).not.toContain("no-external-action");
   });
 
   it("routes events to their specific skills", () => {
-    expect(resolveEventSkills("message-received", undefined)).toEqual(["user-message", "social-message"]);
-    expect(resolveEventSkills("internal", "idle")).toEqual(["idle"]);
+    expect(resolveEventSkills("message-received", undefined)).toEqual(["response"]);
+    expect(resolveEventSkills("internal", "idle")).toEqual(["response"]);
     expect(resolveEventSkills("system", "scheduled-task")).toEqual(["scheduled-task"]);
   });
 
   it("keeps event skills limited to event-specific actions", () => {
-    const idle = skill("idle");
-    expect(idle).toContain("必ず`respond`");
-    expect(idle).not.toContain("no-external-action");
-    expect(skill("user-message")).toContain("まず依頼・質問へ答える");
-    expect(skill("social-message")).toContain("addressing");
+    const response = skill("response");
+    expect(response).toContain("必ず`respond`");
+    expect(response).not.toContain("no-external-action");
+    expect(response).toContain("まず依頼・質問へ答える");
+    expect(response).toContain("addressing");
     expect(skill("scheduled-task")).toContain("Tool trace");
   });
 });
