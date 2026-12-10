@@ -3,7 +3,7 @@ import { z } from "zod";
 export const ScheduledTaskRecurrenceSchema = z.object({
   frequency: z.enum(["daily", "weekly"]).describe("dailyは毎日、weeklyはweekdaysで指定した曜日"),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe("実行する現地時刻 HH:mm"),
-  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional().describe("weeklyの曜日。1=月曜、7=日曜。dailyでは省略"),
+  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional().describe("weeklyでは必須。1=月曜、7=日曜。dailyでは省略する"),
   timeZone: z.string().min(1).max(100).describe("IANAタイムゾーン。例: Asia/Tokyo")
 }).strict().superRefine((value, context) => {
   if (value.frequency === "daily" && value.weekdays !== undefined) context.addIssue({ code: "custom", path: ["weekdays"], message: "dailyではweekdaysを指定しない" });

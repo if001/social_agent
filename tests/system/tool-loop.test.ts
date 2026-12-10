@@ -108,6 +108,13 @@ describe("ST-03 Deep Agent internal Tool Loop", () => {
     expect(effects).toBe(0);
   });
 
+  it("FR-32: includes Zod validation details for invalid Tool input", async () => {
+    const registry = new ToolRegistry([{ name: "lookup", description: "Lookup", schema: z.object({ query: z.string() }).strict(), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: {} }) }]);
+    const [lookup] = createDeepAgentTools(registry, () => new Date(fixtureInstant));
+    const runContext = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "invalid-run", eventId: "invalid-event", maxToolCalls: 2, signal: new AbortController().signal });
+    await expect(lookup?.invoke({ wrong: "value" }, { context: runContext })).rejects.toThrow(/query/);
+  });
+
   it("FR-32, FR-35: allows a Tool input that was used in a prior Run", async () => {
     let executions = 0;
     const registry = new ToolRegistry([{ name: "lookup", description: "Lookup", schema: z.object({ query: z.string() }), resultPolicy: { kind: "standard" }, execute: () => { executions += 1; return Promise.resolve({ ok: true, value: {} }); } }]);
