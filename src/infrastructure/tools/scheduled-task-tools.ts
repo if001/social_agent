@@ -20,7 +20,9 @@ const taskView = (value: unknown): string => {
   if (tasks.length === 0) return "該当するScheduled Taskはない";
   return tasks.map((entry) => {
     const task = typeof entry === "object" && entry !== null ? entry as Record<string, unknown> : {};
-    return `- 参照: ${typeof task.id === "string" ? task.id : "不明"}\n  実行時刻: ${typeof task.executeAt === "string" ? task.executeAt : "不明"}\n  内容: ${typeof task.instruction === "string" ? task.instruction : "不明"}\n  状態: ${typeof task.status === "string" ? task.status : "不明"}`;
+    const recurrence = typeof task.recurrence === "object" && task.recurrence !== null ? task.recurrence as Record<string, unknown> : undefined;
+    const recurrenceText = recurrence === undefined ? "一度だけ" : `${typeof recurrence.frequency === "string" ? recurrence.frequency : "不明"} / ${typeof recurrence.time === "string" ? recurrence.time : "不明"} / ${typeof recurrence.timeZone === "string" ? recurrence.timeZone : "不明"}${Array.isArray(recurrence.weekdays) ? ` / 曜日 ${recurrence.weekdays.join(",")}` : ""}`;
+    return `- 参照: ${typeof task.id === "string" ? task.id : "不明"}\n  次回実行時刻: ${typeof task.executeAt === "string" ? task.executeAt : "不明"}\n  繰り返し: ${recurrenceText}\n  内容: ${typeof task.instruction === "string" ? task.instruction : "不明"}\n  状態: ${typeof task.status === "string" ? task.status : "不明"}`;
   }).join("\n");
 };
 const instructionDescription = "期限到来時に実行する仕事だけを1〜2文で書く。必要なら対象、参照する情報、期待する結果を含める。実行日時、予約理由、送信先、Toolの使い方、共通動作規則は書かない";
@@ -35,7 +37,7 @@ const UpdateSchema = z.object({
 
 export function createScheduledTaskTools(repository: ScheduledTaskToolRepository, ids: IdGenerator, now: () => Date): readonly RegisteredTool[] {
   const create: RegisteredTool<z.infer<typeof CreateSchema>> = {
-      name: "schedule_task", description: "主として人から明示された将来依頼を、指定時刻に一度だけ実行する仕事として予約する。Agent自身では時刻が本質的な観測・時間差比較・明示的な将来履行だけに使う。会話の次の一手や単なる再検討には使わず、予約時には実行しない。", resultPolicy: { kind: "standard", modelView: taskView },
+      name: "schedule_task", description: "主として人から明示された将来依頼を予約する。executeAtだけなら一度だけ、recurrenceを指定すると日次または指定曜日の時刻に繰り返す。recurrence指定時はexecuteAtを省略でき、次回実行時刻はToolが計算する。会話の次の一手や単なる再検討には使わず、予約時には実行しない。", resultPolicy: { kind: "standard", modelView: taskView },
       schema: CreateSchema,
       execute: async (input, context) => {
         if (context.eventId === undefined) throw new DomainError("VALIDATION", "schedule_task requires an Event context");
