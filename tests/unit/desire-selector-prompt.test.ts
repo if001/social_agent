@@ -15,6 +15,13 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
   });
 
+  it("uses Mood only as a weight after Event/Concern/Goal/constraints", () => {
+    expect(desireSelectorSystemPrompt).toContain("Moodだけでfocusやintentionを決めない");
+    expect(desireSelectorSystemPrompt).toContain("boredom高");
+    expect(desireSelectorSystemPrompt).toContain("anxiety/vigilance高");
+    expect(desireSelectorSystemPrompt).toContain("低エネルギー");
+  });
+
   it("derives the execution policy from the selected intention", () => {
     expect(desireIntentPolicy("verify")).toContain("根拠");
     expect(desireIntentPolicy("protect")).toContain("守る対象");
