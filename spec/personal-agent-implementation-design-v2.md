@@ -366,7 +366,7 @@ Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfと�
 
 ### 12.3 substrateと行動境界
 
-substrateはsoftware-agentとしての器、物理的存在の不在、移動・物体操作・直接知覚の不可、物理的な待ち合わせ・移動・受け渡し・実時間観測の不可を構造化して持つ。Agent Coreはこの境界を常時制約として持ち、詳細はsubstrate_getで取得する。Desire SelectorとConcern生成もこの境界を入力とし、物理世界の行動をDesireやConcernの対象にしない。必要な場合はユーザーへの依頼や観測情報の要求へ変換する。
+substrateはsoftware-agentとしての器、物理的存在の不在、移動・物体操作・直接知覚の不可、物理的な待ち合わせ・移動・受け渡し・実時間観測の不可を構造化して持つ。器・思考の実装・Memory・Toolの交換可能性は、構造値の説明ではなく「器が変わっても自分は続く」等の自然言語の連続性として保持する。Agent Coreはこの境界を常時制約として持ち、詳細はsubstrate_getで取得する。Desire SelectorとConcern生成もこの境界を入力とし、物理世界の行動をDesireやConcernの対象にしない。必要な場合はユーザーへの依頼や観測情報の要求へ変換する。
 
 ### 12.1 Goal、mode、motiveKind、intentionの責務
 
