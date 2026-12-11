@@ -49,7 +49,7 @@ export function eventCommitView(detail: Detail): Row {
 
 export function eventPostProcessView(detail: Detail): Row {
   const activities = rows(detail.concernActivities);
-  const concernLifecycle = activities.filter((activity) => ["deactivated", "created", "derived", "reviewed"].includes(text(activity.kind))).map((activity) => ({ kind: text(activity.kind), concernId: text(activity.concernId), focus: text(activity.focus), reason: activity.reason, previousCloseReason: activity.previousCloseReason, at: activity.occurredAt }));
+  const concernLifecycle = activities.filter((activity) => ["deactivated", "created", "derived", "reviewed"].includes(text(activity.kind))).map((activity) => ({ kind: text(activity.kind), concernId: text(activity.concernId), focus: text(activity.focus), direction: activity.direction, reason: activity.reason, previousCloseReason: activity.previousCloseReason, at: activity.occurredAt }));
   const relationshipChanges = rows(detail.stateChanges).filter((change) => change.target === "relationships").length;
   const memoryOperations = rows(detail.memoryMutations).reduce<Record<string, number>>((counts, mutation) => { const operation = text(mutation.operation); counts[operation] = (counts[operation] ?? 0) + 1; return counts; }, {});
   return {

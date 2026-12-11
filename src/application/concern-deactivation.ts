@@ -12,6 +12,8 @@ import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-creat
 export type ConcernReviewSignals = {
   readonly activeForDays: number;
   readonly createdAt: string;
+  readonly eventsSinceProgress: number;
+  readonly lastProgressAt: string;
   readonly recentFeelings: { readonly boredom: number; readonly frustration: number; readonly restlessness: number };
   readonly recentDesires: { readonly avoid: number; readonly rest: number; readonly play: number };
   readonly recentFailures: number;

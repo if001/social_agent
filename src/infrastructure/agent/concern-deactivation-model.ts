@@ -12,6 +12,7 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 - concern.focus: 長期的に関心を向ける対象。
 - concern.motiveKinds: focusへ向ける関心の方向。
 - activeForDays / createdAt / lastReviewAt / reviewCount: Concernの経過。
+- eventsSinceProgress / lastProgressAt: 最後に新しいMemoryが生まれてからのEvent数と時刻。
 - recentFeelings: boredom / frustration / restlessness。frustrationはanger、restlessnessはanxietyの代理指標。
 - recentDesires: avoid / rest / playの反復。avoidはrestを含む回避の代理指標。
 - recentFailures / sameApproachRepeats: 同じ方法の失敗・反復。
@@ -21,7 +22,7 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 
 判断手順:
 1. concern.focusとmotiveKindsを読み、今回のobservation・experience・currentDesireがその関心を進めたか、満たしたか、置き換えたかを確認する。
-2. 経過と反復を見る。activeForDays、reviewCount、lastReviewAt、newMemoryCount、sameThemeRepeats、sameApproachRepeats、recentFailuresを組み合わせ、進展・停滞・反復を判断する。
+2. 経過と反復を見る。eventsSinceProgress、lastProgressAt、activeForDays、reviewCount、newMemoryCount、sameThemeRepeats、sameApproachRepeats、recentFailuresを組み合わせ、進展・停滞・反復を判断する。eventsSinceProgressが5以上なら、新しいMemory・進展・具体的な次行為がない限りcloseを強く検討する。
 3. FeelingとDesireは補助信号として読む。boredom、frustration、restlessness、avoid、rest、playの反復が、関心の変化を示すか確認する。
 4. commitmentsとの関係を確認する。commitmentFlagだけを根拠にしない。commitmentsがある場合は、その価値・役割・約束を守る具体的な次の一手があるかを見る。
 5. 単一のFeeling、単一の件数、経過時間だけでは閉じない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。
@@ -36,7 +37,7 @@ closeReason:
 - stale: 長期間review・focus・意味あるMemory更新がなく、現在も動いていない。activeForDaysだけでは選ばない。
 
 keep:
-- Commitmentに紐づく、現在も残っている具体的な次行為・問い・確認がある。
+- currentDesireやobservationに、現在も残っている具体的な次行為・問い・確認がある。
 - 未解決だが、今回のobservation/experience/currentDesireに進展または新しい問いがある。
 - Feelingが一時的で、反復・停滞・置き換えの根拠がない。
 

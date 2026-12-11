@@ -9,6 +9,8 @@ const input: ConcernReviewInput = {
   signals: {
     activeForDays: 40,
     createdAt: "2026-01-01T00:00:00.000Z",
+  eventsSinceProgress: 2,
+  lastProgressAt: "2026-01-20T00:00:00.000Z",
     recentFeelings: { boredom: 3, frustration: 1, restlessness: 1 },
     recentDesires: { avoid: 2, rest: 1, play: 0 },
     recentFailures: 2,
@@ -31,6 +33,8 @@ describe("concern deactivation model", () => {
     expect(concernDeactivationSystemPrompt).toContain("bored");
     expect(concernDeactivationSystemPrompt).toContain("単発");
     expect(concernDeactivationSystemPrompt).toContain("Commitment");
+    expect(concernDeactivationSystemPrompt).toContain("eventsSinceProgress");
+    expect(concernDeactivationSystemPrompt).toContain("eventsSinceProgressが5以上");
     expect(concernDeactivationSystemPrompt).toContain("satisfied:");
     expect(concernDeactivationSystemPrompt).toContain("abandoned:");
     expect(concernDeactivationSystemPrompt).toContain("superseded:");

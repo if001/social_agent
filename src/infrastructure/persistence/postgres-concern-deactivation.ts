@@ -70,6 +70,9 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
 
     const since = createdAt;
     const recentMemories = await this.database.db.select({ content: memories.content, occurredAt: memories.occurredAt }).from(memories).where(and(eq(memories.agentId, agentId), sql`${memories.occurredAt} >= ${since}`)).orderBy(desc(memories.occurredAt)).limit(50);
+    const lastProgressAt = recentMemories[0]?.occurredAt ?? createdAt;
+    const eventCountRow = (await this.database.db.select({ count: sql<number>`count(*)::int` }).from(agentRuns).where(and(eq(agentRuns.agentId, agentId), gte(agentRuns.startedAt, lastProgressAt))))[0];
+    const eventsSinceProgress = eventCountRow?.count ?? 0;
     const themeTokens = concern.focus.split(/[\s、。・/]+/u).filter((token) => token.length >= 2);
     const sameThemeRepeats = themeTokens.length === 0 ? 0 : recentMemories.filter(({ content }) => themeTokens.some((token) => content.includes(token))).length;
 
@@ -85,6 +88,8 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     return {
       activeForDays: daysBetween(createdAt, nowDate),
       createdAt: createdAt.toISOString(),
+      eventsSinceProgress,
+      lastProgressAt: lastProgressAt.toISOString(),
       recentFeelings: { boredom, frustration, restlessness },
       recentDesires: { avoid, rest, play },
       recentFailures,
