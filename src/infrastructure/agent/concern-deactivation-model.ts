@@ -28,7 +28,7 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 6. closeする場合はcloseReasonを一つ選ぶ。keepする場合は理由を短く書く。
 
 closeReason:
-- satisfied: 関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない。observation/experience/currentDesire/createdMemoriesに解決の根拠がある。
+- satisfied: 関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない。observation/experience/currentDesire/createdMemoriesに解決の根拠がある。ユーザーが明示的に「問題ない」「もう大丈夫」と確認し、残る具体的な次行為がない場合はsatisfiedを優先する。定期的な配信の継続自体は未完了の次行為として扱わない。
 - abandoned: 価値・進展可能性・関係の前提を実際に失った。単なる不快感や一度の失敗では選ばない。
 - superseded: 別の関心・目標・関係が現在の関心を置き換えた。置き換えの根拠をobservation/experience/currentDesireに確認する。
 - stagnant: 同じ方法の失敗・反復があり、新しいMemoryや進展がない。単発の失敗では選ばない。
@@ -36,7 +36,7 @@ closeReason:
 - stale: 長期間review・focus・意味あるMemory更新がなく、現在も動いていない。activeForDaysだけでは選ばない。
 
 keep:
-- commitmentに紐づく具体的な次の一手がある。
+- Commitmentに紐づく、現在も残っている具体的な次行為・問い・確認がある。
 - 未解決だが、今回のobservation/experience/currentDesireに進展または新しい問いがある。
 - Feelingが一時的で、反復・停滞・置き換えの根拠がない。
 

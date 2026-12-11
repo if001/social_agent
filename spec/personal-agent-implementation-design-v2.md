@@ -356,7 +356,7 @@ Concern Reviewは、focus/motiveKinds、経過、Feeling、Desire、失敗・反
 | bored | 退屈・回避・遊びへの移動が反復し、関心が薄れた |
 | stale | 長期間review・focus・意味あるMemory更新がない |
 
-commitmentFlagだけをkeep理由にせず、Commitmentに紐づく具体的な次の一手、未解決の進展・新しい問いがある場合はkeepする。
+commitmentFlagだけをkeep理由にせず、Commitmentに紐づく未完了の具体的な次行為・問い・確認がある場合だけkeepする。定期的な配信の継続自体は未完了の次行為として扱わない。keepもConcern Activityとして保存する。
 
 ### 12.1 Goal、mode、motiveKind、intentionの責務
 

@@ -25,7 +25,7 @@ export const ConcernPolicyDecisionSchema = z.object({
 export type ConcernPolicyDecision = z.infer<typeof ConcernPolicyDecisionSchema>;
 
 export const ConcernCandidateSchema = z.object({
-  focus: CurrentConcernFocusSchema.describe("複数Eventにわたり残る一つの具体的な関心対象。初見で意味が分かる1文。手順・日時・採点方法・結果・根拠・会話ログ・配送先・IDは書かない"),
+  focus: CurrentConcernFocusSchema.describe("複数Eventにわたり残る一つの具体的な関心対象。初見で意味が分かる具体的な対象書く。文章は動詞で終わらず体言止めとする。手順・日時・採点方法・結果・根拠・会話ログ・配送先・IDは書かない"),
   motiveKinds: ConcernMotiveKindsSchema,
   reason: z.string().trim().min(1).max(400).describe("focusとmotiveKindsを入力のどのMemory・経験・関係から選んだか。ID、status、実行手順、次の質問は書かない")
 }).strict().superRefine((value, context) => {
