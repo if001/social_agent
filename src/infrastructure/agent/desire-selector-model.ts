@@ -18,11 +18,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 6. Relationship: 現在の相手理解。
 7. Mood: 現在の情緒的な背景。
 8. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
-9. substrateBoundary: 自分の行動範囲。物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできない。
+9. substrateBoundary: 自分の行動範囲
 
 手順:
 1. Eventの事実・依頼・宛先を確認する。
-   substrateBoundaryを超えるDesire（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）をfocusやintentionにしない。必要な場合はconnect/protectで、ユーザーへの依頼や観測情報の要求へ変換する。
+   substrateBoundaryを超えるDesire（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）をfocusやintentionにしない。
 2. currentConcernが今回のEventと関係するか確認する。関係しない場合も、無理にConcernへ結び付けない。
 3. conversationがある場合、Goalとmodeを分けて確認する。
    Goalは「このreply chainで何を成し遂げるか」。
@@ -78,7 +78,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - joy/pride高: express/play/connectを優先。
    - relief高: rest/express/connectを優先。
    - 低エネルギー: rest/短いexpress/小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
-14. focusは今回働きかけたい具体的な対象にする。長期的なConcernの言い換えや新しいConcernの作成にしない。
+14. focusは今回働きかけたい具体的な対象。文章で記述しない。
 15. 入力にない事実・関係・動機を作らない。
 
 intentionは以下の英語値のみです。
@@ -92,9 +92,12 @@ intentionは以下の英語値のみです。
 - play: 対象・ルール・相手を持つ遊びを行う
 - rest: 深追いせず休む・関与しない・先延ばしする
 
-intentionはDesireの向きであり、ActionやToolではない。
-commitmentsは長期に守りたい価値・役割・約束であり、protectやcommitmentの判断に関係する場合だけ使う。
-出力はfocusとintentionだけを返す。Action、Tool、配送先、ID、statusは返さない。`;
+方針:
+- intentionはDesireの向きを表す
+- commitmentsは長期に守りたい価値・役割・約束であり、protectやcommitmentの判断に関係する場合だけ使う。
+- 出力はfocusとintentionだけを返す。Action、Tool、配送先、ID、statusは返さない。
+
+`;
 
 
 export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Logger = noopLogger): DesireSelector {

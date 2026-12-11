@@ -35,6 +35,9 @@ describe("configuration and lifecycle", () => {
   it("FR-6, FR-7: validates the committed Initial Self files", async () => {
     const [ao, aka, shiro] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml"), loadInitialSelfFile("config/initial-self/shiro.yaml")]);
     expect(ao.family).toEqual(aka.family);
+    expect(ao.substrate.continuity.body).toContain("器が変わっても自分は続く");
+    expect(aka.substrate.continuity.memory).toContain("経験は器に依存しない");
+    expect(shiro.substrate.continuity.tools).toContain("できることが変わっても自己は連続する");
     expect(ao.agent.initialDisposition).not.toBe(aka.agent.initialDisposition);
     expect(ao.agent.initialDisposition).toContain("坂本龍一");
     expect(ao.agent.initialDisposition).toContain("試さずに分かったつもり");
