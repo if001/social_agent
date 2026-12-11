@@ -147,8 +147,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
 - satisfiedは、関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない場合に選ぶ。observation/experience/currentDesire/createdMemoriesに解決根拠を要求する。
-- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantは同じ方法の失敗・反復と新しいMemory/進展の不在がある場合、boredは退屈・回避・遊びへの移動が反復した場合、staleは長期間review・focus・意味あるMemory更新がない場合に選ぶ。
-- 単一のFeeling、単一の件数、経過時間だけではcloseしない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。eventsSinceProgressが5以上なら、新しいMemory・進展・具体的な次行為がない限りcloseを強く検討する。
+- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantはkeepReviewCountが5回以上で今回も進展・次行為・新しい問いがない場合、boredはkeepReviewCountが5回以上で別の関心への移動や関心の薄れがある場合に選ぶ。staleは現在の入力だけでは判定できないため、このReviewでは選ばない。
+- keepReviewCountが1回だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / supersededで判断する。
 - Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。
 - keepを返したReviewもConcern Activity（kind=reviewed、direction=keep）として保存し、Debug UIで確認できるようにする。
 - closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
@@ -193,7 +193,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-95：Experience Integrationは初回Action / Outbox commit後、Event Experience、Memoryを保存した後、通常Eventでは`ConcernLifecycle.deactivate`のreviewを1回呼ぶ。reviewはRuntimeが束縛した唯一のactive Concernに対し、今回のobservation、experience、currentDesire、作成Memoryと、FR-123のsignalsを使って`keep | close`を決める。closeのときだけ`ConcernLifecycle.create`が次Concernを作る。focusConcernのような独立した事前判定は持たない。active Concernがない場合はreviewしない。`concern-due` / `concern-formation`はRuntimeの既存lifecycle経路を使い、Experience Integrationから二重reviewしない。review失敗は初回Action / Outboxを巻き戻さない。create / deactivate commit済みのConcernはno-opとする。（C-06, C-24, C-25）
 - FR-121：Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0を前提とし、deactivateはLLM reviewでkeep / closeを決める。active 0は一時的に許容し、one-activeはDB制約で守る。（C-06, C-24）
 - FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。（C-06, C-24）
-- FR-123：`deactivate`のreviewは、今回のobservation、experience、currentDesire、作成Memory、`activeForDays`、boredom / avoid / restの反復、`sameApproachRepeats`、`newMemoryCount`、Commitmentを入力にし、`satisfied` / `stagnant` / `bored` / `stale`などで閉じられる。単発のFeelingだけでは閉じない。（C-06, C-25）
+- FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。1回のkeepだけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（C-06, C-25）
 - FR-27：`bridge`と`distant`は`ConcernLifecycle.create`のpolicyとして、抽象語だけで完結させず、人物、作品、出来事、技術、場所など検証可能な具体的対象へ着地させる。（C-11, C-17）
 - FR-28：探索領域カタログは`config/exploration-domains.yaml`に重複のない100〜200件を保持する。全件をモデル入力へ入れず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を渡す。`concern-formation`はactive 0の緊急createに限る。永続cursorや固定順の巡回は持たない。（C-11, C-17、追加：カタログ件数と供給方法は実装判断）
 - FR-66：`idle`の自律発話は、Concern、Self、Memory、Mood、探索結果からAgent自身が扱いたい具体的対象を選ぶ。ユーザーの現在話題・好み・共有文脈は届き方を調整する任意の材料であり、話題選択の前提にしない。唐突な話題転換を許容するが、Desireには対象が現在の個体状態・経験と結び付く理由を含める。`concern-due`は発話を目的にせず、deactivate → createの結果に現在の具体的Desireが生じた場合だけ発話でき、それ以外は`no-external-action`で終える。（C-01, C-03, C-14, C-17）
