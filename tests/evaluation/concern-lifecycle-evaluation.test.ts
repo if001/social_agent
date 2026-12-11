@@ -12,6 +12,8 @@ const math: Concern = { id: "math", focus: "数学の予測誤差", motiveKinds:
 const signals: ConcernReviewSignals = {
   activeForDays: 60,
   createdAt: "2025-12-01T00:00:00.000Z",
+  eventsSinceProgress: 2,
+  lastProgressAt: "2026-01-20T00:00:00.000Z",
   recentFeelings: { boredom: 4, frustration: 1, restlessness: 1 },
   recentDesires: { avoid: 3, rest: 1, play: 0 },
   recentFailures: 3,

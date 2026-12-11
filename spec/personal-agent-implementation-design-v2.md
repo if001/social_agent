@@ -345,7 +345,7 @@ Concernは、現在気に掛けていて、次のEventにも残る事柄であ�
 
 ### 12.2 Concern close判定
 
-Concern Reviewは、focus/motiveKinds、経過、Feeling、Desire、失敗・反復、Memory、Commitment、今回のobservation/experience/currentDesire/createdMemoriesを意味として読む。単一のFeeling・件数・経過時間だけではcloseせず、複数の独立した根拠が同じ方向を示す場合だけcloseする。
+Concern Reviewは、focus/motiveKinds、経過（eventsSinceProgressを含む）、Feeling、Desire、失敗・反復、Memory、Commitment、今回のobservation/experience/currentDesire/createdMemoriesを意味として読む。単一のFeeling・件数・経過時間だけではcloseせず、複数の独立した根拠が同じ方向を示す場合だけcloseする。
 
 | closeReason | 判定 |
 |---|---|
