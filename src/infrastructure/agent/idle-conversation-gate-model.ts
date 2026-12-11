@@ -31,7 +31,7 @@ export function createOllamaIdleConversationGateModel(config: OllamaChatConfig, 
       const normalized = normalizeModelOutput(IdleConversationDecisionSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "idle_conversation_gate.unknown_fields_discarded", { fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       const decision = IdleConversationDecisionSchema.parse(normalized.value);
-      logger.log("info", "idle_conversation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result).length, decision: decision.decision });
+      logger.log("info", "idle_conversation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result ?? null).length, decision: decision.decision });
       return decision;
     } catch (error) { const failure = providerFailure("Idle Conversation Gate", error, signal); logger.log("warn", "idle_conversation_gate.failed", { ...errorLogContext(failure) }); throw failure; }
   } };

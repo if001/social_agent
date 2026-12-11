@@ -43,7 +43,7 @@ export function createOllamaObservationGateModel(config: OllamaChatConfig, logge
         const normalized = normalizeModelOutput(ObservationGateDecisionSchema, result);
         if (normalized.discardedFieldPaths.length > 0) logger.log("info", "observation_gate.unknown_fields_discarded", { fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
         const decision = normalizeObservationGateDecision(normalized.value);
-        logger.log("info", "observation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result).length, decision: decision.decision });
+        logger.log("info", "observation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result ?? null).length, decision: decision.decision });
         return decision;
       } catch (error) {
         const failure = providerFailure("Observation Gate", error, signal);

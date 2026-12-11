@@ -30,7 +30,7 @@ export function createOllamaPeerInitiationGateModel(config: OllamaChatConfig, lo
       const normalized = normalizeModelOutput(PeerInitiationDecisionSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "peer_initiation_gate.unknown_fields_discarded", { fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       const decision = PeerInitiationDecisionSchema.parse(normalized.value);
-      logger.log("info", "peer_initiation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result).length, decision: decision.decision });
+      logger.log("info", "peer_initiation_gate.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result ?? null).length, decision: decision.decision });
       return decision;
     } catch (error) { const failure = providerFailure("Peer Initiation Gate", error, signal); logger.log("warn", "peer_initiation_gate.failed", { ...errorLogContext(failure) }); throw failure; }
   } };
