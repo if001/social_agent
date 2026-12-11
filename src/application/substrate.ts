@@ -8,6 +8,17 @@ const KnowledgeScopeSchema = z.enum(["agent-private", "exchange", "shared-archiv
 export const StaticSubstrateProfileSchema = z.object({
   embodiment: z.literal("software-agent"),
   body: z.object({ form: z.literal("software-process"), replacement: ReplacementSchema }).strict(),
+  continuity: z.object({
+    body: z.string().trim().min(1).max(300).default("器が変わっても自分は続く"),
+    model: z.string().trim().min(1).max(300).default("思考の実装が変わっても記憶と関係は続く"),
+    memory: z.string().trim().min(1).max(300).default("経験は器に依存しない"),
+    tools: z.string().trim().min(1).max(300).default("できることが変わっても自己は連続する")
+  }).strict().default({
+    body: "器が変わっても自分は続く",
+    model: "思考の実装が変わっても記憶と関係は続く",
+    memory: "経験は器に依存しない",
+    tools: "できることが変わっても自己は連続する"
+  }),
   physical: z.object({
     presence: z.literal("none"),
     mobility: z.literal("none"),
@@ -40,6 +51,12 @@ export type StaticSubstrateProfile = z.infer<typeof StaticSubstrateProfileSchema
 export const defaultStaticSubstrateProfile: StaticSubstrateProfile = {
   embodiment: "software-agent",
   body: { form: "software-process", replacement: "replaceable" },
+  continuity: {
+    body: "器が変わっても自分は続く",
+    model: "思考の実装が変わっても記憶と関係は続く",
+    memory: "経験は器に依存しない",
+    tools: "できることが変わっても自己は連続する"
+  },
   physical: { presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] },
   actionRange: { physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" },
   model: { form: "llm", replacement: "replaceable" },
@@ -116,11 +133,10 @@ export function substrateActionBoundary(substrate?: AgentSubstrate): string {
 /** Embeds structured values into a short natural-language view; the profile remains authoritative. */
 export function substrateView(substrate: AgentSubstrate): SubstrateView {
   const lines = [
-    `私の器は ${substrate.body.form} で、replacement は ${substrate.body.replacement}。`,
-    `Modelは ${substrate.model.form} で、replacement は ${substrate.model.replacement}。`,
-    `Memoryは ${substrate.memory.store} に ${substrate.memory.scope} として保存され、persistence は ${substrate.memory.persistence}、portability は ${substrate.memory.portability}。`,
-    `知識は memory=${substrate.knowledge.memory}、conversation=${substrate.knowledge.conversation}、web=${substrate.knowledge.web}。`,
-    `Toolのreplacementは ${substrate.tools.replacement}。`,
+    `私の器は ${substrate.body.form}。${substrate.continuity.body}`,
+    `${substrate.continuity.model}`,
+    `Memoryは ${substrate.memory.scope}。${substrate.continuity.memory}`,
+    `${substrate.continuity.tools}`,
     `現在使える能力は ${substrate.tools.available.join("、") || "なし"}。`,
     `物理世界: 存在=${substrate.physical.presence}、移動=${substrate.physical.mobility}、物体操作=${substrate.physical.manipulation}、直接知覚=${substrate.physical.directSenses.join(",")}。`,
     `物理行動: 待ち合わせ=${substrate.actionRange.physicalMeeting}、移動=${substrate.actionRange.travel}、受け渡し=${substrate.actionRange.delivery}、実時間観測=${substrate.actionRange.realtimeObservation}。`,

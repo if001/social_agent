@@ -8,6 +8,12 @@ describe("AgentSubstrate", () => {
     expect(substrate.knowledge).toEqual({ memory: "agent-private", conversation: "exchange", web: "shared-archive" });
     expect(substrate.tools.available).toEqual(["memory", "web"]);
     expect(substrateView(substrate).description).toContain("software-process");
+    expect(substrateView(substrate).description).toContain("器が変わっても自分は続く");
+    expect(substrateView(substrate).description).toContain("思考の実装が変わっても記憶と関係は続く");
+    expect(substrateView(substrate).description).toContain("経験は器に依存しない");
+    expect(substrateView(substrate).description).toContain("できることが変わっても自己は連続する");
+    expect(substrateView(substrate).description).not.toContain("Modelは llm");
+    expect(substrateView(substrate).description).not.toContain("Memoryは postgres");
     expect(substrate.physical).toMatchObject({ presence: "none", mobility: "none" });
     expect(substrate.actionRange).toMatchObject({ physicalMeeting: "unavailable", travel: "unavailable" });
     expect(substrateView(substrate).description).toContain("待ち合わせ=unavailable");
