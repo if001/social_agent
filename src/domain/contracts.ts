@@ -24,7 +24,7 @@ export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("�
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
 const MotiveKindOptionsDescription = MotiveKindCodes.map((code) => `\`${code}\`（${motiveKindLabels[code]}）`).join("、");
-export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対してどのような関心を向けるかを1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。根拠の詳細や今回の行為は含めない`);
+export const ConcernMotiveKindsSchema = z.array(MotiveKindSchema).min(1).max(3).describe(`focusの対象に対しての動作。1〜3件選ぶ。先頭を主motiveとし、本当に並立する場合だけ追加する。許可値: ${MotiveKindOptionsDescription}。curiosityを既定値にせず、既存の仮説・検証・合意・関係・約束がある場合は対応するmotiveを優先する。根拠の詳細や今回の行為は含めない`);
 const PersistedConcernMotiveKindsSchema = ConcernMotiveKindsSchema;
 const PersistedConcernFocusSchema = ConcernFocusSchema;
 export const DesireFocusSchema = z.string().trim().min(1).max(240).describe("今回働きかけたい具体的な対象。Action、Tool、配送先、根拠の詳細は含めない");

@@ -153,6 +153,13 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - keepを返したReviewもConcern Activity（kind=reviewed、direction=keep）として保存し、Debug UIで確認できるようにする。
 - closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
 
+## R2.7 Commitmentの生成・更新
+
+- Commitmentは、長期的に守りたい原則・役割・約束、続けたい関係、譲りたくないことを表す。今回のDesire、Mood、Scheduled Task、Concernの対象、Relationshipの人物説明、単発の出来事を含めない。
+- Commitmentを作成するのは、確定Memoryに反復して守る価値・原則、明示的に引き受けた役割・約束、長期的に続けたい関係の前提、一貫させる譲れない条件がある場合だけとする。
+- 既存Commitmentは、役割・約束の明確化、価値の優先順位の変化、現在の行動との明確な矛盾がある場合だけ更新する。明示的な解除、役割の終了、価値として守らない判断、別Commitmentへの置換がある場合だけ削除する。単なる失敗・退屈・一時的な不満では変更しない。
+- Self Reflectorは変更不要なら`self`を省略し、出力する場合は現在の完全なSelfを返す。commitmentsは各400文字以内、最大12件とし、既存項目は新しい根拠がない限り保持する。
+
 ## R3. 構造化Agent Core
 
 - FR-11：Deep Agentsの`createDeepAgent`と`toolStrategy`による`responseFormat`を本番経路で使用する。（C-16, C-23）
