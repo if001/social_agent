@@ -10,19 +10,7 @@ import { AgentRunResultSchema, type Concern } from "../../src/domain/contracts.j
 const now = "2026-02-01T00:00:00.000Z";
 const math: Concern = { id: "math", focus: "数学の予測誤差", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
-  activeForDays: 60,
-  createdAt: "2025-12-01T00:00:00.000Z",
-  eventsSinceProgress: 2,
-  lastProgressAt: "2026-01-20T00:00:00.000Z",
-  recentFeelings: { boredom: 4, frustration: 1, restlessness: 1 },
-  recentDesires: { avoid: 3, rest: 1, play: 0 },
-  recentFailures: 3,
-  sameApproachRepeats: 4,
-  newMemoryCount: 0,
-  sameThemeRepeats: 0,
-  commitmentFlag: false,
-  commitments: [],
-  reviewCount: 3
+  keepReviewCount: 3
 };
 
 type Store = { concerns: Concern[]; activities: { concernId: string; kind: string; direction?: string; reason?: string }[] };
@@ -70,9 +58,9 @@ function lifecycleFor(store: Store, self: ConcernCreationContext["self"], review
     lastGeneration = input;
     return Promise.resolve({ focus: "古代の都市と自己の連続性", motiveKinds: ["curiosity"] as Concern["motiveKinds"], reason: "経験から" });
   } };
-  const reviewer = { review: (input: { readonly signals: ConcernReviewSignals }) => input.signals.recentFeelings.boredom >= 2 && input.signals.recentDesires.avoid >= 3
-    ? Promise.resolve({ decision: "close" as const, reason: "停滞している", closeReason: "stagnant" as const })
-    : Promise.resolve({ decision: "keep" as const, reason: "単発のFeelingだけでは閉じない" }) };
+  const reviewer = { review: (input: { readonly signals: ConcernReviewSignals }) => input.signals.keepReviewCount >= 5
+    ? Promise.resolve({ decision: "close" as const, reason: "同じConcernが5回以上keepされている", closeReason: "stagnant" as const })
+    : Promise.resolve({ decision: "keep" as const, reason: "まだclose根拠がない" }) };
   return { lifecycle: new ConcernLifecycle(deactivationRepository, reviewer, new ConcernLifecycleCreate(creationRepository, policySelector, generator)), generation: () => lastGeneration };
 }
 
@@ -107,8 +95,8 @@ describe("Concern lifecycle evaluation", () => {
 
   it("FR-123: a single transient feeling alone does not force a close", async () => {
     const store: Store = { concerns: [math], activities: [] };
-    const { lifecycle } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] }, { ...signals, activeForDays: 1, recentFeelings: { boredom: 1, frustration: 0, restlessness: 0 }, recentDesires: { avoid: 0, rest: 0, play: 1 } });
-    await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "単発のFeelingだけでは閉じない" });
+    const { lifecycle } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] }, { keepReviewCount: 1 });
+    await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだclose根拠がない" });
     expect(store.concerns[0]?.status).toBe("active");
   });
 

@@ -345,7 +345,7 @@ Concernは、現在気に掛けていて、次のEventにも残る事柄であ�
 
 ### 12.2 Concern close判定
 
-Concern Reviewは、focus/motiveKinds、経過（eventsSinceProgressを含む）、Feeling、Desire、失敗・反復、Memory、Commitment、今回のobservation/experience/currentDesire/createdMemoriesを意味として読む。単一のFeeling・件数・経過時間だけではcloseせず、複数の独立した根拠が同じ方向を示す場合だけcloseする。
+Concern Reviewは、focus/motiveKinds、keepReviewCount、今回のobservation/experience/currentDesire/createdMemoriesを意味として読む。keepReviewCountが5回以上なら、現在も続ける具体的な根拠がない限りcloseを強く検討する。
 
 | closeReason | 判定 |
 |---|---|
@@ -356,7 +356,7 @@ Concern Reviewは、focus/motiveKinds、経過（eventsSinceProgressを含む）
 | bored | 退屈・回避・遊びへの移動が反復し、関心が薄れた |
 | stale | 長期間review・focus・意味あるMemory更新がない |
 
-commitmentFlagだけをkeep理由にせず、Commitmentに紐づく未完了の具体的な次行為・問い・確認がある場合だけkeepする。定期的な配信の継続自体は未完了の次行為として扱わない。keepもConcern Activityとして保存する。
+Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。keepもConcern Activityとして保存する。
 
 ### 12.0 Commitmentの生成・更新
 

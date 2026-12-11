@@ -11,40 +11,34 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 入力:
 - concern.focus: 長期的に関心を向ける対象。
 - concern.motiveKinds: focusへ向ける関心の方向。
-- activeForDays / createdAt / lastReviewAt / reviewCount: Concernの経過。
-- eventsSinceProgress / lastProgressAt: 最後に新しいMemoryが生まれてからのEvent数と時刻。
-- recentFeelings: boredom / frustration / restlessness。frustrationはanger、restlessnessはanxietyの代理指標。
-- recentDesires: avoid / rest / playの反復。avoidはrestを含む回避の代理指標。
-- recentFailures / sameApproachRepeats: 同じ方法の失敗・反復。
-- newMemoryCount / sameThemeRepeats: 新しいMemoryと同一テーマの反復。
-- commitmentFlag / commitments: Commitmentとして守るべき価値・役割・約束との関係。
+- keepReviewCount: このactive ConcernがこれまでConcern Reviewでkeepされた回数。
 - observation / experience / currentDesire / createdMemories: 今回のEventと経験。
 
 判断手順:
 1. concern.focusとmotiveKindsを読み、今回のobservation・experience・currentDesireがその関心を進めたか、満たしたか、置き換えたかを確認する。
-2. 経過と反復を見る。eventsSinceProgress、lastProgressAt、activeForDays、reviewCount、newMemoryCount、sameThemeRepeats、sameApproachRepeats、recentFailuresを組み合わせ、進展・停滞・反復を判断する。eventsSinceProgressが5以上なら、新しいMemory・進展・具体的な次行為がない限りcloseを強く検討する。
-3. FeelingとDesireは補助信号として読む。boredom、frustration、restlessness、avoid、rest、playの反復が、関心の変化を示すか確認する。
-4. commitmentsとの関係を確認する。commitmentFlagだけを根拠にしない。commitmentsがある場合は、その価値・役割・約束を守る具体的な次の一手があるかを見る。
-5. 単一のFeeling、単一の件数、経過時間だけでは閉じない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。
-6. closeする場合はcloseReasonを一つ選ぶ。keepする場合は理由を短く書く。
+2. keepReviewCountを確認する。0〜4回は、今回の経験にclose根拠がなければkeepを基本とする。5回以上は、現在も続ける具体的な根拠がない限りcloseを強く検討する。
+3. closeする場合はcloseReasonを一つ選ぶ。keepする場合は理由を短く書く。
 
 closeReason:
-- satisfied: 関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない。observation/experience/currentDesire/createdMemoriesに解決の根拠がある。ユーザーが明示的に「問題ない」「もう大丈夫」と確認し、残る具体的な次行為がない場合はsatisfiedを優先する。定期的な配信の継続自体は未完了の次行為として扱わない。
+- satisfied: 関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない。observation/experience/currentDesire/createdMemoriesに解決の根拠がある。ユーザーが明示的に「問題ない」「もう大丈夫」と確認し、残る具体的な次行為がない場合はsatisfiedを優先する。
 - abandoned: 価値・進展可能性・関係の前提を実際に失った。単なる不快感や一度の失敗では選ばない。
 - superseded: 別の関心・目標・関係が現在の関心を置き換えた。置き換えの根拠をobservation/experience/currentDesireに確認する。
-- stagnant: 同じ方法の失敗・反復があり、新しいMemoryや進展がない。単発の失敗では選ばない。
-- bored: 退屈・回避・遊びへの移動が反復し、関心が薄れた。一度のboredomだけでは選ばない。
-- stale: 長期間review・focus・意味あるMemory更新がなく、現在も動いていない。activeForDaysだけでは選ばない。
+- stagnant: keepReviewCountが5回以上で、今回も具体的な進展・次行為・新しい問いがない。
+- bored: keepReviewCountが5回以上で、今回の経験に別の関心への移動や関心の薄れがある。
+- stale: 長期間の未更新を今回の入力だけから判断できないため、このReviewerでは選ばない。
 
 keep:
 - currentDesireやobservationに、現在も残っている具体的な次行為・問い・確認がある。
 - 未解決だが、今回のobservation/experience/currentDesireに進展または新しい問いがある。
-- Feelingが一時的で、反復・停滞・置き換えの根拠がない。
+- keepReviewCountが0〜4回で、close根拠がない。
 
 制約:
+- keepReviewCountが1回だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / supersededで判断する。
+- Commitmentがあるだけではkeepしない。commitmentFlagは入力にない。
 - closeReasonは一つのみ。ID、status操作、次の手順、Tool名をreasonへ書かない。
 - reasonはconcern.focusと、どの入力根拠が判断を支えたかを短く説明する。
 - 入力にない事実・理由を作らない。`;
+
 
 
 const repairPrompt = `${concernDeactivationSystemPrompt} 直前の出力はschema検証に失敗した。新しい意味判断をせず、固定inputと直前出力だけを使い、同じschemaに適合するdecision、reason、必要ならcloseReasonを返す。`;

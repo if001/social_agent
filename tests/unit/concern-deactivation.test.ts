@@ -5,20 +5,7 @@ import type { Concern } from "../../src/domain/contracts.js";
 
 const concern: Concern = { id: "c1", focus: "菌糸ネットワークと計算機の比較", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
-  activeForDays: 40,
-  createdAt: "2026-01-01T00:00:00.000Z",
-  eventsSinceProgress: 2,
-  lastProgressAt: "2026-01-20T00:00:00.000Z",
-  recentFeelings: { boredom: 3, frustration: 1, restlessness: 1 },
-  recentDesires: { avoid: 2, rest: 1, play: 0 },
-  recentFailures: 2,
-  sameApproachRepeats: 3,
-  newMemoryCount: 0,
-  sameThemeRepeats: 0,
-  commitmentFlag: false,
-  commitments: [],
-  lastReviewAt: "2026-01-25T00:00:00.000Z",
-  reviewCount: 2
+  keepReviewCount: 2
 };
 
 function setup(overrides: {
