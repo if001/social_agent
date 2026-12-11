@@ -346,9 +346,6 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.currentSelf.disposition).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", disposition: "Careful learner", selfStory: "Growing continuously", commitments: ["Care"] });
     expect(input.substrate?.description).toContain("software-process");
-    expect(input.substrate?.description).toContain("Agentとしてできること");
-    expect(input.substrate?.description).toContain("memory=agent-private");
-    expect(input.substrate?.description).toContain("memory");
     expect(input.state).toMatchObject({ agentId: "a", concerns: [], relationships: [{ subjectId: "owner" }] });
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.memories).toEqual([]);

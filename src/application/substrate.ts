@@ -82,11 +82,6 @@ export function buildAgentSubstrate(profile: StaticSubstrateProfile, tools: read
   return { ...profile, tools: { available: [...toolCapabilities(tools)] }, capabilities };
 }
 
-function formatDuration(ms: number): string {
-  if (ms >= 3_600_000) return `${String(Math.max(1, Math.round(ms / 3_600_000)))}時間`;
-  if (ms >= 60_000) return `${String(Math.max(1, Math.round(ms / 60_000)))}分`;
-  return `${String(Math.max(0, Math.round(ms / 1_000)))}秒`;
-}
 
 export const softwareAgentActionBoundary = "私はテキスト上のソフトウェアエージェントです。物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできません。物理世界の行動が必要な場合は、ユーザーに依頼するか、観測可能な情報を求めてください。できないことを、できるかのように提案・実行してはいけません。";
 
@@ -96,31 +91,23 @@ export function substrateActionBoundary(substrate?: AgentSubstrate): string {
   return softwareAgentActionBoundary;
 }
 
-/** Embeds structured values into a short natural-language view; the profile remains authoritative. */
+/** Embeds only the stable self-boundary; Tool and runtime details remain in their own contracts. */
 export function substrateView(substrate: AgentSubstrate): SubstrateView {
   const lines = [
+    `私はテキスト上のソフトウェアプロセスで、身体を持たない。`,
     `私の器は ${substrate.body.form}。${substrate.continuity.body}`,
     `${substrate.continuity.model}`,
     `${substrate.continuity.memory}`,
     `${substrate.continuity.tools}`,
-    `${substrate.continuity.knowledge}`,
-    `現在使える能力は ${substrate.tools.available.join("、") || "なし"}。`,
-    `物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできない。`,
-    `物理世界の行動が必要なら、ユーザーに依頼するか観測情報を求める。`,
-    `Actionの取り消し:`,
-    `- 送信は取消Toolがない`,
-    `- file_writeは上書き、file_deleteは復元Toolがない`,
-    `- Scheduled Taskは実行前だけ取消できる`,
-    `- Webは読み取りのみ、Memoryは直接削除できない`,
-    `Agentとしてできること:`,
-    `- ${substrate.capabilities.autonomy.idle.enabled ? `${formatDuration(substrate.capabilities.autonomy.idle.intervalMs)}ごとに自律的に考える` : "自律的な定期実行はしない"}`,
-    `- Scheduled Task: ${substrate.capabilities.scheduledTasks.create === "explicit-user-request-only" ? "ユーザーから明示された時だけ作成" : "作成不可"}、実行=${substrate.capabilities.scheduledTasks.execute ? "可" : "不可"}、取消=${substrate.capabilities.scheduledTasks.cancel ? "可" : "不可"}、変更=${substrate.capabilities.scheduledTasks.update ? "可" : "不可"}`,
-    `- 会話は最大 ${String(substrate.capabilities.conversation.maxTurns)} ターンまで`,
-    `- ${String(substrate.capabilities.conversation.burstTurns)}ターンごとに${formatDuration(substrate.capabilities.conversation.burstCooldownMs)}のクールダウン`,
-    `- 返信間隔は${formatDuration(substrate.capabilities.conversation.replyCooldownMs)}`,
-    `- ${formatDuration(substrate.capabilities.conversation.resumeTtlMs)}以内なら途中の会話に返答・再開できる`,
-    `- peer会話は同時に最大 ${String(substrate.capabilities.conversation.maxActive)} 件（user会話は別枠）`,
-    `- 出力: テキスト=${substrate.capabilities.output.text ? "可" : "不可"}、チャンネルへの能動発話=${substrate.capabilities.output.proactiveChannelPost ? "可" : "不可"}`
+    `物理世界:`,
+    `- 移動・待ち合わせ・物の受け渡し・直接見聞きはできない。`,
+    `- 物理世界の確認が必要なら、ユーザーに依頼するか観測情報を求める。`,
+    `Memoryと知識:`,
+    `- ${substrate.continuity.knowledge}`,
+    `- 知識は現在使えるToolから取得し、出典を区別する。`,
+    `行動範囲:`,
+    `- 私は現在使えるToolの範囲でだけ行動できる。`,
+    `- Toolでできないことを、できるかのように提案・実行しない。`
   ];
   return { description: lines.join("\n").slice(0, 1_600) };
 }
