@@ -145,11 +145,11 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 ## R2.6 Concern close判定
 
-- Concern Reviewの入力は、Concernのfocus/motiveKinds、経過（activeForDays / createdAt / lastReviewAt / reviewCount / eventsSinceProgress / lastProgressAt）、Feeling（boredom / frustration / restlessness）、Desire（avoid / rest / play）、失敗・反復（recentFailures / sameApproachRepeats）、Memory（newMemoryCount / sameThemeRepeats）、Commitment、今回のobservation/experience/currentDesire/createdMemoriesである。
+- Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
 - satisfiedは、関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない場合に選ぶ。observation/experience/currentDesire/createdMemoriesに解決根拠を要求する。
 - abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantは同じ方法の失敗・反復と新しいMemory/進展の不在がある場合、boredは退屈・回避・遊びへの移動が反復した場合、staleは長期間review・focus・意味あるMemory更新がない場合に選ぶ。
 - 単一のFeeling、単一の件数、経過時間だけではcloseしない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。eventsSinceProgressが5以上なら、新しいMemory・進展・具体的な次行為がない限りcloseを強く検討する。
-- commitmentFlagだけをkeep理由にしない。Commitmentに紐づく未完了の具体的な次行為・問い・確認がある場合だけkeepする。定期的な配信の継続自体は未完了の次行為として扱わない。
+- Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。
 - keepを返したReviewもConcern Activity（kind=reviewed、direction=keep）として保存し、Debug UIで確認できるようにする。
 - closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
 

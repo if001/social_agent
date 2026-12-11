@@ -10,21 +10,10 @@ import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-creat
  * meaning for the current Concern.
  */
 export type ConcernReviewSignals = {
-  readonly activeForDays: number;
-  readonly createdAt: string;
-  readonly eventsSinceProgress: number;
-  readonly lastProgressAt: string;
-  readonly recentFeelings: { readonly boredom: number; readonly frustration: number; readonly restlessness: number };
-  readonly recentDesires: { readonly avoid: number; readonly rest: number; readonly play: number };
-  readonly recentFailures: number;
-  readonly sameApproachRepeats: number;
-  readonly newMemoryCount: number;
-  readonly sameThemeRepeats: number;
-  readonly commitmentFlag: boolean;
-  readonly commitments: readonly string[];
-  readonly lastReviewAt?: string;
-  readonly reviewCount: number;
+  /** Number of previous reviews that returned keep for this active Concern. */
+  readonly keepReviewCount: number;
 };
+
 
 export const ConcernReviewCloseReasonSchema = z.enum(["satisfied", "abandoned", "superseded", "stagnant", "bored", "stale"]);
 export type ConcernReviewCloseReason = z.infer<typeof ConcernReviewCloseReasonSchema>;

@@ -6,21 +6,7 @@ import { concernDeactivationSystemPrompt, concernReviewModelInput } from "../../
 const input: ConcernReviewInput = {
   agentId: "a",
   concern: { id: "c1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "active" },
-  signals: {
-    activeForDays: 40,
-    createdAt: "2026-01-01T00:00:00.000Z",
-  eventsSinceProgress: 2,
-  lastProgressAt: "2026-01-20T00:00:00.000Z",
-    recentFeelings: { boredom: 3, frustration: 1, restlessness: 1 },
-    recentDesires: { avoid: 2, rest: 1, play: 0 },
-    recentFailures: 2,
-    sameApproachRepeats: 3,
-    newMemoryCount: 0,
-    sameThemeRepeats: 0,
-    commitmentFlag: false,
-    commitments: [],
-    reviewCount: 2
-  }
+  signals: { keepReviewCount: 2 }
 };
 
 describe("concern deactivation model", () => {
@@ -28,18 +14,16 @@ describe("concern deactivation model", () => {
     expect(concernReviewModelInput(input)).toEqual({ concern: { focus: "菌糸ネットワーク", motiveKinds: ["curiosity"] }, signals: input.signals });
   });
 
-  it("FR-123: prompt covers stagnation, boredom, repetition and the single-feeling guard", () => {
+  it("FR-123: prompt covers keep-count stagnation and one-keep guard", () => {
     expect(concernDeactivationSystemPrompt).toContain("stagnant");
     expect(concernDeactivationSystemPrompt).toContain("bored");
-    expect(concernDeactivationSystemPrompt).toContain("単発");
+    expect(concernDeactivationSystemPrompt).toContain("keepReviewCountが1回だけではcloseしない");
+    expect(concernDeactivationSystemPrompt).toContain("keepReviewCountが5回以上");
     expect(concernDeactivationSystemPrompt).toContain("Commitment");
-    expect(concernDeactivationSystemPrompt).toContain("eventsSinceProgress");
-    expect(concernDeactivationSystemPrompt).toContain("eventsSinceProgressが5以上");
     expect(concernDeactivationSystemPrompt).toContain("satisfied:");
     expect(concernDeactivationSystemPrompt).toContain("abandoned:");
     expect(concernDeactivationSystemPrompt).toContain("superseded:");
     expect(concernDeactivationSystemPrompt).toContain("stale:");
-    expect(concernDeactivationSystemPrompt).toContain("単一のFeeling、単一の件数、経過時間だけでは閉じない");
   });
 
   it("FR-123: close requires a closeReason; keep does not", () => {
