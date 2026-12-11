@@ -31,6 +31,11 @@ describe("concern deactivation model", () => {
     expect(concernDeactivationSystemPrompt).toContain("bored");
     expect(concernDeactivationSystemPrompt).toContain("単発");
     expect(concernDeactivationSystemPrompt).toContain("Commitment");
+    expect(concernDeactivationSystemPrompt).toContain("satisfied:");
+    expect(concernDeactivationSystemPrompt).toContain("abandoned:");
+    expect(concernDeactivationSystemPrompt).toContain("superseded:");
+    expect(concernDeactivationSystemPrompt).toContain("stale:");
+    expect(concernDeactivationSystemPrompt).toContain("単一のFeeling、単一の件数、経過時間だけでは閉じない");
   });
 
   it("FR-123: close requires a closeReason; keep does not", () => {

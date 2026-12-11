@@ -6,7 +6,45 @@ import { toModelRecordView } from "./model-record-view.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
-export const concernDeactivationSystemPrompt = "現在のAgentの唯一のConcernを続けるか閉じるかを、指定されたfunction toolで返す。decisionはkeep又はclose。closeのときはcloseReasonをsatisfied、abandoned、superseded、stagnant、bored、staleから一つ選ぶ。今回のobservation・experience・currentDesire・createdMemoriesと、activeForDays、boredom・frustration・restlessnessの反復、avoid・rest・playの反復、同じ方法の失敗、新しいMemoryの不在、Commitmentを意味として読む。frustrationはanger、restlessnessはanxietyの代理指標である。今回の会話で疑問が解決し、現在のConcernがもう自分を動かさないならclose。長く続き、進展がなく、退屈・回避・反復があるならclose。Commitmentに紐づく、明確な次の一手があるならkeep。単発の一時的なFeelingだけではcloseしない。reasonは現在のConcernと根拠の関係を短く説明し、ID、status操作、次の手順を書かない。";
+export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯一のactive Concernを続けるか閉じるかを判定するReviewerです。指定されたfunction toolで一度だけ返してください。
+
+入力:
+- concern.focus: 長期的に関心を向ける対象。
+- concern.motiveKinds: focusへ向ける関心の方向。
+- activeForDays / createdAt / lastReviewAt / reviewCount: Concernの経過。
+- recentFeelings: boredom / frustration / restlessness。frustrationはanger、restlessnessはanxietyの代理指標。
+- recentDesires: avoid / rest / playの反復。avoidはrestを含む回避の代理指標。
+- recentFailures / sameApproachRepeats: 同じ方法の失敗・反復。
+- newMemoryCount / sameThemeRepeats: 新しいMemoryと同一テーマの反復。
+- commitmentFlag / commitments: Commitmentとして守るべき価値・役割・約束との関係。
+- observation / experience / currentDesire / createdMemories: 今回のEventと経験。
+
+判断手順:
+1. concern.focusとmotiveKindsを読み、今回のobservation・experience・currentDesireがその関心を進めたか、満たしたか、置き換えたかを確認する。
+2. 経過と反復を見る。activeForDays、reviewCount、lastReviewAt、newMemoryCount、sameThemeRepeats、sameApproachRepeats、recentFailuresを組み合わせ、進展・停滞・反復を判断する。
+3. FeelingとDesireは補助信号として読む。boredom、frustration、restlessness、avoid、rest、playの反復が、関心の変化を示すか確認する。
+4. commitmentsとの関係を確認する。commitmentFlagだけを根拠にしない。commitmentsがある場合は、その価値・役割・約束を守る具体的な次の一手があるかを見る。
+5. 単一のFeeling、単一の件数、経過時間だけでは閉じない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。
+6. closeする場合はcloseReasonを一つ選ぶ。keepする場合は理由を短く書く。
+
+closeReason:
+- satisfied: 関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない。observation/experience/currentDesire/createdMemoriesに解決の根拠がある。
+- abandoned: 価値・進展可能性・関係の前提を実際に失った。単なる不快感や一度の失敗では選ばない。
+- superseded: 別の関心・目標・関係が現在の関心を置き換えた。置き換えの根拠をobservation/experience/currentDesireに確認する。
+- stagnant: 同じ方法の失敗・反復があり、新しいMemoryや進展がない。単発の失敗では選ばない。
+- bored: 退屈・回避・遊びへの移動が反復し、関心が薄れた。一度のboredomだけでは選ばない。
+- stale: 長期間review・focus・意味あるMemory更新がなく、現在も動いていない。activeForDaysだけでは選ばない。
+
+keep:
+- commitmentに紐づく具体的な次の一手がある。
+- 未解決だが、今回のobservation/experience/currentDesireに進展または新しい問いがある。
+- Feelingが一時的で、反復・停滞・置き換えの根拠がない。
+
+制約:
+- closeReasonは一つのみ。ID、status操作、次の手順、Tool名をreasonへ書かない。
+- reasonはconcern.focusと、どの入力根拠が判断を支えたかを短く説明する。
+- 入力にない事実・理由を作らない。`;
+
 
 const repairPrompt = `${concernDeactivationSystemPrompt} 直前の出力はschema検証に失敗した。新しい意味判断をせず、固定inputと直前出力だけを使い、同じschemaに適合するdecision、reason、必要ならcloseReasonを返す。`;
 

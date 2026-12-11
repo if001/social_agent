@@ -343,6 +343,21 @@ Desireは、今回のEventを受けて「今、何をしたいか」を表す今
 
 Concernは、現在気に掛けていて、次のEventにも残る事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を含む。
 
+### 12.2 Concern close判定
+
+Concern Reviewは、focus/motiveKinds、経過、Feeling、Desire、失敗・反復、Memory、Commitment、今回のobservation/experience/currentDesire/createdMemoriesを意味として読む。単一のFeeling・件数・経過時間だけではcloseせず、複数の独立した根拠が同じ方向を示す場合だけcloseする。
+
+| closeReason | 判定 |
+|---|---|
+| satisfied | 関心の目的・問い・確認が満たされ、もう行動を動かさない |
+| abandoned | 価値・進展可能性・関係の前提を実際に失った |
+| superseded | 別の関心・目標・関係が置き換えた |
+| stagnant | 同じ方法の失敗・反復があり、新しいMemory・進展がない |
+| bored | 退屈・回避・遊びへの移動が反復し、関心が薄れた |
+| stale | 長期間review・focus・意味あるMemory更新がない |
+
+commitmentFlagだけをkeep理由にせず、Commitmentに紐づく具体的な次の一手、未解決の進展・新しい問いがある場合はkeepする。
+
 ### 12.1 Goal、mode、motiveKind、intentionの責務
 
 | 概念 | 責務 | 時間範囲 | 決めるもの |
