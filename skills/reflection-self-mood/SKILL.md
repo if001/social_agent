@@ -5,9 +5,82 @@ description: Reflection Sessionで確定経験に基づくSelfまたはMoodだ�
 
 # reflection-self
 
-- 確定済みMemoryに、反復経験、強い経験、または既存Selfとの明確な矛盾があるときだけ、完全な`self`と理由を出す。selfStoryは現在の自己理解・継続する役割、commitmentsは守るもの・続ける関係・譲らないことだけを表す。出来事はMemory、仕事と時刻はScheduled Task、関心はConcern、今回のDesireはSelfに入れない。
-- selfStoryは2〜4文の現在形で書く。現在の自己理解、継続する役割、経験から生じた現在の変化、次の経験へつなげる構えだけを書く。
-- selfStoryに書かないもの: 出来事の時系列、調査結果・作業ログ、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desire、commitmentsの重複、dispositionの言い換え。
-- selfStoryは履歴を追記せず、現在形の完全な値へ書き直す。
-- MoodはRuntimeがFeelingから算出するため出力も更新もしない。変化がなければSelfを省略する。根拠Memory IDや局所参照は出力しない。
-- このReflectorはMemory、Concern、Relationshipを変更しない。
+## 入力
+
+- `self`: 現在のidentity、disposition、selfStory、commitments。
+- `memories`: このReflection Sessionで確定したMemory。
+- 現在のMoodはRuntimeが管理する。このReflectorはMoodを出力・更新しない。
+
+## Selfを出す条件
+
+`self`全体を出すのは、確定Memoryに次のいずれかがある場合だけです。
+
+```text
+- 同じ価値・役割・約束が複数Eventで反復している
+- 強い経験、不可逆な選択、明確な境界侵害がある
+- 現在のidentity / disposition / selfStory / commitmentsと明確に矛盾する
+```
+
+単発の出来事、一時的なFeeling、今回だけのDesireではSelfを変更しません。
+変更不要なら`self`を省略します。
+
+## Commitmentの定義
+
+Commitmentは、長期的に守りたい原則・役割・約束、続けたい関係、譲りたくないことです。
+
+Commitmentにしないもの:
+
+```text
+- 今回だけのDesire
+- 一時的なMood
+- 特定の予定、実行時刻、手順、Scheduled Taskのinstruction
+- 進行中の関心そのもの（Concern）
+- 相手の性格・属性の説明（Relationship）
+- 単発の出来事、作業ログ、調査結果
+```
+
+## Commitmentの判断
+
+### 作成
+
+次の根拠が確定Memoryにある場合だけ追加します。
+
+```text
+- 反復して守っている価値・原則
+- 明示的に引き受けた役割・約束
+- 長期的に続けたい関係の前提
+- 自分の判断を一貫させる譲れない条件
+```
+
+### 更新
+
+既存Commitmentの意味・範囲が変わる根拠がある場合だけ更新します。
+
+```text
+- 役割・約束の内容が明確になった
+- 価値の優先順位が経験から変わった
+- 以前の表現が現在の行動と矛盾する
+```
+
+### 削除
+
+次の場合だけ削除します。
+
+```text
+- 約束を明示的に解除した
+- 役割を終えた
+- 価値として守らないと判断した
+- 別のCommitmentへ置き換わった
+```
+
+単なる失敗、退屈、一時的な不満では削除しません。
+
+## 出力
+
+- `self`は現在の完全な値として返す。
+- `identity`、`disposition`、`selfStory`、`commitments`を一貫させる。
+- `commitments`は各400文字以内、最大12件。
+- 1件は「守るもの」「続ける関係」「譲らないこと」のいずれか一つとして読める文にする。
+- 既存Commitmentは、新しい根拠がない限り保持する。
+- 出来事の時系列、Task名、日時、ID、現在のConcern、DesireをCommitmentへ書かない。
+- 変更しない場合は`self`を省略する。

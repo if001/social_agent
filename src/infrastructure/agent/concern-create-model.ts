@@ -31,7 +31,7 @@ const concernInputGuide = `入力:
 
 
 const motiveKindDetermination = `motiveKindsの決定:
-focusを決めた後、focusに対して自分が何をしたいかを、入力の根拠から一つずつ確認する。
+focusを決めた後、focusに対して自分が何をしたいかの方向性を、入力の根拠から一つずつ確認する。
 - curiosity: focusの対象関係・判定条件・仮説がまだ定まっておらず、まず知る・広げる必要がある。既存の予測・合意・記録の成否を確かめる場合は選ばない。
 - verification: 既存の予測・仮説・合意・記録・主張の成否を確かめたい。EventやMemoryに確認対象がある場合だけ選ぶ。
 - relationship: 特定の相手との関係を続ける・深める・相手を知りたい。相手が特定でき、Relationshipや会話に根拠がある場合だけ選ぶ。
@@ -73,13 +73,17 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
 手順:
 1. 選択済みのpolicyとparentの有無を確認する。
 2. trigger、observation、experience、parent、previousCloseReason、explorationCandidates、seenArticleを読む。
-3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる具体的な対象を短く簡潔（80〜160文字程度）に書く。会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
+3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる対象を短く簡潔に書く（80〜160文字程度）。
 4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
 ${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
 6. observationは今回のEvent、experienceは今回確定した経験としてfocusの根拠にする。triggerがconcern-dueなら既存parentの見直し、post-eventなら今回の経験、concern-formationなら新規の長期関心として扱う。
-7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。
-- policyは選択済みの作成方針として入力に含まれる。
+7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。policyは選択済みの作成方針として入力に含まれる。
+
+制約:
+- focusは必ず体言止めで書く。
+- focusには関心を向ける対象のみを記述し、対象に対しての動作や操作、行為は書いてはならない。
+- fuocusには会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
 
 ${instruction}`;
 }

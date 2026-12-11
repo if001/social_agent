@@ -69,6 +69,12 @@ describe("structured Reflection model", () => {
     expect(text).toContain("Scheduled Task");
     expect(text).toContain("Concern");
     expect(text).toContain("Desire");
+    expect(text).toContain("## Commitmentの判断");
+    expect(text).toContain("### 作成");
+    expect(text).toContain("### 更新");
+    expect(text).toContain("### 削除");
+    expect(text).toContain("長期的に守りたい原則・役割・約束");
+    expect(targetedReflectionSystemPrompt("self-mood")).toContain("Commitmentの作成・更新・削除");
   });
 
   it("FR-42: keeps the Relationship skill to durable current state only", () => {

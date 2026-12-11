@@ -358,6 +358,12 @@ Concern Reviewは、focus/motiveKinds、経過、Feeling、Desire、失敗・反
 
 commitmentFlagだけをkeep理由にせず、Commitmentに紐づく未完了の具体的な次行為・問い・確認がある場合だけkeepする。定期的な配信の継続自体は未完了の次行為として扱わない。keepもConcern Activityとして保存する。
 
+### 12.0 Commitmentの生成・更新
+
+Commitmentは、長期的に守りたい原則・役割・約束、続けたい関係、譲りたくないことを表す。今回のDesire、Mood、Scheduled Task、Concernの対象、Relationshipの人物説明、単発の出来事を含めない。
+
+Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけSelfを変更する。Commitmentは、反復して守る価値・原則、明示的に引き受けた役割・約束、長期的に続けたい関係の前提、一貫させる譲れない条件がある場合だけ追加する。役割・約束の明確化、価値の優先順位の変化、現在の行動との矛盾がある場合だけ更新し、明示的な解除・役割の終了・価値として守らない判断・別Commitmentへの置換がある場合だけ削除する。単なる失敗・退屈・一時的な不満では変更しない。変更不要ならselfを省略し、出力時は完全なSelfを返す。commitmentsは各400文字以内、最大12件とする。
+
 ### 12.1 Goal、mode、motiveKind、intentionの責務
 
 | 概念 | 責務 | 時間範囲 | 決めるもの |
