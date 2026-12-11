@@ -14,7 +14,7 @@ export function createOllamaConcernImpactModel(config: OllamaChatConfig, logger:
     const startedAt = Date.now();
     try {
       const result = await model.invoke([{ role: "system", content: concernImpactSystemPrompt }, { role: "user", content }], { signal });
-      logger.log("info", "concern_impact.model_completed", { agentId: input.source.agentId, sourceId: input.source.sourceId, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: JSON.stringify(result).length });
+      logger.log("info", "concern_impact.model_completed", { agentId: input.source.agentId, sourceId: input.source.sourceId, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: JSON.stringify(result ?? null).length });
       const normalized = normalizeModelOutput(ConcernImpactSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "concern_impact.unknown_fields_discarded", { agentId: input.source.agentId, sourceId: input.source.sourceId, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       return normalized.value;

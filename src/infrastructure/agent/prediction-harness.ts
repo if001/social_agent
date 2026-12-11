@@ -63,7 +63,7 @@ export function createOllamaPredictionModel(config: OllamaChatConfig, logger: Lo
           { role: "system", content: predictionSystemPrompt },
           { role: "user", content: inputJson }
         ], { signal });
-        logger.log("info", "prediction.model_completed", { elapsedMs: Date.now() - startedAt, systemPromptChars: predictionSystemPrompt.length, inputChars: inputJson.length, outputChars: JSON.stringify(result).length });
+        logger.log("info", "prediction.model_completed", { elapsedMs: Date.now() - startedAt, systemPromptChars: predictionSystemPrompt.length, inputChars: inputJson.length, outputChars: JSON.stringify(result ?? null).length });
         return normalizePrediction(result, logger);
       } catch (error) {
         const failure = providerFailure("G1/G2 prediction", error, signal);

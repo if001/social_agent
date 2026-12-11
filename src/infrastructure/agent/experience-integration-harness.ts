@@ -57,7 +57,7 @@ export function createOllamaEventExperienceRepairModel({ toolRegistry, ...config
     const startedAt = Date.now();
     try {
       const result = await model.invoke([{ role: "system", content: eventExperienceRepairSystemPrompt }, { role: "user", content: JSON.stringify(eventExperienceRepairInput(input, toolRegistry)) }], { signal });
-      logger.log("info", "event_experience_repair.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, elapsedMs: Date.now() - startedAt, outputChars: JSON.stringify(result).length });
+      logger.log("info", "event_experience_repair.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, elapsedMs: Date.now() - startedAt, outputChars: JSON.stringify(result ?? null).length });
       const normalized = normalizeModelOutput(EventExperienceSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "event_experience_repair.unknown_fields_discarded", { agentId: input.agentId, sourceRunId: input.sourceRunId, fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       return normalized.value;
@@ -73,7 +73,7 @@ function createJsonInvoker<T extends z.ZodType>(name: string, schema: T, system:
       const startedAt = Date.now();
       try {
         const result = await model.invoke([{ role: "system", content: system }, { role: "user", content }], { signal });
-        logger.log("info", "experience_integration.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: JSON.stringify(result).length });
+        logger.log("info", "experience_integration.model_completed", { agentId: input.agentId, sourceRunId: input.sourceRunId, target: name, elapsedMs: Date.now() - startedAt, inputChars: content.length, outputChars: JSON.stringify(result ?? null).length });
         return result;
       } catch (error) {
         const failure = providerFailure(`Experience Integration ${name}`, error, signal);

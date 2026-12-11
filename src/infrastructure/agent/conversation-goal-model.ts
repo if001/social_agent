@@ -39,7 +39,7 @@ export function createOllamaConversationGoalModel(config: OllamaChatConfig, logg
       const normalized = normalizeModelOutput(ConversationGoalSchema, result);
       if (normalized.discardedFieldPaths.length > 0) logger.log("info", "conversation_goal.unknown_fields_discarded", { fieldCount: normalized.discardedFieldPaths.length, fields: JSON.stringify(normalized.discardedFieldPaths) });
       const goal = ConversationGoalSchema.parse(normalized.value);
-      logger.log("info", "conversation_goal.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result).length });
+      logger.log("info", "conversation_goal.model_completed", { elapsedMs: Date.now() - startedAt, inputChars: payload.length, outputChars: JSON.stringify(result ?? null).length });
       return goal;
     } catch (error) {
       const failure = providerFailure("Conversation Goal", error, signal);
