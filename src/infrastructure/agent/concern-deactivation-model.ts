@@ -34,7 +34,7 @@ keep:
 
 制約:
 - keepReviewCountが1回だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / supersededで判断する。
-- Commitmentがあるだけではkeepしない。commitmentFlagは入力にない。
+- Commitmentは入力にない。Commitmentがあるだけではkeepしない。
 - closeReasonは一つのみ。ID、status操作、次の手順、Tool名をreasonへ書かない。
 - reasonはconcern.focusと、どの入力根拠が判断を支えたかを短く説明する。
 - 入力にない事実・理由を作らない。`;

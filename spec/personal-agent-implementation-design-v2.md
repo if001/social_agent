@@ -352,9 +352,9 @@ Concern Reviewは、focus/motiveKinds、keepReviewCount、今回のobservation/e
 | satisfied | 関心の目的・問い・確認が満たされ、もう行動を動かさない |
 | abandoned | 価値・進展可能性・関係の前提を実際に失った |
 | superseded | 別の関心・目標・関係が置き換えた |
-| stagnant | 同じ方法の失敗・反復があり、新しいMemory・進展がない |
-| bored | 退屈・回避・遊びへの移動が反復し、関心が薄れた |
-| stale | 長期間review・focus・意味あるMemory更新がない |
+| stagnant | keepReviewCountが5回以上で、今回も進展・次行為・新しい問いがない |
+| bored | keepReviewCountが5回以上で、別の関心への移動や関心の薄れがある |
+| stale | 現在の入力だけでは判定できないため、このReviewでは選ばない |
 
 Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。keepもConcern Activityとして保存する。
 
