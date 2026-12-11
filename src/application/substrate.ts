@@ -34,7 +34,6 @@ export const StaticSubstrateProfileSchema = z.object({
   }).strict().default({ physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" }),
   model: z.object({ form: z.literal("llm"), replacement: ReplacementSchema }).strict(),
   memory: z.object({
-    store: z.literal("postgres"),
     scope: z.literal("agent-private"),
     persistence: PersistenceSchema,
     portability: PortabilitySchema
@@ -60,7 +59,7 @@ export const defaultStaticSubstrateProfile: StaticSubstrateProfile = {
   physical: { presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] },
   actionRange: { physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" },
   model: { form: "llm", replacement: "replaceable" },
-  memory: { store: "postgres", scope: "agent-private", persistence: "durable", portability: "portable" },
+  memory: { scope: "agent-private", persistence: "durable", portability: "portable" },
   knowledge: { memory: "agent-private", conversation: "exchange", web: "shared-archive" },
   tools: { replacement: "replaceable" }
 };
