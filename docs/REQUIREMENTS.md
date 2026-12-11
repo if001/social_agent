@@ -143,6 +143,15 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - Desire.focusは今回のEventで働きかける具体的な対象、Desire.intentionは今回の行動方向を表す。Desire SelectorはEvent、Goalとmode、ConcernのfocusとmotiveKinds、Mood、PredictionContextを総合してintentionを一つ決める。
 - modeはDesire Selectorの候補を会話の方向へ制約するが、mode単独でintentionを決めない。modeとmotiveKindsが同じ方向を指しても二重に加点せず、Event・Goal・制約を優先する。
 
+## R2.6 Concern close判定
+
+- Concern Reviewの入力は、Concernのfocus/motiveKinds、経過（activeForDays / createdAt / lastReviewAt / reviewCount）、Feeling（boredom / frustration / restlessness）、Desire（avoid / rest / play）、失敗・反復（recentFailures / sameApproachRepeats）、Memory（newMemoryCount / sameThemeRepeats）、Commitment、今回のobservation/experience/currentDesire/createdMemoriesである。
+- satisfiedは、関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない場合に選ぶ。observation/experience/currentDesire/createdMemoriesに解決根拠を要求する。
+- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantは同じ方法の失敗・反復と新しいMemory/進展の不在がある場合、boredは退屈・回避・遊びへの移動が反復した場合、staleは長期間review・focus・意味あるMemory更新がない場合に選ぶ。
+- 単一のFeeling、単一の件数、経過時間だけではcloseしない。複数の独立した根拠が同じ方向を示す場合だけcloseを検討する。
+- commitmentFlagだけをkeep理由にしない。Commitmentに紐づく具体的な次の一手、未解決の進展・新しい問いがある場合はkeepする。
+- closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
+
 ## R3. 構造化Agent Core
 
 - FR-11：Deep Agentsの`createDeepAgent`と`toolStrategy`による`responseFormat`を本番経路で使用する。（C-16, C-23）
