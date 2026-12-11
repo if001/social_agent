@@ -35,9 +35,9 @@ describe("configuration and lifecycle", () => {
   it("FR-6, FR-7: validates the committed Initial Self files", async () => {
     const [ao, aka, shiro] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml"), loadInitialSelfFile("config/initial-self/shiro.yaml")]);
     expect(ao.family).toEqual(aka.family);
-    expect(ao.substrate.continuity.body).toContain("器が変わっても自分は続く");
-    expect(aka.substrate.continuity.memory).toContain("経験は器に依存しない");
-    expect(shiro.substrate.continuity.tools).toContain("できることが変わっても自己は連続する");
+    expect(ao.substrate?.continuity.body).toContain("器が変わっても自分は続く");
+    expect(aka.substrate?.continuity.memory).toContain("経験は器に依存しない");
+    expect(shiro.substrate?.continuity.tools).toContain("できることが変わっても自己は連続する");
     expect(ao.agent.initialDisposition).not.toBe(aka.agent.initialDisposition);
     expect(ao.agent.initialDisposition).toContain("坂本龍一");
     expect(ao.agent.initialDisposition).toContain("試さずに分かったつもり");
@@ -49,7 +49,7 @@ describe("configuration and lifecycle", () => {
     expect(shiro.agent.initialDisposition).toContain("面白くない調べ物は後回し");
     expect(aka.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "agent:shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(shiro.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "agent:aka" }), expect.objectContaining({ subjectId: "user-main" })]));
-    expect(aka.substrate).toMatchObject({ embodiment: "software-agent", memory: { scope: "agent-private", persistence: "durable" }, knowledge: { web: "shared-archive" } });
+    expect(aka.substrate).toMatchObject({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る" } });
     expect(ao.agent.initialDisposition).not.toContain("問いを一つ選び");
     expect(aka.agent.initialDisposition).not.toContain("複数の可能性を比べ");
     for (const config of [ao, aka, shiro]) {

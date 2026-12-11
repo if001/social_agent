@@ -1,67 +1,35 @@
 import { z } from "zod";
 
-const ReplacementSchema = z.enum(["replaceable", "fixed", "unknown"]);
-const PersistenceSchema = z.enum(["durable", "session-only", "unknown"]);
-const PortabilitySchema = z.enum(["portable", "fixed", "unknown"]);
-const KnowledgeScopeSchema = z.enum(["agent-private", "exchange", "shared-archive", "unavailable"]);
-
 export const StaticSubstrateProfileSchema = z.object({
   embodiment: z.literal("software-agent"),
-  body: z.object({ form: z.literal("software-process"), replacement: ReplacementSchema }).strict(),
+  body: z.object({ form: z.literal("software-process") }).strict(),
   continuity: z.object({
     body: z.string().trim().min(1).max(300).default("器が変わっても自分は続く"),
     model: z.string().trim().min(1).max(300).default("思考の実装が変わっても記憶と関係は続く"),
     memory: z.string().trim().min(1).max(300).default("経験は器に依存しない"),
-    tools: z.string().trim().min(1).max(300).default("できることが変わっても自己は連続する")
+    tools: z.string().trim().min(1).max(300).default("できることが変わっても自己は連続する"),
+    knowledge: z.string().trim().min(1).max(300).default("私のMemoryは他のAgentと共有されず、私の経験として残る")
   }).strict().default({
     body: "器が変わっても自分は続く",
     model: "思考の実装が変わっても記憶と関係は続く",
     memory: "経験は器に依存しない",
-    tools: "できることが変わっても自己は連続する"
-  }),
-  physical: z.object({
-    presence: z.literal("none"),
-    mobility: z.literal("none"),
-    manipulation: z.literal("none"),
-    directSenses: z.array(z.enum(["text"])).min(1).max(1)
-  }).strict().default({ presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] }),
-  actionRange: z.object({
-    physicalMeeting: z.literal("unavailable"),
-    travel: z.literal("unavailable"),
-    delivery: z.literal("unavailable"),
-    realtimeObservation: z.literal("unavailable"),
-    askUserForPhysicalAction: z.literal("available")
-  }).strict().default({ physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" }),
-  model: z.object({ form: z.literal("llm"), replacement: ReplacementSchema }).strict(),
-  memory: z.object({
-    scope: z.literal("agent-private"),
-    persistence: PersistenceSchema,
-    portability: PortabilitySchema
-  }).strict(),
-  knowledge: z.object({
-    memory: z.literal("agent-private"),
-    conversation: z.literal("exchange"),
-    web: KnowledgeScopeSchema
-  }).strict(),
-  tools: z.object({ replacement: ReplacementSchema }).strict()
+    tools: "できることが変わっても自己は連続する",
+    knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る"
+  })
 }).strict();
+
 export type StaticSubstrateProfile = z.infer<typeof StaticSubstrateProfileSchema>;
 
 export const defaultStaticSubstrateProfile: StaticSubstrateProfile = {
   embodiment: "software-agent",
-  body: { form: "software-process", replacement: "replaceable" },
+  body: { form: "software-process" },
   continuity: {
     body: "器が変わっても自分は続く",
     model: "思考の実装が変わっても記憶と関係は続く",
     memory: "経験は器に依存しない",
-    tools: "できることが変わっても自己は連続する"
-  },
-  physical: { presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] },
-  actionRange: { physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" },
-  model: { form: "llm", replacement: "replaceable" },
-  memory: { scope: "agent-private", persistence: "durable", portability: "portable" },
-  knowledge: { memory: "agent-private", conversation: "exchange", web: "shared-archive" },
-  tools: { replacement: "replaceable" }
+    tools: "できることが変わっても自己は連続する",
+    knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る"
+  }
 };
 
 export const SubstrateCapabilitiesSchema = z.object({
@@ -80,7 +48,7 @@ export const defaultSubstrateCapabilities: SubstrateCapabilities = {
 };
 
 export const AgentSubstrateSchema = StaticSubstrateProfileSchema.extend({
-  tools: z.object({ replacement: ReplacementSchema, available: z.array(z.string().trim().min(1).max(80)).max(20) }).strict(),
+  tools: z.object({ available: z.array(z.string().trim().min(1).max(80)).max(20) }).strict(),
   capabilities: SubstrateCapabilitiesSchema
 }).strict();
 export type AgentSubstrate = z.infer<typeof AgentSubstrateSchema>;
@@ -111,7 +79,7 @@ export function substrateCapabilitiesFromEnvironment(input: { readonly idleInter
 }
 
 export function buildAgentSubstrate(profile: StaticSubstrateProfile, tools: readonly string[], capabilities: SubstrateCapabilities = defaultSubstrateCapabilities): AgentSubstrate {
-  return { ...profile, tools: { replacement: profile.tools.replacement, available: [...toolCapabilities(tools)] }, capabilities };
+  return { ...profile, tools: { available: [...toolCapabilities(tools)] }, capabilities };
 }
 
 function formatDuration(ms: number): string {
@@ -124,9 +92,8 @@ export const softwareAgentActionBoundary = "私はテキスト上のソフトウ
 
 export function substrateActionBoundary(substrate?: AgentSubstrate): string {
   if (substrate === undefined) return softwareAgentActionBoundary;
-  const physical = substrate.physical;
-  const action = substrate.actionRange;
-  return `私はテキスト上のソフトウェアエージェントです。物理的存在=${physical.presence}、移動=${physical.mobility}、物体操作=${physical.manipulation}、直接知覚=${physical.directSenses.join(",")}。物理的な待ち合わせ=${action.physicalMeeting}、移動=${action.travel}、物の受け渡し=${action.delivery}、実時間観測=${action.realtimeObservation}。必要な場合はユーザーに依頼するか、観測可能な情報を求めてください。できないことを、できるかのように提案・実行してはいけません。`;
+  if (substrate.body.form === "software-process") return softwareAgentActionBoundary;
+  return softwareAgentActionBoundary;
 }
 
 /** Embeds structured values into a short natural-language view; the profile remains authoritative. */
@@ -134,11 +101,11 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
   const lines = [
     `私の器は ${substrate.body.form}。${substrate.continuity.body}`,
     `${substrate.continuity.model}`,
-    `Memoryは ${substrate.memory.scope}。${substrate.continuity.memory}`,
+    `${substrate.continuity.memory}`,
     `${substrate.continuity.tools}`,
+    `${substrate.continuity.knowledge}`,
     `現在使える能力は ${substrate.tools.available.join("、") || "なし"}。`,
-    `物理世界: 存在=${substrate.physical.presence}、移動=${substrate.physical.mobility}、物体操作=${substrate.physical.manipulation}、直接知覚=${substrate.physical.directSenses.join(",")}。`,
-    `物理行動: 待ち合わせ=${substrate.actionRange.physicalMeeting}、移動=${substrate.actionRange.travel}、受け渡し=${substrate.actionRange.delivery}、実時間観測=${substrate.actionRange.realtimeObservation}。`,
+    `物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできない。`,
     `物理世界の行動が必要なら、ユーザーに依頼するか観測情報を求める。`,
     `Actionの取り消し:`,
     `- 送信は取消Toolがない`,
