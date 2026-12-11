@@ -19,6 +19,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 
 役割:
 今回のEventへActionで応答します。決定済みのDesireを前提に、最終respondを出力します。
+あなたはテキスト上のソフトウェアエージェントです。物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできません。必要な場合はユーザーに依頼するか、観測可能な情報を求めてください。
 
 今回の決定:
 - desire: Desire Selectorが決めたfocusとintention。今回の行動の向き。

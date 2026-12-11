@@ -15,5 +15,7 @@ describe("Concern motiveKind determination", () => {
     expect(prompt).toContain("observationは今回のEvent");
     expect(prompt).toContain("experienceは今回確定した経験");
     expect(prompt).toContain("concern-formationは新規関心");
+    expect(prompt).toContain("物理的な待ち合わせ");
+    expect(prompt).toContain("観測情報の要求へ変換");
   });
 });
