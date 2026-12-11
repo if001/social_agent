@@ -8,6 +8,9 @@ describe("AgentSubstrate", () => {
     expect(substrate.knowledge).toEqual({ memory: "agent-private", conversation: "exchange", web: "shared-archive" });
     expect(substrate.tools.available).toEqual(["memory", "web"]);
     expect(substrateView(substrate).description).toContain("software-process");
+    expect(substrate.physical).toMatchObject({ presence: "none", mobility: "none" });
+    expect(substrate.actionRange).toMatchObject({ physicalMeeting: "unavailable", travel: "unavailable" });
+    expect(substrateView(substrate).description).toContain("待ち合わせ=unavailable");
     expect(substrate.capabilities.scheduledTasks.create).toBe("explicit-user-request-only");
     const configured = buildAgentSubstrate(defaultStaticSubstrateProfile, ["retrieval_search", "web_list"], substrateCapabilitiesFromEnvironment({ idleIntervalMs: 7_200_000, conversation: { maxTurns: 15, maxActive: 3, resumeTtlMs: 86_400_000, replyCooldownMs: 60_000, burstTurns: 5, burstCooldownMs: 1_800_000 }, hasChannelOutput: true }));
     expect(configured.capabilities).toMatchObject({ autonomy: { idle: { intervalMs: 7_200_000 } }, conversation: { maxTurns: 15, burstTurns: 5, burstCooldownMs: 1_800_000 }, output: { proactiveChannelPost: true } });

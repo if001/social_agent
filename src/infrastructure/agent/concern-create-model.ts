@@ -73,16 +73,17 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
 手順:
 1. 選択済みのpolicyとparentの有無を確認する。
 2. trigger、observation、experience、parent、previousCloseReason、explorationCandidates、seenArticleを読む。
-3. 入力にある具体物を一つ選び、focusを決める。focusは初見で意味が分かる対象を短く簡潔に書く（80〜160文字程度）。
+3. 入力にある具体物を一つ選び、focusを決める（80〜160文字程度）。
 4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
 ${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
 6. observationは今回のEvent、experienceは今回確定した経験としてfocusの根拠にする。triggerがconcern-dueなら既存parentの見直し、post-eventなら今回の経験、concern-formationなら新規の長期関心として扱う。
+   substrateの物理境界を超えるfocus（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）を作らない。必要な場合は、ユーザーへの依頼や観測情報の要求へ変換する。
 7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。policyは選択済みの作成方針として入力に含まれる。
 
 制約:
-- focusは必ず体言止めで書く。
-- focusには関心を向ける対象のみを記述し、対象に対しての動作や操作、行為は書いてはならない。
+- focusは文章としない。関心を示す対象のみを記述する。
+- focusには対象に対しての動作や操作、行為は書いてはならない。
 - fuocusには会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
 
 ${instruction}`;

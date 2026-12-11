@@ -1,5 +1,6 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
 import { desireExpressionPolicy, desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
+import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
@@ -17,9 +18,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 6. Relationship: 現在の相手理解。
 7. Mood: 現在の情緒的な背景。
 8. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
+9. substrateBoundary: 自分の行動範囲。物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできない。
 
 手順:
 1. Eventの事実・依頼・宛先を確認する。
+   substrateBoundaryを超えるDesire（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）をfocusやintentionにしない。必要な場合はconnect/protectで、ユーザーへの依頼や観測情報の要求へ変換する。
 2. currentConcernが今回のEventと関係するか確認する。関係しない場合も、無理にConcernへ結び付けない。
 3. conversationがある場合、Goalとmodeを分けて確認する。
    Goalは「このreply chainで何を成し遂げるか」。
@@ -107,7 +110,8 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
         commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
         relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
         mood: input.state.mood,
-        predictionContext: input.predictionContext
+        predictionContext: input.predictionContext,
+        substrateBoundary: softwareAgentActionBoundary
       };
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });

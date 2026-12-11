@@ -8,6 +8,19 @@ const KnowledgeScopeSchema = z.enum(["agent-private", "exchange", "shared-archiv
 export const StaticSubstrateProfileSchema = z.object({
   embodiment: z.literal("software-agent"),
   body: z.object({ form: z.literal("software-process"), replacement: ReplacementSchema }).strict(),
+  physical: z.object({
+    presence: z.literal("none"),
+    mobility: z.literal("none"),
+    manipulation: z.literal("none"),
+    directSenses: z.array(z.enum(["text"])).min(1).max(1)
+  }).strict().default({ presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] }),
+  actionRange: z.object({
+    physicalMeeting: z.literal("unavailable"),
+    travel: z.literal("unavailable"),
+    delivery: z.literal("unavailable"),
+    realtimeObservation: z.literal("unavailable"),
+    askUserForPhysicalAction: z.literal("available")
+  }).strict().default({ physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" }),
   model: z.object({ form: z.literal("llm"), replacement: ReplacementSchema }).strict(),
   memory: z.object({
     store: z.literal("postgres"),
@@ -27,6 +40,8 @@ export type StaticSubstrateProfile = z.infer<typeof StaticSubstrateProfileSchema
 export const defaultStaticSubstrateProfile: StaticSubstrateProfile = {
   embodiment: "software-agent",
   body: { form: "software-process", replacement: "replaceable" },
+  physical: { presence: "none", mobility: "none", manipulation: "none", directSenses: ["text"] },
+  actionRange: { physicalMeeting: "unavailable", travel: "unavailable", delivery: "unavailable", realtimeObservation: "unavailable", askUserForPhysicalAction: "available" },
   model: { form: "llm", replacement: "replaceable" },
   memory: { store: "postgres", scope: "agent-private", persistence: "durable", portability: "portable" },
   knowledge: { memory: "agent-private", conversation: "exchange", web: "shared-archive" },
@@ -89,6 +104,15 @@ function formatDuration(ms: number): string {
   return `${String(Math.max(0, Math.round(ms / 1_000)))}秒`;
 }
 
+export const softwareAgentActionBoundary = "私はテキスト上のソフトウェアエージェントです。物理的な移動・待ち合わせ・物の受け渡し・直接見聞きはできません。物理世界の行動が必要な場合は、ユーザーに依頼するか、観測可能な情報を求めてください。できないことを、できるかのように提案・実行してはいけません。";
+
+export function substrateActionBoundary(substrate?: AgentSubstrate): string {
+  if (substrate === undefined) return softwareAgentActionBoundary;
+  const physical = substrate.physical;
+  const action = substrate.actionRange;
+  return `私はテキスト上のソフトウェアエージェントです。物理的存在=${physical.presence}、移動=${physical.mobility}、物体操作=${physical.manipulation}、直接知覚=${physical.directSenses.join(",")}。物理的な待ち合わせ=${action.physicalMeeting}、移動=${action.travel}、物の受け渡し=${action.delivery}、実時間観測=${action.realtimeObservation}。必要な場合はユーザーに依頼するか、観測可能な情報を求めてください。できないことを、できるかのように提案・実行してはいけません。`;
+}
+
 /** Embeds structured values into a short natural-language view; the profile remains authoritative. */
 export function substrateView(substrate: AgentSubstrate): SubstrateView {
   const lines = [
@@ -98,6 +122,9 @@ export function substrateView(substrate: AgentSubstrate): SubstrateView {
     `知識は memory=${substrate.knowledge.memory}、conversation=${substrate.knowledge.conversation}、web=${substrate.knowledge.web}。`,
     `Toolのreplacementは ${substrate.tools.replacement}。`,
     `現在使える能力は ${substrate.tools.available.join("、") || "なし"}。`,
+    `物理世界: 存在=${substrate.physical.presence}、移動=${substrate.physical.mobility}、物体操作=${substrate.physical.manipulation}、直接知覚=${substrate.physical.directSenses.join(",")}。`,
+    `物理行動: 待ち合わせ=${substrate.actionRange.physicalMeeting}、移動=${substrate.actionRange.travel}、受け渡し=${substrate.actionRange.delivery}、実時間観測=${substrate.actionRange.realtimeObservation}。`,
+    `物理世界の行動が必要なら、ユーザーに依頼するか観測情報を求める。`,
     `Actionの取り消し:`,
     `- 送信は取消Toolがない`,
     `- file_writeは上書き、file_deleteは復元Toolがない`,
