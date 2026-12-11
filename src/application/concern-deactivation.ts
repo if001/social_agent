@@ -87,6 +87,17 @@ export interface ConcernContextLoader {
 }
 
 export interface ConcernLifecycleRepository extends ConcernContextLoader {
+  recordReview(input: {
+    readonly agentId: string;
+    readonly concernId: string;
+    readonly decision: "keep" | "close";
+    readonly reason: string;
+    readonly now: string;
+    readonly evidenceMemoryIds?: readonly string[];
+    readonly eventId?: string;
+    readonly runId?: string;
+    readonly reflectionId?: string;
+  }): Promise<void>;
   update(input: {
     readonly agentId: string;
     readonly concernId: string;
@@ -222,7 +233,20 @@ export class ConcernLifecycle {
 
     const signals = await this.repository.loadSignals(input.agentId, concern, input.now);
     const review = await this.reviewer.review({ agentId: input.agentId, concern, signals, ...(input.observation === undefined ? {} : { observation: input.observation }), ...(input.experience === undefined ? {} : { experience: input.experience }), ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }), ...(input.createdMemories === undefined ? {} : { createdMemories: input.createdMemories }) }, signal);
-    if (review.decision === "keep") return { closed: false, reason: review.reason };
+    if (review.decision === "keep") {
+      await this.repository.recordReview({
+        agentId: input.agentId,
+        concernId: concern.id,
+        decision: "keep",
+        reason: review.reason,
+        now: input.now,
+        ...(input.evidenceMemoryIds === undefined ? {} : { evidenceMemoryIds: input.evidenceMemoryIds }),
+        ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+        ...(input.runId === undefined ? {} : { runId: input.runId }),
+        ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
+      });
+      return { closed: false, reason: review.reason };
+    }
 
     await this.repository.close({
       agentId: input.agentId,

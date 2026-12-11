@@ -98,6 +98,31 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
     };
   }
 
+  async recordReview(input: {
+    readonly agentId: string;
+    readonly concernId: string;
+    readonly decision: "keep" | "close";
+    readonly reason: string;
+    readonly now: string;
+    readonly evidenceMemoryIds?: readonly string[];
+    readonly eventId?: string;
+    readonly runId?: string;
+    readonly reflectionId?: string;
+  }): Promise<void> {
+    await this.database.db.insert(concernActivities).values({
+      id: `review:${input.agentId}:${input.concernId}:${input.now}`,
+      concernId: input.concernId,
+      kind: "reviewed",
+      direction: input.decision,
+      reason: input.reason,
+      evidenceMemoryIds: [...(input.evidenceMemoryIds ?? [])],
+      ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
+      occurredAt: new Date(input.now)
+    }).onConflictDoNothing({ target: concernActivities.id });
+  }
+
   async update(input: { readonly agentId: string; readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly MotiveKind[]; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
       const updated = await transaction.update(concerns).set({ focus: input.focus, motiveKinds: [...input.motiveKinds], version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(

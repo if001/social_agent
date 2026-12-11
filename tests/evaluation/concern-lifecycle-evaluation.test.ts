@@ -40,6 +40,10 @@ function lifecycleFor(store: Store, self: ConcernCreationContext["self"], review
   const deactivationRepository = {
     loadActive: () => Promise.resolve(store.concerns.find(({ status }) => status === "active")),
     loadSignals: () => Promise.resolve(reviewSignals),
+    recordReview: (input: { concernId: string; decision: string; reason: string }) => {
+      store.activities.push({ concernId: input.concernId, kind: "reviewed", direction: input.decision, reason: input.reason });
+      return Promise.resolve();
+    },
     close: (input: { concernId: string; reason: string }) => {
       store.concerns = store.concerns.map((concern) => concern.id === input.concernId ? { ...concern, status: "inactive" } : concern);
       store.activities.push({ concernId: input.concernId, kind: "deactivated", reason: input.reason });

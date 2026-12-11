@@ -27,11 +27,12 @@ function setup(overrides: {
   const loadActive = vi.fn(() => Promise.resolve(overrides.active));
   const loadSignals = vi.fn(() => Promise.resolve(signals));
   const close = vi.fn(overrides.close ?? (() => Promise.resolve()));
+  const recordReview = vi.fn(() => Promise.resolve());
   const update = vi.fn(() => Promise.resolve());
   const updater = { generate: vi.fn(() => Promise.resolve({ focus: "菌糸ネットワークの比較", motiveKinds: ["verification"] as const })) };
   const review = vi.fn(overrides.review ?? (() => Promise.resolve({ decision: "keep", reason: "まだ進められる" })));
-  const service = new ConcernLifecycle({ loadActive, loadSignals, close, update }, { review } as unknown as ConcernReviewer, undefined, updater);
-  return { service, loadActive, loadSignals, close, update, updater, review };
+  const service = new ConcernLifecycle({ loadActive, loadSignals, close, recordReview, update }, { review } as unknown as ConcernReviewer, undefined, updater);
+  return { service, loadActive, loadSignals, close, recordReview, update, updater, review };
 }
 
 const input = { agentId: "a", trigger: "concern-due" as const, now: "2026-02-10T00:00:00.000Z" };
@@ -58,9 +59,10 @@ describe("ConcernLifecycle", () => {
   });
 
   it("FR-123: keeps the Concern when the reviewer returns keep", async () => {
-    const { service, close } = setup({ active: concern });
+    const { service, close, recordReview } = setup({ active: concern });
     await expect(service.deactivate(input, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだ進められる" });
     expect(close).not.toHaveBeenCalled();
+    expect(recordReview).toHaveBeenCalledWith(expect.objectContaining({ decision: "keep", reason: "まだ進められる" }));
   });
 
   it("FR-123: closes with the reviewer's closeReason", async () => {
