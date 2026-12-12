@@ -302,43 +302,41 @@ inactive:
   - 返信には再利用しない
 ```
 
-同じ論文の話を後日行う場合は、
-新しいConversationをactiveで開始する。
+同じConcernの話題を後日また扱う場合は、
+その時点の新しいEventから別のConversationが作られる可能性がある。
+これは強制ではなく、Concernが継続している場合の選択肢である。
 
 ```text
 論文Conversation 1:
   maxTurns到達
   → inactive
 
-論文Conversation 2:
-  同じ論文、別の機会
-  → 新しいConversationとしてactive
+その後、新しいrootまたはidle Eventから
+論文についてのConversation 2が始まる
+  → Conversation 2は独立した新しいConversation
 ```
 
-旧Conversationを再開したとは扱わない。
+これはConversation 1の再開でも、引き継ぎでもない。
+同じConcernを背景にした別のConversationである。
 
 ### inactive Conversationへの返信
 
-inactive Conversationへの返信は、
-過去のConversationを再開しない。
+inactive Conversationには返信できない。
 
 ```text
 inactive Conversationへの返信
-  → 新しいConversationをactiveで開始できる
+  → 応答しない
+  → 新しいConversationも開始しない
 ```
 
-条件:
+返信を契機に新しいConversationを作ることはしない。
+新しいConversationは、新しいrootまたはidle Eventなど、
+独立したEventからだけ開始する。
 
-```text
-- active枠に空きがある
-- 同じpeerのactiveがない
-- 返信が新しい会話として妥当
-```
-
-ただし、この挙動は以前の
-「abandoned Conversationへの返信では新しい会話を開始しない」
-という修正と衝突する。
-inactive化へ移行する際に、あわせて見直す必要がある。
+同じConcernの話題であっても、
+旧Conversationの履歴・turn数・cooldownを引き継がない。
+必要ならMemoryとConcernを参照し、
+新しいConversationとして最初から始める。
 
 ## 影響範囲
 
@@ -354,16 +352,16 @@ inactive化へ移行する際に、あわせて見直す必要がある。
 | Desire Selector | Goal/modeを入力から削除 |
 | Agent Core | Goal/modeを入力から削除 |
 | IdleConversationGate | Goal/modeではなく、thread・participant・履歴・active枠で判断 |
+| inactive Conversationへの返信 | 応答しない。新しいConversationも開始しない |
 | Debug UI | Goal/mode/完了理由を削除。active/inactive、最終活動、turn数、cooldownを表示 |
 
 ## 未決事項
 
-1. inactive Conversationへの返信を、新しいConversationとして許可するか。
-2. human ConversationにもTTLを適用するか。現状のTTLはpeer向け。
-3. `PEER_CONVERSATION_RESUME_TTL_MS`をactive期限として改名するか。
-4. inactive化を書き込み時に行うか、読み取り時に期限切れを判定するか。
-5. active枠の上限をpeer以外にも適用するか。
-6. Debug UIのConversation Treeで、同一スレッド内のConversation境界をどう表示するか。
+1. human ConversationにもTTLを適用するか。現状のTTLはpeer向け。
+2. `PEER_CONVERSATION_RESUME_TTL_MS`をactive期限として改名するか。
+3. inactive化を書き込み時に行うか、読み取り時に期限切れを判定するか。
+4. active枠の上限をpeer以外にも適用するか。
+5. Debug UIのConversation Treeで、同一スレッド内のConversation境界をどう表示するか。
 
 ## 結論
 
