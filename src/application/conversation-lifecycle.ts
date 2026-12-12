@@ -7,7 +7,6 @@ export type ConversationTransition = z.infer<typeof ConversationTransitionSchema
 
 export type ConversationLifecycleInput = {
   readonly goal: string;
-  readonly mode: NonNullable<AgentCoreInput["conversation"]>["mode"];
   readonly observation: string;
   readonly action: AgentAction;
 };

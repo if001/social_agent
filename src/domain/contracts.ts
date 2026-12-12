@@ -510,11 +510,9 @@ export const AgentCoreInputSchema = z.object({
   memoryRetrievalTrace: z.array(MemoryRetrievalTraceSchema).default([]),
   predictionContext: PredictionContextSchema.optional(),
   conversation: z.object({
-    goal: z.string().trim().min(1).max(400).describe("このreply chainで自分が得たい、確かめたい、伝えたい、又は変えたい安定した目的"),
-    mode: ConversationModeSchema.describe("会話開始時に固定する向き。入力では自然言語viewとしてGoalと併せて読む"),
-    status: z.enum(["candidate", "active"]).describe("candidateは今回replyした時だけ開始し、activeは既存Conversationの継続"),
+    status: z.enum(["candidate", "active"]).describe("candidateは今回応答して開始し、activeは既存Conversationの継続"),
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始又はidle再開で使う自然言語の相手表示。IDや配送先ではない")
-  }).strict().optional().describe("現在のreply chainに限るConversation Goal。別Conversationの履歴はMemory化されない限り含めない"),
+  }).strict().optional().describe("現在のConversation文脈。Goalやmodeは持たない"),
   availableTools: z.array(z.object({ name: Id, description: NaturalLanguage, inputSchema: z.record(z.string(), z.unknown()) })),
   runtimeConstraints: z.array(NaturalLanguage),
   limits: RunLimitsSchema

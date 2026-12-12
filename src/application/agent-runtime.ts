@@ -52,9 +52,9 @@ export interface RuntimePersistence {
   conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
-  activeConversation?(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
+  activeConversation?(event: DomainEvent): Promise<{ readonly id: string } | undefined>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
-  conversationByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned" } | undefined>;
+  conversationByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly status: "active" | "inactive" } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
@@ -218,12 +218,11 @@ export class AgentRuntime {
       if (repliedTo !== undefined) {
         const replied = await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo);
         if (replied !== undefined && replied.status !== "active") {
-          const audit = { source: event.payload.addressing === "observed" ? "observed" as const : "direct" as const, reason: `返信先Conversationが${replied.status}のため再開しない`, modelCalls: 0, retrievalCount: 0 };
-          eventLogger.log("info", "conversation.reply_to_closed_ignored", { conversationId: replied.id, status: replied.status, repliedTo });
-          return await this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, audit, eventLogger, `返信先Conversationが${replied.status}のため、新しい会話を開始しない`);
+          eventLogger.log("info", "conversation.reply_to_inactive_ignored", { conversationId: replied.id, status: replied.status, repliedTo });
+          return await this.#completeWithoutConversation(message, event, input, persistentState, observationGate, receiptPreclaimed, eventLogger, "返信先Conversationがinactiveのため、新しい会話を開始しない");
         }
         if (replied !== undefined && input.conversation === undefined) {
-          input = { ...input, conversation: { goal: replied.goal, mode: replied.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+          input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
           activeConversationId = replied.id;
         }
       }
@@ -253,36 +252,22 @@ export class AgentRuntime {
           const capacityBlocked = active === undefined;
           eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: active?.id, repliedTo, capacityBlocked });
           const blockedInput = { ...input, conversation: undefined };
-          const audit = { source: event.payload.addressing === "observed" ? "observed" as const : "direct" as const, reason: capacityBlocked ? "active peer Conversationの上限に達している" : "別のactive Conversationへの返信のため開始しない", modelCalls: 0, retrievalCount: 0 };
-          return await this.#completeWithoutConversationGoal(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, audit, eventLogger, capacityBlocked ? "active peer Conversationの上限に達しているため返信しない" : "別のactive peer Conversationの分岐には返信しない");
+          return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, capacityBlocked ? "active peer Conversationの上限に達しているため返信しない" : "別のactive peer Conversationの分岐には返信しない");
         }
         // A reply may resolve to an older active Conversation while a newer
         // active Conversation exists for the same peer/thread. Continue the
         // newest active Conversation instead of extending the stale branch.
         if (active !== undefined && active.id !== loadedConversationId && (input.conversation === undefined || input.conversation.status === "active")) {
-          input = { ...input, conversation: { goal: active.goal, mode: active.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+          input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
           activeConversationId = active.id;
         }
       } catch (error) {
         eventLogger.log("warn", "active_conversation.lookup_failed", { ...errorLogContext(error) });
       }
     }
-    let conversationGoalAudit: ConversationGoalCompositionAudit | undefined = input.conversation?.status === "active"
-      ? reusedGoalComposition(input.conversation.goal, input.conversation.mode)
-      : undefined;
     const socialStart = event.kind === "message-received" && (observationGate?.decision === "engage" || event.payload.addressing === "direct");
     if (input.conversation === undefined && socialStart) {
-      const reason = observationGate?.decision === "engage" ? observationGate.reason : "相手から直接話しかけられたため、自分がこの会話で得たいことを定める";
-      const composed = this.options.conversationGoalComposer === undefined
-        ? { audit: { source: observationGate?.decision === "engage" ? "observed" as const : "direct" as const, reason, modelCalls: 0, retrievalCount: 0, failureReason: "Conversation Goal Composer is not configured" } }
-        : await this.options.conversationGoalComposer.composeAudited(event, observationGate?.decision === "engage" ? "observed" : "direct", reason, signal);
-      conversationGoalAudit = composed.audit;
-      if (composed.goal !== undefined) {
-        input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate" } };
-        eventLogger.log("info", "conversation_goal.composed", { eventId: event.id, source: observationGate?.decision === "engage" ? "observation-gate" : "direct" });
-      } else {
-        return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
-      }
+      input = { ...input, conversation: { status: "candidate" } };
     }
     let peerTarget: PeerCandidate | undefined;
     let idleRouteHandled = false;
@@ -293,9 +278,8 @@ export class AgentRuntime {
 
         const original = routed.candidate;
         if (routed.candidate !== undefined && original !== undefined) {
-          input = { ...input, conversation: { goal: routed.candidate.goal, mode: routed.candidate.mode, status: "active", counterpart: routed.candidate.peerName } };
+          input = { ...input, conversation: { status: "active", counterpart: routed.candidate.peerName } };
           activeConversationId = original.conversationId;
-          conversationGoalAudit = reusedGoalComposition(routed.candidate.goal, routed.candidate.mode);
           const peer = (this.options.peers ?? []).find(({ agentId }) => agentId === original.peerAgentId) ?? (this.options.peers ?? []).find(({ displayName }) => displayName === routed.candidate?.peerName);
           peerTarget = peer === undefined ? undefined : { ...peer, ...(original.replyTo === undefined ? {} : { replyTo: original.replyTo }) };
           idleRouteHandled = true;
@@ -303,13 +287,7 @@ export class AgentRuntime {
           eventLogger.log("info", "idle_conversation_gate.resumed", { peerName: routed.candidate.peerName });
         } else if (routed.decision.decision === "initiate" && routed.peer !== undefined) {
           const peer = routed.peer;
-          const relationship = input.state.relationships.find(({ subjectId }) => subjectId === `agent:${peer.agentId}`)?.description;
-          const composer = this.options.conversationGoalComposer;
-          if (composer === undefined) throw new DomainError("VALIDATION", "Conversation Goal Composer is not configured");
-          const composed = await composer.composeInputAudited(goalInputFromCore(input, peer.displayName, relationship), routed.decision.reason, signal, event.agentId);
-          conversationGoalAudit = { source: "peer-initiation", input: composed.input, reason: routed.decision.reason, modelCalls: composed.modelCalls, retrievalCount: composed.retrievalCount, ...(composed.goal === undefined ? {} : { goal: composed.goal.goal, mode: composed.goal.mode }), ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) };
-          if (composed.goal === undefined) return await this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
-          input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate", counterpart: peer.displayName } };
+          input = { ...input, conversation: { status: "candidate", counterpart: peer.displayName } };
           peerTarget = peer;
           idleRouteHandled = true;
           conversationRouteAudit = { decision: "initiate", peerName: peer.displayName, reason: routed.decision.reason, modelCalls: 1, retrievalCount: 0 };
@@ -325,7 +303,7 @@ export class AgentRuntime {
         eventLogger.log("warn", "idle_conversation_gate.failed", { ...errorLogContext(error) });
       }
     }
-    if (!idleRouteHandled && event.kind !== "message-received" && input.conversation === undefined && this.options.peerInitiationGate !== undefined && this.options.conversationGoalComposer !== undefined && (this.options.peers?.length ?? 0) > 0) {
+    if (!idleRouteHandled && event.kind !== "message-received" && input.conversation === undefined && this.options.peerInitiationGate !== undefined && (this.options.peers?.length ?? 0) > 0) {
       let initiated: Awaited<ReturnType<PeerInitiationGate["decide"]>> | undefined;
       try {
         initiated = await this.options.peerInitiationGate.decide(input, this.options.peers ?? [], signal);
@@ -335,17 +313,11 @@ export class AgentRuntime {
       if (initiated?.peer !== undefined) {
         const peer = initiated.peer;
         try {
-          const relationship = input.state.relationships.find(({ subjectId }) => subjectId === `agent:${peer.agentId}`)?.description;
-          const baseComposerInput = goalInputFromCore(input, peer.displayName, relationship);
-          const composed = await this.options.conversationGoalComposer.composeInputAudited(baseComposerInput, initiated.decision.reason, signal, event.agentId);
-          conversationGoalAudit = { source: "peer-initiation", input: composed.input, reason: initiated.decision.reason, modelCalls: composed.modelCalls, retrievalCount: composed.retrievalCount, ...(composed.goal === undefined ? {} : { goal: composed.goal.goal, mode: composed.goal.mode }), ...(composed.failureReason === undefined ? {} : { failureReason: composed.failureReason }) };
-          if (composed.goal === undefined) return await this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
-          input = { ...input, conversation: { goal: composed.goal.goal, mode: composed.goal.mode, status: "candidate", counterpart: peer.displayName } };
+          input = { ...input, conversation: { status: "candidate", counterpart: peer.displayName } };
           peerTarget = peer;
           eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: peer.displayName });
         } catch (error) {
-          conversationGoalAudit = { source: "peer-initiation", reason: initiated.decision.reason, modelCalls: 0, retrievalCount: 0, failureReason: error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000) };
-          return this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, conversationGoalAudit, eventLogger);
+          return this.#completeWithoutConversation(message, event, input, persistentState, observationGate, receiptPreclaimed, eventLogger, error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000));
         }
       }
     }
@@ -409,11 +381,8 @@ export class AgentRuntime {
     const patched = this.#updates.initial(event.agentId, persistentState);
     const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
-    const conversationTransition = input.conversation?.status === "active" && this.options.conversationLifecycle !== undefined
-      ? await this.options.conversationLifecycle.transition({ goal: input.conversation.goal, mode: input.conversation.mode, observation: input.observation.summary, action: output.action }, signal)
-      : undefined;
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit, conversationTransition, conversationRouteAudit, activeConversationId);
+    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, undefined, undefined, conversationRouteAudit, activeConversationId);
     logger.log("info", "event.committed", { commitResult: committed, stateChangeCount: update.changes.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {
       try {
@@ -440,12 +409,12 @@ export class AgentRuntime {
     return output.action;
   }
 
-  async #completeWithoutConversationGoal(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, conversationGoalAudit: ConversationGoalCompositionAudit, logger: Logger, reason = "会話Goalを形成できなかったため、新しい会話を開始しない"): Promise<AgentAction> {
+  async #completeWithoutConversation(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, logger: Logger, reason: string): Promise<AgentAction> {
     const result: AgentRunResult = { output: { desire: { focus: "会話の目的を定める", intention: "rest" }, action: { type: "no-external-action", reason } }, toolExecutions: [] };
     const update = this.#updates.initial(event.agentId, persistentState);
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const committed = await this.options.persistence.commit(message, event, input, result, update, [], subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationGoalAudit);
-    logger.log("info", "conversation_goal.not_started", { eventId: event.id, source: conversationGoalAudit.source, modelCalls: conversationGoalAudit.modelCalls, commitResult: committed });
+    const committed = await this.options.persistence.commit(message, event, input, result, update, [], subject === undefined ? [] : [subject], observationGate, receiptPreclaimed);
+    logger.log("info", "conversation.not_started", { eventId: event.id, reason, commitResult: committed });
     return result.output.action;
   }
 }

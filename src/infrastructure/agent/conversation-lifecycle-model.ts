@@ -12,7 +12,7 @@ export function createOllamaConversationLifecycleModel(config: OllamaChatConfig,
   const model = createOllamaFunctionCallingModel(schema, "conversation_lifecycle_transition", config);
   return { async decide(input: ConversationLifecycleInput, signal: AbortSignal): Promise<ConversationTransition> {
     try {
-      const payload = JSON.stringify({ goal: input.goal.slice(0, 400), mode: input.mode, observation: input.observation.slice(0, 700), action: input.action });
+      const payload = JSON.stringify({ goal: input.goal.slice(0, 400), observation: input.observation.slice(0, 700), action: input.action });
       const result = await model.invoke([{ role: "system", content: conversationLifecycleSystemPrompt }, { role: "user", content: payload }], { signal });
       const normalized = normalizeModelOutput(schema, result);
       logDiscardedModelFields(logger, "conversation_lifecycle.unknown_fields_discarded", normalized);

@@ -9,10 +9,10 @@ import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 describe("active peer conversation preference", () => {
   it("continues the newest active Conversation instead of an older resolved branch", async () => {
     const input = agentCoreInputFixture();
-    input.conversation = { goal: "古い分岐", mode: "inquiry", status: "active" };
+    input.conversation = { status: "active" };
     const persistence = new InMemoryRuntimePersistence(() => input);
     Object.assign(persistence, {
-      activeConversation: () => Promise.resolve({ id: "new-active", goal: "新しいactive", mode: "inquiry" }),
+      activeConversation: () => Promise.resolve({ id: "new-active" }),
       conversationContainsExternalMessage: (_agentId: string, conversationId: string, externalMessageId: string) => Promise.resolve(conversationId === "new-active" && externalMessageId === "parent-in-new-active")
     });
     const runtime = new AgentRuntime({
@@ -30,11 +30,11 @@ describe("active peer conversation preference", () => {
 
   it("does not reply when the reply target is outside the active peer conversation", async () => {
     const input = agentCoreInputFixture();
-    input.conversation = { goal: "active", mode: "inquiry", status: "active" };
+    input.conversation = { status: "active" };
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      activeConversation: () => Promise.resolve({ id: "active", goal: "active", mode: "inquiry" }),
+      activeConversation: () => Promise.resolve({ id: "active" }),
       conversationContainsExternalMessage: () => Promise.resolve(false)
     });
     const runtime = new AgentRuntime({
