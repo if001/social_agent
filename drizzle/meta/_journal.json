@@ -561,6 +561,13 @@
       "when": 1796909048491,
       "tag": "0079_soft_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797081764042,
+      "tag": "0080_glorious_anthem",
+      "breakpoints": true
     }
   ]
 }

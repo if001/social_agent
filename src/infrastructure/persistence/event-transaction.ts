@@ -4,7 +4,7 @@ import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, 
 import { AgentStateRepository } from "./postgres.js";
 import type { PostgresUnitOfWork } from "./postgres.js";
 import { and, eq, isNull, like, ne, sql } from "drizzle-orm";
-import { agentRuns, concernActivities, conversationGoalCompositions, conversationMessages, conversationRouteDecisions, conversations, events, eventSubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
+import { agentRuns, concernActivities, conversationMessages, conversationRouteDecisions, conversations, events, eventSubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
 
 export type CommitEventInput = {
   readonly destination: string;
@@ -13,7 +13,6 @@ export type CommitEventInput = {
   readonly eventSubjectIds?: readonly string[];
   readonly receiptPreclaimed?: boolean;
   readonly observationGate?: { readonly decision: "ignore" | "engage"; readonly reason: string; readonly input?: unknown; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
-  readonly conversationGoal?: { readonly source: "observed" | "direct" | "peer-initiation" | "reused"; readonly input?: unknown; readonly reason: string; readonly goal?: string; readonly mode?: "inquiry" | "share" | "play" | "know-peer"; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly activeConcernId?: string; readonly startedAt: Date; readonly result: unknown };
   readonly stateValues: Readonly<Record<string, unknown>>;
   readonly changes: readonly { readonly id: string; readonly target: string; readonly operation: string; readonly before: unknown; readonly after: unknown; readonly evidenceIds: readonly string[] }[];
@@ -26,7 +25,7 @@ export type CommitEventInput = {
   readonly toolExecutions?: readonly (ToolExecutionRecord & { readonly id: string })[];
   readonly outbox: readonly MessageEnvelope[];
   readonly conversationRoute?: { readonly decision: "ignore" | "initiate" | "resume"; readonly candidateIndex?: number; readonly peerName?: string; readonly reason: string; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
-  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned"; readonly threadKey?: string; readonly externalMessageId?: string; readonly parentExternalMessageId?: string; readonly counterpartSubjectId?: string; readonly outboundTurn?: boolean; readonly burstTurn?: boolean; readonly replyCooldownUntil?: Date; readonly burstTurns?: number; readonly burstCooldownMs?: number; readonly maxTurns?: number; readonly abandonedReason?: string };
+  readonly conversation?: { readonly id: string; readonly correlationId: string; readonly status: "active" | "inactive"; readonly threadKey?: string; readonly externalMessageId?: string; readonly parentExternalMessageId?: string; readonly counterpartSubjectId?: string; readonly outboundTurn?: boolean; readonly burstTurn?: boolean; readonly replyCooldownUntil?: Date; readonly burstTurns?: number; readonly burstCooldownMs?: number; readonly maxTurns?: number };
 };
 
 export type FailedEventInput = Omit<CommitEventInput, "stateValues" | "changes" | "memoryIntents" | "memoryWebEvidence" | "outbox"> & { readonly failureReason: string };
@@ -44,26 +43,21 @@ export class PostgresEventTransaction {
       const eventSubjectIds = input.eventSubjectIds ?? [];
       if (eventSubjectIds.length > 0) await client.insert(eventSubjects).values(eventSubjectIds.map((subjectId) => ({ eventId: input.event.id, subjectId }))).onConflictDoNothing();
       if (input.observationGate !== undefined) await client.insert(observationGateDecisions).values({ eventId: input.event.id, ...input.observationGate }).onConflictDoNothing();
-      if (input.conversationGoal !== undefined) await client.insert(conversationGoalCompositions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationGoal }).onConflictDoNothing();
       if (input.conversationRoute !== undefined) await client.insert(conversationRouteDecisions).values({ eventId: input.event.id, agentId: input.event.agentId, ...input.conversationRoute }).onConflictDoNothing();
       await client.insert(agentRuns).values({ id: input.run.id, agentId: input.event.agentId, eventId: input.event.id, activeConcernId: input.run.activeConcernId ?? null, inputStateVersion: input.run.inputStateVersion, inputSnapshot: input.run.inputSnapshot ?? null, startedAt: input.run.startedAt });
       if (input.conversation !== undefined) {
-        const completedAt = input.conversation.status === "active" ? null : new Date();
         const burstTurns = input.conversation.burstTurns ?? 5;
         const maxTurns = input.conversation.maxTurns ?? 15;
         const now = this.now?.() ?? new Date();
         const outboundIncrement = input.conversation.outboundTurn === true ? 1 : 0;
         const burstIncrement = input.conversation.burstTurn === true ? 1 : 0;
         const threadKey = input.conversation.threadKey ?? "unknown";
-        // Only one active Conversation may exist for one peer/thread. A reply
-        // resolving to an older branch must not leave that branch active when
-        // the newest branch is committed.
         if (input.conversation.status === "active" && input.conversation.counterpartSubjectId?.startsWith("agent:")) {
-          await client.update(conversations).set({ status: "abandoned", abandonedReason: "superseded", completedAt: now, updatedAt: now })
+          await client.update(conversations).set({ status: "inactive", updatedAt: now })
             .where(and(eq(conversations.agentId, input.event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, input.conversation.counterpartSubjectId), like(conversations.counterpartSubjectId, "agent:%"), eq(conversations.threadKey, threadKey), ne(conversations.id, input.conversation.id)));
         }
-        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, goal: input.conversation.goal, mode: input.conversation.mode, status: input.conversation.status, threadKey, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: input.conversation.counterpartSubjectId }), outboundTurnCount: outboundIncrement, burstTurnCount: burstIncrement, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.abandonedReason === undefined ? {} : { abandonedReason: input.conversation.abandonedReason }), lastActivityAt: now, startedEventId: input.event.id, lastEventId: input.event.id, completedAt })
-          .onConflictDoUpdate({ target: conversations.id, set: { status: sql`case when ${conversations.status} = 'active' and ${conversations.outboundTurnCount} + ${outboundIncrement} >= ${maxTurns} then 'abandoned' else ${input.conversation.status} end`, threadKey, lastEventId: input.event.id, completedAt, updatedAt: now, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: sql`coalesce(${conversations.counterpartSubjectId}, ${input.conversation.counterpartSubjectId})` }), outboundTurnCount: sql`${conversations.outboundTurnCount} + ${outboundIncrement}`, burstTurnCount: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then 0 else ${conversations.burstTurnCount} + ${burstIncrement} end`, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.burstCooldownMs === undefined || burstIncrement === 0 ? {} : { burstCooldownUntil: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then ${new Date(now.getTime() + input.conversation.burstCooldownMs)} else ${conversations.burstCooldownUntil} end` }), lastActivityAt: now, abandonedReason: sql`case when ${conversations.status} = 'active' and ${conversations.outboundTurnCount} + ${outboundIncrement} >= ${maxTurns} then 'turn_limit' else ${input.conversation.abandonedReason ?? null} end` } });
+        await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, status: "active", threadKey, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: input.conversation.counterpartSubjectId }), outboundTurnCount: outboundIncrement, burstTurnCount: burstIncrement, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), lastActivityAt: now, startedEventId: input.event.id, lastEventId: input.event.id })
+          .onConflictDoUpdate({ target: conversations.id, set: { status: sql`case when ${conversations.status} = 'active' and ${conversations.outboundTurnCount} + ${outboundIncrement} >= ${maxTurns} then 'inactive' else 'active' end`, threadKey, lastEventId: input.event.id, updatedAt: now, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: sql`coalesce(${conversations.counterpartSubjectId}, ${input.conversation.counterpartSubjectId})` }), outboundTurnCount: sql`${conversations.outboundTurnCount} + ${outboundIncrement}`, burstTurnCount: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then 0 else ${conversations.burstTurnCount} + ${burstIncrement} end`, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.burstCooldownMs === undefined || burstIncrement === 0 ? {} : { burstCooldownUntil: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then ${new Date(now.getTime() + input.conversation.burstCooldownMs)} else ${conversations.burstCooldownUntil} end` }), lastActivityAt: now } });
         await client.update(conversationMessages).set({ conversationId: input.conversation.id }).where(and(eq(conversationMessages.agentId, input.event.agentId), eq(conversationMessages.correlationId, input.conversation.correlationId), isNull(conversationMessages.conversationId)));
         if (input.conversation.externalMessageId !== undefined) await client.insert(conversationMessages).values({ agentId: input.event.agentId, externalMessageId: input.conversation.externalMessageId, parentExternalMessageId: input.conversation.parentExternalMessageId ?? null, parentKnown: true, conversationId: input.conversation.id, correlationId: input.conversation.correlationId, direction: "inbound", eventId: input.event.id, runId: input.run.id }).onConflictDoNothing();
       }

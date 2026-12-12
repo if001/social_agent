@@ -11,8 +11,6 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
     total: conversations.length,
     active: conversations.filter((conversation) => conversation.status === "active").length,
     recent: conversations.slice(0, 8).map((conversation) => ({
-      goal: text(conversation.goal),
-      mode: labels[text(conversation.mode, "")] ?? text(conversation.mode),
       status: text(conversation.status),
       ...(optionalText(conversation.counterpart) === undefined ? {} : { counterpart: optionalText(conversation.counterpart) }),
       ...(optionalText(conversation.lastActivityAt) === undefined ? {} : { lastActivityAt: optionalText(conversation.lastActivityAt) }),
@@ -20,31 +18,10 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
       ...(conversation.burstTurns === undefined ? {} : { burstTurns: count(conversation.burstTurns) }),
       ...(optionalText(conversation.replyCooldownUntil) === undefined ? {} : { replyCooldownUntil: optionalText(conversation.replyCooldownUntil) }),
       ...(optionalText(conversation.burstCooldownUntil) === undefined ? {} : { burstCooldownUntil: optionalText(conversation.burstCooldownUntil) }),
-      ...(optionalText(conversation.abandonedReason) === undefined ? {} : { abandonedReason: optionalText(conversation.abandonedReason) }),
       messageCount: count(conversation.messageCount),
       createdAt: optionalText(conversation.createdAt),
       updatedAt: optionalText(conversation.updatedAt)
     }))
-  };
-}
-
-/** Shows the Composer's persisted outcome without exposing its prompt or hidden reasoning. */
-export function conversationCompositionSummary(composition: ConversationRow | undefined) {
-  const labels: Readonly<Record<string, string>> = { inquiry: "疑問を確かめる", share: "自分が得たことを伝える", play: "連想や感情を少し遊ぶ", "know-peer": "相手の見方や好みを少し知る" };
-  const text = (value: unknown, fallback = "—"): string => typeof value === "string" && value.trim() !== "" ? value : fallback;
-  const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? value : 0;
-  const optionalText = (value: unknown): string | undefined => typeof value === "string" && value.trim() !== "" ? value : undefined;
-  if (composition === undefined) return { status: "作成なし" };
-  const failureReason = optionalText(composition.failureReason);
-  return {
-    status: failureReason !== undefined ? "失敗" : composition.source === "reused" ? "再利用" : "作成",
-    source: text(composition.source),
-    goal: text(composition.goal),
-    mode: labels[text(composition.mode, "")] ?? text(composition.mode),
-    modelCalls: count(composition.modelCalls),
-    retrievalCount: count(composition.retrievalCount),
-    failureReason,
-    createdAt: optionalText(composition.createdAt)
   };
 }
 

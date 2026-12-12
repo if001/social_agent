@@ -29,7 +29,7 @@ export const predictionSystemPrompt = `あなたはAgentのG1/G2予測担当で�
 investigationの判断:
 - predictionEvaluationsのsurprise、match、interpretationを見る。
 - 予測とのずれが大きい、解釈が不確実、会話上の重要度が高い、
-  Conversation Goalに直接関係する場合にG3を検討する。
+  今回のConcernとEventの目的に直接関係する場合にG3を検討する。
 - 単なる低確率候補の的中だけではG3を出さない。
 - targetは調べる対象を一つ選ぶ。
   next-user-turn: 次の相手発話

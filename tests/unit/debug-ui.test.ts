@@ -6,7 +6,7 @@ import { DebugUiRepository, type SqlQuery } from "../../src/debug-ui/repository.
 import { createDebugUiServer } from "../../src/debug-ui/server.js";
 import { concernDueOutcome, concernLineage } from "../../src/debug-ui/concern-reevaluation-view.js";
 import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-health.js";
-import { conversationCompositionSummary, conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
+import { conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 import { debugPage } from "../../src/debug-ui/page.js";
 import { eventCommitView, eventDecisionView, eventPostProcessView } from "../../src/debug-ui/event-view.js";
 
@@ -22,23 +22,17 @@ async function request(server: Server, url: string): Promise<{ readonly status: 
 }
 
 describe("Agent Debug UI", () => {
-  it("FR-90, FR-94: presents persisted Conversation goals and mode as an inspectable conversation state", () => {
+  it("FR-90, FR-94: presents active/inactive Conversation state without Goal/mode", () => {
     expect(conversationSummary([
-      { goal: "相手の見方を少し知る", mode: "know-peer", status: "active", messageCount: 3, createdAt: "2026-11-28T00:00:00.000Z", updatedAt: "2026-11-28T00:05:00.000Z" },
-      { goal: "論文の差分を伝える", mode: "share", status: "completed", messageCount: 2 }
+      { status: "active", messageCount: 3, createdAt: "2026-11-28T00:00:00.000Z", updatedAt: "2026-11-28T00:05:00.000Z" },
+      { status: "inactive", messageCount: 2 }
     ])).toEqual({
       total: 2,
       active: 1,
       recent: [
-        { goal: "相手の見方を少し知る", mode: "相手の見方や好みを少し知る", status: "active", messageCount: 3, createdAt: "2026-11-28T00:00:00.000Z", updatedAt: "2026-11-28T00:05:00.000Z" },
-        { goal: "論文の差分を伝える", mode: "自分が得たことを伝える", status: "completed", messageCount: 2, createdAt: undefined, updatedAt: undefined }
+        { status: "active", messageCount: 3, createdAt: "2026-11-28T00:00:00.000Z", updatedAt: "2026-11-28T00:05:00.000Z" },
+        { status: "inactive", messageCount: 2, createdAt: undefined, updatedAt: undefined }
       ]
-    });
-    expect(conversationCompositionSummary({ source: "peer-observed", goal: "相手の見方を少し知る", mode: "know-peer", modelCalls: 1, retrievalCount: 2, createdAt: "2026-11-28T00:00:00.000Z" })).toEqual({
-      status: "作成", source: "peer-observed", goal: "相手の見方を少し知る", mode: "相手の見方や好みを少し知る", modelCalls: 1, retrievalCount: 2, failureReason: undefined, createdAt: "2026-11-28T00:00:00.000Z"
-    });
-    expect(conversationCompositionSummary({ source: "reused", goal: "相手の見方を少し知る", mode: "know-peer", modelCalls: 0, retrievalCount: 0, createdAt: "2026-11-28T00:00:00.000Z" })).toMatchObject({
-      status: "再利用", source: "reused", modelCalls: 0, retrievalCount: 0, failureReason: undefined
     });
   });
 

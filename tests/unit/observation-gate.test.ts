@@ -10,7 +10,7 @@ describe("ObservationGate", () => {
   it("FR-91: frames engagement as the Agent's own curiosity and feeling, not a reply obligation", () => {
     expect(observationGateSystemPrompt).toContain("自分の好奇心");
     expect(observationGateSystemPrompt).toContain("現在のMood");
-    expect(observationGateSystemPrompt).toContain("会話Goal");
+    expect(observationGateSystemPrompt).toContain("会話の目的");
     expect(observationGateSystemPrompt).toContain("具体的な未解決の問い");
     expect(observationGateSystemPrompt).toContain("decisionとreasonだけを必ず返す");
   });

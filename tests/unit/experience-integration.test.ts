@@ -119,14 +119,15 @@ describe("ExperienceIntegration", () => {
     expect(memoryIntegrationSystemPrompt).not.toContain("省略");
   });
 
-  it("FR-82, FR-94: gives only Memory integration the current Conversation's goal and mode", () => {
+  it("FR-82, FR-94: Memory integration does not receive Conversation Goal/mode", () => {
     const request = input();
-    request.input = { ...request.input, conversation: { goal: "資料の結論を分けた根拠を確かめる", mode: "inquiry", status: "active" } };
+    request.input = { ...request.input, conversation: { status: "active" } };
     const view = experienceIntegrationModelInput(request);
-    expect(view.memory).toMatchObject({ conversation: { goal: "資料の結論を分けた根拠を確かめる", mode: "inquiry" } });
+    expect(view.memory).not.toHaveProperty("conversation");
     expect(view.eventExperience).not.toHaveProperty("conversation");
-    expect(memoryIntegrationSystemPrompt).toContain("Goalやmodeをそのまま複写せず");
+    expect(memoryIntegrationSystemPrompt).not.toContain("Goalやmode");
   });
+
 
   it("FR-95: does not expose a Focus Concern outcome", () => {
     const output = ExperienceIntegrationOutputSchema.parse({ experience: { summary: "展示の記録を比較した", facts: ["二つの記録方式を確認した"] }, memories: [] });

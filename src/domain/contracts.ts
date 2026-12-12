@@ -420,7 +420,7 @@ export const PredictionOutputSchema = z.object({
     reason: NaturalLanguage.describe("G3で追加調査する具体的な不確かさ又は矛盾"),
     uncertainty: z.enum(["none", "low", "medium", "high"]).describe("今回の解釈・予測の不確実性").optional(),
     importance: z.enum(["low", "medium", "high"]).describe("会話上の重要度").optional(),
-    goalRelevance: z.enum(["none", "related", "direct"]).describe("Conversation Goalとの関連").optional(),
+    goalRelevance: z.enum(["none", "related", "direct"]).describe("今回のConcernとEventの目的との関連").optional(),
     target: z.enum(["next-user-turn", "previous-response", "interpretation"]).describe("追加調査の対象").optional()
   }).strict().optional().describe("必要な場合だけG3を起動する調査理由と判断根拠")
 }).strict().describe("G1/G2の1回の構造化出力。predictions.g1.candidatesとpredictions.g2.candidatesを必ず持つ");
@@ -477,9 +477,6 @@ export const MemoryUpdatePayloadSchema = z.looseObject({
 });
 export type MemoryUpdatePayload = z.infer<typeof MemoryUpdatePayloadSchema>;
 
-export const ConversationModeSchema = z.enum(["inquiry", "share", "play", "know-peer"]);
-export type ConversationMode = z.infer<typeof ConversationModeSchema>;
-
 export const DesireExpressionToneSchema = z.enum(["angry", "sad", "bored", "anxious", "joyful", "calm", "neutral"]);
 export const DesireExpressionIntensitySchema = z.enum(["low", "medium", "high"]);
 export const DesireExpressionSchema = z.object({
@@ -510,11 +507,9 @@ export const AgentCoreInputSchema = z.object({
   memoryRetrievalTrace: z.array(MemoryRetrievalTraceSchema).default([]),
   predictionContext: PredictionContextSchema.optional(),
   conversation: z.object({
-    goal: z.string().trim().min(1).max(400).describe("このreply chainで自分が得たい、確かめたい、伝えたい、又は変えたい安定した目的"),
-    mode: ConversationModeSchema.describe("会話開始時に固定する向き。入力では自然言語viewとしてGoalと併せて読む"),
-    status: z.enum(["candidate", "active"]).describe("candidateは今回replyした時だけ開始し、activeは既存Conversationの継続"),
+    status: z.enum(["candidate", "active"]).describe("candidateは今回応答して開始し、activeは既存Conversationの継続"),
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始又はidle再開で使う自然言語の相手表示。IDや配送先ではない")
-  }).strict().optional().describe("現在のreply chainに限るConversation Goal。別Conversationの履歴はMemory化されない限り含めない"),
+  }).strict().optional().describe("現在のConversation文脈。Goalやmodeは持たない"),
   availableTools: z.array(z.object({ name: Id, description: NaturalLanguage, inputSchema: z.record(z.string(), z.unknown()) })),
   runtimeConstraints: z.array(NaturalLanguage),
   limits: RunLimitsSchema

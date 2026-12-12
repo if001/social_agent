@@ -10,7 +10,7 @@ import { AgentRunResultSchema, type Concern } from "../../src/domain/contracts.j
 const now = "2026-02-01T00:00:00.000Z";
 const math: Concern = { id: "math", focus: "数学の予測誤差", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
-  keepReviewCount: 3
+  keepReviewCount: 5
 };
 
 type Store = { concerns: Concern[]; activities: { concernId: string; kind: string; direction?: string; reason?: string }[] };

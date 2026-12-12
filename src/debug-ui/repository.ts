@@ -63,7 +63,6 @@ export type EventListItem = {
   readonly result: unknown;
   readonly observationGate: Record<string, unknown> | null;
   readonly conversationStatus: string | null;
-  readonly conversationGoal: string | null;
 };
 
 export type MetricsData = {
@@ -90,8 +89,7 @@ export type MetricsData = {
   readonly conversation: {
     readonly total: number;
     readonly active: number;
-    readonly completed: number;
-    readonly abandoned: number;
+    readonly inactive: number;
     readonly peer: number;
     readonly user: number;
     readonly other: number;
@@ -101,9 +99,7 @@ export type MetricsData = {
     readonly averageTurns: number;
     readonly averageDurationMinutes: number;
     readonly duplicateActiveThreads: number;
-    readonly reusedGoals: number;
     readonly noExternalActions: number;
-    readonly modes: readonly { readonly label: string; readonly value: number }[];
   };
   readonly self: {
     readonly reflections: number;
@@ -153,7 +149,6 @@ export type EventTrace = {
   readonly derivedEvents: readonly Record<string, unknown>[];
   readonly concernActivities: readonly Record<string, unknown>[];
   readonly observationGate: Record<string, unknown> | undefined;
-  readonly conversationGoalComposition: Record<string, unknown> | undefined;
   readonly conversationRouteDecision: Record<string, unknown> | undefined;
 };
 
@@ -199,7 +194,7 @@ export class DebugUiRepository {
         WHERE c.agent_id=$1 ORDER BY ca.occurred_at DESC,ca.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT b.id,b.status,b.impact_reason AS "impactReason",b.failure_reason AS "failureReason",b.next_due_at AS "nextDueAt",b.claimed_at AS "claimedAt",b.consumed_at AS "consumedAt",b.created_at AS "createdAt",b.updated_at AS "updatedAt",c.focus AS "focusConcern",COUNT(m.memory_id)::integer AS "memoryCount" FROM concern_reevaluation_batches b LEFT JOIN concerns c ON c.id=b.focus_concern_id LEFT JOIN concern_reevaluation_batch_memories m ON m.batch_id=b.id WHERE b.agent_id=$1 GROUP BY b.id,c.focus ORDER BY b.updated_at DESC,b.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT event_id AS "eventId",decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE agent_id=$1 ORDER BY created_at DESC LIMIT 20`, [agentId]),
-      this.query<QueryResultRow>(`SELECT c.id,c.goal,c.mode,c.status,c.counterpart_subject_id AS "counterpart",c.outbound_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.abandoned_reason AS "abandonedReason",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.completed_at AS "completedAt",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.external_message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id AND cm.agent_id=c.agent_id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
+      this.query<QueryResultRow>(`SELECT c.id,c.status,c.counterpart_subject_id AS "counterpart",c.outbound_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.external_message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id AND cm.agent_id=c.agent_id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`WITH RECURSIVE seed_messages AS (
           SELECT external_message_id AS message_id
           FROM conversation_messages
@@ -217,13 +212,12 @@ export class DebugUiRepository {
         )
         SELECT cm.external_message_id AS "messageId",cm.parent_external_message_id AS "parentMessageId",cm.parent_known AS "parentKnown",cm.conversation_id AS "conversationId",cm.correlation_id AS "correlationId",cm.direction,cm.event_id AS "eventId",cm.run_id AS "runId",r.event_id AS "sourceEventId",cm.created_at AS "createdAt",cm.agent_id AS "processingAgent",
         e.observation#>>'{content,subjectId}' AS "speakerId",COALESCE(e.observation->>'summary',r.result#>>'{output,action,content}','') AS text,
-        CASE WHEN cm.direction='outbound' THEN cgc.goal ELSE NULL END AS goal,c.mode,c.status AS "conversationStatus",c.started_event_id AS "startedEventId",cgc.reason AS "composerReason"
+        c.status AS "conversationStatus",c.started_event_id AS "startedEventId"
         FROM conversation_messages cm
         JOIN (SELECT message_id FROM reply_thread LIMIT 500) tree ON tree.message_id=cm.external_message_id
         LEFT JOIN events e ON e.id=cm.event_id AND e.agent_id=cm.agent_id
         LEFT JOIN agent_runs r ON r.id=cm.run_id AND r.agent_id=cm.agent_id
         LEFT JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=cm.agent_id
-        LEFT JOIN conversation_goal_compositions cgc ON cgc.event_id=COALESCE(r.event_id,c.started_event_id)
         ORDER BY cm.created_at DESC,cm.external_message_id DESC LIMIT 500`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* lifecycle activity totals */ COUNT(*) FILTER (WHERE ca.kind='created')::integer AS created,COUNT(*) FILTER (WHERE ca.kind='derived')::integer AS derived,COUNT(*) FILTER (WHERE ca.kind='focused')::integer AS focused,COUNT(*) FILTER (WHERE ca.kind='reviewed')::integer AS reviewed FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* dormant active Concerns */ c.id,c.focus,c.motive_kinds AS "motiveKinds",c.created_at AS "createdAt",MAX(ca.occurred_at) FILTER (WHERE ca.kind IN ('focused','reviewed')) AS "lastMeaningfulAt",MAX(ca.occurred_at) AS "lastActivityAt" FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.status='active' GROUP BY c.id ORDER BY "lastMeaningfulAt" NULLS FIRST,c.created_at,c.id LIMIT 50`, [agentId]),
@@ -250,13 +244,13 @@ export class DebugUiRepository {
       e.observation,e.source,e.causation_id AS "causationId",e.correlation_id AS "correlationId",CASE WHEN g.decision='ignore' THEN 'ignored' ELSE e.status END AS status,e.occurred_at AS "occurredAt",
       r.id AS "runId",r.started_at AS "startedAt",r.finished_at AS "finishedAt",r.failure_reason AS "failureReason",r.result,
       CASE WHEN g.event_id IS NULL THEN NULL ELSE jsonb_build_object('decision',g.decision,'reason',g.reason,'input',g.input,'modelCalls',g.model_calls,'retrievalCount',g.retrieval_count,'failureReason',g.failure_reason,'createdAt',g.created_at) END AS "observationGate",
-      conv.status AS "conversationStatus",conv.goal AS "conversationGoal"
+      conv.status AS "conversationStatus"
       FROM events e LEFT JOIN LATERAL (
         SELECT id,started_at,finished_at,failure_reason,result FROM agent_runs
         WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1
       ) r ON true LEFT JOIN observation_gate_decisions g ON g.event_id=e.id
       LEFT JOIN LATERAL (
-        SELECT c.status,c.goal FROM conversation_messages cm JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=cm.agent_id
+        SELECT c.status FROM conversation_messages cm JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=cm.agent_id
         WHERE cm.agent_id=e.agent_id AND (cm.event_id=e.id OR (cm.correlation_id IS NOT NULL AND cm.correlation_id=e.correlation_id))
         ORDER BY c.updated_at DESC,c.id DESC LIMIT 1
       ) conv ON true
@@ -271,7 +265,7 @@ export class DebugUiRepository {
     const runs = await this.query<QueryResultRow>(`SELECT id,agent_id AS "agentId",event_id AS "eventId",input_state_version AS "inputStateVersion",input_snapshot AS "inputSnapshot",result,failure_reason AS "failureReason",started_at AS "startedAt",finished_at AS "finishedAt"
       FROM agent_runs WHERE agent_id=$1 AND event_id=$2 ORDER BY started_at DESC,id DESC LIMIT 1`, [agentId, eventId]);
     const run = runs[0]; const runId = typeof run?.id === "string" ? run.id : undefined;
-    const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, compositions, routeDecisions] = await Promise.all([
+    const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, routeDecisions] = await Promise.all([
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool AS "name",input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
       this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
@@ -292,14 +286,12 @@ export class DebugUiRepository {
         LEFT JOIN events source_event ON source_event.id=ca.event_id AND source_event.agent_id=c.agent_id
         WHERE c.agent_id=$1 AND (ca.event_id=$2 OR ($3::text IS NOT NULL AND ca.run_id=$3)) ORDER BY ca.occurred_at,ca.id`, [agentId, eventId, runId ?? null]),
       this.query<QueryResultRow>(`SELECT decision,reason,input,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM observation_gate_decisions WHERE event_id=$1`, [eventId]),
-      this.query<QueryResultRow>(`SELECT source,input,reason,goal,mode,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_goal_compositions WHERE event_id=$1`, [eventId]),
       this.query<QueryResultRow>(`SELECT decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE event_id=$1`, [eventId])
     ]);
     const observationGate = gates[0] as Record<string, unknown> | undefined;
-    const conversationGoalComposition = compositions[0] as Record<string, unknown> | undefined;
     const conversationRouteDecision = routeDecisions[0] as Record<string, unknown> | undefined;
     const predictionEvaluations = predictions.flatMap((prediction) => { const output: unknown = prediction.output; return typeof output === "object" && output !== null && Array.isArray((output as Record<string, unknown>).predictionEvaluations) ? (output as Record<string, unknown>).predictionEvaluations as Record<string, unknown>[] : []; });
-    return { event: observationGate === undefined && conversationGoalComposition === undefined ? event : { ...event, ...(observationGate === undefined ? {} : { observationGate }), ...(conversationGoalComposition === undefined ? {} : { conversationGoalComposition }) }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationGoalComposition, conversationRouteDecision };
+    return { event: observationGate === undefined ? event : { ...event, observationGate }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationRouteDecision };
   }
 
   async getRun(agentId: string, runId: string): Promise<RunDetail | undefined> {
@@ -366,7 +358,7 @@ export class DebugUiRepository {
     const agent = (await this.query<QueryResultRow>(`SELECT id FROM agents WHERE id=$1`, [agentId]))[0];
     if (agent === undefined) return undefined;
     const values = [agentId, windowDays];
-    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, moodState, moodChanges, feelings, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, conversationModes, duplicateThreads, reusedGoals, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
+    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, moodState, moodChanges, feelings, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, duplicateThreads, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
       this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE status='active')::int AS active,COUNT(*)::int AS total,
         COALESCE(AVG(length(focus)),0)::float8 AS "averageFocusLength",COALESCE(MAX(length(focus)),0)::int AS "maxFocusLength"
         FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL`, [agentId]),
@@ -403,17 +395,15 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT COALESCE(jsonb_array_length(relationships),0)::int AS subjects FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id WHERE sc.agent_id=$1 AND scr.target='relationships' AND sc.occurred_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`WITH messages AS (SELECT conversation_id,COUNT(*)::int AS count FROM conversation_messages WHERE agent_id=$1 GROUP BY conversation_id)
-        SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='completed')::int AS completed,COUNT(*) FILTER (WHERE c.status='abandoned')::int AS abandoned,
+        SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='inactive')::int AS inactive,
         COUNT(*) FILTER (WHERE c.counterpart_subject_id LIKE 'agent:%')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
         COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL OR (c.counterpart_subject_id<>'user-main' AND c.counterpart_subject_id NOT LIKE 'agent:%'))::int AS other,
         COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id LIKE 'agent:%')::int AS "activePeer",
         COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id='user-main')::int AS "activeUser",
         COALESCE(AVG(COALESCE(m.count,0)),0)::float8 AS "averageMessages",COALESCE(AVG(c.outbound_turn_count),0)::float8 AS "averageTurns",
-        COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.completed_at,c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"
+        COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"
         FROM conversations c LEFT JOIN messages m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') OR c.status='active')`, values),
-      this.query<QueryResultRow>(`SELECT mode AS label,COUNT(*)::int AS value FROM conversations WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM (SELECT thread_key,counterpart_subject_id FROM conversations WHERE agent_id=$1 AND status='active' GROUP BY 1,2 HAVING COUNT(*)>1) duplicate`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM conversation_goal_compositions WHERE agent_id=$1 AND source='reused' AND created_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM agent_runs r WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.result#>>'{output,action,type}'='no-external-action'`, values),
       this.query<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind<>'tool-result' GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT COALESCE(observation#>>'{content,targetKind}',kind) AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind='internal' GROUP BY 1 ORDER BY 2 DESC,1`, values),
@@ -439,12 +429,12 @@ export class DebugUiRepository {
     const metricRows = (items: readonly QueryResultRow[]): readonly { label: string; value: number }[] => items.map((item) => ({ label: String(item.label ?? "—"), value: Number(item.value ?? 0) }));
     const cs = row<{ active: number; total: number; averageFocusLength: number; maxFocusLength: number }>(concernSummary[0]);
     const cl = row<{ medianLifetimeHours: number; averageLifetimeHours: number }>(concernLifetime[0]);
-    const conv = row<{ total: number; active: number; completed: number; abandoned: number; peer: number; user: number; other: number; activePeer: number; activeUser: number; averageMessages: number; averageTurns: number; averageDurationMinutes: number }>(conversationSummary[0]);
+    const conv = row<{ total: number; active: number; inactive: number; peer: number; user: number; other: number; activePeer: number; activeUser: number; averageMessages: number; averageTurns: number; averageDurationMinutes: number }>(conversationSummary[0]);
     return {
       windowDays, generatedAt: new Date(),
       concern: { active: Number(cs.active ?? 0), total: Number(cs.total ?? 0), switches: Number(concernSwitches[0]?.switches ?? 0), created: Number(concernEvents?.created ?? 0), deactivated: Number(concernEvents?.deactivated ?? 0), medianLifetimeHours: Number(cl.medianLifetimeHours ?? 0), averageLifetimeHours: Number(cl.averageLifetimeHours ?? 0), averageFocusLength: Number(cs.averageFocusLength ?? 0), maxFocusLength: Number(cs.maxFocusLength ?? 0), closeReasons: metricRows(closeReasons), motiveKinds: metricRows(motiveKinds) },
       mood: { current, changes: Number(moodChanges[0]?.value ?? 0), feelings: feelings.map((item) => ({ emotion: String(item.emotion ?? "—"), count: Number(item.count ?? 0), averageIntensity: Number(item.averageIntensity ?? 0) })) },
-      conversation: { total: Number(conv.total ?? 0), active: Number(conv.active ?? 0), completed: Number(conv.completed ?? 0), abandoned: Number(conv.abandoned ?? 0), peer: Number(conv.peer ?? 0), user: Number(conv.user ?? 0), other: Number(conv.other ?? 0), activePeer: Number(conv.activePeer ?? 0), activeUser: Number(conv.activeUser ?? 0), averageMessages: Number(conv.averageMessages ?? 0), averageTurns: Number(conv.averageTurns ?? 0), averageDurationMinutes: Number(conv.averageDurationMinutes ?? 0), duplicateActiveThreads: Number(duplicateThreads[0]?.value ?? 0), reusedGoals: Number(reusedGoals[0]?.value ?? 0), noExternalActions: Number(noExternalActions[0]?.value ?? 0), modes: metricRows(conversationModes) },
+      conversation: { total: Number(conv.total ?? 0), active: Number(conv.active ?? 0), inactive: Number(conv.inactive ?? 0), peer: Number(conv.peer ?? 0), user: Number(conv.user ?? 0), other: Number(conv.other ?? 0), activePeer: Number(conv.activePeer ?? 0), activeUser: Number(conv.activeUser ?? 0), averageMessages: Number(conv.averageMessages ?? 0), averageTurns: Number(conv.averageTurns ?? 0), averageDurationMinutes: Number(conv.averageDurationMinutes ?? 0), duplicateActiveThreads: Number(duplicateThreads[0]?.value ?? 0), noExternalActions: Number(noExternalActions[0]?.value ?? 0) },
       self: { reflections: Number(reflections[0]?.total ?? 0), completedReflections: Number(reflections[0]?.completed ?? 0), failedReflections: Number(reflections[0]?.failed ?? 0), selfChanges: Number(selfChanges[0]?.value ?? 0), selfChangeTargets: metricRows(selfChangeTargets), stateChanges: metricRows(stateChanges) },
       memory: { total: Number(memorySummary[0]?.total ?? 0), recent: Number(memorySummary[0]?.recent ?? 0), kinds: metricRows(memoryKinds), perspectives: metricRows(memoryPerspectives) },
       relationship: { subjects: Number(relationshipCount[0]?.subjects ?? 0), changes: Number(relationshipChanges[0]?.value ?? 0) },

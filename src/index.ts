@@ -52,8 +52,6 @@ export { AgentRuntime, OutboxDispatcher } from "./application/agent-runtime.js";
 export type { AgentRuntimeOptions, PendingOutput, RuntimePersistence } from "./application/agent-runtime.js";
 export { ObservationGate, ObservationGateDecisionSchema } from "./application/observation-gate.js";
 export type { ObservationGateAudit, ObservationGateContextLoader, ObservationGateDecision, ObservationGateInput, ObservationGateModel } from "./application/observation-gate.js";
-export { ConversationGoalComposer, ConversationGoalSchema } from "./application/conversation-goal.js";
-export type { ConversationGoal, ConversationGoalContextLoader, ConversationGoalModel } from "./application/conversation-goal.js";
 export { PeerInitiationGate, PeerInitiationDecisionSchema } from "./application/peer-initiation-gate.js";
 export type { PeerCandidate, PeerInitiationDecision, PeerInitiationModel } from "./application/peer-initiation-gate.js";
 export { AgentEventRouter } from "./application/agent-event-router.js";
