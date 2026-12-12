@@ -1,0 +1,394 @@
+# ConversationとConcernのレイヤー整理
+
+日付: 2026-12-12  
+状態: 設計メモ（コード変更なし）  
+関連: [Concern / Goal の context 設計](2026-12-04-concern-goal-context.md)
+
+## 目的
+
+ConversationとConcernの関係をレイヤーとして整理し、
+Conversation Goalとmodeが担っていた役割を再評価する。
+
+結論として、ConversationはConcernの子ではなく、
+複数Eventを束ねる並行可能な会話文脈とする。
+Conversation Goalとmodeは削除候補とし、
+Conversation Lifecycleの意味的な終了状態も廃止する。
+
+## レイヤー
+
+```mermaid
+flowchart TB
+  Concern["Concern<br/>今、長期的に向き合っている関心"]
+  Conversation["Conversation<br/>複数Eventを束ねる会話文脈"]
+  Event["Event<br/>返信・idle・scheduled-taskなど"]
+  Desire["Desire<br/>そのEventでの具体的な方向"]
+
+  Concern -->|"方向づけ"| Conversation
+  Conversation --> Event
+  Event --> Desire
+```
+
+```text
+Concern:
+  長期的な関心の方向
+
+Conversation:
+  誰と、どのスレッドで話しているかの文脈
+  複数のEventから構成される
+
+Event:
+  1回の返信、idle、scheduled-taskなど
+
+Desire:
+  そのEventで何を目指すか
+```
+
+## ConcernとConversationは所有関係ではない
+
+ConcernとConversationは直交する。
+
+```text
+1つのConcern
+  → 複数のConversationで扱える
+
+1つのConversation
+  → 複数のConcernや話題に触れられる
+```
+
+例:
+
+```text
+Concern:
+  論文の内容への関心
+
+Conversation A:
+  論文についての会話
+
+Conversation B:
+  日常会話
+
+Conversation C:
+  別の相手との論文の会話
+```
+
+ConversationはConcernを進める必要はない。
+日常会話のConversationが並行して進んでもよい。
+
+ConcernがConversationを所有するのではなく、
+Concernの方向がEventのDesire選択へ影響する。
+
+## Conversationは並行する
+
+Conversationは複数同時に進行できる。
+
+```text
+active:
+  論文のConversation
+  日常会話のConversation
+  別の相手とのConversation
+```
+
+ただし、並行数には上限がある。
+
+```text
+Agent全体のactive上限:
+  PEER_CONVERSATION_MAX_ACTIVE
+
+同じpeerのactive:
+  1件まで
+```
+
+無制限に並行できるわけではない。
+
+## active / inactive
+
+Conversationのstatusは、意味的な終了状態ではなく、
+同時進行の制御に使う。
+
+```text
+active:
+  進行中のConversation
+  active枠を消費する
+  条件を満たせば返信できる
+
+inactive:
+  返信不可
+  active枠を消費しない
+  履歴としては残る
+```
+
+推奨するstatus:
+
+```text
+active | inactive
+```
+
+`completed` / `abandoned`は持たない。
+
+### inactiveになる条件
+
+```text
+- maxTurnsに到達した
+- lastActivityAtからPEER_CONVERSATION_RESUME_TTL_MSを超えた
+```
+
+### activeと返信可否は同じではない
+
+activeでも、一時的に返信できない場合がある。
+
+```text
+active
+  かつ cooldown外
+  かつ turn数が上限未満
+  かつ TTL内
+  → 返信可能
+```
+
+cooldownはstatusをinactiveにしない。
+cooldownは一時的な実行制御である。
+
+### 現在の実装との差分
+
+- maxTurns到達時は`abandoned`へ遷移している。`inactive`へ変更する必要がある。
+- `PEER_CONVERSATION_RESUME_TTL_MS`は現在、resume候補のフィルタにだけ使われている。
+- TTLを過ぎてもDB上のstatusはactiveのままで、active枠を占有し続ける。
+- TTLによるinactive化を実装する必要がある。
+
+設定名は現在の用途としては正しい。
+
+```text
+PEER_CONVERSATION_RESUME_TTL_MS
+既定値: 86,400,000 ms = 24時間
+```
+
+active期限にも同じ値を使うなら、
+`PEER_CONVERSATION_ACTIVE_TTL_MS`への改名を検討する。
+
+## Conversation Goalとmodeを削除する
+
+### 現在の構造
+
+```text
+Conversation Goal:
+  この会話で成し遂げたいこと
+
+mode:
+  Goalをどの方向へ進めるか
+
+Conversation Lifecycle:
+  Goal達成・関心喪失から
+  active / completed / abandonedを決める
+```
+
+### 問題
+
+Goalは、ConcernとDesireの間に作られた重複した層になっている。
+
+```text
+Goal:
+  会話全体の目的
+
+Concern:
+  長期的な関心
+
+Desire:
+  Eventごとの焦点
+```
+
+GoalがConcernを言い換えたものになると、
+ConcernとGoalが食い違う。
+
+```text
+Concern:
+  論文の比較
+
+Conversation Goal:
+  Memory保存の確認
+
+Desire:
+  Memory保存の可否を調べる
+```
+
+また、Goalが抽象的で達成条件を持たないため、
+`completed`になりにくい。
+
+```text
+Goalが満たされない
+  → continue
+  → maxTurns
+  → abandoned
+
+返信しない
+  → abandoned
+```
+
+結果として、Conversation Lifecycleは
+「最大ターン」か「返信停止」でしか終わらない。
+
+### 削除対象
+
+```text
+Conversation Goal
+Conversation mode
+Conversation Goal Composer
+conversation_goal_compositions
+Goal達成によるcomplete / abandon判定
+ConversationLifecycle.transition
+completedAt
+abandonedReason
+```
+
+### 残すもの
+
+```text
+conversation id
+thread key
+participants
+startedAt
+lastActivityAt
+turn count
+cooldown
+status = active | inactive
+messages
+```
+
+## 話題選択
+
+Goalを削除すると、Eventごとの話題は次で決まる。
+
+```text
+Concern
+Event
+histories
+Desire
+DesirePolicy
+```
+
+例:
+
+```text
+Concern:
+  論文の主張と根拠を比較して理解する
+
+Event:
+  「Memoryに保存される？」と聞かれる
+
+Desire:
+  focus: 論文の比較を進めるための保存確認
+  intention: verify
+```
+
+Memory保存の確認は話題そのものではなく、
+Concernを進めるための手段である。
+
+Desire Selectorは、Goalではなく、
+Concern・Event・historiesから今回の焦点を決める。
+
+## Conversation Lifecycleの置き換え
+
+Lifecycleは不要になるが、
+active枠の管理とinactive化は必要である。
+
+```text
+active:
+  - 進行中
+  - active枠を消費
+  - 返信可能条件を満たせば継続
+
+inactive:
+  - maxTurns到達
+  - TTL超過
+  - active枠を解放
+  - 返信には再利用しない
+```
+
+同じ論文の話を後日行う場合は、
+新しいConversationをactiveで開始する。
+
+```text
+論文Conversation 1:
+  maxTurns到達
+  → inactive
+
+論文Conversation 2:
+  同じ論文、別の機会
+  → 新しいConversationとしてactive
+```
+
+旧Conversationを再開したとは扱わない。
+
+### inactive Conversationへの返信
+
+inactive Conversationへの返信は、
+過去のConversationを再開しない。
+
+```text
+inactive Conversationへの返信
+  → 新しいConversationをactiveで開始できる
+```
+
+条件:
+
+```text
+- active枠に空きがある
+- 同じpeerのactiveがない
+- 返信が新しい会話として妥当
+```
+
+ただし、この挙動は以前の
+「abandoned Conversationへの返信では新しい会話を開始しない」
+という修正と衝突する。
+inactive化へ移行する際に、あわせて見直す必要がある。
+
+## 影響範囲
+
+| 対象 | 変更 |
+|---|---|
+| `conversations.goal` | 削除 |
+| `conversations.mode` | 削除 |
+| `conversations.status` | `active \| inactive`へ変更 |
+| `completed_at` / `abandoned_reason` | 削除 |
+| `conversation_goal_compositions` | 削除 |
+| Conversation Goal Composer | 削除 |
+| Conversation Lifecycle | 意味判定を削除。active枠・inactive化のみ残す |
+| Desire Selector | Goal/modeを入力から削除 |
+| Agent Core | Goal/modeを入力から削除 |
+| IdleConversationGate | Goal/modeではなく、thread・participant・履歴・active枠で判断 |
+| Debug UI | Goal/mode/完了理由を削除。active/inactive、最終活動、turn数、cooldownを表示 |
+
+## 未決事項
+
+1. inactive Conversationへの返信を、新しいConversationとして許可するか。
+2. human ConversationにもTTLを適用するか。現状のTTLはpeer向け。
+3. `PEER_CONVERSATION_RESUME_TTL_MS`をactive期限として改名するか。
+4. inactive化を書き込み時に行うか、読み取り時に期限切れを判定するか。
+5. active枠の上限をpeer以外にも適用するか。
+6. Debug UIのConversation Treeで、同一スレッド内のConversation境界をどう表示するか。
+
+## 結論
+
+```text
+Concern:
+  長期的な関心の方向
+
+Conversation:
+  複数Eventを束ねる会話文脈
+  複数同時に存在できる
+  Concernを進める必要はない
+
+Event:
+  1回の出来事
+
+Desire:
+  Event内の具体的な方向
+```
+
+ConversationはConcernの子ではなく、
+Concernと直交する並行文脈である。
+
+Conversationのstatusは`active | inactive`だけを持ち、
+active枠の制御に使う。
+
+Conversation Goalとmodeは、
+ConcernとDesireの間の重複した層として削除する。
+Conversation Lifecycleの意味的な完了・放棄判定も不要になる。
