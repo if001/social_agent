@@ -368,48 +368,23 @@ Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfと�
 
 substrateはsoftware-agentとしての器、物理的存在の不在、移動・物体操作・直接知覚の不可、物理的な待ち合わせ・移動・受け渡し・実時間観測の不可を構造化して持つ。器・思考の実装・Memory・Toolの交換可能性は、構造値の説明ではなく「器が変わっても自分は続く」等の自然言語の連続性として保持する。Agent Coreはこの境界を常時制約として持ち、詳細はsubstrate_getで取得する。Desire SelectorとConcern生成もこの境界を入力とし、物理世界の行動をDesireやConcernの対象にしない。必要な場合はユーザーへの依頼や観測情報の要求へ変換する。
 
-### 12.1 Goal、mode、motiveKind、intentionの責務
+### 12.1 Concern、Conversation、motiveKind、intentionの責務
 
 | 概念 | 責務 | 時間範囲 | 決めるもの |
 |---|---|---|---|
-| Conversation Goal | このreply chainで成し遂げたい目的 | 会話 | 対象と達成したいこと |
-| Conversation mode | そのGoalを進める方向 | 会話 | inquiry / share / play / know-peer |
 | Concern.focus | 長期的に関心を向ける対象 | 複数Event | 対象 |
 | Concern.motiveKinds | focusへ向ける関心の方向 | 複数Event | curiosity / verification / relationship / commitment / expression / play / self-continuity / avoidance |
+| Conversation | 複数Eventを束ねる会話文脈 | 複数Event | thread、participants、status、counter |
 | Desire.focus | 今回働きかける対象 | 今回Event | 具体的対象 |
 | Desire.intention | 今回の行動方向 | 今回Event | understand / verify / explore / express / challenge / connect / protect / play / rest |
 
-Goalとmodeは目的と方向の組であり、modeをGoalから自動導出しない。同じGoalでも、相手を知るのか事実を確かめるのかでmodeは変わる。motiveKindsはConcernが残る理由の説明ではなく、focusへ向ける関心の方向である。
+ConversationはConcernの子ではなく、Concernと直交する並行文脈である。同じConcernに複数のConversationが対応し、1つのConversationが複数の話題に触れてよい。ConversationはGoalやmodeを持たず、話題はEventごとのDesireが決める。
 
-Desire Selectorは、Eventの事実・依頼、Conversation Goalの目的、Conversation modeの方向、Concern.focusとmotiveKinds、Mood、PredictionContextを総合してintentionを決める。modeは会話の方向を外れないための制約として使い、modeとmotiveKindsが同じintentionを指しても二重に加点しない。EventとruntimeConstraintsは常に優先する。
+`conversations`はAgent所有のthread、participants、status、開始／最終Event、counterの正本であり、`conversation_messages`を外部messageとの対応とする。statusは`active | inactive`だけを持ち、`completed` / `abandoned` / `paused`を持たない。activeは同時進行の枠を消費し、maxTurns到達又はTTL超過でinactiveになる。inactiveへの返信は応答せず、新しいConversationも開始しない。同じConcernの話題を後日扱う場合は、独立した新しいroot又はidle Eventから新しいConversationを開始できる。
 
-Conversation Goalは一つのDiscord reply chainでAgentが得たいものを表す。`conversations`をAgent所有のGoal・状態・開始／最終Event・終了時刻の正本、`conversation_messages`を外部messageとの対応とする。進捗・未解決点はEvent、Desire、Memoryから導出し重複保存しない。Observation Gateは通常peer投稿を扱うかと理由だけを決め、専用Goal Composerが開始AgentごとのGoalを短いJSONで作る。新しいrootのComposerは、今回の受信投稿又は自律開始根拠から軽量Modelが作るqueryでConversation Memoryを取得して入力に使う。通常受信には同じ相手との直近最大4発話の短期対話viewも渡す。これは受信本文とcommit済み自Bot本文だけを時系列で示し、Tool・結果・内部判断・Goal・全履歴を含めない。Conversation表・他Conversation履歴・既存Goalとの類似度比較を直接使わず、重複禁止判定も持たない。未対応directもComposerから開始する。各Agentは自分の最初の外部発話前にだけGoalを設定し、2発話目以降は既存GoalをContext Builder経由でAgent Coreへ渡して再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。recipientは配送先だけであり、会話中の`user`又は`channel`配送は既存Goalを置換・closeしない。別Conversationの持続的な内容はMemoryとして取得できた場合だけ使う。
+Desire Selectorは、Eventの事実・依頼、Concern.focusとmotiveKinds、Histories、Self、Relationship、Mood、PredictionContextを総合してintentionを決める。EventとruntimeConstraintsは常に優先する。
 
-Conversation Goalの設定タイミングは、参加するAgentごとに次のとおり。
-
-| 発話 | 誰のGoal | 設定タイミング |
-|---|---|---|
-| botAの1発話目 | botAのGoal | botAの出力前 |
-| botBの1発話目 | botBのGoal | botBの出力前 |
-| botAの2発話目 | botAのGoal（再利用） | 設定しない |
-| botBの2発話目 | botBのGoal（再利用） | 設定しない |
-
-```ts
-type Concern = {
-  id: string;
-  focus: string;
-  motiveKinds: MotiveKind[];
-  status: "active" | "inactive";
-};
-```
-
-`focus`は一つの持続する関心対象であり、Concern retrieval embeddingとkeyword候補取得の唯一の本文である。`motiveKinds`はその対象が残る向きを表す離散属性であり、embeddingやkeyword検索には混ぜない。Agentごとにactive Concernは一件だけであり、Context Builderはそれを短い自然言語の「現在の関心」としてAgent Coreへ渡す。これは正解を当てるRAGではない。
-
-Experience Integration後には、同一Agentのactive Concernだけを対象に、experience batch内の全Memoryと`focus`のvector / keyword関連性からRuntimeが最大一件を束縛する。Concernにcanonicalなsubject・時刻の正本はないため、推測した情報を候補除外には使わない。束縛後の意味的impactは軽量LLMが判断し、`motiveKinds`はその判断の入力としてだけ使う。
-
-Desire Selectorは、Gate後に今回のEvent、現在のConcern、Histories、Self、Relationship、Moodから今回のDesireを形成する。Desire Selectorの出力をDesireの正本とし、Agent CoreはDesireを入力として受け取り、Tool利用とActionだけを決める。DesireはConcernの言い換えではなく、具体的な対象と今回の向きを持つ。
-
-ConcernはAgent Coreの最終出力へ直接混在させない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0前提で、`selectPolicy`（LLM）→ `generateWithPolicy`（LLM）の2回でpolicyとfocusを決め、Self、Mood、今回の経験、関連Memory、explorationCandidatesから次の一件を作る。親を閉じない。deactivateはLLM reviewでkeep / closeを決め、stale / 停滞 / 退屈 / 反復を扱う。concern-formationはactive 0の緊急create、concern-dueはdeactivate → create、Experience IntegrationとReflectionはdeactivate後に、ReflectionのReflectorではなく`ConcernLifecycle.create`が次を作る。`concern_propose` / `derive`は持たない。進展のない同一内容を機械的に延長せず、一律の時間だけで削除しない。 ConversationはAgentごとに独立した`active | completed | abandoned`とcounterを持ち、pausedを持たない。peer会話はAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst対象外。idleではAgent Core前のIdleConversationGateがID-free候補から`ignore | initiate | resume`を選び、resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ保存済みGoal / modeで継続する。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
+Observation Gateは通常peer投稿を扱うかと理由だけを決める。Peer Initiation GateとIdle Conversation Gateは、新しい会話を始めるか既存Conversationを続けるかだけを決める。Goal ComposerやConversation Lifecycleは持たない。idleのresumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同一peer activeなしの場合だけ許す。cooldownはinbound QueueでAgent Core前に遅延し、他のdue Eventは処理する。hopは持たない。
 
 旧Motive、activeMotive、Intention、独立したDesire状態は使用しない。
 

@@ -5,7 +5,7 @@ import { createOllamaChatModel, providerFailure, type OllamaChatConfig } from ".
 import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
-import { describeConcern, describeConversation } from "../../domain/agent-state-view.js";
+import { describeConcern } from "../../domain/agent-state-view.js";
 import { EmotionCodes } from "../../domain/agent-state-metadata.js";
 import { createDeepAgent, FilesystemBackend } from "deepagents";
 import { resolve } from "node:path";
@@ -184,7 +184,7 @@ function recoverUserStringAction(raw: unknown, input: AgentCoreInput): AgentRunR
     const content = actionText.length === 0 || ["respond", "response", "reply"].includes(actionText.toLowerCase()) ? USER_RESPONSE_FALLBACK : actionText;
     action = { type: "respond", content };
   }
-  const recovered = AgentCoreOutputSchema.safeParse({ ...raw, action });
+  const recovered = AgentCoreOutputSchema.safeParse({ action });
   return recovered.success ? recovered.data : undefined;
 }
 

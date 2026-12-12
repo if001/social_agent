@@ -21,7 +21,7 @@ export class PostgresConversationRepository implements ConversationTransportRepo
   }
 
   async expireStale(agentId: string, ttlMs: number, now = new Date()): Promise<void> {
-    await this.database.db.update(conversations).set({ status: "abandoned", abandonedReason: "idle_timeout", completedAt: now, updatedAt: now })
+    await this.database.db.update(conversations).set({ status: "inactive", updatedAt: now })
       .where(and(eq(conversations.agentId, agentId), eq(conversations.status, "active"), lt(conversations.lastActivityAt, new Date(now.getTime() - ttlMs))));
   }
 

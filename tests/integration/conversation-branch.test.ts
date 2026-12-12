@@ -22,7 +22,7 @@ describeDatabase("peer conversation branch guard", () => {
     await pool.query("INSERT INTO app.agent_families(id,name,shared_disposition,base_instruction) VALUES ('branch-family','Branch','Curious','Observe') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agents(id,family_id,identity,initial_disposition) VALUES ('branch-a','branch-family','Branch','Curious') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agent_states(agent_id,disposition,self_story,commitments,relationships,mood,version) VALUES ('branch-a','Curious','Story','[]','[]','calm',1) ON CONFLICT (agent_id) DO UPDATE SET version=1");
-    await pool.query("INSERT INTO app.conversations(id,agent_id,goal,mode,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('branch-a:active-peer','branch-a','active branch','inquiry','active','discord:channel','agent:b',$1,$1)", [fixtureInstant]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('branch-a:active-peer','branch-a','active','discord:channel','agent:b',$1,$1)", [fixtureInstant]);
     await pool.query("INSERT INTO app.conversation_messages(agent_id,external_message_id,parent_known,conversation_id,direction,created_at) VALUES ('branch-a','4',true,'branch-a:active-peer','inbound',$1)", [fixtureInstant]);
 
     const input = agentCoreInputFixture();
@@ -48,10 +48,10 @@ describeDatabase("peer conversation branch guard", () => {
     await pool.query("INSERT INTO app.agents(id,family_id,identity,initial_disposition) VALUES ('count-a','count-family','Count','Curious') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agent_states(agent_id,disposition,self_story,commitments,relationships,mood,version) VALUES ('count-a','Curious','Story','[]','[]','calm',1) ON CONFLICT (agent_id) DO UPDATE SET version=1");
     await pool.query("DELETE FROM app.conversations WHERE agent_id='count-a'");
-    await pool.query("INSERT INTO app.conversations(id,agent_id,goal,mode,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('count-a:user-1','count-a','user 1','inquiry','active','discord:c1','user-main',$1,$1),('count-a:user-2','count-a','user 2','inquiry','active','discord:c2','user-main',$1,$1),('count-a:user-3','count-a','user 3','inquiry','active','discord:c3','user-main',$1,$1)", [fixtureInstant]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('count-a:user-1','count-a','active','discord:c1','user-main',$1,$1),('count-a:user-2','count-a','active','discord:c2','user-main',$1,$1),('count-a:user-3','count-a','active','discord:c3','user-main',$1,$1)", [fixtureInstant]);
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     await expect(persistence.activePeerConversationCount("count-a")).resolves.toBe(0);
-    await pool.query("INSERT INTO app.conversations(id,agent_id,goal,mode,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('count-a:peer-1','count-a','peer','inquiry','active','discord:c1','agent:b',$1,$1)", [fixtureInstant]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('count-a:peer-1','count-a','active','discord:c1','agent:b',$1,$1)", [fixtureInstant]);
     await expect(persistence.activePeerConversationCount("count-a")).resolves.toBe(1);
     await pool.query("DELETE FROM app.conversations WHERE agent_id='count-a'");
   });

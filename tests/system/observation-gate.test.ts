@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import { ObservationGate } from "../../src/application/observation-gate.js";
-import { ConversationGoalComposer } from "../../src/application/conversation-goal.js";
 import { PeerInitiationGate } from "../../src/application/peer-initiation-gate.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { InMemoryRuntimePersistence } from "../../src/testing/in-memory-runtime-persistence.js";
@@ -11,7 +10,6 @@ import type { AgentCoreInput, MessageEnvelope } from "../../src/domain/contracts
 import type { ExperienceIntegrationInput } from "../../src/application/experience-integration.js";
 
 const observed: MessageEnvelope = { id: "message-observed", destination: "shiro", source: "discord:aka", sentAt: "2026-11-21T00:00:00.000Z", availableAt: "2026-11-21T00:00:00.000Z", expiresAt: "2026-11-22T00:00:00.000Z", attempt: 0, payload: { type: "message-received", text: "今日はこの話、もう飽きた", senderKind: "peer", addressing: "observed", actorId: "discord-aka", peerName: "aka", sourceType: "discord", sourceId: "channel" } };
-const successfulComposer = () => new ConversationGoalComposer({ load: () => Promise.resolve({ text: "投稿", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "投稿の意味を確かめる", mode: "inquiry" as const }) });
 
 describe("peer observed Observation Gate", () => {
   it("FR-94: fails closed when an observed post has no Observation Gate", async () => {
@@ -31,14 +29,11 @@ describe("peer observed Observation Gate", () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
     Object.assign(persistence, { activeConversation: () => Promise.resolve({ id: "shiro:active-conversation" }) });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "続き", intention: "express" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }));
-    const compose = vi.fn(() => Promise.resolve({ goal: "新しいGoal", mode: "inquiry" as const }));
-    const composer = new ConversationGoalComposer({ load: () => Promise.reject(new Error("must not load")) }, { compose });
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, conversationGoalComposer: composer, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "agent:aka" } };
     await runtime.start(new AbortController().signal); await consume?.(peerEvent);
-    expect(compose).not.toHaveBeenCalled();
     const runInputs = run.mock.calls as unknown as readonly [AgentCoreInput][];
     expect(runInputs[0]?.[0].conversation).toEqual({ status: "active", counterpart: "aka" });
     expect(persistence.conversationIds).toEqual(["shiro:active-conversation"]);
@@ -66,7 +61,7 @@ describe("peer observed Observation Gate", () => {
     const gate = new ObservationGate({ load: () => Promise.reject(new Error("must not load")) }, { decide });
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, observationGate: gate, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-human-mention", "outbox-human-mention"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, observationGate: gate, ids: new SequenceIdGenerator(["event-human-mention", "outbox-human-mention"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     const human = { ...observed, id: "message-human-mention", payload: { ...observed.payload, text: "<@bot> こんにちは", senderKind: "human" as const, addressing: "direct" as const, actorId: "owner" } };
 
     await runtime.start(new AbortController().signal); await consume?.(human);
@@ -92,8 +87,7 @@ describe("peer observed Observation Gate", () => {
     const gate = new ObservationGate({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "共有した案の採用には認知価値がある" }) });
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const conversationGoalComposer = new ConversationGoalComposer({ load: () => Promise.resolve({ text: "二重タグ案を採用したい。23日は比べるだけですね", peerName: "aka", self: { disposition: "気まま", story: "自分の寄り道を優先する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { relief: 4 } }, concerns: [], memories: [] }) }, { compose: () => Promise.resolve({ goal: "案の差が結果へどう影響するか確かめる", mode: "inquiry" as const }) });
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, observationGate: gate, conversationGoalComposer, ids: new SequenceIdGenerator(["event-peer-observed"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, observationGate: gate, ids: new SequenceIdGenerator(["event-peer-observed"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal); await consume?.({ ...observed, id: "message-peer-observed-closure" });
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]?.[0].conversation).toEqual({ status: "candidate" });
@@ -111,7 +105,7 @@ describe("peer observed Observation Gate", () => {
     const enqueue = (input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void> => { enqueued.push(input); return Promise.resolve(); };
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-peer-direct"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, ids: new SequenceIdGenerator(["event-peer-direct"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal);
     await consume?.({ ...observed, id: "message-peer-direct-closure", payload: { ...observed.payload, text: "こちらこそ。それではまた", addressing: "direct" } });
     expect(run).toHaveBeenCalledTimes(1);
@@ -130,7 +124,7 @@ describe("peer observed Observation Gate", () => {
     const enqueue = (input: Omit<ExperienceIntegrationInput, "integrationId">): Promise<void> => { enqueued.push(input); return Promise.resolve(); };
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-peer-direct-question", "outbox-peer-direct-question"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, experienceIntegration: { enqueue }, ids: new SequenceIdGenerator(["event-peer-direct-question", "outbox-peer-direct-question"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal);
     await consume?.({ ...observed, id: "message-peer-direct-question", payload: { ...observed.payload, text: "その差は何が原因だと思う？", addressing: "direct", replyContext: { channelId: "channel", messageId: "discord-peer-question" } } });
     const pending = await persistence.pendingOutbox(10);
@@ -147,7 +141,7 @@ describe("peer observed Observation Gate", () => {
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "この話", intention: "connect" as const }, action: { type: "respond" as const, recipient: "user" as const, content: "これ、君はどう思う？" } }, toolExecutions: [] }));
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", ownerDiscordUserId: "owner", queue: oneShotQueue, harness: { run }, persistence, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-peer-to-owner", "outbox-peer-to-owner"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", ownerDiscordUserId: "owner", queue: oneShotQueue, harness: { run }, persistence, ids: new SequenceIdGenerator(["event-peer-to-owner", "outbox-peer-to-owner"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal);
     await consume?.({ ...observed, id: "message-peer-to-owner", payload: { ...observed.payload, addressing: "direct", replyContext: { channelId: "channel", messageId: "discord-peer-source" } } });
     const pending = await persistence.pendingOutbox(10);
@@ -192,7 +186,7 @@ describe("peer observed Observation Gate", () => {
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "反論", intention: "challenge" as const }, action: { type: "no-external-action" as const, reason: "test" } }, toolExecutions: [] }));
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const oneShotQueue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, observationGate: gate, conversationGoalComposer: successfulComposer(), ids: new SequenceIdGenerator(["event-engage", "run-output", "event-direct"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue: oneShotQueue, harness: { run }, persistence, observationGate: gate, ids: new SequenceIdGenerator(["event-engage", "run-output", "event-direct"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
     await runtime.start(new AbortController().signal); await consume?.(observed);
     await consume?.({ ...observed, id: "message-direct", payload: { ...observed.payload, addressing: "direct" } });
     expect(gateDecide).toHaveBeenCalledTimes(1);

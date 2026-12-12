@@ -47,10 +47,6 @@ import { PostgresMemoryUpdateRepository } from "../infrastructure/persistence/po
 import { ObservationGate } from "../application/observation-gate.js";
 import { createOllamaObservationGateModel } from "../infrastructure/agent/observation-gate-model.js";
 import { PostgresObservationGateContext } from "../infrastructure/persistence/postgres-observation-gate-context.js";
-import { ConversationGoalComposer } from "../application/conversation-goal.js";
-import { createOllamaConversationGoalModel } from "../infrastructure/agent/conversation-goal-model.js";
-import { ConversationLifecycleService } from "../application/conversation-lifecycle.js";
-import { createOllamaConversationLifecycleModel } from "../infrastructure/agent/conversation-lifecycle-model.js";
 import { ConversationMemoryContext } from "../application/conversation-memory-context.js";
 import { createOllamaConversationMemoryQueryModel } from "../infrastructure/agent/conversation-memory-query-model.js";
 import { PeerInitiationGate } from "../application/peer-initiation-gate.js";
@@ -160,8 +156,6 @@ export function createBotComposition(options: BotCompositionOptions) {
   const socialContext = new PostgresObservationGateContext(database, retrievalService);
   const observationGate = new ObservationGate(socialContext, createOllamaObservationGateModel(config.auxChat, logger));
   const conversationMemoryContext = new ConversationMemoryContext(retrievalService, createOllamaConversationMemoryQueryModel(config.auxChat, logger));
-  const conversationGoalComposer = new ConversationGoalComposer(socialContext, createOllamaConversationGoalModel(config.auxChat, logger), conversationMemoryContext);
-  const conversationLifecycle = new ConversationLifecycleService(createOllamaConversationLifecycleModel(config.auxChat, logger));
   const gateSummaries = new PostgresGateSummaryReader(database);
   const peerInitiationGate = new PeerInitiationGate(createOllamaPeerInitiationGateModel(config.auxChat, logger), gateSummaries, persistence);
   const idleConversationGate = new IdleConversationGate(createOllamaIdleConversationGateModel(config.auxChat, logger), gateSummaries, persistence);
@@ -172,7 +166,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     registeredToolNames: new Set(toolRegistry.definitions().map(({ name }) => name)),
     maxRepairs: 2, graphRecursionLimit: config.agentGraphRecursionLimit
   });
-  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationGoalComposer, conversationMemoryContext, conversationLifecycle, peerInitiationGate, idleConversationGate, desireSelector, peers: config.peers.peers, subjects });
+  const runtime = new AgentRuntime({ destination: config.botId, defaultOutputDestination: config.defaultOutputDestination, queue, harness, persistence, ids, affectDynamics: config.affectDynamics, ...(config.discord?.ownerIds[0] === undefined ? {} : { ownerDiscordUserId: config.discord.ownerIds[0] }), ...(config.discord?.channelIds[0] === undefined ? {} : { defaultOutputChannelId: config.discord.channelIds[0] }), logger, now: () => clock.now(), maxAttempts: limits.maxAttempts, prediction, memoryUpdateHandler, experienceIntegration, concernLifecycle, observationGate, conversationMemoryContext, peerInitiationGate, idleConversationGate, desireSelector, peers: config.peers.peers, subjects });
   runtimeRef.current = runtime;
   const reflection = new TargetedReflection(new PostgresReflectionRepository(database, ids, () => clock.now(), memoryUpdateSink, memoryEmbedding, { staleAfterMs: config.schedulerTimings.concernStaleAfterMs, minReflectionSessions: config.schedulerTimings.concernStaleMinReflectionSessions }, concernLifecycle, configuredTools.map(({ name }) => name), substrateProfile, substrateCapabilities), new OllamaTargetedReflectionModel(config.auxChat, logger, toolRegistry));
   const router = new AgentEventRouter(runtime);

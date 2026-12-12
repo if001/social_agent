@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-12
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-94, FR-125, NFR-12, 追加]
@@ -80,16 +80,16 @@ Conversationを複数Eventを束ねる並行文脈とし、statusをactive/inact
 
 ## Acceptance criteria
 
-- [ ] Conversation Goal/modeがDomain・prompt・Runtime・DBから消えている。
-- [ ] ConversationGoalComposer/Lifecycleと専用prompt/tableが削除されている。
-- [ ] Conversation statusがactive/inactiveだけになる。
-- [ ] active上限とsame-peer上限が維持される。
-- [ ] maxTurns/TTLでinactiveになる。
-- [ ] inactiveへの返信は応答せず、新規Conversationも作らない。
-- [ ] Debug UIにGoal/mode/Composition/完了理由が出ない。
-- [ ] Requirements/実装設計/design noteが整合する。
-- [ ] 全unit/system/integration testが通る。
-- [ ] 差分が正の文書へ反映され、上流反映が完了している。
+- [x] Conversation Goal/modeがDomain・prompt・Runtime・DBから消えている。
+- [x] ConversationGoalComposer/Lifecycleと専用prompt/tableが削除されている。
+- [x] Conversation statusがactive/inactiveだけになる。
+- [x] active上限とsame-peer上限が維持される。
+- [x] maxTurns/TTLでinactiveになる。
+- [x] inactiveへの返信は応答せず、新規Conversationも作らない。
+- [x] Debug UIにGoal/mode/Composition/完了理由が出ない。
+- [x] Requirements/実装設計/design noteが整合する。
+- [x] 全unit/system/integration testが通る。
+- [x] 差分が正の文書へ反映され、上流反映が完了している。
 
 ## Tests
 

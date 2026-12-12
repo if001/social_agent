@@ -420,7 +420,7 @@ export const PredictionOutputSchema = z.object({
     reason: NaturalLanguage.describe("G3で追加調査する具体的な不確かさ又は矛盾"),
     uncertainty: z.enum(["none", "low", "medium", "high"]).describe("今回の解釈・予測の不確実性").optional(),
     importance: z.enum(["low", "medium", "high"]).describe("会話上の重要度").optional(),
-    goalRelevance: z.enum(["none", "related", "direct"]).describe("Conversation Goalとの関連").optional(),
+    goalRelevance: z.enum(["none", "related", "direct"]).describe("今回のConcernとEventの目的との関連").optional(),
     target: z.enum(["next-user-turn", "previous-response", "interpretation"]).describe("追加調査の対象").optional()
   }).strict().optional().describe("必要な場合だけG3を起動する調査理由と判断根拠")
 }).strict().describe("G1/G2の1回の構造化出力。predictions.g1.candidatesとpredictions.g2.candidatesを必ず持つ");
@@ -476,9 +476,6 @@ export const MemoryUpdatePayloadSchema = z.looseObject({
   formation: z.literal(true).optional()
 });
 export type MemoryUpdatePayload = z.infer<typeof MemoryUpdatePayloadSchema>;
-
-export const ConversationModeSchema = z.enum(["inquiry", "share", "play", "know-peer"]);
-export type ConversationMode = z.infer<typeof ConversationModeSchema>;
 
 export const DesireExpressionToneSchema = z.enum(["angry", "sad", "bored", "anxious", "joyful", "calm", "neutral"]);
 export const DesireExpressionIntensitySchema = z.enum(["low", "medium", "high"]);
