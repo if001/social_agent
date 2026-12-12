@@ -252,6 +252,93 @@ status = active | inactive
 messages
 ```
 
+## skill / promptからのGoal・mode削除
+
+Conversation Goalとmodeを削除する方針に合わせ、
+skillとpromptからもGoal/modeの文言を削除する。
+
+### 残すGate
+
+判断を担うGateは残す。
+
+```text
+ObservationGate
+PeerInitiationGate
+IdleConversationGate
+```
+
+これらはConversation Goal/modeを作るためではなく、
+次の判断を担う。
+
+```text
+- 観測した投稿へ反応するか
+- 新しい会話を始めるか
+- 既存のConversationを続けるか
+- どの相手・threadを選ぶか
+```
+
+### Agent Core prompt
+
+削除する記述:
+
+```text
+conversation: 現在のConversation Goalとmode
+Goalに沿ってrespondの目的と範囲を決める
+conversationが今回のEventと関係するか確認する
+```
+
+代わりに、現在のEvent、Desire/DesirePolicy、histories、Self、
+Relationship、availableToolsからrespondを決める。
+
+### Desire Selector prompt
+
+削除する入力層・判断:
+
+```text
+conversation: 現在のConversation Goalとmode
+Goalとmodeを分けて確認する
+modeごとのintention候補
+mode単独でintentionを決めない
+modeとmotiveKindの二重加点
+Event・Goal・Relationshipの優先順位
+```
+
+代わりに、次の層でDesireを決める。
+
+```text
+Event
+currentConcern
+histories
+Self
+Relationship
+Mood
+predictionContext
+substrateBoundary
+```
+
+### Goal/mode専用prompt
+
+次のpromptはComposer/Lifecycleの削除とともにファイルごと削除する。
+
+```text
+conversation-goal-model.ts
+conversation-lifecycle-model.ts
+```
+
+Conversation Memory検索のpromptからもGoalへの言及を削除し、
+Conversationの履歴・Concern・Eventを検索条件にする。
+
+### skill
+
+現在のskillにConversation Goal/modeを前提とする記述はない。
+今後skillを追加するときも、Goal/modeを判断条件にしない。
+
+### Debug UI
+
+Goal/mode/Composition/完了理由の表示を削除する。
+Conversationはthread、participants、status、lastActivityAt、
+turn count、cooldownだけを表示する。
+
 ## 話題選択
 
 Goalを削除すると、Eventごとの話題は次で決まる。
