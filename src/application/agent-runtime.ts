@@ -54,6 +54,7 @@ export interface RuntimePersistence {
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   activeConversation?(event: DomainEvent): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer" } | undefined>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
+  conversationByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned" } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
@@ -211,6 +212,22 @@ export class AgentRuntime {
     let input: AgentCoreInput = coreInput;
     const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
+    if (event.kind === "message-received" && this.options.persistence.conversationByExternalMessage !== undefined) {
+      const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
+      const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
+      if (repliedTo !== undefined) {
+        const replied = await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo);
+        if (replied !== undefined && replied.status !== "active") {
+          const audit = { source: event.payload.addressing === "observed" ? "observed" as const : "direct" as const, reason: `返信先Conversationが${replied.status}のため再開しない`, modelCalls: 0, retrievalCount: 0 };
+          eventLogger.log("info", "conversation.reply_to_closed_ignored", { conversationId: replied.id, status: replied.status, repliedTo });
+          return await this.#completeWithoutConversationGoal(message, event, input, persistentState, observationGate, receiptPreclaimed, audit, eventLogger, `返信先Conversationが${replied.status}のため、新しい会話を開始しない`);
+        }
+        if (replied !== undefined && input.conversation === undefined) {
+          input = { ...input, conversation: { goal: replied.goal, mode: replied.mode, status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+          activeConversationId = replied.id;
+        }
+      }
+    }
     if (event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
       try {
         const active = await this.options.persistence.activeConversation(event);

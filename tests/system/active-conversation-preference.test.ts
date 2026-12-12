@@ -49,6 +49,25 @@ describe("active peer conversation preference", () => {
     expect(await persistence.pendingOutbox(10)).toEqual([]);
   });
 
+  it("does not start a new Conversation when replying to an abandoned Conversation", async () => {
+    const input = agentCoreInputFixture();
+    const persistence = new InMemoryRuntimePersistence(() => input);
+    let ran = false;
+    Object.assign(persistence, {
+      conversationByExternalMessage: () => Promise.resolve({ id: "old-abandoned", goal: "旧会話", mode: "inquiry", status: "abandoned" })
+    });
+    const runtime = new AgentRuntime({
+      destination: "agent-a", defaultOutputDestination: "terminal",
+      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
+      harness: { run: () => { ran = true; return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } },
+      persistence, ids: new SequenceIdGenerator(["closed-reply-event", "closed-reply-output"]), now: () => new Date(fixtureInstant)
+    });
+    const action = await runtime.process({ id: "closed-reply-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "旧会話への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "agent:b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "closed-reply-message", referencedMessageId: "old-parent" } } }, new AbortController().signal);
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(ran).toBe(false);
+    expect(await persistence.pendingOutbox(10)).toEqual([]);
+  });
+
   it("does not create a new peer conversation when the configured active capacity is full", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);

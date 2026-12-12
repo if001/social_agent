@@ -65,6 +65,11 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     return Number(row?.count ?? 0);
   }
 
+  async conversationByExternalMessage(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly goal: string; readonly mode: "inquiry" | "share" | "play" | "know-peer"; readonly status: "active" | "completed" | "abandoned" } | undefined> {
+    const row = (await this.database.db.select({ id: conversations.id, goal: conversations.goal, mode: conversations.mode, status: conversations.status }).from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId)).where(and(eq(conversationMessages.agentId, agentId), eq(conversationMessages.externalMessageId, externalMessageId))).limit(1))[0];
+    return row === undefined ? undefined : { id: row.id, goal: row.goal, mode: row.mode as "inquiry" | "share" | "play" | "know-peer", status: row.status as "active" | "completed" | "abandoned" };
+  }
+
   async conversationContainsExternalMessage(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean> {
     const row = (await this.database.db.select({ id: conversationMessages.externalMessageId }).from(conversationMessages).where(and(eq(conversationMessages.agentId, agentId), eq(conversationMessages.conversationId, conversationId), eq(conversationMessages.externalMessageId, externalMessageId))).limit(1))[0];
     return row !== undefined;
