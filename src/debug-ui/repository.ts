@@ -62,6 +62,8 @@ export type EventListItem = {
   readonly failureReason: string | null;
   readonly result: unknown;
   readonly observationGate: Record<string, unknown> | null;
+  readonly conversationStatus: string | null;
+  readonly conversationGoal: string | null;
 };
 
 export type MetricsData = {
@@ -247,11 +249,17 @@ export class DebugUiRepository {
       CASE WHEN e.kind='internal' THEN e.observation#>>'{content,targetKind}' ELSE NULL END AS "internalKind",
       e.observation,e.source,e.causation_id AS "causationId",e.correlation_id AS "correlationId",CASE WHEN g.decision='ignore' THEN 'ignored' ELSE e.status END AS status,e.occurred_at AS "occurredAt",
       r.id AS "runId",r.started_at AS "startedAt",r.finished_at AS "finishedAt",r.failure_reason AS "failureReason",r.result,
-      CASE WHEN g.event_id IS NULL THEN NULL ELSE jsonb_build_object('decision',g.decision,'reason',g.reason,'input',g.input,'modelCalls',g.model_calls,'retrievalCount',g.retrieval_count,'failureReason',g.failure_reason,'createdAt',g.created_at) END AS "observationGate"
+      CASE WHEN g.event_id IS NULL THEN NULL ELSE jsonb_build_object('decision',g.decision,'reason',g.reason,'input',g.input,'modelCalls',g.model_calls,'retrievalCount',g.retrieval_count,'failureReason',g.failure_reason,'createdAt',g.created_at) END AS "observationGate",
+      conv.status AS "conversationStatus",conv.goal AS "conversationGoal"
       FROM events e LEFT JOIN LATERAL (
         SELECT id,started_at,finished_at,failure_reason,result FROM agent_runs
         WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1
       ) r ON true LEFT JOIN observation_gate_decisions g ON g.event_id=e.id
+      LEFT JOIN LATERAL (
+        SELECT c.status,c.goal FROM conversation_messages cm JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=cm.agent_id
+        WHERE cm.agent_id=e.agent_id AND (cm.event_id=e.id OR (cm.correlation_id IS NOT NULL AND cm.correlation_id=e.correlation_id))
+        ORDER BY c.updated_at DESC,c.id DESC LIMIT 1
+      ) conv ON true
       WHERE e.agent_id=$1 AND e.kind<>'tool-result' ORDER BY e.occurred_at DESC,e.id DESC LIMIT $2`, [agentId, bounded]);
   }
 

@@ -239,6 +239,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("4. Agent Core");
     expect(page).toContain("5. Core後処理");
     expect(page).toContain("Runtime専用分岐");
+    expect(page).toContain("active conversation");
+    expect(page).toContain("conversationBadge");
     expect(page).toContain("direction");
     expect(page).toContain("実行なし");
     expect(page).toContain("kvHtml");
