@@ -52,7 +52,6 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
-    ...(input.conversation === undefined ? {} : { conversation: describeConversation(input.conversation.mode, input.conversation.goal) }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
     runtimeConstraints: input.runtimeConstraints,

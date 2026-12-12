@@ -14,7 +14,6 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("現在の事実:");
     expect(agentCoreSystemPrompt).toContain("desirePolicy");
     expect(agentCoreSystemPrompt).toContain("concern_get");
-    expect(agentCoreSystemPrompt).toContain("Goalに沿ってrespond");
     expect(agentCoreSystemPrompt).toContain("同じ質問・説明の繰り返しを避け");
     expect(agentCoreSystemPrompt).toContain("複数のToolを組み合わせてよい");
     expect(agentCoreSystemPrompt).toContain("scheduled_task_list");
