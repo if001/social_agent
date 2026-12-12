@@ -7,15 +7,14 @@ describe("Desire Selector prompt", () => {
   it("reads upper layers in order before deciding a current-event Desire", () => {
     expect(desireSelectorSystemPrompt).toContain("1. Event");
     expect(desireSelectorSystemPrompt).toContain("2. currentConcern");
-    expect(desireSelectorSystemPrompt).toContain("3. conversation");
-    expect(desireSelectorSystemPrompt).toContain("4. histories");
-    expect(desireSelectorSystemPrompt).toContain("5. Self");
-    expect(desireSelectorSystemPrompt).toContain("6. Relationship");
-    expect(desireSelectorSystemPrompt).toContain("7. Mood");
+    expect(desireSelectorSystemPrompt).toContain("3. histories");
+    expect(desireSelectorSystemPrompt).toContain("4. Self");
+    expect(desireSelectorSystemPrompt).toContain("5. Relationship");
+    expect(desireSelectorSystemPrompt).toContain("6. Mood");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
   });
 
-  it("uses Mood only as a weight after Event/Concern/Goal/constraints", () => {
+  it("uses Mood only as a weight after Event/Concern/constraints", () => {
     expect(desireSelectorSystemPrompt).toContain("Moodだけでfocusやintentionを決めない");
     expect(desireSelectorSystemPrompt).toContain("boredom高");
     expect(desireSelectorSystemPrompt).toContain("anxiety/vigilance高");
@@ -26,10 +25,6 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("predictionContext");
     expect(desireSelectorSystemPrompt).toContain("substrateBoundary");
     expect(desireSelectorSystemPrompt).toContain("物理的な待ち合わせ");
-    expect(desireSelectorSystemPrompt).toContain("modeは「そのGoalをどの方向で進めるか」");
-    expect(desireSelectorSystemPrompt).toContain("inquiry: 確かめる方向");
-    expect(desireSelectorSystemPrompt).toContain("mode単独でintentionを決めない");
-    expect(desireSelectorSystemPrompt).toContain("modeとmotiveKindsが同じintentionを指しても、二重に加点しない");
     expect(desireSelectorSystemPrompt).toContain("G3 finding");
     expect(desireSelectorSystemPrompt).toContain("予測候補だけでfocusやintentionを決めない");
   });

@@ -13,11 +13,10 @@ const promptFiles = [
 describe("Agent Core prompt view", () => {
   it("builds a strict model view from the actual AgentCoreInput", () => {
     const input = agentCoreInputFixture();
-    input.conversation = { goal: "展示の記録を確かめる", mode: "inquiry", status: "active" };
     const view = buildAgentCorePromptView(input);
     expect(AgentCorePromptViewSchema.parse(view)).toEqual(view);
     expect(JSON.stringify(view)).not.toContain("currentConcern");
-    expect(JSON.stringify(view)).toContain("conversation");
+    expect(JSON.stringify(view)).not.toContain("conversation");
   });
 
   it("retains addressedTo and replyTo in the Agent Core event observation", () => {
@@ -30,11 +29,10 @@ describe("Agent Core prompt view", () => {
 
   it("keeps named prompt terms in the actual view", async () => {
     const input = agentCoreInputFixture();
-    input.conversation = { goal: "展示の記録を確かめる", mode: "inquiry", status: "active" };
     const viewText = JSON.stringify(buildAgentCorePromptView(input));
     const texts = await Promise.all(promptFiles.map((file) => readFile(resolve(process.cwd(), file), "utf8")));
     const promptText = texts.join("\n");
-    for (const term of ["identity", "disposition", "conversation", "古いGoal"]) {
+    for (const term of ["identity", "disposition"]) {
       const inPrompt = promptText.includes(term);
       const inView = viewText.includes(term);
       expect(inView, `${term} is in prompt but not in AgentCorePromptView`).toBe(inPrompt);
