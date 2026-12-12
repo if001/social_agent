@@ -70,10 +70,11 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
         : "親のない独立した関心を、Self・relationships・Mood・Desire・Memoryから作る。relationshipsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
   return `次の持続的Concernを一つ、指定されたfunction toolで返す。${concernInputGuide}
 
+
 手順:
 1. 選択済みのpolicyとparentの有無を確認する。
 2. trigger、observation、experience、parent、previousCloseReason、explorationCandidates、seenArticleを読む。
-3. 入力にある具体物を一つ選び、focusを決める（80〜160文字程度）。
+3. 関心を示す対象(focus)を決める
 4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
 ${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
@@ -81,10 +82,17 @@ ${motiveKindDetermination}
    substrateの物理境界を超えるfocus（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）を作らない。必要な場合は、ユーザーへの依頼や観測情報の要求へ変換する。
 7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。policyは選択済みの作成方針として入力に含まれる。
 
+関心対象(focus)とは:
+- Agentが今後も繰り返し注意を向けたいこと
+- 新しい情報が来たら理解や関係が変わること
+- 新しい出来事を関連づける基準になる具体的な名詞句
+- その対象には、まだ分からないこと・確かめたいこと・続けたい関係・守るべきこと・表現したいことが残っている。
+
 制約:
-- focusは文章としない。関心を示す対象のみを記述する。
-- focusには対象に対しての動作や操作、行為は書いてはならない。
-- fuocusには会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
+- focusには会話固有の略語・造語・引用語を説明なしに使ってはならない。引用語は同じ文で何を指すか必ず説明する。検証・調査・理解という行為、手順、日時、採点方法、結果、Tool名はfocusに書くことを禁止する。
+- focusには関心を示す「対象のみ」を記述し、動作を含まない20〜40文字程度の名詞句へ圧縮すること
+- focusには対象に対しての動作や操作、行為を書くことは禁止する
+
 
 ${instruction}`;
 }
