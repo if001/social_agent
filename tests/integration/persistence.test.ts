@@ -771,6 +771,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.complete({ reflectionId: "reflection-person-basic-failed", agentId: "a", events: [], memories: [] } as never)).rejects.toMatchObject({ code: "EXTERNAL" });
     const plan = (await pool.query<{ plan: { errors: { target: string }[] } }>("SELECT plan FROM reflection_runs WHERE id='reflection-person-basic-failed'")).rows[0]?.plan;
     expect(plan?.errors).toEqual([{ target: "personBasic", message: "person extraction failed" }]);
+    await pool.query("DELETE FROM reflection_runs WHERE id='reflection-person-basic-failed'");
   });
 
   it("FR-42, NFR-8: commits a Relationship Reflector delta without validating an incomplete Agent State", async () => {
