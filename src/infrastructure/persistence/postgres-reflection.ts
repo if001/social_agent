@@ -348,7 +348,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       personBasic: attempts.get("person-basic")?.status ?? "pending",
       self: attempts.get("self-mood")?.status ?? "pending",
       selfChange: attempts.get("self-change")?.status ?? "pending",
-      errors: rows.filter((row) => row.status === "failed" && row.failureReason !== null).map((row) => ({ target: row.target === "self-mood" ? "self" : row.target, message: row.failureReason ?? "Reflection target failed" }))
+      errors: rows.filter((row) => row.status === "failed" && row.failureReason !== null).map((row) => ({ target: row.target === "self-mood" ? "self" : row.target === "person-basic" ? "personBasic" : row.target, message: row.failureReason ?? "Reflection target failed" }))
     });
     const retryable = rows.some((row) => row.status === "failed" || row.status === "blocked");
     try {

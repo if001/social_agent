@@ -764,6 +764,15 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
   });
 
+  it("FR-90: maps a failed person-basic target to the Reflection plan without a ZodError", async () => {
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('reflection-person-basic-failed','a',0,'pending','{}') ON CONFLICT (id) DO NOTHING");
+    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input,failure_reason) VALUES ('reflection-person-basic-failed:person-basic','reflection-person-basic-failed','person-basic','failed','{}','person extraction failed') ON CONFLICT (id) DO UPDATE SET status='failed',failure_reason='person extraction failed'");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-12-13T00:00:00.000Z"));
+    await expect(repository.complete({ reflectionId: "reflection-person-basic-failed", agentId: "a", events: [], memories: [] } as never)).rejects.toMatchObject({ code: "EXTERNAL" });
+    const plan = (await pool.query<{ plan: { errors: { target: string }[] } }>("SELECT plan FROM reflection_runs WHERE id='reflection-person-basic-failed'")).rows[0]?.plan;
+    expect(plan?.errors).toEqual([{ target: "personBasic", message: "person extraction failed" }]);
+  });
+
   it("FR-42, NFR-8: commits a Relationship Reflector delta without validating an incomplete Agent State", async () => {
     await pool.query("UPDATE agent_states SET relationships=$1 WHERE agent_id='a'", [JSON.stringify([{ subjectId: "user-main", description: "率直に話せる" }])]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-relationship-event','a','internal',$1,'test','completed',now())", [{ summary: "率直な訂正を受けて信頼が深まった" }]);
