@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-13
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, FR-125, NFR-12, 追加]
@@ -84,15 +84,15 @@ Memoryを正本とし、基本情報のcoverageだけを持つPersonBasicKnowled
 
 ## Acceptance criteria
 
-- [ ] PersonBasicKnowledge schemaとtableが追加される。
-- [ ] Memoryから基本情報を1claimずつ抽出できる。
-- [ ] 基本情報のvalueを二重保存しない。
-- [ ] MemoryのrelatedSubjectIdsが取得時に復元される。
-- [ ] Desire SelectorがcoverageとaskPolicyを参照する。
-- [ ] 旅行・論文などはMemoryのまま扱う。
-- [ ] Debug UIでcoverageを確認できる。
-- [ ] Requirements/実装設計/design noteが整合する。
-- [ ] 全unit/system/integration/evaluation testが通る。
+- [x] PersonBasicKnowledge schemaとtableが追加される。
+- [x] Memoryから基本情報を1claimずつ抽出できる。
+- [x] 基本情報のvalueを二重保存しない。
+- [x] MemoryのrelatedSubjectIdsが取得時に復元される。
+- [x] Desire SelectorがcoverageとaskPolicyを参照する。
+- [x] 旅行・論文などはMemoryのまま扱う。
+- [x] Debug UIでcoverageを確認できる。
+- [x] Requirements/実装設計/design noteが整合する。
+- [x] 全unit/system/integration/evaluation testが通る。
 
 ## Tests
 

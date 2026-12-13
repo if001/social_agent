@@ -43,7 +43,7 @@ const tables = [
   "app.concern_web_evidence",
   "app.concern_activities",
   "app.concerns",
-  "app.conversation_goal_compositions",
+  "app.person_basic_knowledge",
   "app.observation_gate_decisions",
   "app.conversation_route_decisions",
   "app.conversation_messages",

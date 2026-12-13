@@ -364,6 +364,26 @@ Commitmentは、長期的に守りたい原則・役割・約束、続けたい�
 
 Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけSelfを変更する。Commitmentは、反復して守る価値・原則、明示的に引き受けた役割・約束、長期的に続けたい関係の前提、一貫させる譲れない条件がある場合だけ追加する。役割・約束の明確化、価値の優先順位の変化、現在の行動との矛盾がある場合だけ更新し、明示的な解除・役割の終了・価値として守らない判断・別Commitmentへの置換がある場合だけ削除する。単なる失敗・退屈・一時的な不満では変更しない。変更不要ならselfを省略し、出力時は完全なSelfを返す。commitmentsは各400文字以内、最大12件とする。
 
+### 12.4 PersonBasicKnowledge
+
+Relationshipは価値観・境界・コミュニケーション・距離感を持つ人物モデルとして維持する。PersonBasicKnowledgeはMemoryを正本とする派生索引で、基本情報のcoverageだけを持つ。
+
+```text
+PersonBasicKnowledge:
+  callName / pronouns / language / timezone / location
+  occupation / affiliation / workStudyStatus
+  livingSituation / age
+
+status:
+  unknown / known / stale
+```
+
+初期値はunknownで、fieldごとに`natural | if-relevant | do-not-ask`の質問方針を持つ。unknownは質問義務ではない。
+
+MemoryからReflectionで1回1claimを抽出し、evidenceMemoryIdsとlastConfirmedAtだけを保存する。旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。Memoryのschemaやkindは変更しない。
+
+Desire SelectorはPersonBasicKnowledgeのcoverageとaskPolicy、Relationship、Memoryのhookから質問を決める。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationはこちらから質問しない。
+
 ### 12.3 substrateと行動境界
 
 substrateはsoftware-agentとしての器、物理的存在の不在、移動・物体操作・直接知覚の不可、物理的な待ち合わせ・移動・受け渡し・実時間観測の不可を構造化して持つ。器・思考の実装・Memory・Toolの交換可能性は、構造値の説明ではなく「器が変わっても自分は続く」等の自然言語の連続性として保持する。Agent Coreはこの境界を常時制約として持ち、詳細はsubstrate_getで取得する。Desire SelectorとConcern生成もこの境界を入力とし、物理世界の行動をDesireやConcernの対象にしない。必要な場合はユーザーへの依頼や観測情報の要求へ変換する。

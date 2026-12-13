@@ -20,7 +20,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("保存結果を確認");
     expect(agentCoreSystemPrompt).toContain("通常はrespond");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
-    expect(agentCoreSystemPrompt).toContain("物理的な移動・待ち合わせ");
+    expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
   });
 

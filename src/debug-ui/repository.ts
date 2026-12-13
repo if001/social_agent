@@ -23,6 +23,7 @@ export type AgentOverview = {
   readonly conversations: readonly Record<string, unknown>[];
   readonly conversationMessages: readonly Record<string, unknown>[];
   readonly conversationRouteDecisions: readonly Record<string, unknown>[];
+  readonly personBasicKnowledge: readonly Record<string, unknown>[];
 };
 
 export type RunListItem = {
@@ -226,7 +227,8 @@ export class DebugUiRepository {
     const reflectionAttempts = rawReflectionAttempts.map((attempt) => ({ ...attempt, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === attempt.reflectionId && execution.target === attempt.target) }));
     const reflectionMemoryBatches = rawReflectionMemoryBatches.map((batch) => ({ ...batch, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === batch.reflectionId && execution.target === "memory" && execution.batchIndex === batch.batchIndex) }));
     const lifecycle = concernLifecycleHealth(currentConcerns.map((concern) => ({ id: String(concern.id), status: typeof concern.status === "string" ? concern.status : "unknown" })), []);
-    return { agent, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
+    const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT subject_id AS "subjectId",field,status,evidence_memory_ids AS "evidenceMemoryIds",last_confirmed_at AS "lastConfirmedAt",updated_at AS "updatedAt" FROM person_basic_knowledge WHERE agent_id=$1 ORDER BY subject_id,field`, [agentId]);
+    return { agent, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 
   async listRuns(agentId: string, limit = 30): Promise<readonly RunListItem[]> {

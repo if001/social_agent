@@ -266,6 +266,30 @@ export const ObservationSchema = z.object({
 });
 export type Observation = z.infer<typeof ObservationSchema>;
 
+export const PersonBasicFieldSchema = z.enum([
+  "callName", "pronouns", "language", "timezone", "location", "occupation", "affiliation", "workStudyStatus", "livingSituation", "age"
+]);
+export type PersonBasicField = z.infer<typeof PersonBasicFieldSchema>;
+export const PersonBasicStatusSchema = z.enum(["unknown", "known", "stale"]);
+export type PersonBasicStatus = z.infer<typeof PersonBasicStatusSchema>;
+export const PersonBasicAskPolicySchema = z.enum(["natural", "if-relevant", "do-not-ask"]);
+export type PersonBasicAskPolicy = z.infer<typeof PersonBasicAskPolicySchema>;
+export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPolicy {
+  if (field === "callName" || field === "location" || field === "occupation" || field === "affiliation") return "natural";
+  if (field === "age") return "do-not-ask";
+  return "if-relevant";
+}
+
+export const PersonBasicKnowledgeViewSchema = z.object({
+  subjectKind: z.enum(["user", "peer"]),
+  fields: z.array(z.object({
+    field: PersonBasicFieldSchema,
+    status: PersonBasicStatusSchema,
+    askPolicy: PersonBasicAskPolicySchema,
+    lastConfirmedAt: Instant.optional()
+  }).strict()).max(10)
+}).strict();
+export type PersonBasicKnowledgeView = z.infer<typeof PersonBasicKnowledgeViewSchema>;
 export const MemorySchema = z.object({
   id: Id,
   agentId: Id,
@@ -510,6 +534,7 @@ export const AgentCoreInputSchema = z.object({
     status: z.enum(["candidate", "active"]).describe("candidateは今回応答して開始し、activeは既存Conversationの継続"),
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始又はidle再開で使う自然言語の相手表示。IDや配送先ではない")
   }).strict().optional().describe("現在のConversation文脈。Goalやmodeは持たない"),
+  personBasicKnowledge: PersonBasicKnowledgeViewSchema.optional(),
   availableTools: z.array(z.object({ name: Id, description: NaturalLanguage, inputSchema: z.record(z.string(), z.unknown()) })),
   runtimeConstraints: z.array(NaturalLanguage),
   limits: RunLimitsSchema

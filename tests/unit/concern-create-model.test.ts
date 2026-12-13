@@ -33,7 +33,7 @@ describe("concern create model", () => {
     expect((view.substrate as { description?: string } | undefined)?.description).toContain("software-process");
     expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
     expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
-    expect(concernGenerationSystemPrompt("independent")).toContain("focusは文章としない");
+    expect(concernGenerationSystemPrompt("independent")).toContain("関心対象(focus)とは");
     expect(concernGenerationSystemPrompt("independent")).toContain("先頭を主motive");
     expect(concernGenerationSystemPrompt("independent")).toContain("Mood・currentDesire・話題の分類だけからmotiveKindを選ばない");
     expect(concernGenerationSystemPrompt("independent")).toContain("verification: 既存の予測");
