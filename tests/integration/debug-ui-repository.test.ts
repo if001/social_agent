@@ -50,6 +50,17 @@ describeDatabase("Debug UI repository", () => {
     expect(metrics?.autonomy).toMatchObject({ engage: 0, ignore: 0, engageRespond: 0, engageNoAction: 0 });
   });
 
+  it("NFR-12: shows PersonBasicKnowledge evidence Memory and active Concern keep count", async () => {
+    const at = new Date("2026-12-04T00:00:00.000Z");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('debug-person-memory','debug-agent','semantic','ユーザーは京都に住んでいる',$1)", [at]);
+    await database.pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,evidence_memory_ids,last_confirmed_at) VALUES ('debug-agent','user-main','location','known',ARRAY['debug-person-memory'],$1)", [at]);
+    await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('debug-concern','debug-agent','展示の比較','[\"curiosity\"]','active')");
+    await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,direction,occurred_at) VALUES ('debug-keep-activity','debug-concern','reviewed','keep',$1)", [at]);
+    const overview = await repository.getOverview("debug-agent");
+    expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({ field: "location", status: "known", evidenceMemories: [expect.objectContaining({ id: "debug-person-memory", content: "ユーザーは京都に住んでいる" })] }));
+    expect(overview?.concernActivities).toContainEqual(expect.objectContaining({ concernId: "debug-concern", kind: "reviewed", direction: "keep" }));
+  });
+
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
     const overview = await repository.getOverview("debug-agent");
     const trace = await repository.getEventTrace("debug-agent", "debug-event");
