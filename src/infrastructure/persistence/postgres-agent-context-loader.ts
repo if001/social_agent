@@ -190,13 +190,13 @@ export class PostgresAgentContextLoader {
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
     const personSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const personBasicRows = personSubjectId === undefined ? [] : await this.options.database.db.select({ field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.subjectId, personSubjectId)));
+    const personBasicRows = personSubjectId === undefined ? [] : await this.options.database.db.select({ field: personBasicKnowledge.field, status: personBasicKnowledge.status, value: personBasicKnowledge.value, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.subjectId, personSubjectId)));
     const personMemories = personSubjectId === undefined || this.options.retrievalService === undefined ? [] : await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", subjectIds: [personSubjectId], subjectFilter: true, limit: 5 }).catch(() => []);
     const personBasicFields = PersonBasicFieldSchema.options.map((field) => {
       const row = personBasicRows.find((item) => item.field === field);
       return row === undefined
         ? { field, status: "unknown" as const, askPolicy: personBasicAskPolicy(field) }
-        : { field, status: row.status as "unknown" | "known" | "stale", askPolicy: personBasicAskPolicy(field), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
+        : { field, status: row.status as "unknown" | "known" | "stale", askPolicy: personBasicAskPolicy(field), ...(row.value === null ? {} : { value: row.value }), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
     });
     const personBasic = personSubjectId === undefined ? undefined : PersonBasicKnowledgeViewSchema.parse({
       subjectKind: personSubjectId === userMainSubjectId ? "user" : "peer",

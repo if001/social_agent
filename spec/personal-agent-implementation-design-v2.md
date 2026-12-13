@@ -386,7 +386,7 @@ status:
 
 初期値はunknownで、fieldごとに`natural | if-relevant | do-not-ask`の質問方針を持つ。unknownは質問義務ではない。stableはcallNameがknown、かつoccupationまたはlocationがknownの場合だけtrueとし、stable=falseの間はEventが直接要求する場合を除きConcernの深い話題を優先しない。
 
-MemoryからReflectionで1回1claimを抽出し、evidenceMemoryIdsとlastConfirmedAtだけを保存する。旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。Memoryのschemaやkindは変更しない。
+Reflectionではsubject × fieldごとに既存のハイブリッドRAGでMemoryを検索し、候補Memoryから1回1claimでvalueを作る。PersonBasicKnowledgeはvalue、status、confidence、lastConfirmedAt、evidenceMemoryIdsを保存する。旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。Memoryのschemaやkindは変更しない。
 
 Desire SelectorはPersonBasicKnowledgeのcoverageとaskPolicy、Relationship、Memoryのhookから質問を決める。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationはこちらから質問しない。
 

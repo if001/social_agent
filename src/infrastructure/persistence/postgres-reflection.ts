@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, s
 import type { Pool, QueryResultRow } from "pg";
 import type { z } from "zod";
 
-import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
+import type { IdGenerator, MemoryEmbeddingPreparer, RetrievalService } from "../../application/ports.js";
 import type { ConcernCloseReason } from "../../domain/contracts.js";
 import { ConcernLifecycle } from "../../application/concern-deactivation.js";
 import { MemoryWriteService, recordMemoryMutationFailure } from "./memory-write-repository.js";
@@ -11,10 +11,10 @@ import { selectReactivationAnchors, type ReactivationCandidate } from "../../app
 import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
-import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
+import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
-import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersonBasicFieldSchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -75,7 +75,7 @@ function applyRelationships(current: readonly Relationship[], changes: readonly 
 }
 
 export class PostgresReflectionRepository implements TargetedReflectionRepository {
-  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernLifecycleRuntime?: ConcernLifecycle, private readonly substrateTools: readonly string[] = [], private readonly substrateProfile: StaticSubstrateProfile = defaultStaticSubstrateProfile, private readonly substrateCapabilities?: SubstrateCapabilities) {}
+  constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernLifecycleRuntime?: ConcernLifecycle, private readonly substrateTools: readonly string[] = [], private readonly substrateProfile: StaticSubstrateProfile = defaultStaticSubstrateProfile, private readonly substrateCapabilities?: SubstrateCapabilities, private readonly retrievalService?: RetrievalService) {}
 
   /** PostgreSQL-native access is limited to complex ranking/RAG queries. */
   private get pool(): Pool { return this.database.native; }
@@ -263,8 +263,31 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     return "pending";
   }
 
-  async personBasicUnits(input: ReflectionInput): Promise<ReflectionInput["memories"]> {
-    return input.memories.filter(({ subjects }) => subjects.length > 0).slice(0, 8);
+  async personBasicUnits(input: ReflectionInput): Promise<readonly PersonBasicExtractionUnit[]> {
+    const subjects = [...new Set([...input.state.relationships.map(({ subjectId }) => subjectId), ...input.memories.flatMap(({ subjects: ids }) => ids)])]
+      .filter((subjectId) => subjectId === userMainSubjectId || subjectId.startsWith("agent:"))
+      .slice(0, 3);
+    if (subjects.length === 0) return [];
+    const existingRows = await this.database.db.select({ subjectId: personBasicKnowledge.subjectId, field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, input.agentId), inArray(personBasicKnowledge.subjectId, subjects)));
+    const staleAfterDays: Readonly<Record<string, number>> = { callName: 3650, pronouns: 3650, language: 3650, timezone: 365, location: 365, occupation: 180, affiliation: 365, workStudyStatus: 180, livingSituation: 365, age: 3650 };
+    const queryFor: Readonly<Record<string, string>> = { callName: "名前 呼び名 呼ばれ方", pronouns: "呼称 代名詞 呼ばれ方", language: "言語 話す言葉", timezone: "時間帯 タイムゾーン 生活時間", location: "住まい 居住地 住んでいる場所", occupation: "仕事 役職 職業 役割", affiliation: "所属 会社 学校 家族", workStudyStatus: "仕事 学業 働いている 学生", livingSituation: "暮らし 同居 一人暮らし", age: "年齢 誕生日" };
+    const units: PersonBasicExtractionUnit[] = [];
+    const fieldPriority = ["callName", "occupation", "location", "affiliation", "language", "timezone", "workStudyStatus", "pronouns", "livingSituation", "age"] as const;
+    for (const subjectId of subjects) {
+      for (const field of fieldPriority) {
+        const existing = existingRows.find((row) => row.subjectId === subjectId && row.field === field);
+        const confirmedAt = existing?.lastConfirmedAt === null || existing?.lastConfirmedAt === undefined ? undefined : existing.lastConfirmedAt.getTime();
+        const stale = confirmedAt === undefined || this.now().getTime() - confirmedAt > (staleAfterDays[field] ?? 365) * 86_400_000;
+        if (existing?.status === "known" && !stale) continue;
+        const retrieved = this.retrievalService === undefined
+          ? input.memories.filter(({ subjects: ids }) => ids.includes(subjectId)).slice(0, 5)
+          : await this.retrievalService.retrieve({ agentId: input.agentId, query: queryFor[field] ?? field, scope: "all", subjectIds: [subjectId], subjectFilter: true, limit: 6 }).then((items) => items.map((item) => ({ id: item.id, summary: item.content, subjects: [subjectId], occurredAt: item.occurredAt, createdAt: item.occurredAt, kind: item.kind as "episodic" | "semantic" | "self-related" | "self-change" | "common-ground", evidenceEventIds: [] }))).catch(() => []);
+        if (retrieved.length === 0) continue;
+        units.push({ subjectId, subjectKind: subjectId === userMainSubjectId ? "user" : "peer", field, memories: retrieved });
+        if (units.length >= 4) return units;
+      }
+    }
+    return units;
   }
 
   async memoryBatches(input: ReflectionInput): Promise<readonly ReflectionMemoryBatch[]> {
@@ -541,20 +564,14 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
 
   async #commitPersonBasicTarget(input: ReflectionInput, output: z.infer<typeof PersonBasicReflectorOutputSchema>): Promise<void> {
     const claim = output.claim;
-    if (claim === undefined || claim.field === null || claim.confidence === "uncertain" || claim.assertion === "uncertain") return;
-    const subjectId = claim.subjectKind === "user"
-      ? userMainSubjectId
-      : input.memories.flatMap(({ subjects }) => subjects).find((subject) => subject.startsWith("agent:"));
-    if (subjectId === undefined) return;
-    const terms = claim.statement.toLocaleLowerCase("ja-JP").split(/[\s、。,.!?！？「」()（）]+/u).filter((term) => term.length >= 2);
-    const evidence = input.memories
-      .map((memory) => ({ memory, score: terms.filter((term) => memory.summary.toLocaleLowerCase("ja-JP").includes(term)).length }))
-      .filter(({ score }) => score > 0)
-      .sort((left, right) => right.score - left.score || Date.parse(right.memory.occurredAt) - Date.parse(left.memory.occurredAt))[0]?.memory;
-    if (evidence === undefined) return;
+    const target = input.personBasicTarget;
+    if (target === undefined || claim === undefined || claim.assertion !== "affirmative" || claim.confidence === "uncertain" || claim.value.trim() === "") return;
+    const evidenceIds = [...new Set(input.memories.map(({ id }) => id))];
+    if (evidenceIds.length === 0) return;
+    const latest = input.memories.map(({ occurredAt }) => occurredAt).sort().at(-1) ?? this.now().toISOString();
     const at = this.now();
-    await this.database.db.insert(personBasicKnowledge).values({ agentId: input.agentId, subjectId, field: claim.field, status: "known", evidenceMemoryIds: [evidence.id], lastConfirmedAt: new Date(evidence.occurredAt), updatedAt: at })
-      .onConflictDoUpdate({ target: [personBasicKnowledge.agentId, personBasicKnowledge.subjectId, personBasicKnowledge.field], set: { status: "known", evidenceMemoryIds: [evidence.id], lastConfirmedAt: new Date(evidence.occurredAt), updatedAt: at } });
+    await this.database.db.insert(personBasicKnowledge).values({ agentId: input.agentId, subjectId: target.subjectId, field: target.field, status: "known", value: claim.value, evidenceMemoryIds: evidenceIds, lastConfirmedAt: new Date(latest), updatedAt: at })
+      .onConflictDoUpdate({ target: [personBasicKnowledge.agentId, personBasicKnowledge.subjectId, personBasicKnowledge.field], set: { status: "known", value: claim.value, evidenceMemoryIds: evidenceIds, lastConfirmedAt: new Date(latest), updatedAt: at } });
   }
 
   async #commitSelfChangeTarget(input: ReflectionInput, output: z.infer<typeof SelfChangeReflectorOutputSchema>): Promise<void> {
