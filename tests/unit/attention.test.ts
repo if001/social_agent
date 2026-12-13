@@ -22,6 +22,21 @@ describe("attention candidates", () => {
     expect(ranked.some(({ kind }) => kind === "concern")).toBe(false);
   });
 
+  it("prioritizes a basic-information question when only the name is known", () => {
+    const partial = PersonBasicKnowledgeViewSchema.parse({
+      subjectKind: "peer",
+      stable: false,
+      fields: [
+        { field: "callName", status: "known", askPolicy: "natural" },
+        { field: "occupation", status: "unknown", askPolicy: "natural" },
+        { field: "location", status: "unknown", askPolicy: "natural" }
+      ]
+    });
+    const ranked = rankAttentionCandidates({ concernFocus: "論文の比較", personBasic: partial, mood: mood({ calm: 10 }), now: new Date("2026-12-13T00:00:00Z") });
+    expect(ranked[0]).toMatchObject({ kind: "person-gap" });
+    expect(ranked.findIndex(({ kind }) => kind === "person-gap")).toBeLessThan(ranked.findIndex(({ kind }) => kind === "concern"));
+  });
+
   it("prioritizes concern when calm and basic information is known", () => {
     const ranked = rankAttentionCandidates({ concernFocus: "論文の比較", personBasic: person(true), mood: mood({ calm: 16, joy: 12 }), now: new Date("2026-12-13T00:00:00Z"), weights: AttentionWeightsSchema.parse({ concern: 1.2, gap: 0.2, stability: 0.2 }) });
     expect(ranked[0]).toMatchObject({ kind: "concern", label: "論文の比較" });

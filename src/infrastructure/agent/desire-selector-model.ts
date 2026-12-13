@@ -31,8 +31,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - stable=false（callNameがunknown、またはoccupationとlocationの両方がunknown）の間は、
      名前や基本的な情報を知らない状態である。
      Eventが直接要求する場合を除き、Concernに沿った調査・論文・深い話題をDesire.focusにしない。
-     まず基本情報を自然に知るか、相手のMemoryを確認する。
-   - stable=trueなら、残りのunknownを埋めることだけを優先せず、Concernに沿った話題も選べる。
+     基本情報を知るための質問を優先する。質問はperson-gapのfieldを一つ選び、
+     自然な会話のhookがある場合だけ行う。hookがなければ相手のMemoryを確認する。
+   - stable=trueなら、残りのunknownを埋めることだけを優先しない。
+     PersonBasicKnowledge以外のユーザー情報を聞くこと、
+     webで気になることを調べること、Concernに沿った話題を選ぶことを許す。
    - unknownのfieldは「まだ知らない」であり、質問義務ではない。
    - askPolicy=do-not-askのfieldを質問にしない。
    - 基本情報がunknownの相手には、いきなり深い話題を聞かず、自然なhookがあれば基本情報を聞く。
