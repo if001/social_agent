@@ -21,6 +21,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("通常はrespond");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
     expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
+    expect(agentCoreSystemPrompt).toContain("personBasicValues");
+    expect(agentCoreSystemPrompt).toContain("callName");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
   });
 

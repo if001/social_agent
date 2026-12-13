@@ -178,7 +178,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - PersonBasicKnowledgeはfieldのvalue、status、confidence、lastConfirmedAt、evidenceMemoryIdsを持つ。Memoryは根拠の正本であり、valueはfieldの回答として正規化して保存する。
 - 旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。
 - 抽出はReflectionでsubject × fieldごとに既存のハイブリッドRAGでMemoryを検索し、上限件数の候補から1回1claimでvalueを作る。Memoryに由来しないvalueを保存しない。
-- Desire SelectorはPersonBasicKnowledgeのcoverage、askPolicy、Relationship、Memoryのhookから質問を決める。
+- Desire SelectorはPersonBasicKnowledgeのcoverage、askPolicy、value、Relationship、Memoryのhookから質問を決める。
+- Agent CoreはPersonBasicKnowledgeのうちknown valueだけを`personBasicValues`として受け取り、呼び名・仕事・所属・生活場所を自然な会話に使う。coverageとaskPolicyはAgent Coreへ渡さない。
 
 ## R2.8 substrateの行動境界
 

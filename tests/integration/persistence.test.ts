@@ -769,7 +769,7 @@ describeDatabase("PostgreSQL persistence", () => {
   });
 
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {
-    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
+    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known','京都',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
       retrievalService: { retrieve: () => Promise.resolve([]) },
@@ -780,7 +780,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(loaded.personBasicKnowledge?.subjectKind).toBe("user");
     expect(loaded.personBasicKnowledge?.stable).toBe(false);
     const basicFields = loaded.personBasicKnowledge?.fields ?? [];
-    expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural" });
+    expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural", value: "京都" });
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
     expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
   });
