@@ -364,6 +364,12 @@ Commitmentは、長期的に守りたい原則・役割・約束、続けたい�
 
 Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけSelfを変更する。Commitmentは、反復して守る価値・原則、明示的に引き受けた役割・約束、長期的に続けたい関係の前提、一貫させる譲れない条件がある場合だけ追加する。役割・約束の明確化、価値の優先順位の変化、現在の行動との矛盾がある場合だけ更新し、明示的な解除・役割の終了・価値として守らない判断・別Commitmentへの置換がある場合だけ削除する。単なる失敗・退屈・一時的な不満では変更しない。変更不要ならselfを省略し、出力時は完全なSelfを返す。commitmentsは各400文字以内、最大12件とする。
 
+### 12.5 MoodとAttention
+
+Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、MoodからID-free候補を作る。PersonFamiliarityはPersonBasicKnowledgeのcoverageから計算し、RelationshipStabilityはRelationshipの有無・緊張から別に扱う。
+
+botごとに`concern / gap / followup / novelty / stability / social`の重みをinitial selfへ設定できる。anxiety / vigilanceはgap・stability・followupを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。AttentionはDesireを決定せず、上位3件をDesire Selectorへ渡す。age / livingSituationは候補にしない。
+
 ### 12.4 PersonBasicKnowledge
 
 Relationshipは価値観・境界・コミュニケーション・距離感を持つ人物モデルとして維持する。PersonBasicKnowledgeはMemoryを正本とする派生索引で、基本情報のcoverageだけを持つ。

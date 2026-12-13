@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
+import { rankAttentionCandidates } from "../../application/attention.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
@@ -42,6 +43,7 @@ export type PostgresAgentContextLoaderOptions = {
   readonly logger?: Logger;
   readonly substrateProfile?: StaticSubstrateProfile;
   readonly substrateCapabilities?: SubstrateCapabilities;
+  readonly attentionWeights?: import("../../domain/contracts.js").AttentionWeights;
 };
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.trim() !== "" ? value : undefined; }
@@ -199,6 +201,15 @@ export class PostgresAgentContextLoader {
           : { field, status: row.status, askPolicy: personBasicAskPolicy(field), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
       })
     });
+    const attentionCandidates = rankAttentionCandidates({
+      ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights }),
+      ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
+      ...(personBasic === undefined ? {} : { personBasic }),
+      memories: personMemories.map(({ content, occurredAt }) => ({ content, occurredAt })),
+      mood: state.mood,
+      hasRelationship: personSubjectId === undefined ? false : state.relationships.some(({ subjectId }) => subjectId === personSubjectId),
+      now
+    });
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
@@ -211,6 +222,7 @@ export class PostgresAgentContextLoader {
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
+      ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: [agent.base_instruction.trim(), "Toolの結果と他Agentからの伝聞は出典を区別すること"].filter((value) => value.length > 0),
       limits: this.options.limits

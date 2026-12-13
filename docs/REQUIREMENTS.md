@@ -159,6 +159,15 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - 既存Commitmentは、役割・約束の明確化、価値の優先順位の変化、現在の行動との明確な矛盾がある場合だけ更新する。明示的な解除、役割の終了、価値として守らない判断、別Commitmentへの置換がある場合だけ削除する。単なる失敗・退屈・一時的な不満では変更しない。
 - Self Reflectorは変更不要なら`self`を省略し、出力する場合は現在の完全なSelfを返す。commitmentsは各400文字以内、最大12件とし、既存項目は新しい根拠がない限り保持する。
 
+## R2.10 MoodとAttention
+
+- Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、Moodから候補を作る。
+- botごとに`concern / gap / followup / novelty / stability / social`の重みを設定できる。
+- `PersonFamiliarity`はPersonBasicKnowledgeのcoverageから計算し、`RelationshipStability`とは区別する。
+- anxiety / vigilanceはgap・stability・followupの重みを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。
+- AttentionはDesireを決定しない。上位3件のID-free候補をDesire Selectorへ渡すだけとする。
+- PersonBasicKnowledgeのage / livingSituationはAttention候補にしない。
+
 ## R2.9 PersonBasicKnowledge
 
 - Relationshipは価値観・境界・コミュニケーション・距離感を持つ人物モデルとする。

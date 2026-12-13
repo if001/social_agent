@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-13
-status: created
+status: done
 type: change
 plan: []
 requirements: [追加]
@@ -37,11 +37,11 @@ RelationshipStability、PersonFamiliarity、Memoryのhook、Moodを合成し、b
 
 ## Acceptance criteria
 
-- [ ] botごとにattention weightを設定できる。
-- [ ] Moodが候補の重みを調整する。
-- [ ] 慎重なbotと好奇心の強いbotで候補順が変わる。
-- [ ] Desire Selectorが上位候補を参照する。
-- [ ] testが通る。
+- [x] botごとにattention weightを設定できる。
+- [x] Moodが候補の重みを調整する。
+- [x] 慎重なbotと好奇心の強いbotで候補順が変わる。
+- [x] Desire Selectorが上位候補を参照する。
+- [x] testが通る。
 
 ## Tests
 

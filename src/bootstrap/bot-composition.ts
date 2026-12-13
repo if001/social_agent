@@ -148,7 +148,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     embedding: embeddingProvider,
     predictionRepository,
     retrievalService,
-    budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 }, substrateProfile, substrateCapabilities,
+    budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 }, substrateProfile, substrateCapabilities, ...(config.attentionWeights === undefined ? {} : { attentionWeights: config.attentionWeights }),
     limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs, reconsiderationStaleMs: config.reconsiderationStaleMs,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
