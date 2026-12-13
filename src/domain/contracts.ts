@@ -306,6 +306,7 @@ export const PersonBasicKnowledgeViewSchema = z.object({
     field: PersonBasicFieldSchema,
     status: PersonBasicStatusSchema,
     askPolicy: PersonBasicAskPolicySchema,
+    value: z.string().trim().min(1).max(400).optional(),
     lastConfirmedAt: Instant.optional()
   }).strict()).max(10)
 }).strict();

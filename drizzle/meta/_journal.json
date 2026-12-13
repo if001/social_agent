@@ -589,6 +589,13 @@
       "when": 1797170620644,
       "tag": "0083_awesome_dreadnoughts",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797176946876,
+      "tag": "0084_violet_lady_deathstrike",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "app"."person_basic_knowledge" ADD COLUMN "value" text;

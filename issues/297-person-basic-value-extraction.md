@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, FR-89]

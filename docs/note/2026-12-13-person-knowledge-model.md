@@ -67,7 +67,7 @@ Relationshipだけに置く。
 ## PersonBasicKnowledge
 
 PersonBasicKnowledgeは、
-Memoryから抽出した基本情報の派生索引である。
+Memoryから抽出した基本情報の値とcoverageを持つ。
 
 ```ts
 type PersonBasicKnowledge = {
@@ -97,8 +97,8 @@ type BasicFieldId =
   | "age";
 ```
 
-Memoryが正本であり、
-PersonBasicKnowledgeは再構築可能な派生知識とする。
+Memoryが根拠の正本であり、
+PersonBasicKnowledgeはfieldのvalueを保持する派生知識とする。
 
 ### Memory schemaを変えない
 
@@ -235,8 +235,8 @@ PersonBasicKnowledge:
     lastConfirmedAt: ...
 ```
 
-PersonBasicKnowledgeはvalueを持たない。
-値はMemoryを参照する。
+PersonBasicKnowledgeはvalueを持つ。
+Memoryはvalueの根拠であり、valueはfieldの回答として正規化する。
 
 ## 時間と否定
 

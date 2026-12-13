@@ -743,12 +743,29 @@ describeDatabase("PostgreSQL persistence", () => {
       state: { ...agentCoreInputFixture().state, agentId: "a" },
       events: [],
       memories: [{ id: "person-memory", summary: "ユーザーは京都に住んでいると言った", subjects: ["user-main"], occurredAt: at, createdAt: at, kind: "semantic" as const }],
+      personBasicTarget: { subjectId: "user-main", subjectKind: "user", field: "location" },
       targetSnapshots: undefined
     };
-    await repository.commitTarget(input as never, "person-basic", { output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "ユーザーは京都に住んでいる" } }, toolExecutions: [{ callId: "tool-1", runId: "reflection-person-basic", eventId: "reflection-person-basic", name: "skill_read", input: { name: "reflection-person-basic" }, ok: true, startedAt: at, finishedAt: at }] });
-    expect((await pool.query("SELECT field,status,evidence_memory_ids FROM person_basic_knowledge WHERE agent_id='a' AND subject_id='user-main' AND field='location'")).rows).toEqual([{ field: "location", status: "known", evidence_memory_ids: ["person-memory"] }]);
+    await repository.commitTarget(input as never, "person-basic", { output: { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }, toolExecutions: [{ callId: "tool-1", runId: "reflection-person-basic", eventId: "reflection-person-basic", name: "skill_read", input: { name: "reflection-person-basic" }, ok: true, startedAt: at, finishedAt: at }] });
+    expect((await pool.query("SELECT field,status,value,evidence_memory_ids FROM person_basic_knowledge WHERE agent_id='a' AND subject_id='user-main' AND field='location'")).rows).toEqual([{ field: "location", status: "known", value: "京都", evidence_memory_ids: ["person-memory"] }]);
     expect((await pool.query("SELECT target,tool FROM reflection_tool_executions WHERE reflection_id='reflection-person-basic'")).rows).toEqual([{ target: "person-basic", tool: "skill_read" }]);
     await pool.query("DELETE FROM reflection_runs WHERE id='reflection-person-basic'");
+  });
+
+  it("FR-89, FR-90: searches field-specific Memory through hybrid retrieval for PersonBasic units", async () => {
+    const queries: string[] = [];
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-12-14T00:00:00.000Z"), undefined, undefined, undefined, undefined, [], undefined, undefined, {
+      retrieve: (input) => { queries.push(input.query); return Promise.resolve([{ source: "conversation" as const, id: "rag-person-memory", kind: "semantic" as const, content: `候補: ${input.query}`, occurredAt: "2026-12-14T00:00:00.000Z", matchedBy: ["keyword"] as const, finalRank: 1 }]); }
+    });
+    const units = await repository.personBasicUnits({
+      reflectionId: "person-rag", agentId: "person-rag-agent", expectedVersion: 0,
+      self: agentCoreInputFixture().currentSelf,
+      state: { ...agentCoreInputFixture().state, relationships: [{ subjectId: "user-main", description: "ユーザー" }] },
+      events: [], memories: []
+    } as never);
+    expect(units[0]).toMatchObject({ subjectId: "user-main", subjectKind: "user", field: "callName", memories: [expect.objectContaining({ id: "rag-person-memory" })] });
+    expect(units.map(({ field }) => field)).toEqual(["callName", "occupation", "location", "affiliation"]);
+    expect(queries[0]).toContain("名前");
   });
 
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {

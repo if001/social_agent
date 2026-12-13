@@ -36,9 +36,9 @@ describe("Reflection", () => {
   it("FR-77: Relationship Reflector identifies an existing relationship by text, never subject ID", () => {
     expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "予定を確かめ合う" }] }).success).toBe(true);
     expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", subjectId: "user", description: "予定を確かめ合う" }] }).success).toBe(false);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "京都に住んでいる" } }).success).toBe(true);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { subjectKind: "user", field: null, assertion: "affirmative", confidence: "confirmed", statement: "旅行の予定" } }).success).toBe(true);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { subjectKind: "user", field: "unknown", assertion: "affirmative", confidence: "confirmed", statement: "x" } }).success).toBe(false);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(true);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(false);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", assertion: "weird", confidence: "confirmed" } }).success).toBe(false);
   });
 
   it("FR-25: requires a closeReason for Concern deactivation", () => {
@@ -145,19 +145,23 @@ describe("Reflection", () => {
       { id: "person-memory-1", summary: "ユーザーは京都に住んでいる", subjects: ["user-main"], occurredAt: "2026-12-13T00:00:00Z", createdAt: "2026-12-13T00:00:00Z", kind: "semantic" as const },
       { id: "person-memory-2", summary: "ユーザーは研究職", subjects: ["user-main"], occurredAt: "2026-12-13T00:00:00Z", createdAt: "2026-12-13T00:00:00Z", kind: "semantic" as const }
     ];
+    const units = [
+      { subjectId: "user-main", subjectKind: "user" as const, field: "location" as const, memories: [memories[0]!] },
+      { subjectId: "user-main", subjectKind: "user" as const, field: "occupation" as const, memories: [memories[1]!] }
+    ];
     const calls: string[] = []; const commits: string[] = []; let completed = false;
     const reflection = new TargetedReflection({
       load: () => Promise.resolve({ ...input, memories }), refresh: (value) => Promise.resolve(value),
       beginTarget: (_input, target) => Promise.resolve(target === "person-basic" ? "pending" : "completed"),
-      personBasicUnits: (value) => Promise.resolve(value.memories),
+      personBasicUnits: () => Promise.resolve(units),
       memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
-      commitTarget: (_input, target, result) => { commits.push(`${target}:${((result as { readonly output?: { readonly claim?: { readonly field?: string } } }).output)?.claim?.field ?? "none"}`); return Promise.resolve(); },
+      commitTarget: (_input, target, result) => { commits.push(`${target}:${((result as { readonly output?: { readonly claim?: { readonly value?: string } } }).output)?.claim?.value ?? "none"}`); return Promise.resolve(); },
       completeTarget: (_input, target) => { if (target === "person-basic") completed = true; return Promise.resolve(); },
       failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
-    }, { reflect: (target, value) => { calls.push(`${target}:${value.memories[0]?.id ?? "none"}`); return Promise.resolve({ output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "京都に住んでいる" } }, toolExecutions: [] }); } });
+    }, { reflect: (target, value) => { calls.push(`${target}:${value.memories[0]?.id ?? "none"}`); return Promise.resolve({ output: { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls).toEqual(["person-basic:person-memory-1", "person-basic:person-memory-2"]);
-    expect(commits).toEqual(["person-basic:location", "person-basic:location"]);
+    expect(commits).toEqual(["person-basic:京都", "person-basic:京都"]);
     expect(completed).toBe(true);
   });
 

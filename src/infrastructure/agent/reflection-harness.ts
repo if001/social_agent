@@ -40,7 +40,7 @@ const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_s
 export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTarget): string {
   if (target === "memory") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は memories 配列だけで、最大4件です。5件以上の候補がある場合は重要度と根拠の強さで4件に選別してください。各 target は episodic / semantic / self-related / common-ground のいずれか一つを正確に指定し、self / user は perspective にだけ使います。保存不要なら {\"memories\":[]} を返してください。";
   if (target === "reconciliation") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は changes 配列だけです。変更根拠Eventはanchorより後のものだけを指定し、変更不要なら keep を返してください。";
-  if (target === "person-basic") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。claimはsubjectKind / field / assertion / confidence / statementだけを持ち、該当がなければclaimを省略してください。";
+  if (target === "person-basic") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。claimはvalue / assertion / confidenceだけを持ち、対象fieldに値が作れなければclaimを省略してください。";
   if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChange だけです。変更不要なら concernChange を省略し、変更する場合は update または deactivate を1件だけ返してください。";
   if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は relationshipChanges 配列だけです。変更不要なら空配列にしてください。";
   if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
@@ -150,7 +150,7 @@ function toolExecutionsFrom(error: unknown): readonly ToolExecutionRecord[] {
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
   if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / relationships / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のselfStoryの言い換えや自己紹介を書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。" : "";
-  const personBasicBoundary = target === "person-basic" ? "入力の固定MemoryとRelationshipから、基本情報を最大1claimだけ抽出する。fieldは許可されたenumから選び、該当しない場合はclaimを省略する。旅行・論文・予定・興味・価値観・境界は抽出しない。statementはMemoryに基づく短い事実だけにし、ID、推測、手順を書かない。" : "";
+  const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
   const selfMoodBoundary = target === "self-mood" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。Commitmentは長期的に守る原則・役割・約束、続けたい関係、譲らないことだけを表し、今回のDesire、Mood、Scheduled Task、Concern、Relationship、単発の出来事を混ぜない。Commitmentの作成・更新・削除はreflection-self-mood skillの条件に従う。Moodは出力しない。" : "";
   return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}${personBasicBoundary}${selfMoodBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
 }
@@ -183,7 +183,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
         : target === "relationship"
           ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, relationships: input.state.relationships.map(({ description }) => ({ description })) }
           : target === "person-basic"
-            ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, relationships: input.state.relationships.map(({ description }) => ({ description })) }
+            ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
             : { self: input.self, memories };
     // Tool call counters restart for each Reflector.  Scope the tool-run key by
     // target and, for each Memory formation batch, by its stable first Event.
