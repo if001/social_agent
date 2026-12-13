@@ -4,13 +4,14 @@ import { ContextBuilder, type ContextBudget } from "../../application/context-bu
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, selfChanges, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
+import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
 import { failureView } from "../agent/deep-agent-tools.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
@@ -186,6 +187,18 @@ export class PostgresAgentContextLoader {
         ...(typeof event.payload.sourceOccurredAt === "string" ? { sourceOccurredAt: event.payload.sourceOccurredAt, stale: new Date(event.occurredAt).getTime() - new Date(event.payload.sourceOccurredAt).getTime() > (this.options.reconsiderationStaleMs ?? 300_000) } : {}) } } : {}),
       memoryCandidates: basePredictionContext?.memoryCandidates ?? []
     } : basePredictionContext;
+    const personSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+    const personBasicRows = personSubjectId === undefined ? [] : await this.options.database.db.select({ field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.subjectId, personSubjectId)));
+    const personMemories = personSubjectId === undefined || this.options.retrievalService === undefined ? [] : await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", subjectIds: [personSubjectId], subjectFilter: true, limit: 5 }).catch(() => []);
+    const personBasic = personSubjectId === undefined ? undefined : PersonBasicKnowledgeViewSchema.parse({
+      subjectKind: personSubjectId === userMainSubjectId ? "user" : "peer",
+      fields: PersonBasicFieldSchema.options.map((field) => {
+        const row = personBasicRows.find((item) => item.field === field);
+        return row === undefined
+          ? { field, status: "unknown" as const, askPolicy: personBasicAskPolicy(field) }
+          : { field, status: row.status, askPolicy: personBasicAskPolicy(field), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
+      })
+    });
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
@@ -197,7 +210,8 @@ export class PostgresAgentContextLoader {
       currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
-      memories: [], memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
+      ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
+      memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: [agent.base_instruction.trim(), "Toolの結果と他Agentからの伝聞は出典を区別すること"].filter((value) => value.length > 0),
       limits: this.options.limits
     }, this.options.budget));

@@ -6,7 +6,7 @@ import type { MemoryRepository } from "../../application/ports.js";
 import type { Memory, MemoryRetrievalTrace, RetrievalSignal } from "../../domain/contracts.js";
 import { PostgresRetrievalService } from "./postgres-retrieval-service.js";
 import { createRuntimeDatabase, type RuntimeDatabase } from "./runtime-database.js";
-import { memories } from "./schema.js";
+import { memories, memorySubjects } from "./schema.js";
 
 export type RetrievalFilter = { readonly occurredAfter?: Date };
 export type MemoryRetrievalResult = { readonly memories: readonly Memory[]; readonly trace: readonly MemoryRetrievalTrace[] };
@@ -32,10 +32,13 @@ export class PostgresMemoryRetriever implements MemoryRepository {
     if (candidates.length === 0) return { memories: [], trace: [] };
     const rows = await this.database.db.select({ id: memories.id, agentId: memories.agentId, kind: memories.kind, content: memories.content, occurredAt: memories.occurredAt, createdAt: memories.createdAt, evidenceEventIds: memories.evidenceEventIds }).from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, candidates.map(({ id }) => id))));
     const byId = new Map(rows.map((row) => [row.id, row]));
+    const subjectRows = rows.length === 0 ? [] : await this.database.db.select({ memoryId: memorySubjects.memoryId, subjectId: memorySubjects.subjectId }).from(memorySubjects).where(inArray(memorySubjects.memoryId, rows.map(({ id }) => id)));
+    const subjectsByMemory = new Map<string, string[]>();
+    for (const subject of subjectRows) subjectsByMemory.set(subject.memoryId, [...(subjectsByMemory.get(subject.memoryId) ?? []), subject.subjectId]);
     const ranked = candidates.flatMap((candidate) => {
       const row = byId.get(candidate.id);
       if (row === undefined) return [];
-      const memory: Memory = { id: row.id, agentId: row.agentId, kind: row.kind as Memory["kind"], content: row.content, occurredAt: row.occurredAt.toISOString(), createdAt: row.createdAt.toISOString(), relatedSubjectIds: [], evidenceEventIds: row.evidenceEventIds as string[] };
+      const memory: Memory = { id: row.id, agentId: row.agentId, kind: row.kind as Memory["kind"], content: row.content, occurredAt: row.occurredAt.toISOString(), createdAt: row.createdAt.toISOString(), relatedSubjectIds: subjectsByMemory.get(row.id) ?? [], evidenceEventIds: row.evidenceEventIds as string[] };
       const matchedBy: RetrievalSignal[] = candidate.matchedBy;
       return [{ memory, matchedBy, finalRank: candidate.finalRank }];
     });

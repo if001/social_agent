@@ -240,6 +240,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(first.memories.map(({ id }) => id)).not.toContain("rank-self-change");
     expect(first.memories.map(({ id }) => id)).not.toContain("rank-other-agent");
     expect(first.trace.find(({ memoryId }) => memoryId === "rank-semantic")?.matchedBy).toContain("subject");
+    expect(first.memories.find(({ id }) => id === "rank-semantic")?.relatedSubjectIds).toEqual(["owner"]);
     const fallback = await retriever.retrieve("a", { text: "", keywords: [], subjectIds: [], kinds: ["episodic"] }, [], 20);
     expect(fallback.memories.map(({ id }) => id)).toContain("recent-episodic");
   });
@@ -728,6 +729,39 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.commitTarget(input, "concern", { output: { concernChange: { operation: "create", focus: "新規Concern", motiveKinds: ["curiosity"] } }, toolExecutions: [] })).rejects.toThrow();
     expect(await getConcerns("a")).toEqual([expect.objectContaining({ id: "existing-concern" })]);
     expect((await pool.query("SELECT id FROM concerns WHERE id='forbidden-concern'")).rowCount).toBe(0);
+  });
+
+  it("FR-90, FR-94: commits one PersonBasicKnowledge claim from a bound Memory", async () => {
+    const at = "2026-12-13T00:00:00.000Z";
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date(at));
+    const input = {
+      reflectionId: "reflection-person-basic",
+      agentId: "a",
+      expectedVersion: 0,
+      self: agentCoreInputFixture().currentSelf,
+      state: { ...agentCoreInputFixture().state, agentId: "a" },
+      events: [],
+      memories: [{ id: "person-memory", summary: "ユーザーは京都に住んでいると言った", subjects: ["user-main"], occurredAt: at, createdAt: at, kind: "semantic" as const }],
+      targetSnapshots: undefined
+    };
+    await repository.commitTarget(input as never, "person-basic", { output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "ユーザーは京都に住んでいる" } }, toolExecutions: [] });
+    expect((await pool.query("SELECT field,status,evidence_memory_ids FROM person_basic_knowledge WHERE agent_id='a' AND subject_id='user-main' AND field='location'")).rows).toEqual([{ field: "location", status: "known", evidence_memory_ids: ["person-memory"] }]);
+  });
+
+  it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {
+    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: "person-context-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
+    expect(loaded.personBasicKnowledge?.subjectKind).toBe("user");
+    const basicFields = loaded.personBasicKnowledge?.fields ?? [];
+    expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural" });
+    expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
+    expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
   });
 
   it("FR-42, NFR-8: commits a Relationship Reflector delta without validating an incomplete Agent State", async () => {

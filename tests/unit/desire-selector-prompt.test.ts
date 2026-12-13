@@ -10,7 +10,14 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("3. histories");
     expect(desireSelectorSystemPrompt).toContain("4. Self");
     expect(desireSelectorSystemPrompt).toContain("5. Relationship");
-    expect(desireSelectorSystemPrompt).toContain("6. Mood");
+    expect(desireSelectorSystemPrompt).toContain("6. personBasicKnowledge");
+    expect(desireSelectorSystemPrompt).toContain("7. memories");
+    expect(desireSelectorSystemPrompt).toContain("8. Mood");
+    expect(desireSelectorSystemPrompt).toContain("9. predictionContext");
+    expect(desireSelectorSystemPrompt).toContain("10. substrateBoundary");
+    expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
+    expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
+    expect(desireSelectorSystemPrompt).toContain("自然なhook");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
   });
 

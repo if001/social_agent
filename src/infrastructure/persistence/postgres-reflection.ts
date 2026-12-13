@@ -11,12 +11,12 @@ import { selectReactivationAnchors, type ReactivationCandidate } from "../../app
 import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
-import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
+import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
+import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
@@ -310,6 +310,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     if (target === "reconciliation") await this.#commitReconciliationTarget(input, MemoryReconciliationOutputSchema.parse(result.output));
     if (target === "concern") await this.#commitConcernTarget(input, ConcernReflectorOutputSchema.parse(result.output));
     if (target === "relationship") await this.#commitRelationshipTarget(input, RelationshipReflectorOutputSchema.parse(result.output));
+    if (target === "person-basic") await this.#commitPersonBasicTarget(input, PersonBasicReflectorOutputSchema.parse(result.output));
     if (target === "self-mood") await this.#commitSelfMoodTarget(input, SelfMoodReflectorOutputSchema.parse(result.output));
     if (target === "self-change") await this.#commitSelfChangeTarget(input, SelfChangeReflectorOutputSchema.parse(result.output));
     const anchorMemoryId = target === "reconciliation" ? input.memories[0]?.id : undefined;
@@ -340,6 +341,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       reconciliation: attempts.get("reconciliation")?.status ?? "pending",
       concern: attempts.get("concern")?.status ?? "pending",
       relationship: attempts.get("relationship")?.status ?? "pending",
+      personBasic: attempts.get("person-basic")?.status ?? "pending",
       self: attempts.get("self-mood")?.status ?? "pending",
       selfChange: attempts.get("self-change")?.status ?? "pending",
       errors: rows.filter((row) => row.status === "failed" && row.failureReason !== null).map((row) => ({ target: row.target === "self-mood" ? "self" : row.target, message: row.failureReason ?? "Reflection target failed" }))
@@ -373,6 +375,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       return { target, concernIds: input.state.concerns.map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), concernContext: context.stats };
     }
     if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
+    if (target === "person-basic") return { target, memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
     if (target === "self-change") return { target, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }) };
     return { target, memoryIds: input.memories.map(({ id }) => id) };
   }
@@ -530,6 +533,24 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const relationships = applyRelationships(current, changes);
     const updated = await this.database.db.update(agentStates).set({ relationships, version: sql`${agentStates.version}+1`, updatedAt: this.now() }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
     if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Relationship state version conflict");
+  }
+
+  async #commitPersonBasicTarget(input: ReflectionInput, output: z.infer<typeof PersonBasicReflectorOutputSchema>): Promise<void> {
+    const claim = output.claim;
+    if (claim === undefined || claim.field === null || claim.confidence === "uncertain" || claim.assertion === "uncertain") return;
+    const subjectId = claim.subjectKind === "user"
+      ? userMainSubjectId
+      : input.memories.flatMap(({ subjects }) => subjects).find((subject) => subject.startsWith("agent:"));
+    if (subjectId === undefined) return;
+    const terms = claim.statement.toLocaleLowerCase("ja-JP").split(/[\s、。,.!?！？「」()（）]+/u).filter((term) => term.length >= 2);
+    const evidence = input.memories
+      .map((memory) => ({ memory, score: terms.filter((term) => memory.summary.toLocaleLowerCase("ja-JP").includes(term)).length }))
+      .filter(({ score }) => score > 0)
+      .sort((left, right) => right.score - left.score || Date.parse(right.memory.occurredAt) - Date.parse(left.memory.occurredAt))[0]?.memory;
+    if (evidence === undefined) return;
+    const at = this.now();
+    await this.database.db.insert(personBasicKnowledge).values({ agentId: input.agentId, subjectId, field: claim.field, status: "known", evidenceMemoryIds: [evidence.id], lastConfirmedAt: new Date(evidence.occurredAt), updatedAt: at })
+      .onConflictDoUpdate({ target: [personBasicKnowledge.agentId, personBasicKnowledge.subjectId, personBasicKnowledge.field], set: { status: "known", evidenceMemoryIds: [evidence.id], lastConfirmedAt: new Date(evidence.occurredAt), updatedAt: at } });
   }
 
   async #commitSelfChangeTarget(input: ReflectionInput, output: z.infer<typeof SelfChangeReflectorOutputSchema>): Promise<void> {

@@ -568,6 +568,20 @@
       "when": 1797081764042,
       "tag": "0080_glorious_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797146409492,
+      "tag": "0081_milky_siren",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797146421056,
+      "tag": "0082_new_eternity",
+      "breakpoints": true
     }
   ]
 }

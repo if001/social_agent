@@ -15,14 +15,21 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. histories: 直近の会話。
 4. Self: identity、disposition、selfStory、commitments。
 5. Relationship: 現在の相手理解。
-6. Mood: 現在の情緒的な背景。
-7. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
-8. substrateBoundary: 自分の行動範囲
+6. personBasicKnowledge: 相手の基本情報coverage。fieldごとにunknown / known / staleとaskPolicyを持つ。
+7. memories: 今回のEventに関連するMemory。予定・出来事・発言を含む。
+8. Mood: 現在の情緒的な背景。
+9. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
+10. substrateBoundary: 自分の行動範囲
 
 手順:
 1. Eventの事実・依頼・宛先を確認する。
    substrateBoundaryを超えるDesire（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）をfocusやintentionにしない。
 2. currentConcernが今回のEventと関係するか確認する。関係しない場合も、無理にConcernへ結び付けない。
+   personBasicKnowledgeがある場合、相手の基本情報coverageを確認する。
+   - unknownのfieldは「まだ知らない」であり、質問義務ではない。
+   - askPolicy=do-not-askのfieldを質問にしない。
+   - 基本情報がunknownの相手には、いきなり深い話題を聞かず、自然なhookがあれば基本情報を聞く。
+   memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
 3. historiesから直近の流れを確認する。現在のEventを優先する。
 4. Selfの価値・CommitmentsとRelationshipを確認する。
 5. predictionContextがある場合、前回予測と今回のEventの差、G3のfinding/hypothesisを確認する。
@@ -99,6 +106,8 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
         self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
         commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
         relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
+        personBasicKnowledge: input.personBasicKnowledge,
+        memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
         mood: input.state.mood,
         predictionContext: input.predictionContext,
         substrateBoundary: softwareAgentActionBoundary
