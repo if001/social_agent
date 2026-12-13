@@ -138,6 +138,8 @@ export interface TargetedReflectionRepository {
   refresh(input: ReflectionInput): Promise<ReflectionInput>;
   reconciliationInput?(input: ReflectionInput): Promise<ReflectionInput>;
   beginTarget(input: ReflectionInput, target: ReflectionTarget): Promise<"pending" | "completed">;
+  /** PersonBasic extraction units. Each unit is one Memory and one model call. */
+  personBasicUnits?(input: ReflectionInput): Promise<ReflectionInput["memories"]>;
   memoryBatches(input: ReflectionInput): Promise<readonly ReflectionMemoryBatch[]>;
   beginMemoryBatch(input: ReflectionInput, batch: ReflectionMemoryBatch): Promise<"pending" | "completed">;
   commitMemoryBatch(input: ReflectionInput, batch: ReflectionMemoryBatch, result: ReflectorResult): Promise<void>;
@@ -174,6 +176,23 @@ export class TargetedReflection {
       const targetInput = target === "reconciliation" && this.repository.reconciliationInput !== undefined ? await this.repository.reconciliationInput(input) : input;
       if (await this.repository.beginTarget(targetInput, target) === "completed") {
         input = await this.repository.refresh(input);
+        continue;
+      }
+      if (target === "person-basic" && this.repository.personBasicUnits !== undefined) {
+        for (const memory of await this.repository.personBasicUnits(input)) {
+          const unitInput = { ...input, memories: [memory] };
+          try {
+            const result = await this.model.reflect(target, unitInput, signal);
+            this.#validateTargetOutput(target, result.output, unitInput);
+            await this.repository.commitTarget(unitInput, target, result);
+            input = await this.repository.refresh(input);
+          } catch (error) {
+            await this.repository.failTarget(unitInput, target, error);
+            integrationReady = false;
+            break;
+          }
+        }
+        if (integrationReady) await this.repository.completeTarget?.(input, target);
         continue;
       }
       if (target === "self-change" && !hasSelfChangeInput(input)) {

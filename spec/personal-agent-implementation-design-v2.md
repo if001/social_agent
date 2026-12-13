@@ -366,7 +366,7 @@ Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfと�
 
 ### 12.5 MoodとAttention
 
-Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、MoodからID-free候補を作る。PersonFamiliarityはPersonBasicKnowledgeのcoverageから計算し、RelationshipStabilityはRelationshipの有無・緊張から別に扱う。
+Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、MoodからID-free候補を作る。RelationshipStabilityはPersonBasicKnowledgeのcore field（callNameとoccupation/location）を知識として持っているかで判定し、PersonFamiliarityはcoverageとして扱う。
 
 botごとに`concern / gap / followup / novelty / stability / social`の重みをinitial selfへ設定できる。anxiety / vigilanceはgap・stability・followupを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。AttentionはDesireを決定せず、上位3件をDesire Selectorへ渡す。age / livingSituationは候補にしない。
 
