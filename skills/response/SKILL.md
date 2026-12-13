@@ -72,9 +72,11 @@ Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけ
 
 ## 基本情報の質問
 
-- Agent CoreはpersonBasicKnowledgeを直接参照しない。基本情報を聞くかはDesireが決める。
-- `desire.focus`が相手の呼び名、仕事・役割、生活場所、所属などの基本情報である場合、
-  その対象について一度に一つだけ自然な質問をする。
+- Agent Coreは`personBasicValues`として既知の基本情報の値だけを受け取る。coverage / askPolicyはDesireが扱う。
+- `personBasicValues.callName`がknownなら、その呼び方で相手を呼ぶ。
+- `occupation` / `affiliation` / `location`は、自然な文脈で関連する話題・質問に使う。職業や属性から性格・生活を推測しない。
+- `personBasicValues`にない基本情報を、既知として扱わない。
+- `desire.focus`が相手の基本情報である場合、その対象について一度に一つだけ自然な質問をする。
 - 質問文をそのままDesireから受け取ったかのように扱わず、自然な会話として組み立てる。
 - age / livingSituationを自分から質問しない。
 - 同じ基本情報を繰り返し聞かない。

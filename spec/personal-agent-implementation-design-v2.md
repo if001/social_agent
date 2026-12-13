@@ -388,7 +388,7 @@ status:
 
 Reflectionではsubject × fieldごとに既存のハイブリッドRAGでMemoryを検索し、候補Memoryから1回1claimでvalueを作る。PersonBasicKnowledgeはvalue、status、confidence、lastConfirmedAt、evidenceMemoryIdsを保存する。旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。Memoryのschemaやkindは変更しない。
 
-Desire SelectorはPersonBasicKnowledgeのcoverageとaskPolicy、Relationship、Memoryのhookから質問を決める。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationはこちらから質問しない。
+Desire SelectorはPersonBasicKnowledgeのcoverage、askPolicy、value、Relationship、Memoryのhookから質問を決める。Agent Coreはknown valueだけをpersonBasicValuesとして受け取り、呼び名・仕事・所属・生活場所を自然な会話に使う。coverageとaskPolicyはAgent Coreへ渡さない。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationはこちらから質問しない。
 
 ### 12.3 substrateと行動境界
 

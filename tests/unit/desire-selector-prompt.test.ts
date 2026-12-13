@@ -23,6 +23,7 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("stable=false");
     expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
     expect(desireSelectorSystemPrompt).toContain("subjectKind=peer");
+    expect(desireSelectorSystemPrompt).toContain("known value");
     expect(desireSelectorSystemPrompt).not.toContain("Conversation Goal");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
   });

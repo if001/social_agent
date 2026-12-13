@@ -45,6 +45,7 @@ Desire:
 
 PersonBasicKnowledgeは質問を決めない。
 質問するか、何を聞くかはConcernとDesireが決める。
+Agent Coreはknown valueだけをpersonBasicValuesとして受け取り、呼び名や仕事を自然な会話に使う。coverageとaskPolicyは渡さない。
 
 ## Relationship
 

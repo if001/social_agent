@@ -39,6 +39,19 @@ describe("Agent Core prompt view", () => {
     }
   });
 
+  it("passes known PersonBasic values without coverage or askPolicy", () => {
+    const input = agentCoreInputFixture();
+    input.personBasicKnowledge = { subjectKind: "user", stable: true, fields: [
+      { field: "callName", status: "known", askPolicy: "natural", value: "アオ" },
+      { field: "occupation", status: "known", askPolicy: "natural", value: "研究職" },
+      { field: "location", status: "unknown", askPolicy: "natural" }
+    ] };
+    const view = buildAgentCorePromptView(input);
+    expect(view.personBasicValues).toEqual({ subjectKind: "user", values: { callName: "アオ", occupation: "研究職" } });
+    expect(JSON.stringify(view)).not.toContain("askPolicy");
+    expect(JSON.stringify(view)).not.toContain("stable");
+  });
+
   it("keeps recent conversation histories without requiring alternating roles", () => {
     const input = agentCoreInputFixture();
     input.histories = [

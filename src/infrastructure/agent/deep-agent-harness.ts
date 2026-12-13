@@ -37,7 +37,10 @@ export const AgentCorePromptViewSchema = z.object({
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().optional(),
   expressionPolicy: DesireExpressionSchema.optional(),
-  conversation: z.string().optional(),
+  personBasicValues: z.object({
+    subjectKind: z.enum(["user", "peer"]),
+    values: z.record(z.string(), z.string())
+  }).strict().optional(),
   persona: z.unknown().optional(),
   histories: z.array(HistoryMessageSchema).max(8).default([]),
   runtimeConstraints: z.array(z.string()),
@@ -45,6 +48,12 @@ export const AgentCorePromptViewSchema = z.object({
 export type AgentCorePromptView = z.infer<typeof AgentCorePromptViewSchema>;
 
 export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePromptView {
+  const personBasicValues = input.personBasicKnowledge === undefined
+    ? undefined
+    : (() => {
+        const values = Object.fromEntries(input.personBasicKnowledge.fields.filter(({ status, value }) => status === "known" && value !== undefined).map(({ field, value }) => [field, value]));
+        return Object.keys(values).length === 0 ? undefined : { subjectKind: input.personBasicKnowledge.subjectKind, values };
+      })();
   return AgentCorePromptViewSchema.parse(toModelRecordView({
     event: { kind: input.observation.kind ?? "unknown", occurredAt: input.run.occurredAt, observation: observationForModel(input) },
     identity: input.currentSelf.identity,
@@ -52,6 +61,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
+    ...(personBasicValues === undefined ? {} : { personBasicValues }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
     runtimeConstraints: input.runtimeConstraints,

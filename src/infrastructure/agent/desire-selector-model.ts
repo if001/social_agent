@@ -48,6 +48,8 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - askPolicy=do-not-askのfieldをDesire.focusにしない。
      askPolicy=if-relevantはEventに自然なhookがある場合だけ候補にする。
    - stable=trueなら、残りのunknownを埋めることだけを優先しない。
+     PersonBasicKnowledgeのknown value（callName、occupation、affiliation、locationなど）を
+     自然な話題選択の材料にしてよい。
      PersonBasicKnowledge以外のユーザー情報を聞くこと、
      webで気になることを調べること、Concernに沿った話題を選ぶことを許す。
    - unknownのfieldは「まだ知らない」であり、質問義務ではない。
