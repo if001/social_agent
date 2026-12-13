@@ -67,8 +67,8 @@ const tables = [
   "app.memory_mutations",
   "app.memories",
   "app.background_experiences",
-  "app.web_snapshots",
-  "app.web_resources",
+  // "app.web_snapshots",
+  // "app.web_resources",
   "app.runtime_correlations",
   "app.runtime_rate_windows"
 ] as const;
