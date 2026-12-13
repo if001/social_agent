@@ -1,4 +1,4 @@
-# RelationshipとPersonKnowledgeの設計メモ
+# RelationshipとPersonBasicKnowledgeの設計メモ
 
 日付: 2026-12-13  
 状態: 設計メモ（コード変更なし）  
@@ -11,11 +11,11 @@
 相手を気にかける質問が生まれにくい問題を整理する。
 
 Relationshipは人物モデルとして維持し、
-相手について何を知っているかを扱う
-PersonKnowledgeを別に置く。
+基本情報のcoverageだけを持つ
+PersonBasicKnowledgeを別に置く。
 
-PersonKnowledgeはMemoryのコピーではなく、
-Memoryから抽出した派生知識とする。
+旅行・論文・プロジェクト・予定・興味などの
+具体的な話題はMemoryに置く。
 
 ## レイヤー
 
@@ -23,15 +23,15 @@ Memoryから抽出した派生知識とする。
 Memory:
   事実・出来事・予定・発言の正本
 
-PersonKnowledge:
-  Memoryから抽出した人物知識
-  既知・未知・鮮度・coverage
+PersonBasicKnowledge:
+  基本情報をどれだけ知っているか
+  coverageと鮮度
 
 Relationship:
-  安定した人物像と関係性
+  解釈された人物像と関係性
 
 Feeling:
-  Event・Relationship・PersonKnowledgeの appraisal
+  Event・Relationship・PersonBasicKnowledgeの appraisal
 
 Mood:
   Feelingの蓄積
@@ -43,7 +43,7 @@ Desire:
   今回の質問・行動
 ```
 
-PersonKnowledgeは質問を決めない。
+PersonBasicKnowledgeは質問を決めない。
 質問するか、何を聞くかはConcernとDesireが決める。
 
 ## Relationship
@@ -61,39 +61,42 @@ Relationshipは現在の役割を維持する。
 Relationshipは2〜4文の人物像であり、
 日付・予定・個別Event・未完了Taskは持たない。
 
-具体的な事実はMemoryに置き、
-PersonKnowledgeがその索引と鮮度を持つ。
+values / boundaries / communication styleは
+Relationshipだけに置く。
 
-## PersonKnowledge
+## PersonBasicKnowledge
 
-PersonKnowledgeは、Memoryから抽出した
-人物知識のmaterialized viewである。
+PersonBasicKnowledgeは、
+Memoryから抽出した基本情報の派生索引である。
 
 ```ts
-type PersonKnowledge = {
+type PersonBasicKnowledge = {
   subjectId: string;
 
-  dimensions: Record<PersonDimension, DimensionState>;
-
-  topics: PersonTopic[];
+  fields: Partial<Record<BasicFieldId, BasicField>>;
 };
 
-type DimensionState = {
-  status: "unknown" | "thin" | "known" | "stale";
+type BasicField = {
+  status: "unknown" | "known" | "stale";
   evidenceMemoryIds: string[];
   lastConfirmedAt?: string;
 };
 
-type PersonTopic = {
-  label: string; // 自由な自然言語
-  statement: string;
-  evidenceMemoryIds: string[];
-  observedAt: string;
-};
+type BasicFieldId =
+  | "callName"
+  | "pronouns"
+  | "language"
+  | "timezone"
+  | "location"
+  | "occupation"
+  | "affiliation"
+  | "workStudyStatus"
+  | "livingSituation"
+  | "age";
 ```
 
 Memoryが正本であり、
-PersonKnowledgeは再構築可能な派生知識とする。
+PersonBasicKnowledgeは再構築可能な派生知識とする。
 
 ### Memory schemaを変えない
 
@@ -106,332 +109,515 @@ confidence
 confirmedAt
 ```
 
-Memoryのkindはそのまま使う。
+Memoryのkindも変えない。
 
-人物知識の抽出はExperience Integration、Reflection、
-またはMemory更新後の処理で行い、
-PersonKnowledgeへ投影する。
+旅行・論文・予定・興味などは、
+既存のMemory kindのまま保持する。
 
-## PersonDimension
+PersonBasicKnowledgeへの抽出はReflectionで行う。
 
-PersonDimensionは、人物理解のcoverageに使う
-Runtime管理の固定enumである。
+## 基本情報のfield
+
+| field | 内容 | kind | 質問方針 |
+|---|---|---|---|
+| `callName` | 呼び名・ハンドル・表示名 | stable | natural |
+| `pronouns` | 使ってほしい呼称 | stable | if-relevant |
+| `language` | 主に使う言語 | stable | if-relevant |
+| `timezone` | 生活時間帯 | stable | if-relevant |
+| `location` | 都市・国など | slow | natural |
+| `occupation` | 仕事・学業の役割 | slow | natural |
+| `affiliation` | 所属・会社・学校など | slow | natural |
+| `workStudyStatus` | 働いている・学生など | slow | if-relevant |
+| `livingSituation` | 一人暮らし・家族と同居など | slow | if-relevant |
+| `age` | 年齢 | stable | do-not-ask |
+
+### 質問方針
 
 ```ts
-type PersonDimension =
-  | "name"
-  | "age"
-  | "work"
-  | "residence"
-  | "family"
-  | "relationships"
-  | "values"
-  | "boundaries"
-  | "recent-life"
-  | "plans";
+type AskPolicy =
+  | "natural"
+  | "if-relevant"
+  | "do-not-ask";
 ```
-
-LLMにはIDではなく、このenumの値を出力させる。
-
-```json
-{
-  "dimension": "work",
-  "topic": "仕事の体制変更",
-  "statement": "仕事の体制が変わった"
-}
-```
-
-「仕事」「職場」「仕事について」のような
-自由なdimensionLabelは出力させない。
-LLMはenum `work`を選ぶ。
-
-これにより、表記揺れの対応表を持たなくてよい。
-
-### 初期値
-
-固定dimensionは初期状態でunknownを持つ。
 
 ```text
-name: unknown
+unknown
+  ≠ 今すぐ聞くべき
+```
+
+`unknown`は「まだ知らない」であり、
+質問義務ではない。
+
+`age`と`livingSituation`は、
+coverageを持っても**こちらから質問しない**。
+
+相手が自分から話した場合だけ、
+knownとして保持する。
+
+## 初期値
+
+すべてのfieldは初期状態でunknownである。
+
+```text
+callName: unknown
+pronouns: unknown
+language: unknown
+timezone: unknown
+location: unknown
+occupation: unknown
+affiliation: unknown
+workStudyStatus: unknown
+livingSituation: unknown
 age: unknown
-work: unknown
-residence: unknown
-family: unknown
-relationships: unknown
-values: unknown
-boundaries: unknown
-recent-life: unknown
-plans: unknown
 ```
 
-### 優先順位
+## 具体例
+
+旅行をたくさん知っているが、
+呼び名と仕事を知らない。
 
 ```text
-基本:
-  name
-  work
-  residence
+PersonBasicKnowledge:
+  callName: unknown
+  occupation: unknown
+  location: unknown
 
-関係:
-  family
-  relationships
-  values
-  boundaries
-
-現在:
-  recent-life
-  plans
+Memory:
+  来週京都へ旅行に行く
+  旅行の目的は寺院巡り
+  仕事の体制が変わった
 ```
 
-優先順位は質問順ではない。
-Desire Selectorがcoverage、Relationship、Event、
-Concern、Moodから今回の質問を決める。
-
-## open topic
-
-事前に候補を作れない話題は、
-自由な自然言語のPersonTopicとして保持する。
+この状態では、
 
 ```text
-iEEGとfNIRSの座標対応
-宮崎駿作品の機械の動き
-京都の寺院
-猫の種類
+旅行の話題はMemoryにある
+しかし基本情報はunknown
 ```
 
-open topicは、
+である。
+
+したがって、
 
 ```text
-- coverageを持たない
-- 初期値を列挙しない
-- unknown判定に使わない
-- 広く受け入れる
+旅行の深掘りより、
+会話の流れで基本情報を自然に知る
 ```
 
-LLMにcanonical IDを出させない。
+判断ができる。
 
-dimensionが曖昧、またはどのdimensionにも属さない場合:
-
-```json
-{
-  "dimension": null,
-  "topic": "iEEGとfNIRSの座標対応",
-  "statement": "座標対応の違いが気になっている"
-}
-```
-
-`dimension: null`は、
-open topicとしてだけ保持し、coverageには使わない。
-
-## 未知の表現
-
-未知は、全topicの初期値ではなく、
-固定dimensionのcoverageで表現する。
+## MemoryとPersonBasicKnowledgeの関係
 
 ```text
-name: unknown
-work: unknown
-plans: known
+Memory:
+  事実・出来事・予定・発言の正本
+
+PersonBasicKnowledge:
+  基本情報のcoverageと鮮度
+  Memoryへの参照
+
+Relationship:
+  人物像としての解釈
 ```
-
-旅行をたくさん知っていても、
-
-```text
-name: unknown
-work: unknown
-```
-
-なら、基本的な人物理解は不足している。
-
-```text
-topics:
-  - 来週の旅行
-  - 京都の寺院
-  - 旅行の目的
-```
-
-この状態では、旅行の深掘りより
-基本dimensionの不足を優先できる。
-
-## QuestionCandidateは作らない
-
-質問を生成する独立したモデルや処理は追加しない。
-
-PersonKnowledgeが提供する:
-
-```text
-dimension coverage
-dimensionの鮮度
-open topic
-最近のMemory
-Relationship
-```
-
-をConcernとDesireが解釈し、
-今回の質問を決める。
 
 例:
 
 ```text
-PersonKnowledge:
-  name: unknown
-  work: unknown
-  plans: known
-  topics: 来週の旅行
+Memory:
+  m1: ユーザーは仕事の体制が変わったと言った
 
-Concern:
-  ユーザーの生活の変化
-
-Desire:
-  基本情報を自然に知る質問をする
+PersonBasicKnowledge:
+  occupation:
+    status: known
+    evidenceMemoryIds: [m1]
+    lastConfirmedAt: ...
 ```
 
-## 抽出
+PersonBasicKnowledgeはvalueを持たない。
+値はMemoryを参照する。
+
+## 時間と否定
+
+### 基本情報の鮮度
+
+基本情報は`lastConfirmedAt`でstaleを判定する。
 
 ```text
+occupation:
+  lastConfirmedAt: 3か月前
+  → stale
+
+location:
+  lastConfirmedAt: 1年前
+  → stale
+```
+
+### 不確実・仮定
+
+```text
+「引っ越すかもしれない」
+```
+
+はMemoryに残す。
+
+```text
+locationを変更しない
+staleのまま
+```
+
+### 否定
+
+```text
+「引っ越していない」
+```
+
+は現在のlocationを確認する材料になる。
+
+```text
+location:
+  status: known
+  lastConfirmedAt: 今回
+```
+
+### 変更
+
+```text
+「引っ越した」
+「仕事を辞めた」
+```
+
+は新しいMemoryとして保存し、
+PersonBasicKnowledgeの該当fieldを更新する。
+
+古いMemoryは削除しない。
+
+### 予定
+
+旅行・出張・イベントは、
+PersonBasicKnowledgeではなくMemoryに置く。
+
+```text
+Memory:
+  来週旅行に行く
+
+Memory:
+  旅行後、結果不明
+```
+
+時間経過後のフォローアップは、
+MemoryとDesireで扱う。
+
+## 抽出はReflectionで行う
+
+```text
+Experience Integration
+  ↓
 Memory
   ↓
-人物知識抽出
+Reflection
   ↓
-LLM出力:
-  dimension: enum | null
-  topic: 自由な自然言語
-  statement: 短い知識
-  ↓
-Runtime:
-  dimension enumをcoverageへ反映
-  topicをopen topicとして保持
-  Memory IDをevidenceとして付与
+PersonBasicKnowledge抽出
 ```
 
-LLMはIDを出さない。
-Runtimeはenum値とMemory IDだけを対応付ける。
-
-## kind
-
-kindはPersonDimensionの定義に固定する。
+Reflectionなら、
 
 ```text
-name:
-  stable
-
-work:
-  slow
-
-residence:
-  slow
-
-plans:
-  episodic
+- 複数Memoryをまとめて見られる
+- 既存Relationshipと照合できる
+- 抽出結果を監査できる
+- 再実行しやすい
 ```
 
-open topicはkindを持たなくてよい。
-必要ならtopicの性質から補助的に扱う。
+### 出力は1claim
 
-## 再質問
+LLM出力は配列にしない。
 
-```text
-stable:
-  一度知ったら再質問しない
-
-slow:
-  一定期間後、または変化の兆候がある場合だけ確認
-
-episodic:
-  一度フォローアップし、結果を得たら閉じる
+```ts
+type PersonBasicClaimExtraction = {
+  subjectKind: "user" | "peer";
+  field: BasicFieldId | null;
+  statement: string;
+  assertion: "affirmative" | "negative" | "uncertain";
+  confidence: "confirmed" | "inferred" | "uncertain";
+};
 ```
 
-「仕事の方はどう？」はslowとして再確認できる。
-「引っ越した？」はstableに近く、
-変化の兆候がない限り再質問しない。
+1回の抽出で1fieldだけ更新する。
 
-## FeelingとMood
+1つのMemoryに複数の基本情報がある場合は、
+抽出単位を分けて複数回呼ぶ。
 
-MoodはFeelingの積み重ねのまま維持する。
+### 抽出対象
 
 ```text
+対象:
+  callName / pronouns / language / timezone
+  location / occupation / affiliation
+  workStudyStatus / livingSituation / age
+
+対象外:
+  旅行・論文・プロジェクト・予定・興味
+```
+
+対象外はMemoryのままにする。
+
+## Desire Selectorとの接続
+
+具体的な手順をskillまたはsystem promptに書く。
+
+### 入力
+
+```text
+Event
+PersonBasicKnowledge
 Relationship
-PersonKnowledge
-  ↓
-Feelingのappraisal入力
-  ↓
-Feeling
-  ↓
+関連Memory
+Concern
 Mood
+Histories
 ```
 
-例:
+### 手順
 
 ```text
-相手をよく知らない
-  → curiosity / vigilance
+1. Eventの相手を特定する
 
-関係が安定している
-  → calm / relief
+2. PersonBasicKnowledgeのcoverageを読む
 
-知らないのに踏み込まれた
-  → vigilance / anxiety
+3. askPolicyとRelationshipのboundaryを確認する
+
+4. 関連Memoryから最近の予定・変化・未完了を読む
+
+5. 自然なhookがあるか確認する
+
+6. Desireを決める
 ```
 
-RelationshipやPersonKnowledgeを
-Moodへ直接足さない。
+### 判断規則
 
-MoodはAttentionの重み調整に使う。
+```text
+基本情報がunknown:
+  自然なhookがあり、askPolicyが許す場合だけ聞く
+  それ以外は観察・共有を優先
+
+slow情報がstale:
+  変化の兆候がある場合だけ確認
+
+Memoryに予定・結果不明:
+  一度だけフォローアップ
+
+values / boundariesがunknown:
+  直接質問しない
+  会話から観察する
+
+age / livingSituation:
+  原則こちらから質問しない
+
+stable情報がknown:
+  再質問しない
+```
+
+### 例
+
+```text
+PersonBasicKnowledge:
+  callName: unknown
+  occupation: unknown
+  location: unknown
+
+Memory:
+  京都旅行の予定
+
+Desire:
+  旅行の深掘りより、
+  会話の流れで呼び名や仕事を自然に知る
+```
+
+```text
+PersonBasicKnowledge:
+  callName: known
+  occupation: known
+  location: known
+
+Memory:
+  京都旅行の予定
+  旅行後、結果不明
+
+Desire:
+  旅行は楽しめた？
+```
+
+## MoodとAttention
+
+### 状態
+
+```text
+RelationshipStability:
+  関係の安定・不安定
+  信頼、未解決の緊張、境界
+
+PersonFamiliarity:
+  PersonBasicKnowledgeの充足度
+
+Mood:
+  anxiety / vigilance / calm / joy / boredom
+```
+
+```text
+PersonFamiliarityが低い
+  ≠ RelationshipStabilityが低い
+```
+
+知らない相手でも安全な関係はある。
+
+### Attention score
+
+```text
+score(candidate) =
+  w_concern * concernRelevance
+  + w_gap * personGap
+  + w_stability * (1 - relationshipStability)
+  + w_followup * followUpUrgency
+  + w_novelty * novelty
+  + w_social * socialObligation
+  + moodBias
+```
+
+`personGap`はPersonBasicKnowledgeのfieldだけを使う。
+
+```text
+callName unknown
+occupation unknown
+location unknown
+```
+
+### Mood bias
 
 ```text
 anxiety / vigilance高:
-  関係の未解決、知らない相手、境界を優先
+  personGap
+  relationshipStability
+  followUpUrgency
+  の重みを上げる
 
 calm / joy高:
-  論文、探索、遊びを優先
+  concernRelevance
+  novelty
+  play
+  の重みを上げる
 
 boredom高:
-  新規性、別の対象、遊びを優先
+  novelty
+  exploration
+  の重みを上げる
+```
+
+### botごとの個性
+
+設定例:
+
+```text
+好奇心の強いbot:
+  w_novelty: 高
+  w_concern: 中
+  w_stability: 中
+
+慎重なbot:
+  w_stability: 高
+  w_gap: 高
+  w_novelty: 低
+
+関係重視のbot:
+  w_social: 高
+  w_stability: 高
+```
+
+AttentionはDesireを直接決めず、
+候補の上位3件をDesire Selectorへ渡す。
+
+## 評価シナリオ
+
+```text
+1. 新しい相手
+   - 旅行の話を多く知っていても
+     基本情報がunknownなら深掘りしない
+   - 自然なhookがなければ質問しない
+
+2. 仕事の変化
+   - occupationがstale
+   - 変化の兆候がある
+   → 「仕事の方はどう？」
+
+3. 旅行のフォローアップ
+   - Memoryに旅行の予定
+   - 旅行後、結果不明
+   → 一度だけ結果を聞く
+
+4. 引っ越し
+   - locationがknown
+   - 変化の兆候なし
+   → 再質問しない
+
+5. 価値観
+   - valuesがunknown
+   → 直接質問しない
+   → 会話から観察する
+
+6. 否定・不確実
+   - 「引っ越すかもしれない」
+   → locationを変更しない
+
+7. 時間
+   - Memoryの予定が過去になる
+   → 結果不明として扱う
+
+8. RelationshipとPersonBasicKnowledge
+   - 同じ内容を二重保存しない
+   - valuesはRelationshipだけ
+
+9. 抽出
+   - 1 Memoryに複数の基本情報
+   → 抽出単位ごとに1claim
+   → 重複しない
+
+10. botごとのMood
+   - 慎重なbotは不安定時に人物理解を優先
+   - 好奇心の強いbotは安定時に探索を優先
 ```
 
 ## 未決事項
 
-1. PersonDimensionの最終的なenum集合。
-2. PersonKnowledgeの抽出タイミング。
-   - Memory commit後
-   - Experience Integration後
-   - Reflection後
-3. open topicの表示用正規化をどこまで行うか。
-4. PersonKnowledgeの再構築とMemory削除時の扱い。
-5. dimension coverageの閾値。
-   - thin / known / staleの判定
-6. `lastAskedAt`をPersonKnowledgeに持つか、
-   Memory・Conversation側の事実から導出するか。
+1. BasicFieldIdの最終的なenum集合。
+2. fieldごとのaskPolicyの既定値。
+3. `lastAskedAt`をPersonBasicKnowledgeに持つか、
+   Memory・Conversationから導出するか。
+4. PersonBasicKnowledgeの再構築とMemory削除時の扱い。
+5. `stale`のfieldごとの閾値。
+6. Attentionの重みの初期値。
+7. Reflectionでの抽出単位。
 
 ## 結論
 
 ```text
+PersonBasicKnowledge:
+  identity / locale / work-study / lifeの基本情報
+  coverageと鮮度だけを持つ
+  Memoryを正本とする派生索引
+  具体的な話題は持たない
+
+Memory:
+  旅行・論文・プロジェクト・予定・出来事・発言
+
 Relationship:
-  安定した人物モデル
-
-PersonKnowledge:
-  Memoryから抽出した人物知識
-  固定dimensionのcoverage
-  open topic
-  Memoryを正本とする派生知識
-
-固定dimension:
-  LLMにenumを出力させる
-  初期unknownを持つ
-  優先順位を持つ
-
-open topic:
-  自由な自然言語
-  coverageを持たない
-  IDをLLMに出力させない
+  価値観・境界・コミュニケーション・距離感
 
 質問:
-  PersonKnowledgeは決めない
-  ConcernとDesireが決める
+  PersonBasicKnowledgeは決めない
+  Memoryのhook、askPolicy、Relationship、Concern、Desireが決める
 
 Mood:
   Feelingの積み重ね
-  PersonKnowledgeとRelationshipはFeelingの appraisal入力
+  PersonBasicKnowledgeとRelationshipはFeelingの appraisal入力
 ```
 
 この構造により、
@@ -441,4 +627,7 @@ Mood:
 ```
 
 をcoverageで表現しつつ、
-表記揺れとMemoryの二重管理を避けられる。
+Memoryの二重管理と表記揺れを避けられる。
+
+具体的な話題はMemoryに残すため、
+PersonBasicKnowledgeに未知の話題を列挙する必要もない。
