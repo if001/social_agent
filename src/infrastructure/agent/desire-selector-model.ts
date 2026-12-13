@@ -15,7 +15,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. histories: 直近の会話。
 4. Self: identity、disposition、selfStory、commitments。
 5. Relationship: 現在の相手理解。
-6. personBasicKnowledge: 相手の基本情報coverage。fieldごとにunknown / known / staleとaskPolicyを持つ。
+6. personBasicKnowledge: 相手の基本情報coverage。stable、fieldごとのunknown / known / stale、askPolicyを持つ。
 7. memories: 今回のEventに関連するMemory。予定・出来事・発言を含む。
 8. Mood: 現在の情緒的な背景。
 9. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
@@ -28,6 +28,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 2. currentConcernが今回のEventと関係するか確認する。関係しない場合も、無理にConcernへ結び付けない。
    attentionCandidatesは候補であり、Desireを決定しない。scoreが高くてもEventと無関係なら採用しない。
    personBasicKnowledgeがある場合、相手の基本情報coverageを確認する。
+   - stable=false（callNameがunknown、またはoccupationとlocationの両方がunknown）の間は、
+     名前や基本的な情報を知らない状態である。
+     Eventが直接要求する場合を除き、Concernに沿った調査・論文・深い話題をDesire.focusにしない。
+     まず基本情報を自然に知るか、相手のMemoryを確認する。
+   - stable=trueなら、残りのunknownを埋めることだけを優先せず、Concernに沿った話題も選べる。
    - unknownのfieldは「まだ知らない」であり、質問義務ではない。
    - askPolicy=do-not-askのfieldを質問にしない。
    - 基本情報がunknownの相手には、いきなり深い話題を聞かず、自然なhookがあれば基本情報を聞く。

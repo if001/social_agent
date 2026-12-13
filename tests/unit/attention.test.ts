@@ -6,6 +6,7 @@ import { AttentionWeightsSchema, PersonBasicKnowledgeViewSchema, type Mood } fro
 const mood = (levels: Record<string, number>): Mood => ({ updatedAt: "2026-12-13T00:00:00Z", levels: levels as Mood["levels"] });
 const person = (known: boolean) => PersonBasicKnowledgeViewSchema.parse({
   subjectKind: "peer",
+  stable: known,
   fields: [
     { field: "callName", status: known ? "known" : "unknown", askPolicy: "natural" },
     { field: "occupation", status: known ? "known" : "unknown", askPolicy: "natural" },

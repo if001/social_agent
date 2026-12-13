@@ -174,6 +174,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - PersonBasicKnowledgeは、`callName / pronouns / language / timezone / location / occupation / affiliation / workStudyStatus / livingSituation / age`の基本情報coverageだけを持つ。
 - statusは`unknown | known | stale`。初期値はunknown。
 - fieldごとに`natural | if-relevant | do-not-ask`の質問方針を持つ。unknownは質問義務ではない。
+- `stable`はcallNameがknown、かつoccupationまたはlocationがknownの場合だけtrueとする。stable=falseの間は、Eventが直接要求する場合を除き、Concernに沿った深い話題を優先しない。
 - Memoryを正本とし、PersonBasicKnowledgeはevidenceMemoryIdsとlastConfirmedAtだけを持つ派生索引とする。value本文を二重保存しない。
 - 旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。
 - 抽出はReflectionで1回1claim。Memoryに由来しないclaimを保存しない。

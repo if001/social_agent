@@ -73,6 +73,8 @@ Memoryから抽出した基本情報の派生索引である。
 type PersonBasicKnowledge = {
   subjectId: string;
 
+  stable: boolean;
+
   fields: Partial<Record<BasicFieldId, BasicField>>;
 };
 

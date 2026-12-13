@@ -5,7 +5,7 @@ import { rankAttentionCandidates } from "../../application/attention.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, personBasicStable, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -192,14 +192,16 @@ export class PostgresAgentContextLoader {
     const personSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const personBasicRows = personSubjectId === undefined ? [] : await this.options.database.db.select({ field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.subjectId, personSubjectId)));
     const personMemories = personSubjectId === undefined || this.options.retrievalService === undefined ? [] : await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", subjectIds: [personSubjectId], subjectFilter: true, limit: 5 }).catch(() => []);
+    const personBasicFields = PersonBasicFieldSchema.options.map((field) => {
+      const row = personBasicRows.find((item) => item.field === field);
+      return row === undefined
+        ? { field, status: "unknown" as const, askPolicy: personBasicAskPolicy(field) }
+        : { field, status: row.status as "unknown" | "known" | "stale", askPolicy: personBasicAskPolicy(field), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
+    });
     const personBasic = personSubjectId === undefined ? undefined : PersonBasicKnowledgeViewSchema.parse({
       subjectKind: personSubjectId === userMainSubjectId ? "user" : "peer",
-      fields: PersonBasicFieldSchema.options.map((field) => {
-        const row = personBasicRows.find((item) => item.field === field);
-        return row === undefined
-          ? { field, status: "unknown" as const, askPolicy: personBasicAskPolicy(field) }
-          : { field, status: row.status, askPolicy: personBasicAskPolicy(field), ...(row.lastConfirmedAt === null ? {} : { lastConfirmedAt: row.lastConfirmedAt.toISOString() }) };
-      })
+      stable: personBasicStable(personBasicFields),
+      fields: personBasicFields
     });
     const attentionCandidates = rankAttentionCandidates({
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights }),

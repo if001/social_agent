@@ -301,6 +301,7 @@ export const AttentionCandidateSchema = z.object({
 export type AttentionCandidate = z.infer<typeof AttentionCandidateSchema>;
 export const PersonBasicKnowledgeViewSchema = z.object({
   subjectKind: z.enum(["user", "peer"]),
+  stable: z.boolean().default(false),
   fields: z.array(z.object({
     field: PersonBasicFieldSchema,
     status: PersonBasicStatusSchema,
@@ -309,6 +310,11 @@ export const PersonBasicKnowledgeViewSchema = z.object({
   }).strict()).max(10)
 }).strict();
 export type PersonBasicKnowledgeView = z.infer<typeof PersonBasicKnowledgeViewSchema>;
+
+export function personBasicStable(fields: readonly { readonly field: PersonBasicField; readonly status: PersonBasicStatus }[]): boolean {
+  const statusOf = (field: PersonBasicField): PersonBasicStatus | undefined => fields.find((item) => item.field === field)?.status;
+  return statusOf("callName") === "known" && (statusOf("occupation") === "known" || statusOf("location") === "known");
+}
 export const MemorySchema = z.object({
   id: Id,
   agentId: Id,
