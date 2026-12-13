@@ -19,6 +19,11 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
     expect(desireSelectorSystemPrompt).toContain("自然なhook");
+    expect(desireSelectorSystemPrompt).toContain("callName -> 相手の呼び名");
+    expect(desireSelectorSystemPrompt).toContain("stable=false");
+    expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
+    expect(desireSelectorSystemPrompt).toContain("subjectKind=peer");
+    expect(desireSelectorSystemPrompt).not.toContain("Conversation Goal");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
   });
 

@@ -13,4 +13,5 @@ description: Reflection SessionでMemoryから人物の基本情報を最大1cla
 - `assertion`は `affirmative` / `negative` / `uncertain`。
 - `confidence`は `confirmed` / `inferred` / `uncertain`。`uncertain`は基本情報として確定しない。
 - `statement`はMemoryに基づく短い事実だけにし、ID、推測、手順、根拠一覧を書かない。
-- 1回の出力は1claimだけ。複数の基本情報がある場合は、次のReflectionで別claimとして扱う。
+- LLMの1回の出力は1claimだけ。
+- 1回のPersonBasicKnowledge抽出では、Memoryごとの抽出単位を複数回呼んでよい。配列では返さない。

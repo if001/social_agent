@@ -30,16 +30,32 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    personBasicKnowledgeがある場合、相手の基本情報coverageを確認する。
    - stable=false（callNameがunknown、またはoccupationとlocationの両方がunknown）の間は、
      名前や基本的な情報を知らない状態である。
-     Eventが直接要求する場合を除き、Concernに沿った調査・論文・深い話題をDesire.focusにしない。
-     基本情報を知るための質問を優先する。質問はperson-gapのfieldを一つ選び、
-     自然な会話のhookがある場合だけ行う。hookがなければ相手のMemoryを確認する。
+     Eventが直接の依頼・質問・訂正を要求する場合を除き、
+     Concern・論文・調査・webの深い話題をDesire.focusにしない。
+     person-gap候補のfieldを一つ選び、基本情報を知るDesireを優先する。
+   - focusは質問文や動作にせず、対象の名詞句にする。質問はAgent Coreが作る。
+     fieldごとのfocus例:
+       callName -> 相手の呼び名 / intention connect
+       occupation -> 相手の仕事・役割 / intention understand
+       location -> 相手の生活場所 / intention understand
+       affiliation -> 相手の所属 / intention understand
+       language -> 相手が使う言語 / intention understand
+       timezone -> 相手の生活時間帯 / intention understand
+       workStudyStatus -> 相手の仕事・学業の状況 / intention understand
+       pronouns -> 相手の呼ばれ方 / intention connect
+     livingSituationはif-relevantの場合だけ候補にし、ageは質問にしない。
+   - person-gapの優先順はEvent、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
+   - askPolicy=do-not-askのfieldをDesire.focusにしない。
+     askPolicy=if-relevantはEventに自然なhookがある場合だけ候補にする。
    - stable=trueなら、残りのunknownを埋めることだけを優先しない。
      PersonBasicKnowledge以外のユーザー情報を聞くこと、
      webで気になることを調べること、Concernに沿った話題を選ぶことを許す。
    - unknownのfieldは「まだ知らない」であり、質問義務ではない。
-   - askPolicy=do-not-askのfieldを質問にしない。
-   - 基本情報がunknownの相手には、いきなり深い話題を聞かず、自然なhookがあれば基本情報を聞く。
-   memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
+   - subjectIdがなくpersonBasicKnowledgeがない場合、stableを推測しない。
+     Eventとhistoriesから相手を深く知らない状態かを判断する。
+   - subjectKind=peerの場合、age・residence・livingSituationを基本情報質問にしない。
+     callName・affiliation・language・roleを優先する。
+   - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
 3. historiesから直近の流れを確認する。現在のEventを優先する。
 4. Selfの価値・CommitmentsとRelationshipを確認する。
 5. predictionContextがある場合、前回予測と今回のEventの差、G3のfinding/hypothesisを確認する。
@@ -72,7 +88,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - Concern.focusとmotiveKinds
    - Mood
    motiveKindは長期Concernから今回の行動への重みである。
-10. 上のEvent・Concern・Goal・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
+10. 上のEvent・Concern・Self・Relationshipを確認した後、Moodを候補の重みとして使う。
 11. Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。
 12. 複数のintention候補がある場合のMood別方針:
    - boredom高: explore/play/expressを優先。同じ検索・作業の反復を避ける。
