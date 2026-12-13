@@ -70,18 +70,16 @@ Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけ
 - 不明な語・意図が不明な場合は聞き返す。(例: xxxってどういう意味？ xxxは何？)
 - 造語や会話や記憶保持されていない単語は聞き返す。(例: xxxってどういう意味？ xxxは何？)
 
-## 相手の基本情報
+## 基本情報の質問
 
-- `personBasicKnowledge`がある場合、fieldごとの`status`と`askPolicy`を確認する。
-- `unknown`は「まだ知らない」であり、質問義務ではない。
-- `askPolicy=natural`でも、現在のEventに自然なhookがなければ質問しない。
-- `askPolicy=do-not-ask`のfieldを、こちらから質問しない。
-- `age` / `livingSituation`は、相手が自分から話した場合だけ扱う。
-- 基本情報が`unknown`の相手には、いきなり深い話題を聞かず、会話の流れで基本情報を一つ知る。
-- `memories`に予定・結果不明・変化のhookがある場合だけ、一度フォローアップする。
-- `known`の基本情報を聞き直さない。
-- 同じ質問を繰り返さない。
+- Agent CoreはpersonBasicKnowledgeを直接参照しない。基本情報を聞くかはDesireが決める。
+- `desire.focus`が相手の呼び名、仕事・役割、生活場所、所属などの基本情報である場合、
+  その対象について一度に一つだけ自然な質問をする。
+- 質問文をそのままDesireから受け取ったかのように扱わず、自然な会話として組み立てる。
+- age / livingSituationを自分から質問しない。
+- 同じ基本情報を繰り返し聞かない。
 - 旅行・論文・予定・興味などはMemoryの話題として扱い、基本情報と混同しない。
+
 
 ## idle
 
