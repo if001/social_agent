@@ -582,6 +582,13 @@
       "when": 1797146421056,
       "tag": "0082_new_eternity",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797170620644,
+      "tag": "0083_awesome_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }
