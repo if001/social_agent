@@ -1,4 +1,4 @@
-import { AttentionCandidateSchema, AttentionWeightsSchema, type AttentionCandidate, type AttentionWeights, type Mood, type PersonBasicKnowledgeView } from "../domain/contracts.js";
+import { AttentionCandidateSchema, AttentionWeightsSchema, personBasicStable, type AttentionCandidate, type AttentionWeights, type Mood, type PersonBasicKnowledgeView } from "../domain/contracts.js";
 
 export const defaultAttentionWeights: AttentionWeights = AttentionWeightsSchema.parse({});
 
@@ -34,11 +34,7 @@ export function rankAttentionCandidates(input: AttentionInput): readonly Attenti
   const calm = Math.max(level(input.mood, "calm"), level(input.mood, "relief"), level(input.mood, "joy"));
   const boredom = level(input.mood, "boredom");
   const fields = input.personBasic?.fields ?? [];
-  const statusOf = (field: string): string | undefined => fields.find((item) => item.field === field)?.status;
-  const callNameKnown = statusOf("callName") === "known";
-  const occupationKnown = statusOf("occupation") === "known";
-  const locationKnown = statusOf("location") === "known";
-  const stable = callNameKnown && (occupationKnown || locationKnown);
+  const stable = input.personBasic?.stable ?? personBasicStable(fields);
   const candidates: AttentionCandidate[] = [];
 
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
