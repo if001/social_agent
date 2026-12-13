@@ -344,8 +344,9 @@ type PersonBasicClaimExtraction = {
 
 1回の抽出で1fieldだけ更新する。
 
-1つのMemoryに複数の基本情報がある場合は、
-抽出単位を分けて複数回呼ぶ。
+1回のPersonBasicKnowledge抽出で、
+Memoryごとの抽出単位を複数回呼んでよい。
+LLMの1出力は1claimのままとし、配列は返さない。
 
 ### 抽出対象
 
@@ -453,8 +454,9 @@ Desire:
 
 ```text
 RelationshipStability:
-  関係の安定・不安定
-  信頼、未解決の緊張、境界
+  PersonBasicKnowledgeのcore fieldを
+  知っているかで判定する
+  callNameがknown、かつoccupationまたはlocationがknown
 
 PersonFamiliarity:
   PersonBasicKnowledgeの充足度
@@ -464,11 +466,9 @@ Mood:
 ```
 
 ```text
-PersonFamiliarityが低い
-  ≠ RelationshipStabilityが低い
-```
-
-知らない相手でも安全な関係はある。
+RelationshipStabilityは、現在は
+PersonBasicKnowledgeのcore fieldで判定する。
+trustやboundaryの複雑な判定はまだ持たない。
 
 ### Attention score
 

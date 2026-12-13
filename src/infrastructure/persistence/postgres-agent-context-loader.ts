@@ -207,7 +207,6 @@ export class PostgresAgentContextLoader {
       ...(personBasic === undefined ? {} : { personBasic }),
       memories: personMemories.map(({ content, occurredAt }) => ({ content, occurredAt })),
       mood: state.mood,
-      hasRelationship: personSubjectId === undefined ? false : state.relationships.some(({ subjectId }) => subjectId === personSubjectId),
       now
     });
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];

@@ -140,6 +140,27 @@ describe("Reflection", () => {
     expect(statuses).toEqual(["begin:memory", "failed:memory:memory unavailable", "blocked:person-basic", "blocked:concern", "blocked:relationship", "blocked:self-mood", "blocked:self-change"]);
   });
 
+  it("FR-90: runs PersonBasic extraction once per Memory unit within one Reflection", async () => {
+    const memories = [
+      { id: "person-memory-1", summary: "ユーザーは京都に住んでいる", subjects: ["user-main"], occurredAt: "2026-12-13T00:00:00Z", createdAt: "2026-12-13T00:00:00Z", kind: "semantic" as const },
+      { id: "person-memory-2", summary: "ユーザーは研究職", subjects: ["user-main"], occurredAt: "2026-12-13T00:00:00Z", createdAt: "2026-12-13T00:00:00Z", kind: "semantic" as const }
+    ];
+    const calls: string[] = []; const commits: string[] = []; let completed = false;
+    const reflection = new TargetedReflection({
+      load: () => Promise.resolve({ ...input, memories }), refresh: (value) => Promise.resolve(value),
+      beginTarget: (_input, target) => Promise.resolve(target === "person-basic" ? "pending" : "completed"),
+      personBasicUnits: (value) => Promise.resolve(value.memories),
+      memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
+      commitTarget: (_input, target, result) => { commits.push(`${target}:${((result as { readonly output?: { readonly claim?: { readonly field?: string } } }).output)?.claim?.field ?? "none"}`); return Promise.resolve(); },
+      completeTarget: (_input, target) => { if (target === "person-basic") completed = true; return Promise.resolve(); },
+      failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
+    }, { reflect: (target, value) => { calls.push(`${target}:${value.memories[0]?.id ?? "none"}`); return Promise.resolve({ output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "京都に住んでいる" } }, toolExecutions: [] }); } });
+    await reflection.process("reflection-1", "agent-a", new AbortController().signal);
+    expect(calls).toEqual(["person-basic:person-memory-1", "person-basic:person-memory-2"]);
+    expect(commits).toEqual(["person-basic:location", "person-basic:location"]);
+    expect(completed).toBe(true);
+  });
+
   it("FR-42, FR-60: skips completed targets when a pending Session retries only its failed Concern", async () => {
     const calls: string[] = [];
     const refreshed: string[] = [];

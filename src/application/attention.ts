@@ -24,7 +24,6 @@ export type AttentionInput = {
   readonly personBasic?: PersonBasicKnowledgeView;
   readonly memories?: readonly { readonly content: string; readonly occurredAt: string }[];
   readonly mood: Mood;
-  readonly hasRelationship: boolean;
   readonly now: Date;
 };
 
@@ -34,25 +33,29 @@ export function rankAttentionCandidates(input: AttentionInput): readonly Attenti
   const anxiety = Math.max(level(input.mood, "anxiety"), level(input.mood, "vigilance"));
   const calm = Math.max(level(input.mood, "calm"), level(input.mood, "relief"), level(input.mood, "joy"));
   const boredom = level(input.mood, "boredom");
-  const stability = input.hasRelationship ? 1 : 0.4;
+  const fields = input.personBasic?.fields ?? [];
+  const statusOf = (field: string): string | undefined => fields.find((item) => item.field === field)?.status;
+  const callNameKnown = statusOf("callName") === "known";
+  const occupationKnown = statusOf("occupation") === "known";
+  const locationKnown = statusOf("location") === "known";
+  const stable = callNameKnown && (occupationKnown || locationKnown);
   const candidates: AttentionCandidate[] = [];
 
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
+    const score = weights.concern * (stable ? 1 : 0.25) + calm * (stable ? 0.2 : 0.05) - boredom * 0.15;
     candidates.push(AttentionCandidateSchema.parse({
       kind: "concern",
       label: input.concernFocus.slice(0, 240),
-      reason: "現在のactive Concern",
-      score: Number((weights.concern + calm * 0.2 - boredom * 0.15).toFixed(4))
+      reason: stable ? "相手の基本情報を知っているため、現在のConcernを進められる" : "相手をまだよく知らないため、Concernより相手理解を優先する",
+      score: Number(score.toFixed(4))
     }));
   }
 
-  const eligible = (input.personBasic?.fields ?? []).filter(({ field, askPolicy }) => askPolicy !== "do-not-ask" && field !== "age");
-  const known = eligible.filter(({ status }) => status === "known").length;
-  const familiarity = eligible.length === 0 ? 0 : known / eligible.length;
+  const eligible = fields.filter(({ field, askPolicy }) => askPolicy !== "do-not-ask" && field !== "age");
   for (const field of eligible) {
     if (field.status === "known") continue;
     const priority = fieldPriority[field.field] ?? 0.2;
-    const score = weights.gap * priority * (1 - familiarity * 0.5) + weights.stability * (1 - stability) + anxiety * 0.25;
+    const score = weights.gap * priority * (stable ? 0.4 : 1) + weights.stability * (stable ? 0 : 0.6) + anxiety * 0.25;
     candidates.push(AttentionCandidateSchema.parse({
       kind: "person-gap",
       label: field.field,

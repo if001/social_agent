@@ -163,7 +163,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、Moodから候補を作る。
 - botごとに`concern / gap / followup / novelty / stability / social`の重みを設定できる。
-- `PersonFamiliarity`はPersonBasicKnowledgeのcoverageから計算し、`RelationshipStability`とは区別する。
+- `RelationshipStability`はPersonBasicKnowledgeのcore fieldを知識として持っているかで判定する。`PersonFamiliarity`はcoverageそのものとして扱う。
 - anxiety / vigilanceはgap・stability・followupの重みを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。
 - AttentionはDesireを決定しない。上位3件のID-free候補をDesire Selectorへ渡すだけとする。
 - PersonBasicKnowledgeのage / livingSituationはAttention候補にしない。

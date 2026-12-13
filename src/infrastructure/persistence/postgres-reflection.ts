@@ -263,6 +263,10 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     return "pending";
   }
 
+  async personBasicUnits(input: ReflectionInput): Promise<ReflectionInput["memories"]> {
+    return input.memories.filter(({ subjects }) => subjects.length > 0).slice(0, 8);
+  }
+
   async memoryBatches(input: ReflectionInput): Promise<readonly ReflectionMemoryBatch[]> {
     const batches = Array.from({ length: Math.ceil(input.events.length / 16) }, (_, batchIndex) => ReflectionMemoryBatchSchema.parse({ batchIndex, events: input.events.slice(batchIndex * 16, (batchIndex + 1) * 16) }));
     for (const batch of batches) await this.database.db.insert(reflectionMemoryBatches).values({ id: `${input.reflectionId}:memory:${String(batch.batchIndex)}`, reflectionId: input.reflectionId, batchIndex: batch.batchIndex, status: "pending", input: { batchIndex: batch.batchIndex, eventIds: batch.events.map(({ id }) => id) } }).onConflictDoNothing({ target: [reflectionMemoryBatches.reflectionId, reflectionMemoryBatches.batchIndex] });
