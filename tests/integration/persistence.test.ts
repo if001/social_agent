@@ -734,6 +734,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, FR-94: commits one PersonBasicKnowledge claim from a bound Memory", async () => {
     const at = "2026-12-13T00:00:00.000Z";
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date(at));
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('reflection-person-basic','a',0,'pending','{}') ON CONFLICT (id) DO NOTHING");
     const input = {
       reflectionId: "reflection-person-basic",
       agentId: "a",
@@ -744,8 +745,10 @@ describeDatabase("PostgreSQL persistence", () => {
       memories: [{ id: "person-memory", summary: "ユーザーは京都に住んでいると言った", subjects: ["user-main"], occurredAt: at, createdAt: at, kind: "semantic" as const }],
       targetSnapshots: undefined
     };
-    await repository.commitTarget(input as never, "person-basic", { output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "ユーザーは京都に住んでいる" } }, toolExecutions: [] });
+    await repository.commitTarget(input as never, "person-basic", { output: { claim: { subjectKind: "user", field: "location", assertion: "affirmative", confidence: "confirmed", statement: "ユーザーは京都に住んでいる" } }, toolExecutions: [{ callId: "tool-1", runId: "reflection-person-basic", eventId: "reflection-person-basic", name: "skill_read", input: { name: "reflection-person-basic" }, ok: true, startedAt: at, finishedAt: at }] });
     expect((await pool.query("SELECT field,status,evidence_memory_ids FROM person_basic_knowledge WHERE agent_id='a' AND subject_id='user-main' AND field='location'")).rows).toEqual([{ field: "location", status: "known", evidence_memory_ids: ["person-memory"] }]);
+    expect((await pool.query("SELECT target,tool FROM reflection_tool_executions WHERE reflection_id='reflection-person-basic'")).rows).toEqual([{ target: "person-basic", tool: "skill_read" }]);
+    await pool.query("DELETE FROM reflection_runs WHERE id='reflection-person-basic'");
   });
 
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {

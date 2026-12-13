@@ -69,7 +69,7 @@ export const reflectionToolExecutions = pgTable("reflection_tool_executions", {
   finishedAt: timestamp("finished_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => [
-  check("reflection_tool_executions_target_check", sql`${table.target} IN ('memory', 'reconciliation', 'concern', 'relationship', 'self-mood', 'self-change')`),
+  check("reflection_tool_executions_target_check", sql`${table.target} IN ('memory', 'reconciliation', 'concern', 'relationship', 'self-mood', 'self-change', 'person-basic')`),
   index("reflection_tool_executions_reflection_scope_idx").on(table.reflectionId, table.target, table.batchIndex, table.anchorMemoryId, table.executionIndex)
 ]);
 export const concernWebEvidence = pgTable("concern_web_evidence", { concernId: text("concern_id").notNull().references(() => concerns.id, { onDelete: "cascade" }), snapshotId: text("snapshot_id").notNull(), role: text("role").notNull().default("seed"), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow() }, (table) => [primaryKey({ columns: [table.concernId, table.snapshotId] }), check("concern_web_evidence_role_check", sql`${table.role} IN ('seed')`), index("concern_web_evidence_concern_idx").on(table.concernId)]);
