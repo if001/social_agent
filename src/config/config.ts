@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { parse } from "dotenv";
 import { z } from "zod";
 
-import { DefaultAffectDynamics, type AffectDynamics, type BotPersona } from "../domain/contracts.js";
+import { DefaultAffectDynamics, type AffectDynamics, type AttentionWeights, type BotPersona } from "../domain/contracts.js";
 import type { StaticSubstrateProfile } from "../application/substrate.js";
 import { loadPersonaFile } from "./persona.js";
 import { loadExplorationDomainCatalog } from "./exploration-domains.js";
@@ -109,6 +109,7 @@ export type AppConfig = {
   readonly persona?: BotPersona;
   readonly affectDynamics: AffectDynamics;
   readonly substrate?: StaticSubstrateProfile;
+  readonly attentionWeights?: AttentionWeights;
   readonly explorationDomains: readonly string[];
   readonly peers: AgentPeers;
   readonly database: { readonly url: string; readonly adminUrl: string };
@@ -170,10 +171,12 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   let affectDynamics: AffectDynamics = DefaultAffectDynamics;
   let substrate: StaticSubstrateProfile | undefined;
+  let attentionWeights: AttentionWeights | undefined;
   try {
     const initialSelf = await loadInitialSelfFile(resolve(cwd, "config", "initial-self", `${value.BOT_ID}.yaml`));
     affectDynamics = initialSelf.affectDynamics ?? DefaultAffectDynamics;
     substrate = initialSelf.substrate;
+    attentionWeights = initialSelf.attention;
   }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const channelIds = list(value.DISCORD_CHANNEL_IDS || value.DISCORD_CHANNEL_ID || "");
@@ -183,6 +186,7 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
     ...(persona === undefined ? {} : { persona }),
     affectDynamics,
     ...(substrate === undefined ? {} : { substrate }),
+    ...(attentionWeights === undefined ? {} : { attentionWeights }),
     explorationDomains,
     peers,
     database: { url: value.POSTGRES_URL, adminUrl: value.ADMIN_POSTGRES_URL },

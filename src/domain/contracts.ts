@@ -183,6 +183,16 @@ export const BotPersonaSchema = z.object({
 });
 export type BotPersona = z.infer<typeof BotPersonaSchema>;
 
+export const AttentionWeightsSchema = z.object({
+  concern: z.number().min(0).max(2).default(0.7),
+  gap: z.number().min(0).max(2).default(0.6),
+  followup: z.number().min(0).max(2).default(0.6),
+  novelty: z.number().min(0).max(2).default(0.6),
+  stability: z.number().min(0).max(2).default(0.5),
+  social: z.number().min(0).max(2).default(0.5)
+}).strict();
+export type AttentionWeights = z.infer<typeof AttentionWeightsSchema>;
+
 export const InitialSelfConfigSchema = z.object({
   version: z.literal(1),
   family: z.object({
@@ -206,6 +216,7 @@ export const InitialSelfConfigSchema = z.object({
     relationships: z.array(RelationshipSchema).default([])
   }).default({ mood: {}, concerns: [], relationships: [] }),
   affectDynamics: AffectDynamicsSchema.optional(),
+  attention: AttentionWeightsSchema.optional(),
   substrate: StaticSubstrateProfileSchema.optional()
 });
 export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
@@ -280,6 +291,14 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
   return "if-relevant";
 }
 
+
+export const AttentionCandidateSchema = z.object({
+  kind: z.enum(["concern", "person-gap", "person-memory"]),
+  label: z.string().trim().min(1).max(240),
+  reason: z.string().trim().min(1).max(400),
+  score: z.number().finite()
+}).strict();
+export type AttentionCandidate = z.infer<typeof AttentionCandidateSchema>;
 export const PersonBasicKnowledgeViewSchema = z.object({
   subjectKind: z.enum(["user", "peer"]),
   fields: z.array(z.object({
@@ -535,6 +554,7 @@ export const AgentCoreInputSchema = z.object({
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始又はidle再開で使う自然言語の相手表示。IDや配送先ではない")
   }).strict().optional().describe("現在のConversation文脈。Goalやmodeは持たない"),
   personBasicKnowledge: PersonBasicKnowledgeViewSchema.optional(),
+  attentionCandidates: z.array(AttentionCandidateSchema).max(3).optional(),
   availableTools: z.array(z.object({ name: Id, description: NaturalLanguage, inputSchema: z.record(z.string(), z.unknown()) })),
   runtimeConstraints: z.array(NaturalLanguage),
   limits: RunLimitsSchema
