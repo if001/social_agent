@@ -1,4 +1,6 @@
 import type { QueryResultRow } from "pg";
+import { computePersonKnowingProfile } from "../application/person-knowing-profile.js";
+import { PersonBasicFieldSchema, PersonBasicStatusSchema, PersonModelAspectRecordSchema, PersonModelViewSchema } from "../domain/contracts.js";
 import type { RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { concernLifecycleHealth } from "./concern-lifecycle-health.js";
 
@@ -24,6 +26,7 @@ export type AgentOverview = {
   readonly conversationMessages: readonly Record<string, unknown>[];
   readonly conversationRouteDecisions: readonly Record<string, unknown>[];
   readonly personBasicKnowledge: readonly Record<string, unknown>[];
+  readonly personKnowingProfiles: readonly Record<string, unknown>[];
 };
 
 export type RunListItem = {
@@ -227,8 +230,25 @@ export class DebugUiRepository {
     const reflectionAttempts = rawReflectionAttempts.map((attempt) => ({ ...attempt, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === attempt.reflectionId && execution.target === attempt.target) }));
     const reflectionMemoryBatches = rawReflectionMemoryBatches.map((batch) => ({ ...batch, toolExecutions: reflectionToolExecutions.filter((execution) => execution.reflectionId === batch.reflectionId && execution.target === "memory" && execution.batchIndex === batch.batchIndex) }));
     const lifecycle = concernLifecycleHealth(currentConcerns.map((concern) => ({ id: String(concern.id), status: typeof concern.status === "string" ? concern.status : "unknown" })), []);
+    const personModelRows = await this.query<QueryResultRow>(`SELECT pm.id,pm.observer_agent_id AS "observerAgentId",pm.subject_id AS "subjectId",pm.version,pa.aspect,pa.summary,pa.confidence,pa.updated_at AS "updatedAt" FROM person_models pm LEFT JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 ORDER BY pm.subject_id,pa.aspect`, [agentId]);
+    const profileClusterRows = await this.query<QueryResultRow>(`SELECT subject_id AS "subjectId",size FROM person_topic_clusters WHERE observer_agent_id=$1`, [agentId]);
     const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
-    return { agent, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
+    const personKnowingProfiles = [...new Set(personModelRows.map((row) => String(row.subjectId)))].filter((subjectId) => subjectId !== agentId).map((subjectId) => {
+      const modelRows = personModelRows.filter((row) => String(row.subjectId) === subjectId);
+      const aspects = modelRows.flatMap((row) => {
+        const parsed = PersonModelAspectRecordSchema.safeParse({ aspect: row.aspect, summary: row.summary, confidence: row.confidence, updatedAt: row.updatedAt === null ? new Date(0).toISOString() : row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt) });
+        return parsed.success ? [parsed.data] : [];
+      });
+      const personModel = PersonModelViewSchema.parse({ id: String(modelRows[0]?.id), observerAgentId: String(agentId), subjectId, version: Number(modelRows[0]?.version ?? 0), aspects });
+      const basicFields = personBasicKnowledge.filter((row) => String(row.subjectId) === subjectId).flatMap((row) => {
+        const field = PersonBasicFieldSchema.safeParse(row.field); const status = PersonBasicStatusSchema.safeParse(row.status);
+        return field.success && status.success ? [{ field: field.data, status: status.data }] : [];
+      });
+      const clusters = profileClusterRows.filter((row) => String(row.subjectId) === subjectId).map((row) => ({ size: Number(row.size) }));
+      const computed = computePersonKnowingProfile({ subjectId, basicFields, clusters, personModel });
+      return { ...computed.profile, clusterCount: computed.clusterCount, topicCount: computed.topicCount, topicBalance: computed.topicBalance, personCoverage: computed.personCoverage, personDeficit: computed.personDeficit, nameDeficit: computed.nameDeficit };
+    });
+    return { agent, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 
   async listRuns(agentId: string, limit = 30): Promise<readonly RunListItem[]> {

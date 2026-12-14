@@ -213,6 +213,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("renderMetrics");
     expect(page).toContain("stable=");
     expect(page).toContain("gap base");
+    expect(page).toContain("PersonKnowingProfile");
     expect(page).toContain("snapshot.personKnowingProfile===undefined?'なし'");
     expect(page).toContain("basic '+Number(snapshot.personKnowingProfile.basicCoverage).toFixed(3)");
     expect(page).toContain("Number(c.score).toFixed(3)");

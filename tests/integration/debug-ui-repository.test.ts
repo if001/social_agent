@@ -54,11 +54,15 @@ describeDatabase("Debug UI repository", () => {
     const at = new Date("2026-12-04T00:00:00.000Z");
     await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('debug-person-memory','debug-agent','semantic','ユーザーは京都に住んでいる',$1)", [at]);
     await database.pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,evidence_memory_ids,last_confirmed_at) VALUES ('debug-agent','user-main','location','known',ARRAY['debug-person-memory'],$1)", [at]);
+    await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-person-model','debug-agent','user-main',1) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-person-model','character','落ち着いて判断する','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
+    await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','user-main','debug-cluster',1) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('debug-concern','debug-agent','展示の比較','[\"curiosity\"]','active')");
     await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,direction,occurred_at) VALUES ('debug-keep-activity','debug-concern','reviewed','keep',$1)", [at]);
     const overview = await repository.getOverview("debug-agent");
     expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({ field: "location", status: "known", evidenceMemories: [expect.objectContaining({ id: "debug-person-memory", content: "ユーザーは京都に住んでいる" })] }));
     expect(overview?.concernActivities).toContainEqual(expect.objectContaining({ concernId: "debug-concern", kind: "reviewed", direction: "keep" }));
+    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
   });
 
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
