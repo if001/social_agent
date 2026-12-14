@@ -329,6 +329,14 @@ export const PersonTopicAssignmentSchema = z.object({
   clusterId: z.string().min(1)
 }).strict();
 export type PersonTopicAssignment = z.infer<typeof PersonTopicAssignmentSchema>;
+export const PersonKnowingProfileSchema = z.object({
+  subjectId: z.string().min(1),
+  basicCoverage: z.number().min(0).max(1),
+  topicBreadth: z.number().min(0).max(1),
+  topicDepth: z.number().min(0).max(1),
+  personModelCoverage: z.number().min(0).max(1)
+}).strict();
+export type PersonKnowingProfile = z.infer<typeof PersonKnowingProfileSchema>;
 export const PersonBasicFieldSchema = z.enum([
   "callName", "pronouns", "language", "timezone", "location", "occupation", "affiliation", "workStudyStatus", "livingSituation", "age"
 ]);
