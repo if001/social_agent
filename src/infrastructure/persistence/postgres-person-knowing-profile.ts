@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { computePersonKnowingProfile, type PersonKnowingProfileComputation } from "../../application/person-knowing-profile.js";
 import type { PersonModelRepository, PersonTopicClusterRepository } from "../../application/person-model.js";
-import { PersonBasicFieldSchema, type PersonBasicField } from "../../domain/contracts.js";
+import { PersonBasicFieldSchema } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { personBasicKnowledge } from "./schema.js";
 
@@ -20,7 +20,7 @@ export class PostgresPersonKnowingProfileService {
       this.clusters.listClusters(observerAgentId, subjectId),
       this.personModels.find(observerAgentId, subjectId)
     ]);
-    const fields = PersonBasicFieldSchema.options.map((field) => ({ field: field as PersonBasicField, status: basicRows.find((row) => row.field === field)?.status as "unknown" | "known" | "stale" | undefined ?? "unknown" }));
+    const fields = PersonBasicFieldSchema.options.map((field) => ({ field, status: basicRows.find((row) => row.field === field)?.status as "unknown" | "known" | "stale" | undefined ?? "unknown" }));
     return computePersonKnowingProfile({ subjectId, basicFields: fields, clusters: clusterRows, ...(personModel === undefined ? {} : { personModel }) });
   }
 }
