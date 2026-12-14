@@ -213,6 +213,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("renderMetrics");
     expect(page).toContain("stable=");
     expect(page).toContain("gap base");
+    expect(page).toContain("personKnowingProfile");
+    expect(page).toContain("attentionCandidates");
     expect(page).toContain("metrics-days");
     expect(page).toContain("/metrics?days=");
     expect(page).toContain("user-main (active/total)");
