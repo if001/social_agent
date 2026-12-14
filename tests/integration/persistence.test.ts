@@ -771,7 +771,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {
     await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known','京都',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
     const loader = new PostgresAgentContextLoader({
-      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-run", "person-context-no-subject", "person-context-self"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
       retrievalService: { retrieve: () => Promise.resolve([]) },
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
       limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
@@ -785,6 +785,10 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural", value: "京都" });
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
     expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
+    const noSubject = await loader.load({ id: "person-context-no-subject-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
+    expect(noSubject.personKnowingProfile).toBeUndefined();
+    const self = await loader.load({ id: "person-context-self-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "a" } });
+    expect(self.personKnowingProfile).toBeUndefined();
   });
 
   it("FR-90: maps a failed person-basic target to the Reflection plan without a ZodError", async () => {
