@@ -353,7 +353,7 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
 
 
 export const AttentionCandidateSchema = z.object({
-  kind: z.enum(["concern", "person-gap", "person-memory"]),
+  kind: z.enum(["concern", "person-gap", "person-memory", "name-gap", "basic-gap", "person-depth"]),
   label: z.string().trim().min(1).max(240),
   reason: z.string().trim().min(1).max(400),
   score: z.number().finite()
