@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, NFR-11]
@@ -31,10 +31,10 @@ self person_modelは初期化時だけ作られ、ReflectionのSelf更新で同�
 
 ## Acceptance criteria
 
-- [ ] AC-1: Self更新でcharacterが更新される。
-- [ ] AC-2: Self更新でvaluesが更新される。
-- [ ] AC-3: 更新が同じtransactionで保存される。
-- [ ] AC-4: testが通る。
+- [x] AC-1: Self更新でcharacterが更新される。
+- [x] AC-2: Self更新でvaluesが更新される。
+- [x] AC-3: 更新が同じtransactionで保存される。
+- [x] AC-4: testが通る。
 
 ## Tests
 
