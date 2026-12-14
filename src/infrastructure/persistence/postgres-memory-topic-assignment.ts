@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { assignTopicCluster } from "../../application/topic-cluster-assignment.js";
 import { DomainError } from "../../domain/contracts.js";
@@ -12,9 +12,16 @@ export class PostgresMemoryTopicAssignmentService {
   ) {}
 
   async assignPending(agentId?: string, limit = 100): Promise<number> {
-    const rows = await this.database.native.query<{ id: string }>(`SELECT DISTINCT m.id FROM app.memories m JOIN app.memory_subjects ms ON ms.memory_id=m.id LEFT JOIN app.person_topic_assignments a ON a.observer_agent_id=m.agent_id AND a.subject_id=ms.subject_id AND a.memory_id=m.id WHERE m.embedding_status='ready' AND m.embedding IS NOT NULL AND m.embedding_model IS NOT NULL AND m.embedding_dimension IS NOT NULL AND ms.subject_id<>m.agent_id AND a.memory_id IS NULL AND ($1::text IS NULL OR m.agent_id=$1) ORDER BY m.id LIMIT $2`, [agentId ?? null, Math.max(1, Math.min(limit, 500))]);
+    const rows = await this.database.db.selectDistinct({ id: memories.id }).from(memories)
+      .innerJoin(memorySubjects, eq(memorySubjects.memoryId, memories.id))
+      .leftJoin(personTopicAssignments, and(eq(personTopicAssignments.observerAgentId, memories.agentId), eq(personTopicAssignments.subjectId, memorySubjects.subjectId), eq(personTopicAssignments.memoryId, memories.id)))
+      .where(and(eq(memories.embeddingStatus, "ready"), isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
+      .orderBy(asc(memories.id))
+      .limit(Math.max(1, Math.min(limit, 500)));
     let assigned = 0;
-    for (const { id } of rows.rows) assigned += await this.assignNewMemory(id);
+    for (const { id } of rows) {
+      try { assigned += await this.assignNewMemory(id); } catch { /* Leave the failing memory unassigned for a later retry. */ }
+    }
     return assigned;
   }
 

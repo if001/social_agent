@@ -40,7 +40,6 @@ describeDatabase("memory topic assignment service", () => {
     await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-invalid','unknown-subject')");
     await expect(service.assignNewMemory("mtas-invalid")).rejects.toThrow(DomainError);
     expect(await clusters.listAssignments("mtas-observer", "unknown-subject")).toEqual([]);
-    await database.pool.query("DELETE FROM memories WHERE id='mtas-invalid'");
   });
 
   it("FR-90, NFR-11: skips memories without ready embeddings", async () => {
@@ -57,9 +56,10 @@ describeDatabase("memory topic assignment service", () => {
   });
 
   it("FR-90, NFR-11: assignPending processes ready memories without assignments", async () => {
-    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-pending-ready','mtas-observer','semantic','未処理の話題',now(),$1::vector,'embed',768,'ready')", [vector(2)]);
+    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('mtas-pending-agent','mtas-family','Pending Agent','Curious')");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-pending-ready','mtas-pending-agent','semantic','未処理の話題',now(),$1::vector,'embed',768,'ready')", [vector(2)]);
     await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-pending-ready','user-main')");
-    expect(await service.assignPending("mtas-observer")).toBe(1);
-    expect(await service.assignPending("mtas-observer")).toBe(0);
+    expect(await service.assignPending("mtas-pending-agent")).toBe(1);
+    expect(await service.assignPending("mtas-pending-agent")).toBe(0);
   });
 });
