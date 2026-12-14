@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { DomainError } from "../../src/domain/contracts.js";
 import { PostgresMemoryTopicAssignmentService } from "../../src/infrastructure/persistence/postgres-memory-topic-assignment.js";
 import { PostgresPersonTopicClusterRepository } from "../../src/infrastructure/persistence/postgres-person-topic-cluster.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
@@ -32,6 +33,13 @@ describeDatabase("memory topic assignment service", () => {
     expect(clusterList[0]?.clusterId).toBe("topic:mtas-m1");
     expect(clusterList[0]?.size).toBe(2);
     expect((await clusters.listAssignments("mtas-observer", "user-main")).map(({ memoryId }) => memoryId).sort()).toEqual(["mtas-m1", "mtas-m2"]);
+  });
+
+  it("FR-90, NFR-11: rejects an unknown subject and leaves no assignment", async () => {
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-invalid','mtas-observer','semantic','不明な相手',now(),$1::vector,'embed',768,'ready')", [vector(2)]);
+    await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-invalid','unknown-subject')");
+    await expect(service.assignNewMemory("mtas-invalid")).rejects.toThrow(DomainError);
+    expect(await clusters.listAssignments("mtas-observer", "unknown-subject")).toEqual([]);
   });
 
   it("FR-90, NFR-11: skips memories without ready embeddings", async () => {

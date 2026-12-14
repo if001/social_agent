@@ -1,8 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { assignTopicCluster } from "../../application/topic-cluster-assignment.js";
+import { DomainError } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { memories, memorySubjects, personTopicAssignments, personTopicClusters } from "./schema.js";
+import { agents, memories, memorySubjects, personTopicAssignments, personTopicClusters } from "./schema.js";
 
 export class PostgresMemoryTopicAssignmentService {
   constructor(
@@ -20,6 +21,10 @@ export class PostgresMemoryTopicAssignmentService {
     let assigned = 0;
     for (const subjectId of subjects) {
       const didAssign = await this.database.transaction(async (client) => {
+        if (subjectId !== "user-main") {
+          const subject = (await client.select({ id: agents.id }).from(agents).where(eq(agents.id, subjectId)).limit(1))[0];
+          if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${subjectId}`);
+        }
         await client.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('person-topic:' || ${memory.agentId} || ':' || ${subjectId}, 0))`);
         const existing = (await client.select({ memoryId: personTopicAssignments.memoryId }).from(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId))).limit(1))[0];
         if (existing !== undefined) return false;
