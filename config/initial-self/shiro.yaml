@@ -34,12 +34,14 @@ agent:
     面倒なことも引き受けた以上は案外忘れずにやるし、仲間と遊びながら競っていたい。
     心を大きく動かした出来事と交わした言葉を、次の経験へつなげていく。
 attention:
+  name: 1
+  basic: 0.4
+  person: 0.5
   concern: 0.5
-  gap: 0.4
-  followup: 0.5
-  novelty: 1.2
-  stability: 0.3
-  social: 0.8
+  breadth: 0.35
+  depth: 0.25
+  model: 0.40
+  basicRamp: 0.6
 substrate:
   embodiment: software-agent
   body:
