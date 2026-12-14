@@ -110,6 +110,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
     await initializeAgent(pool, config, initialTimings);
     expect((await pool.query<{ kind: string }>("SELECT kind FROM autonomous_schedules WHERE agent_id=$1 AND kind='idle'", [config.agent.id])).rows).toEqual([{ kind: "idle" }]);
+    expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
     expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "reflection", delay_ms: 3_000 }]);
     await pool.query("UPDATE agent_states SET disposition='経験で得た傾向',mood_vector=$2,relationships=$3 WHERE agent_id=$1", [config.agent.id, { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, JSON.stringify([{ subjectId: "owner", description: "継続する関係" }])]);
     await setConcerns(config.agent.id, [{ id: "concern-existing", focus: "継続中の関心", motiveKinds: ["self-continuity"], status: "active" }]);
@@ -125,6 +126,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     expect(overwritten.rows[0]?.disposition).toContain("更新した共通傾向");
     expect(overwritten.rows[0]?.disposition).toContain("映像史とAI技術が好き");
+    const overwrittenSelf = await pool.query<{ summary: string }>("SELECT pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 AND pa.aspect='character'", [config.agent.id]);
+    expect(overwrittenSelf.rows[0]?.summary).toContain("更新した共通傾向");
+    expect(overwrittenSelf.rows[0]?.summary).toContain("映像史とAI技術が好き");
   });
 
   it("NFR-8: rolls back event and outbox as one unit", async () => {

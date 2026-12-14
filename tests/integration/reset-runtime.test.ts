@@ -34,6 +34,8 @@ describeDatabase("reset runtime", () => {
     await lock.query("SELECT pg_advisory_unlock_all()");
     const result = await resetRuntime(pool, [config], [root]);
     archived = result.archivedDirectories;
+    const resetSelf = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id]);
+    expect(resetSelf.rows).toMatchObject([{ aspect: "character" }, { aspect: "values" }]);
     const resetState = (await pool.query<{ version: number; mood: { updatedAt: string; levels: unknown } }>("SELECT version,mood_vector AS mood FROM agent_states")).rows[0];
     expect(resetState?.version).toBe(0);
     expect(resetState?.mood.updatedAt).toEqual(expect.any(String));
