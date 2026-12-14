@@ -48,7 +48,7 @@ type KnowingLevel = {
   basicCoverage: number;
   topicBreadth: number;
   topicDepth: number;
-  relationshipCoverage: number;
+  personModelCoverage: number;
 };
 ```
 
@@ -117,7 +117,7 @@ cluster B: 1件
 embeddingの分散は外れ値に弱いため、
 cluster sizeの分布・entropyを併用する。
 
-### relationshipCoverage
+### personModelCoverage
 
 person_model_aspectsの充実度から算出する。
 
@@ -137,7 +137,7 @@ stance:              0.8
 ```
 
 ```text
-relationshipCoverage =
+personModelCoverage =
   Σ(weight * filled * confidenceWeight)
   / Σ(weight)
 
@@ -209,11 +209,29 @@ botA -> botB:
 ```text
 - owner = user
 - userは1人
-- subject_idはuser-main / agent:* の規則で判定する
+- subject_idはuser-main / エージェントID（aka、shiroなど）で判定する
 ```
 
 `observer_agent_id`は`agents.id`へのFK。
 `subject_id`はuser/agentの両方を指す。
+agentは`agent:` prefixを付けず、`agents.id`と同じ値にする。
+`user-main`は予約済みとし、agent IDには使わない。
+
+### identityとcallName
+
+identityは人物の要約・役割・自己理解であり、
+呼び名を保存するfieldではない。
+
+```text
+person_models.identity:
+  アカという個体として知りたいことを追いかけるAgent
+
+PersonBasicKnowledge.callName:
+  アカ
+```
+
+呼び名はPersonBasicKnowledgeの`callName`を正本とする。
+identityへ名前を必須にしない。
 
 ### aspect
 
@@ -361,6 +379,45 @@ agent_states:
 concernsはもともとagent_statesに持っていない。
 Concern tableを正本とする。
 
+### AgentStateとReflectionInput
+
+AgentStateはagent_statesの現在状態を表す。
+
+```ts
+type AgentState = {
+  mood: Mood;
+  commitments: string[];
+  version: number;
+};
+```
+
+concernsはAgentStateに含めない。
+ConcernはConcern tableを正本とし、必要な層へ別途渡す。
+
+ReflectionInputは現在のモデルで構成する。
+
+```ts
+type ReflectionInput = {
+  reflectionId: string;
+  agentId: string;
+  expectedVersion: number;
+
+  selfPersonModel: PersonModelView;
+  targetPersonModel?: PersonModelView;
+  concerns: CurrentConcern[];
+
+  events: EventView[];
+  memories: EpisodicMemory[];
+  mood: Mood;
+  stateChanges: StateChange[];
+
+  substrate: SubstrateView;
+};
+```
+
+`state.relationships`、`state.concerns`、
+`self.disposition`、`self.selfStory`は持たない。
+
 ### config/initial-self
 
 `initialDisposition`、`sharedDisposition`、`selfNarrative`、
@@ -398,7 +455,7 @@ personModels:
     aspects:
       ...
 
-  - subjectId: agent:shiro
+  - subjectId: shiro
     identity: ...
     aspects:
       ...
@@ -488,19 +545,40 @@ identity / character / values / commitmentsへ置き換える。
 
 ### background_experiences
 
-background_experiencesはMemoryへinsertする。
-既存スクリプトを使う。
-
-確認事項:
+background_experiencesは`background_experiences`テーブルへ保持する。
 
 ```text
-- Memory kind
-- perspective
-- subjects
-- occurredAt
-- evidence
-- background_experiencesテーブルを廃止するか
+background_experiences
+  ↓
+別tableのまま
 ```
+
+Memoryへはinsertしない。
+background_experiencesをMemoryとして扱う必要がある場合は、
+既存のbackground_experiencesを検索対象にする。
+
+### 初期化
+
+Agent起動前に初期化スクリプトを実行する。
+
+```text
+初期化スクリプト:
+  agents
+  agent_families
+  self person_model
+  person_model_aspects
+  commitments
+  mood初期値
+```
+
+self person_modelがない場合はAgent起動を失敗させる。
+
+初期化スクリプトは冪等にする。
+self person_modelの存在確認は起動時に行い、
+不足していれば自動修復せずfail fastとする。
+
+同一transactionは必須ではない。
+途中失敗時はスクリプトを再実行する。
 
 ### overall
 
@@ -511,7 +589,7 @@ overall =
   0.4 * basicCoverage
   + 0.35 * topicBreadth
   + 0.15 * topicDepth
-  + 0.10 * relationshipCoverage
+  + 0.10 * personModelCoverage
 ```
 
 重みはbotごとに設定してもよい。
@@ -683,7 +761,7 @@ type ConcernFocusContext = {
   basicGaps: string[];
   topicBreadth: number;
   topicDepth: number;
-  relationshipCoverage: number;
+  personModelCoverage: number;
 };
 ```
 
@@ -806,7 +884,7 @@ StageをSkillへ直接渡さない。
 | 基本情報 | PersonBasicKnowledge | ほぼOK |
 | name優先 | fieldPriorityで一部表現 | name-gapを明示 |
 | Stage 2 | person-memoryのみ | person-depthを追加 |
-| relationshipCoverage | なし | person_model_aspectsの充実度 |
+| personModelCoverage | なし | person_model_aspectsの充実度 |
 | KnowingLevel | なし | 追加 |
 | Stage 2/3頻度 | なし | scoreで表現 |
 | Concern | stable=trueで通常 | KnowingLevelで候補重みを変える |
