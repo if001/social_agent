@@ -842,6 +842,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const loaded = await loader.load({ id: "self-model-context-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
     expect(loaded.currentSelf.disposition).toBe("モデル由来の傾向");
     expect(loaded.currentSelf.selfStory).toBe("モデル由来の自己理解");
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");
   });
 
   it("FR-90: maps a failed person-basic target to the Reflection plan without a ZodError", async () => {
