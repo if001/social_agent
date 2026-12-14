@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { DomainError, type Concern } from "../../src/domain/contracts.js";
+import { AttentionWeightsSchema, DomainError, type Concern } from "../../src/domain/contracts.js";
 
 import { AgentStateRepository, PostgresUnitOfWork, withAgentLock } from "../../src/infrastructure/persistence/postgres.js";
 import { ConcernRepository } from "../../src/infrastructure/persistence/concern-repository.js";
@@ -811,6 +811,15 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
     expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
     await setConcerns("a", [{ id: "context-concern", focus: "論文の比較", motiveKinds: ["curiosity"], status: "active" }]);
+    const weightedLoader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-weighted-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 },
+      attentionWeights: AttentionWeightsSchema.parse({ name: 0.1 })
+    });
+    const weighted = await weightedLoader.load({ id: "person-context-weighted-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
+    expect(weighted.attentionCandidates?.[0]?.kind).toBe("basic-gap");
     const noSubject = await loader.load({ id: "person-context-no-subject-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
     expect(noSubject.personKnowingProfile).toBeUndefined();
     expect(noSubject.attentionCandidates?.some(({ kind }) => kind === "concern")).toBe(true);

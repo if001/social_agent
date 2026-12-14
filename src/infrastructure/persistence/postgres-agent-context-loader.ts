@@ -216,7 +216,8 @@ export class PostgresAgentContextLoader {
       nameDeficit: personKnowing?.nameDeficit ?? 0,
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
       personDepthLabels: personKnowing === undefined || personKnowing.personCoverage >= 1 ? [] : ["相手の価値観・考え方", "相手の最近の関心"],
-      ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus })
+      ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
+      ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));

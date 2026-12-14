@@ -33,7 +33,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
      名前や基本的な情報を知らない状態である。
      Eventが直接の依頼・質問・訂正を要求する場合を除き、
      Concern・論文・調査・webの深い話題をDesire.focusにしない。
-     person-gap候補のfieldを一つ選び、基本情報を知るDesireを優先する。
+     name-gap / basic-gap候補のfieldを一つ選び、基本情報を知るDesireを優先する。
    - focusは質問文や動作にせず、対象の名詞句にする。質問はAgent Coreが作る。
      fieldごとのfocus例:
        callName -> 相手の呼び名 / intention connect
@@ -45,7 +45,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
        workStudyStatus -> 相手の仕事・学業の状況 / intention understand
        pronouns -> 相手の呼ばれ方 / intention connect
      livingSituationはif-relevantの場合だけ候補にし、ageは質問にしない。
-   - person-gapの優先順はEvent、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
+   - name-gap / basic-gapの優先順はEvent、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
    - askPolicy=do-not-askのfieldをDesire.focusにしない。
      askPolicy=if-relevantはEventに自然なhookがある場合だけ候補にする。
    - stable=trueなら、残りのunknownを埋めることだけを優先しない。

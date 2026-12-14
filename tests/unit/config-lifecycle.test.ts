@@ -50,9 +50,9 @@ describe("configuration and lifecycle", () => {
     expect(aka.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(shiro.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "aka" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(aka.substrate).toMatchObject({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る" } });
-    expect(ao.attention).toMatchObject({ novelty: 1 });
-    expect(aka.attention).toMatchObject({ gap: 0.9, stability: 0.8 });
-    expect(shiro.attention).toMatchObject({ novelty: 1.2 });
+    expect(ao.attention).toMatchObject({ concern: 0.8 });
+    expect(aka.attention).toMatchObject({ basic: 0.9, person: 0.7 });
+    expect(shiro.attention).toMatchObject({ basic: 0.4 });
     expect(ao.agent.initialDisposition).not.toContain("問いを一つ選び");
     expect(aka.agent.initialDisposition).not.toContain("複数の可能性を比べ");
     for (const config of [ao, aka, shiro]) {

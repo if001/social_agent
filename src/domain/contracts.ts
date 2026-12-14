@@ -184,12 +184,14 @@ export const BotPersonaSchema = z.object({
 export type BotPersona = z.infer<typeof BotPersonaSchema>;
 
 export const AttentionWeightsSchema = z.object({
-  concern: z.number().min(0).max(2).default(0.7),
-  gap: z.number().min(0).max(2).default(0.6),
-  followup: z.number().min(0).max(2).default(0.6),
-  novelty: z.number().min(0).max(2).default(0.6),
-  stability: z.number().min(0).max(2).default(0.5),
-  social: z.number().min(0).max(2).default(0.5)
+  name: z.number().min(0).max(2).default(1),
+  basic: z.number().min(0).max(2).default(0.7),
+  person: z.number().min(0).max(2).default(0.8),
+  concern: z.number().min(0).max(2).default(0.6),
+  breadth: z.number().min(0).max(2).default(0.35),
+  depth: z.number().min(0).max(2).default(0.25),
+  model: z.number().min(0).max(2).default(0.40),
+  basicRamp: z.number().positive().max(2).default(0.6)
 }).strict();
 export type AttentionWeights = z.infer<typeof AttentionWeightsSchema>;
 
@@ -353,7 +355,7 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
 
 
 export const AttentionCandidateSchema = z.object({
-  kind: z.enum(["concern", "person-gap", "person-memory", "name-gap", "basic-gap", "person-depth"]),
+  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth"]),
   label: z.string().trim().min(1).max(240),
   reason: z.string().trim().min(1).max(400),
   score: z.number().finite()
