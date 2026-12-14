@@ -16,6 +16,7 @@ Relationship textをperson_model aspectsへ移行し、agent_states.relationship
 ## Dependencies
 
 - 300
+- 305
 
 ## Scope
 

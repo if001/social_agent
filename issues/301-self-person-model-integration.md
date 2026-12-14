@@ -16,6 +16,7 @@ currentSelfをidentity / disposition / selfStoryからperson_model aspectsへ置
 ## Dependencies
 
 - 300
+- 305
 
 ## Scope
 
