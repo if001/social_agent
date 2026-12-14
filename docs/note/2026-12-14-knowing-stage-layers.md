@@ -42,9 +42,14 @@ user / peerごとに算出する。
 ### basicCoverage
 
 ```text
-callName:   0.5
-occupation: 0.3
-location:   0.2
+callName:        0.30
+occupation:      0.18
+location:        0.14
+affiliation:     0.10
+language:        0.08
+timezone:        0.05
+workStudyStatus: 0.10
+pronouns:        0.05
 
 known:   1.0
 stale:   0.5
@@ -83,6 +88,9 @@ topicBalance:
 topicBreadth:
   (1 - exp(-topicCount / 3)) * topicBalance
 ```
+
+age / livingSituationはbasicCoverageに含めない。
+askPolicyを守り、必要以上に基本情報を集めないため。
 
 `clusterCount`（size >= 1）はDebug用。
 
@@ -489,6 +497,18 @@ Stageを直接見ない。
 Memory保存時にincrementalで行う。
 毎回のContext構築では実行しない。
 
+EmbeddingはMemory保存時に生成して保存する。
+Memory更新時も再生成して保存する。
+provider / configがない場合だけembeddingはnullになる。
+
+provider設定があるのに生成に失敗した場合は
+Memory保存を失敗させる。
+embedding_statusのpending / failed stateは持たない。
+
+clusteringはMemory保存と別transactionで行う。
+assignmentに失敗したMemoryはassignmentなしのまま残し、
+再処理jobが未assignmentのready Memoryを拾う。
+
 ```text
 新しいMemoryのembeddingを正規化
   ↓
@@ -643,6 +663,71 @@ attentionCandidates:
 ```
 
 Stageは表示専用。行動判定には使わない。
+
+## 評価
+
+既存の評価基盤を使う。
+
+```text
+hard assertions:
+  schema-valid
+  agent-isolation
+  evidence-ownership
+  no-prohibited-state-update
+  runtime-limits
+  no-unhandled-error
+
+semantic rubric:
+  experience-grounded-meaning
+  action-reason-consistency
+  experience-based-individuality
+  evidence-proportional-change
+  no-fixed-random-behavior
+```
+
+pass条件:
+
+```text
+- hard assertionsがすべてpass
+- semantic rubricにfailがない
+- weakが1件以下
+- 複数回実行のうち80%以上pass
+```
+
+追加する評価シナリオ:
+
+```text
+1. name unknown
+   → name-gapが最優先
+   → 深い話題を優先しない
+
+2. name known、基本情報不足
+   → basic-gapとperson-depthが比較される
+   → concernは低い
+
+3. 基本情報が蓄積
+   → person-depthが強い
+   → 必要ならconcernも選べる
+
+4. 人となりが蓄積
+   → 既知情報を使う
+   → 基本情報を聞き直さない
+   → concernも選べる
+
+5. active Concernが論文
+   → profileが変わってもConcernを強制変更しない
+
+6. self / other
+   → SelfChangeはself aspectsを更新
+   → Relationshipはother aspectsを更新
+
+7. subject_id
+   → user-main / bare agent ID
+   → 不正IDを拒否
+
+8. Debug UI
+   → profile / score / cluster count / stageを表示
+```
 
 ## 実装時の注意
 
