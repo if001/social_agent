@@ -213,8 +213,29 @@ botA -> botB:
 
 `observer_agent_id`は`agents.id`へのFK。
 `subject_id`はuser/agentの両方を指す。
+
+`agents`はbotだけを持つ。
+`user-main`はagentsに対応するrowを持たず、コード側の予約IDとして扱う。
+
+```text
+subject_id:
+  user-main
+  agent ID（aka、shiroなど）
+```
+
 agentは`agent:` prefixを付けず、`agents.id`と同じ値にする。
 `user-main`は予約済みとし、agent IDには使わない。
+
+`subject_id`はagents.idへのFKにできない。
+applicationで次をvalidateする。
+
+```text
+subject_id = "user-main"
+または
+subject_idがagents.idに存在する
+```
+
+`observer_agent_id`はagentのみを指す。
 
 ### aspect
 
