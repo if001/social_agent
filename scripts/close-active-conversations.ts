@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   try {
     const rows = (await pool.query<Row>(`SELECT id,agent_id,counterpart_subject_id,goal,outbound_turn_count
       FROM app.conversations
-      WHERE status='active' ${all ? "" : "AND counterpart_subject_id LIKE 'agent:%'"}
+      WHERE status='active' ${all ? "" : "AND counterpart_subject_id IS NOT NULL AND counterpart_subject_id <> 'user-main'"}
       ORDER BY agent_id,created_at,id`)).rows;
     process.stdout.write(`active Conversation close targets: ${String(rows.length)}${all ? " (all)" : " (peer only)"}\n`);
     for (const row of rows.slice(0, 20)) {
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
       await client.query("BEGIN");
       const closed = await client.query(`UPDATE app.conversations
         SET status='abandoned',abandoned_reason='manual',completed_at=now(),updated_at=now()
-        WHERE status='active' ${all ? "" : "AND counterpart_subject_id LIKE 'agent:%'"}
+        WHERE status='active' ${all ? "" : "AND counterpart_subject_id IS NOT NULL AND counterpart_subject_id <> 'user-main'"}
         RETURNING id`);
       await client.query("COMMIT");
       process.stdout.write(`closed ${String(closed.rowCount ?? 0)}\n`);
