@@ -11,7 +11,7 @@ describeDatabase("memory topic assignment service", () => {
   const database = createIntegrationDatabase();
   const runtime = createRuntimeDatabase(database.pool);
   const clusters = new PostgresPersonTopicClusterRepository(runtime);
-  const service = new PostgresMemoryTopicAssignmentService(runtime, clusters);
+  const service = new PostgresMemoryTopicAssignmentService(runtime);
   const vector = (axis: number, weight = 1) => `[${Array.from({ length: 768 }, (_, index) => index === axis ? weight : 0).join(",")}]`;
 
   beforeAll(async () => {
@@ -29,8 +29,16 @@ describeDatabase("memory topic assignment service", () => {
     expect(await service.assignNewMemory("mtas-m2")).toBe(1);
     const clusterList = await clusters.listClusters("mtas-observer", "user-main");
     expect(clusterList).toHaveLength(1);
+    expect(clusterList[0]?.clusterId).toBe("topic:mtas-m1");
     expect(clusterList[0]?.size).toBe(2);
     expect((await clusters.listAssignments("mtas-observer", "user-main")).map(({ memoryId }) => memoryId).sort()).toEqual(["mtas-m1", "mtas-m2"]);
+  });
+
+  it("FR-90, NFR-11: skips memories without ready embeddings", async () => {
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('mtas-pending','mtas-observer','semantic','準備中',now())");
+    await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-pending','user-main')");
+    expect(await service.assignNewMemory("mtas-pending")).toBe(0);
+    expect(await clusters.listAssignments("mtas-observer", "user-main")).toHaveLength(2);
   });
 
   it("FR-90, NFR-11: creates a new cluster for a dissimilar memory and excludes self subject", async () => {
