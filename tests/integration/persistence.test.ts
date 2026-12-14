@@ -830,6 +830,20 @@ describeDatabase("PostgreSQL persistence", () => {
     await setConcerns("a", [{ id: "existing-concern", focus: "既存Concern", motiveKinds: ["curiosity"], status: "active" }]);
   });
 
+  it("FR-90, NFR-11: reads currentSelf character/values from the self person model", async () => {
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:a','a','a',1) ON CONFLICT (observer_agent_id,subject_id) DO UPDATE SET version=excluded.version");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:a','character','モデル由来の傾向','confirmed'),('self:a','values','モデル由来の自己理解','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["self-model-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: "self-model-context-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
+    expect(loaded.currentSelf.disposition).toBe("モデル由来の傾向");
+    expect(loaded.currentSelf.selfStory).toBe("モデル由来の自己理解");
+  });
+
   it("FR-90: maps a failed person-basic target to the Reflection plan without a ZodError", async () => {
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('reflection-person-basic-failed','a',0,'pending','{}') ON CONFLICT (id) DO NOTHING");
     await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input,failure_reason) VALUES ('reflection-person-basic-failed:person-basic','reflection-person-basic-failed','person-basic','failed','{}','person extraction failed') ON CONFLICT (id) DO UPDATE SET status='failed',failure_reason='person extraction failed'");
