@@ -16,7 +16,7 @@ import { SelfChangeReflectorOutputSchema, SelfChangeSchema, selfChangeText, type
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersonBasicFieldSchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
+import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
@@ -616,12 +616,28 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   }
 
   async #commitSelfMoodTarget(input: ReflectionInput, output: z.infer<typeof SelfMoodReflectorOutputSchema>): Promise<void> {
-    const state = await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, mood: agentStates.moodVector, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
-    const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
     const self = output.self;
-    const updated = await this.database.db.update(agentStates).set({ disposition: self?.disposition ?? row.disposition, selfStory: self?.selfStory ?? row.selfStory, commitments: self?.commitments ?? row.commitments, version: sql`${agentStates.version}+1`, updatedAt: this.now() }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
-    if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Self/Mood state version conflict");
-    if (self !== undefined) await this.database.db.update(agents).set({ identity: self.identity, updatedAt: this.now() }).where(eq(agents.id, input.agentId));
+    const at = this.now();
+    await this.database.transaction(async (client) => {
+      const state = await client.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, mood: agentStates.moodVector, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
+      const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
+      const updated = await client.update(agentStates).set({ disposition: self?.disposition ?? row.disposition, selfStory: self?.selfStory ?? row.selfStory, commitments: self?.commitments ?? row.commitments, version: sql`${agentStates.version}+1`, updatedAt: at }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
+      if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Self/Mood state version conflict");
+      if (self === undefined) return;
+      await client.update(agents).set({ identity: self.identity, updatedAt: at }).where(eq(agents.id, input.agentId));
+      const existing = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, input.agentId))).limit(1))[0];
+      const modelId = existing?.id ?? `self:${input.agentId}`;
+      if (existing === undefined) await client.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId: input.agentId, version: 0 });
+      const changes = [
+        { aspect: "character" as const, summary: self.disposition, confidence: "inferred" as const },
+        { aspect: "values" as const, summary: self.selfStory, confidence: "inferred" as const }
+      ];
+      for (const change of changes) {
+        await client.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });
+      }
+      await client.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
+    });
   }
 
   async #deactivateConcern(input: ReflectionInput, concernId: string, reason: ConcernCloseReason, at: Date): Promise<boolean> {

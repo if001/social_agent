@@ -871,6 +871,19 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-90, NFR-11: mirrors Self/mood reflection updates into the self person model", async () => {
+    const input: ReflectionInput = {
+      reflectionId: "self-mood-person-model", agentId: "a", expectedVersion: 0,
+      self: { identity: "Agent A", disposition: "Careful", selfStory: "Story", commitments: [] },
+      state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] },
+      events: [], memories: []
+    };
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-mood-tool"]), () => new Date("2026-03-01T00:00:00Z"));
+    await repository.commitTarget(input, "self-mood", { output: { self: { identity: "Agent A", disposition: "Updated disposition", selfStory: "Updated story", commitments: ["Care"] } }, toolExecutions: [] });
+    const aspects = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id='a' AND pm.subject_id='a' AND pa.aspect IN ('character','values') ORDER BY pa.aspect");
+    expect(aspects.rows).toEqual([{ aspect: "character", summary: "Updated disposition" }, { aspect: "values", summary: "Updated story" }]);
+  });
+
   it("AC-191-2, FR-129: records a Reflection concern change before creating SelfChange", async () => {
     const agentId = "self-change-concern-agent"; const reflectionId = "self-change-concern-session";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Concern Change Agent','Careful')", [agentId]);
