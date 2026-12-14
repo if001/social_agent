@@ -21,6 +21,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 9. predictionContext: 前回のG1/G2予測、predictionEvaluations、G3 findings/hypotheses、memoryCandidates。確定事実ではなく、今回のDesireの不確実性を調整する参考。
 10. attentionCandidates: PersonBasicKnowledge・Memory・Mood・Relationshipから計算した注意候補。上位3件。
 11. substrateBoundary: 自分の行動範囲
+12. personKnowingProfile: 相手の基本情報coverage、topicBreadth、topicDepth、personModelCoverage。
 
 手順:
 1. Eventの事実・依頼・宛先を確認する。
@@ -58,6 +59,13 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - subjectKind=peerの場合、age・residence・livingSituationを基本情報質問にしない。
      callName・affiliation・language・roleを優先する。
    - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
+   - personKnowingProfileがある場合、basicCoverageが低いときは
+     name-gap / basic-gapを優先する。
+     topicBreadth / topicDepth / personModelCoverageが低いときは
+     person-depthを優先する。
+     personModelCoverageが高いときは、既知の人物像を踏まえて
+     concernやweb調査も選べる。
+     これらは固定Stageではなく、候補の強さとして使う。
 3. historiesから直近の流れを確認する。現在のEventを優先する。
 4. Selfの価値・CommitmentsとRelationshipを確認する。
 5. predictionContextがある場合、前回予測と今回のEventの差、G3のfinding/hypothesisを確認する。
@@ -123,24 +131,34 @@ intentionは以下の英語値のみです。
 `;
 
 
+export function desireSelectorPayload(input: AgentCoreInput) {
+  return {
+    event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
+    currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
+    histories: input.histories ?? [],
+    self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
+    commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
+    relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
+    personBasicKnowledge: input.personBasicKnowledge,
+    personKnowingProfile: input.personKnowingProfile === undefined ? undefined : {
+      basicCoverage: input.personKnowingProfile.basicCoverage,
+      topicBreadth: input.personKnowingProfile.topicBreadth,
+      topicDepth: input.personKnowingProfile.topicDepth,
+      personModelCoverage: input.personKnowingProfile.personModelCoverage
+    },
+    attentionCandidates: input.attentionCandidates,
+    memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
+    mood: input.state.mood,
+    predictionContext: input.predictionContext,
+    substrateBoundary: softwareAgentActionBoundary
+  };
+}
+
 export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Logger = noopLogger): DesireSelector {
   const model = createOllamaFunctionCallingModel(AgentDesireSchema, "select_desire", config);
   return {
     async select(input: AgentCoreInput, signal: AbortSignal): Promise<DesireSelection> {
-      const payload = {
-        event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
-        currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
-        histories: input.histories ?? [],
-        self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
-        commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
-        relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
-        personBasicKnowledge: input.personBasicKnowledge,
-        attentionCandidates: input.attentionCandidates,
-        memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
-        mood: input.state.mood,
-        predictionContext: input.predictionContext,
-        substrateBoundary: softwareAgentActionBoundary
-      };
+      const payload = desireSelectorPayload(input);
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
