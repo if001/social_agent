@@ -214,7 +214,7 @@ export class PostgresAgentContextLoader {
     const attentionCandidates = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
       nameDeficit: personKnowing?.nameDeficit ?? 0,
-      basicFields: personBasic?.fields ?? [],
+      basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
       personDepthLabels: personKnowing === undefined || personKnowing.personCoverage >= 1 ? [] : ["相手の価値観・考え方", "相手の最近の関心"],
       ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus })
     });

@@ -786,13 +786,15 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural", value: "京都" });
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
     expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
-    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('context-concern','a','論文の比較','[\"curiosity\"]','active') ON CONFLICT (id) DO UPDATE SET status='active'");
+    await setConcerns("a", [{ id: "context-concern", focus: "論文の比較", motiveKinds: ["curiosity"], status: "active" }]);
     const noSubject = await loader.load({ id: "person-context-no-subject-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
     expect(noSubject.personKnowingProfile).toBeUndefined();
     expect(noSubject.attentionCandidates?.some(({ kind }) => kind === "concern")).toBe(true);
-    await pool.query("DELETE FROM concerns WHERE id='context-concern'");
+    await setConcerns("a", []);
     const self = await loader.load({ id: "person-context-self-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "a" } });
     expect(self.personKnowingProfile).toBeUndefined();
+    expect((self.attentionCandidates ?? []).some(({ kind }) => kind !== "concern")).toBe(false);
+    await setConcerns("a", [{ id: "existing-concern", focus: "既存Concern", motiveKinds: ["curiosity"], status: "active" }]);
   });
 
   it("FR-90: maps a failed person-basic target to the Reflection plan without a ZodError", async () => {
