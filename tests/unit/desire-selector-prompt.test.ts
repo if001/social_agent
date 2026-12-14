@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { desireExpressionPolicy, desireIntentPolicy } from "../../src/application/desire-selector.js";
-import { desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
+import { desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
+import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
 describe("Desire Selector prompt", () => {
   it("reads upper layers in order before deciding a current-event Desire", () => {
@@ -29,6 +30,7 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
     expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
     expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
+    expect(desireSelectorSystemPrompt).toContain("person-depthを優先する");
   });
 
   it("uses Mood only as a weight after Event/Concern/constraints", () => {
@@ -60,5 +62,13 @@ describe("Desire Selector prompt", () => {
     expect(desireIntentPolicy("verify")).toContain("根拠");
     expect(desireIntentPolicy("protect")).toContain("守る対象");
     expect(desireIntentPolicy("rest")).toContain("休む");
+  });
+
+  it("FR-77: passes profile metrics without subject IDs", () => {
+    const input = agentCoreInputFixture();
+    input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 };
+    const payload = desireSelectorPayload(input);
+    expect(payload.personKnowingProfile).toEqual({ basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 });
+    expect(JSON.stringify(payload)).not.toContain("user-main");
   });
 });

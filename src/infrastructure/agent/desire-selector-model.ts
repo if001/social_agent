@@ -131,25 +131,34 @@ intentionは以下の英語値のみです。
 `;
 
 
+export function desireSelectorPayload(input: AgentCoreInput) {
+  return {
+    event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
+    currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
+    histories: input.histories ?? [],
+    self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
+    commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
+    relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
+    personBasicKnowledge: input.personBasicKnowledge,
+    personKnowingProfile: input.personKnowingProfile === undefined ? undefined : {
+      basicCoverage: input.personKnowingProfile.basicCoverage,
+      topicBreadth: input.personKnowingProfile.topicBreadth,
+      topicDepth: input.personKnowingProfile.topicDepth,
+      personModelCoverage: input.personKnowingProfile.personModelCoverage
+    },
+    attentionCandidates: input.attentionCandidates,
+    memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
+    mood: input.state.mood,
+    predictionContext: input.predictionContext,
+    substrateBoundary: softwareAgentActionBoundary
+  };
+}
+
 export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Logger = noopLogger): DesireSelector {
   const model = createOllamaFunctionCallingModel(AgentDesireSchema, "select_desire", config);
   return {
     async select(input: AgentCoreInput, signal: AbortSignal): Promise<DesireSelection> {
-      const payload = {
-        event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
-        currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
-        histories: input.histories ?? [],
-        self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
-        commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
-        relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
-        personBasicKnowledge: input.personBasicKnowledge,
-        personKnowingProfile: input.personKnowingProfile,
-        attentionCandidates: input.attentionCandidates,
-        memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
-        mood: input.state.mood,
-        predictionContext: input.predictionContext,
-        substrateBoundary: softwareAgentActionBoundary
-      };
+      const payload = desireSelectorPayload(input);
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
