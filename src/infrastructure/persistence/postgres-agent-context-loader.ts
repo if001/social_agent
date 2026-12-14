@@ -14,6 +14,9 @@ import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
+import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
+import { PostgresPersonModelRepository } from "./postgres-person-model.js";
+import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
 import { failureView } from "../agent/deep-agent-tools.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
@@ -112,7 +115,11 @@ export class PostgresGateSummaryReader {
 
 export class PostgresAgentContextLoader {
   readonly #builder: ContextBuilder;
-  constructor(private readonly options: PostgresAgentContextLoaderOptions) { this.#builder = new ContextBuilder(options.logger); }
+  readonly #personKnowing: PostgresPersonKnowingProfileService;
+  constructor(private readonly options: PostgresAgentContextLoaderOptions) {
+    this.#builder = new ContextBuilder(options.logger);
+    this.#personKnowing = new PostgresPersonKnowingProfileService(options.database, new PostgresPersonModelRepository(options.database, options.ids, () => new Date()), new PostgresPersonTopicClusterRepository(options.database));
+  }
 
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
     const now = new Date(event.occurredAt);
@@ -203,6 +210,7 @@ export class PostgresAgentContextLoader {
       stable: personBasicStable(personBasicFields),
       fields: personBasicFields
     });
+    const personKnowing = personSubjectId === undefined ? undefined : await this.#personKnowing.compute(event.agentId, personSubjectId);
     const attentionCandidates = rankAttentionCandidates({
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights }),
       ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
@@ -223,6 +231,7 @@ export class PostgresAgentContextLoader {
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
+      ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: [agent.base_instruction.trim(), "Toolの結果と他Agentからの伝聞は出典を区別すること"].filter((value) => value.length > 0),
