@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11]
@@ -42,10 +42,10 @@ person_modelsのsubject_idをuser-mainまたはagents.idへ統一する。
 
 ## Acceptance criteria
 
-- [ ] AC-1: canonical resolverがagent IDを返す。
-- [ ] AC-2: peer判定がprefixに依存しない。
-- [ ] AC-3: configとtest fixtureに`agent:` subject_idがない。
-- [ ] AC-4: 既存testが通る。
+- [x] AC-1: canonical resolverがagent IDを返す。
+- [x] AC-2: peer判定がprefixに依存しない。
+- [x] AC-3: configとtest fixtureに`agent:` subject_idがない。
+- [x] AC-4: 既存testが通る。
 
 ## Tests
 
