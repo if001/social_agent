@@ -1,0 +1,1 @@
+ALTER TABLE "app"."person_topic_assignments" ADD CONSTRAINT "person_topic_assignments_cluster_fk" FOREIGN KEY ("observer_agent_id","subject_id","cluster_id") REFERENCES "app"."person_topic_clusters"("observer_agent_id","subject_id","cluster_id") ON DELETE cascade ON UPDATE no action;
