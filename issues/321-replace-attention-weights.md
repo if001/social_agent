@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94]
@@ -35,10 +35,10 @@ configは旧AttentionWeightsを使い続けており、新しいweightが反映�
 
 ## Acceptance criteria
 
-- [ ] AC-1: configのattention weightが候補scoreへ反映される。
-- [ ] AC-2: 旧person-gap / person-memory候補が削除される。
-- [ ] AC-3: 旧attention実装が削除される。
-- [ ] AC-4: testが通る。
+- [x] AC-1: configのattention weightが候補scoreへ反映される。
+- [x] AC-2: 旧person-gap / person-memory候補が削除される。
+- [x] AC-3: 旧attention実装が削除される。
+- [x] AC-4: testが通る。
 
 ## Tests
 
