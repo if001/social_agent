@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { assignTopicCluster } from "../../src/application/topic-cluster-assignment.js";
+
+const base = {
+  observerAgentId: "aka", subjectId: "user-main", embeddingModel: "embed", embeddingDimension: 2,
+  newClusterId: "new", assignThreshold: 0.8
+};
+
+describe("topic cluster assignment", () => {
+  it("FR-90: assigns a similar embedding to an existing cluster and updates centroid/size", () => {
+    const result = assignTopicCluster({ ...base, embedding: [0.98, 0.2], clusters: [{ observerAgentId: "aka", subjectId: "user-main", clusterId: "c1", centroid: [1, 0], embeddingModel: "embed", embeddingDimension: 2, size: 2 }] });
+    expect(result.kind).toBe("existing");
+    expect(result.cluster.clusterId).toBe("c1");
+    expect(result.cluster.size).toBe(3);
+    expect(result.cluster.centroid).toHaveLength(2);
+  });
+
+  it("FR-90: creates a new cluster when similarity is below threshold", () => {
+    const result = assignTopicCluster({ ...base, embedding: [-1, 0], clusters: [{ observerAgentId: "aka", subjectId: "user-main", clusterId: "c1", centroid: [1, 0], embeddingModel: "embed", embeddingDimension: 2, size: 2 }] });
+    expect(result.kind).toBe("new");
+    expect(result.cluster).toMatchObject({ clusterId: "new", size: 1, centroid: [-1, 0] });
+  });
+
+  it("FR-90: ignores clusters with a different model or dimension", () => {
+    const clusters = [
+      { observerAgentId: "aka", subjectId: "user-main", clusterId: "model", centroid: [1, 0], embeddingModel: "other", embeddingDimension: 2, size: 2 },
+      { observerAgentId: "aka", subjectId: "user-main", clusterId: "dim", centroid: [1, 0, 0], embeddingModel: "embed", embeddingDimension: 3, size: 2 }
+    ];
+    const result = assignTopicCluster({ ...base, embedding: [1, 0], clusters });
+    expect(result.kind).toBe("new");
+  });
+});
