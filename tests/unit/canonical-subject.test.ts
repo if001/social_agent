@@ -13,9 +13,9 @@ describe("canonical user subject", () => {
 
   it("FR-88: gives an allowlisted agent a stable, non-human subject", () => {
     const resolver = createCanonicalSubjectResolver(["discord-owner"], [{ agentId: "aka", displayName: "アカ", discordUserId: "discord-aka", channelId: "channel" }]);
-    expect(resolver.resolve({ id: "discord-aka", type: "agent" })).toBe("agent:aka");
+    expect(resolver.resolve({ id: "discord-aka", type: "agent" })).toBe("aka");
     expect(resolver.resolve({ id: "discord-unknown", type: "agent" })).toBeUndefined();
-    expect(resolver.actorIdsFor("agent:aka")).toEqual(["discord-aka"]);
+    expect(resolver.actorIdsFor("aka")).toEqual(["discord-aka"]);
   });
 
   it("FR-6, FR-82: permits only compact current Self and Relationship state", () => {

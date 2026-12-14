@@ -231,8 +231,8 @@ describe("ExperienceIntegration", () => {
     const request = input(); request.input.observation = { ...request.input.observation };
     const subjects = createCanonicalSubjectResolver(["user-1"], [{ agentId: "aka", displayName: "アカ", discordUserId: "discord-aka", channelId: "channel" }]);
     const actor = { id: "discord-aka", type: "agent" as const };
-    expect(memorySubjectsForIntegration(request, [{ perspective: "self" }], subjects, actor)).toEqual([["agent:aka"]]);
-    expect(memorySubjectsForIntegration(request, [{ perspective: "user" }], subjects, actor)).toEqual([["agent:aka"]]);
+    expect(memorySubjectsForIntegration(request, [{ perspective: "self" }], subjects, actor)).toEqual([["aka"]]);
+    expect(memorySubjectsForIntegration(request, [{ perspective: "user" }], subjects, actor)).toEqual([["aka"]]);
   });
 
   it("AC-017-3: records an Integration failure without changing the already committed runtime result", async () => {

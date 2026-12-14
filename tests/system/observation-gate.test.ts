@@ -32,7 +32,7 @@ describe("peer observed Observation Gate", () => {
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
     const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
-    const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "agent:aka" } };
+    const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "aka" } };
     await runtime.start(new AbortController().signal); await consume?.(peerEvent);
     const runInputs = run.mock.calls as unknown as readonly [AgentCoreInput][];
     expect(runInputs[0]?.[0].conversation).toEqual({ status: "active", counterpart: "aka" });

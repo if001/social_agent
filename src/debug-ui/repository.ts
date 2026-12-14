@@ -398,9 +398,9 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id WHERE sc.agent_id=$1 AND scr.target='relationships' AND sc.occurred_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`WITH messages AS (SELECT conversation_id,COUNT(*)::int AS count FROM conversation_messages WHERE agent_id=$1 GROUP BY conversation_id)
         SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='inactive')::int AS inactive,
-        COUNT(*) FILTER (WHERE c.counterpart_subject_id LIKE 'agent:%')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
-        COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL OR (c.counterpart_subject_id<>'user-main' AND c.counterpart_subject_id NOT LIKE 'agent:%'))::int AS other,
-        COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id LIKE 'agent:%')::int AS "activePeer",
+        COUNT(*) FILTER (WHERE c.counterpart_subject_id <> 'user-main')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
+        COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL)::int AS other,
+        COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id <> 'user-main')::int AS "activePeer",
         COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id='user-main')::int AS "activeUser",
         COALESCE(AVG(COALESCE(m.count,0)),0)::float8 AS "averageMessages",COALESCE(AVG(c.outbound_turn_count),0)::float8 AS "averageTurns",
         COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"

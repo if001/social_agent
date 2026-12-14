@@ -38,10 +38,10 @@ describe("Agent Debug UI", () => {
 
   it("NFR-12, AC-27: renders only reply rallies as a Conversation Tree, newest root first", () => {
     const forest = conversationTree([
-      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "agent:aka", processingAgent: "shiro", goal: "相手の見方を少し知る", mode: "know-peer", conversationStatus: "active", startedEventId: "event-root", composerReason: "相手の話をもう少し知りたい" },
+      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "aka", processingAgent: "shiro", goal: "相手の見方を少し知る", mode: "know-peer", conversationStatus: "active", startedEventId: "event-root", composerReason: "相手の話をもう少し知りたい" },
       { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", runId: "run-a", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "shiro", text: "それ、どこが気になった？" },
       { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", sourceEventId: "event-a-peer", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "aka", text: "それ、どこが気になった？" },
-      { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", direction: "inbound", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "agent:aka", processingAgent: "shiro", text: "結論の飛び方。" },
+      { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", direction: "inbound", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "aka", processingAgent: "shiro", text: "結論の飛び方。" },
       { messageId: "older", parentKnown: false, parentMessageId: "deleted-parent", direction: "inbound", eventId: "event-old", createdAt: "2026-11-29T00:03:00.000Z", processingAgent: "shiro" },
       { messageId: "legacy", direction: "inbound", eventId: "event-legacy", createdAt: "2026-11-29T00:04:00.000Z", processingAgent: "shiro" },
       { messageId: "cycle-a", parentKnown: true, parentMessageId: "cycle-b", createdAt: "2026-11-29T00:05:00.000Z" },
@@ -103,7 +103,7 @@ describe("Agent Debug UI", () => {
       if (sql.includes("FROM agents a JOIN")) return Promise.resolve([{ id: "ao" }] as T[]);
       if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }] as T[]);
       if (sql.includes("FROM conversation_route_decisions")) return Promise.resolve([{ decision: "ignore", reason: "route" }] as T[]);
-      if (sql.includes("FROM conversations c")) return Promise.resolve([{ goal: "goal", status: "active", counterpart: "agent:aka" }] as T[]);
+      if (sql.includes("FROM conversations c")) return Promise.resolve([{ goal: "goal", status: "active", counterpart: "aka" }] as T[]);
       if (sql.includes("WITH RECURSIVE")) return Promise.resolve([{ messageId: "message-1" }] as T[]);
       if (sql.includes("FROM concern_activities")) return Promise.resolve([{
         concernId: "child-1", kind: "derived", focus: "子の関心", sourceConcernId: "parent-1", sourceConcernFocus: "親の関心",

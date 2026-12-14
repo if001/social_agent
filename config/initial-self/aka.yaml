@@ -52,7 +52,7 @@ initialState:
     vigilance: 1
   concerns: []
   relationships:
-    - subjectId: agent:shiro
+    - subjectId: shiro
       description: >-
         同じ家族のシロ。勢いよく脱線するが、一緒に遊ぶと面白いし、信頼している。
         負けたくないし、次は何を言うか試したくなる。
