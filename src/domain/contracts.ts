@@ -305,6 +305,30 @@ export const PersonModelViewSchema = z.object({
   aspects: z.array(PersonModelAspectRecordSchema).max(5)
 }).strict();
 export type PersonModelView = z.infer<typeof PersonModelViewSchema>;
+export const PersonModelChangeSchema = z.object({
+  aspect: PersonModelAspectSchema,
+  summary: z.string().trim().min(1).max(1000),
+  confidence: PersonModelConfidenceSchema,
+  operation: z.enum(["upsert", "remove"])
+}).strict();
+export type PersonModelChange = z.infer<typeof PersonModelChangeSchema>;
+export const PersonTopicClusterSchema = z.object({
+  observerAgentId: z.string().min(1),
+  subjectId: z.string().min(1),
+  clusterId: z.string().min(1),
+  centroid: z.array(z.number()).optional(),
+  embeddingModel: z.string().optional(),
+  embeddingDimension: z.number().int().positive().optional(),
+  size: z.number().int().positive()
+}).strict();
+export type PersonTopicCluster = z.infer<typeof PersonTopicClusterSchema>;
+export const PersonTopicAssignmentSchema = z.object({
+  observerAgentId: z.string().min(1),
+  subjectId: z.string().min(1),
+  memoryId: z.string().min(1),
+  clusterId: z.string().min(1)
+}).strict();
+export type PersonTopicAssignment = z.infer<typeof PersonTopicAssignmentSchema>;
 export const PersonBasicFieldSchema = z.enum([
   "callName", "pronouns", "language", "timezone", "location", "occupation", "affiliation", "workStudyStatus", "livingSituation", "age"
 ]);
