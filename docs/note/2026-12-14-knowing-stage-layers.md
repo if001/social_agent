@@ -227,13 +227,20 @@ agentは`agent:` prefixを付けず、`agents.id`と同じ値にする。
 `user-main`は予約済みとし、agent IDには使わない。
 
 `subject_id`はagents.idへのFKにできない。
-applicationで次をvalidateする。
+application validationで次を確認する。
 
 ```text
 subject_id = "user-main"
 または
 subject_idがagents.idに存在する
 ```
+
+validationは書き込み時に行い、
+不正なsubject_idは拒否する。
+共通helperを使い、Memory / PersonBasicKnowledge /
+person_models / conversations / eventsで同じ規則を適用する。
+
+subject_kind / role / subjects tableは追加しない。
 
 `observer_agent_id`はagentのみを指す。
 
