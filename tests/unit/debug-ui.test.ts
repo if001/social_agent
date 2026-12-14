@@ -116,7 +116,7 @@ describe("Agent Debug UI", () => {
     await repository.listRuns("ao", 999);
     await repository.listMemories("ao", 0);
     expect(calls.every(({ sql }) => /^(?:SELECT|WITH RECURSIVE)\b/u.test(sql.trim()))).toBe(true);
-    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(21);
+    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(23);
     expect(calls.find(({ sql }) => sql.includes("FROM concerns"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_attempts a"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_memory_batches b"))?.values).toEqual(["ao"]);
@@ -213,6 +213,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("renderMetrics");
     expect(page).toContain("stable=");
     expect(page).toContain("gap base");
+    expect(page).toContain("PersonKnowingProfile");
     expect(page).toContain("snapshot.personKnowingProfile===undefined?'なし'");
     expect(page).toContain("basic '+Number(snapshot.personKnowingProfile.basicCoverage).toFixed(3)");
     expect(page).toContain("Number(c.score).toFixed(3)");
