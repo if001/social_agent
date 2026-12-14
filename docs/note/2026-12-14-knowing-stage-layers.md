@@ -763,6 +763,123 @@ personCoverageが上がる:
 優先度は低い
 ```
 
+## 推奨デフォルト
+
+数値は初期値として設定し、bot / embedding modelごとに変更可能にする。
+
+### basicCoverage
+
+```text
+callName: 0.5
+occupation: 0.3
+location: 0.2
+```
+
+```text
+known: 1.0
+stale: 0.5
+unknown: 0.0
+```
+
+nameDeficit:
+
+```text
+callName known: 0
+callName stale: 0.5
+callName unknown: 1
+```
+
+### topicDepth / topicBalance / topicBreadth
+
+```text
+topicCount:
+  size >= 2のcluster数
+
+topicDepth:
+  1 - exp(-median(topic cluster size) / 5)
+  topic clusterがない場合は0
+
+topicBalance:
+  cluster size分布の正規化entropy
+  topicCount <= 1の場合は1
+
+topicBreadth:
+  (1 - exp(-topicCount / 3)) * topicBalance
+```
+
+`clusterCount`（size >= 1）はDebug表示に使う。
+
+### personModelCoverage
+
+```text
+filled:
+  summaryが空でない
+
+confidence:
+  confirmed = 1.0
+  inferred = 0.5
+  uncertain = 0
+```
+
+```text
+character:           1.0
+values:              1.0
+communicationStyle:  1.0
+boundaries:          1.0
+stance:              0.8
+```
+
+selfは対象外とし、selfのstanceもcoverageに含めない。
+
+### personCoverage
+
+```text
+personCoverage =
+  0.35 * topicBreadth
+  + 0.25 * topicDepth
+  + 0.40 * personModelCoverage
+```
+
+### Attention weight初期値
+
+```text
+wName:     1.0
+wBasic:    0.7
+wPerson:   0.8
+wConcern:  0.6
+wBreadth:  0.35
+wDepth:    0.25
+wModel:    0.40
+```
+
+`basicRamp = clamp(basicCoverage / 0.6, 0, 1)`。
+
+Drive scoreはprofileから計算し、
+MoodはDesire Selectorのintention選択で反映する。
+MoodをDrive scoreへ直接混ぜない。
+
+### person-depth候補
+
+```text
+kind: person-depth
+source:
+  1. confidenceが低い / 未充足のperson_model aspect
+  2. 最近のtopic clusterのうち、
+     topicDepthが低いもの
+```
+
+```text
+label:
+  相手の価値観・考え方
+  最近の関心: <代表Memoryの短い要約>
+  最近の出来事: <Memoryの短い要約>
+
+reason:
+  人となりを知る材料がまだ少ない
+```
+
+scoreはContinuous Driveの`personScore`を使う。
+
 ## 段階の表示
 
 Stageは行動分岐に使わない。
@@ -790,38 +907,41 @@ StageでConcernのfocusを強制変更しない。
 ## profileの更新とキャッシュ
 
 topic clusteringは毎回実行しない。
+clusterとassignmentを保存し、
+profileはclusterのsizeとperson modelから都度計算する。
 
 ```text
-person_knowing_profiles
+person_topic_clusters
   observer_agent_id
   subject_id
+  cluster_id
+  centroid
+  size
+  updated_at
 
-  basic_coverage
-  topic_breadth
-  topic_depth
-  person_model_coverage
-
-  source_memory_count
-  topic_cluster_version
-  computed_at
+person_topic_assignments
+  observer_agent_id
+  subject_id
+  memory_id
+  cluster_id
+  assigned_at
 ```
-
-Context構築時はキャッシュを読む。
-
-再計算:
 
 ```text
-- Reflection時
-- 新しいMemoryが一定数追加されたとき
-- 定期処理
-- 手動再計算
+unique(observer_agent_id, subject_id, cluster_id)
+unique(observer_agent_id, subject_id, memory_id)
 ```
 
-新規Memoryは既存clusterのcentroidへ増分割り当てし、
-一定数または一定期間でfull reclusterする。
+Context構築時はclusterのsizeを読み、
+PersonBasicKnowledgeとperson_model_aspectsからprofileを計算する。
 
-`source_memory_count`が現在の対象Memory数と違う場合は
-profileが古いと判断する。
+別途`person_knowing_profiles`は持たなくてよい。
+
+新規Memoryは既存clusterのcentroidへ増分割り当てる。
+新規cluster作成時はmergeを確認する。
+
+full reclusterは必須ではない。
+clusterが大きく崩れた場合の保守処理として後から追加できる。
 
 ## レイヤーへの影響
 
@@ -1003,6 +1123,54 @@ Skillは質問の作り方だけを担当する。
 ```
 
 StageをSkillへ直接渡さない。
+
+## person_model更新
+
+Reflectionはaspectの差分を返す。
+
+```ts
+type PersonModelChange = {
+  aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance";
+  summary: string;
+  confidence: "confirmed" | "inferred" | "uncertain";
+  operation: "upsert" | "remove";
+};
+```
+
+```text
+personModelChanges:
+  - aspect
+    summary
+    confidence
+    operation
+```
+
+```text
+- 部分更新
+- 出力にないaspectは保持
+- 更新時にperson_models.versionを上げる
+- selfはstanceを更新しない
+- subject_idはapplication validation
+```
+
+self updateはSelfChange target、
+other updateはRelationship targetが担当する。
+
+## personaとself model
+
+```text
+persona:
+  固定的な性格・表現スタイル
+  Agent Coreの発話表現に使う
+
+self person_model:
+  経験で更新される現在の自己像
+  character / values / communicationStyle / boundaries
+```
+
+Agent Coreではpersonaを発話スタイルの基準とし、
+self person_modelを現在の自己理解として使う。
+両者が異なる場合、personaは表現、selfは内容・関心に使う。
 
 ## Debug UI
 
