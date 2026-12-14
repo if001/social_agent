@@ -22,7 +22,9 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   }
   if (drive.personScore > 0) {
     for (const label of input.personDepthLabels ?? []) {
-      candidates.push(AttentionCandidateSchema.parse({ kind: "person-depth", label, reason: "人となりを知る材料がまだ少ない", score: normalized(drive.personScore) }));
+      const trimmed = label.trim().slice(0, 240);
+      if (trimmed === "") continue;
+      candidates.push(AttentionCandidateSchema.parse({ kind: "person-depth", label: trimmed, reason: "人となりを知る材料がまだ少ない", score: normalized(drive.personScore) }));
     }
   }
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
