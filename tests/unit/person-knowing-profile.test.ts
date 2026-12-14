@@ -26,11 +26,17 @@ describe("person knowing profile", () => {
     expect(balanced.topicCount).toBe(3);
     expect(balanced.topicBalance).toBeGreaterThan(0.99);
     expect(balanced.profile.topicBreadth).toBeCloseTo((1 - Math.exp(-1)) * balanced.topicBalance, 6);
+    const mixed = computePersonKnowingProfile({ subjectId: "user-main", basicFields: [], clusters: [{ size: 20 }, { size: 10 }, { size: 1 }] });
+    const probabilities = [20, 10, 1].map((size) => size / 31);
+    const expectedBalance = -probabilities.reduce((sum, probability) => sum + probability * Math.log(probability), 0) / Math.log(3);
+    expect(mixed.topicCount).toBe(2);
+    expect(mixed.topicBalance).toBeCloseTo(expectedBalance, 6);
   });
 
   it("FR-90: calculates personModelCoverage and excludes self", () => {
     const other = model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed" }, { aspect: "values", summary: "根拠を重視する", confidence: "inferred" }] });
     expect(aspectCoverage(other)).toBeCloseTo((1 + 0.5) / 4.8, 6);
+    expect(aspectCoverage(model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する", confidence: "uncertain" }] }))).toBe(0);
     const result = computePersonKnowingProfile({ subjectId: "user-main", basicFields: [], clusters: [], personModel: other });
     expect(result.profile.personModelCoverage).toBeCloseTo((1 + 0.5) / 4.8, 6);
     const self = computePersonKnowingProfile({ subjectId: "aka", basicFields: [], clusters: [], personModel: model({ subjectId: "aka" }) });

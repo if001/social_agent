@@ -45,7 +45,7 @@ export function computePersonKnowingProfile(input: PersonKnowingProfileInput): P
   const clusterCount = sizes.length;
   const topicCount = topicSizes.length;
   const topicDepth = topicSizes.length === 0 ? 0 : 1 - Math.exp(-median(topicSizes) / 5);
-  const topicBalance = normalizedEntropy(topicSizes);
+  const topicBalance = topicCount <= 1 ? 1 : normalizedEntropy(sizes);
   const topicBreadth = (1 - Math.exp(-topicCount / 3)) * topicBalance;
   const personModelCoverage = input.personModel === undefined || input.personModel.observerAgentId === input.personModel.subjectId ? 0 : aspectCoverage(input.personModel);
   const personCoverage = 0.35 * topicBreadth + 0.25 * topicDepth + 0.40 * personModelCoverage;

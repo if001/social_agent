@@ -136,7 +136,9 @@ Stageを使わず、Attention候補の強さを直接計算する。
 
 ```text
 nameDeficit =
-  callNameがknownなら0、それ以外1
+  callName known: 0
+  callName stale: 0.5
+  callName unknown: 1
 
 basicDeficit =
   1 - basicCoverage
