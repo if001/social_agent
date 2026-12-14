@@ -7,7 +7,7 @@
 ## 目的
 
 ユーザーや別のbotを深く知っていく流れを、
-固定された段階ではなく、Memory / Relationship / PersonBasicKnowledgeの蓄積から
+固定された段階ではなく、Memory / person_models / PersonBasicKnowledgeの蓄積から
 連続的な「知っている度合い」として扱う。
 
 その度合いが、Concernのfocus選択、Attention、Desire、Agent Core、Skillへ
@@ -21,7 +21,7 @@
    - すべてを最初に埋める必要はない
 
 2. 人となりを知る
-   - ユーザーや別botに対するMemory / Relationshipを増やす
+   - ユーザーや別botに対するMemory / person_modelsを増やす
 
 3. 自分の興味のあることを調べる
    - web、論文、調査など
@@ -32,7 +32,7 @@
 ```text
 Stage 2の頻度が高い
   ↓
-Memory / Relationshipが蓄積
+Memory / person_modelsが蓄積
   ↓
 Stage 2とStage 3が同程度
   ↓
@@ -119,30 +119,52 @@ cluster sizeの分布・entropyを併用する。
 
 ### relationshipCoverage
 
-Relationshipのaspect充実度から算出する。
+person_model_aspectsの充実度から算出する。
 
-Relationshipは、agent Aが相手について持つ
+person_modelsは、agent Aが対象について持つ
 現在の人物像の解釈である。
+selfとotherを同じ構造で持つ。
 
 予測誤差は使わず、
 **aspectがどれだけ具体化されているか**を指標にする。
 
-## Relationshipの構造化
-
-Relationshipは`agent_states.relationships`のJSONから分離し、
-テーブルとして持つ。
+```text
+character:           1.0
+values:              1.0
+communicationStyle:  1.0
+boundaries:          1.0
+stance:              0.8
+```
 
 ```text
-relationships
+relationshipCoverage =
+  Σ(weight * filled * confidenceWeight)
+  / Σ(weight)
+
+confirmed: 1.0
+inferred: 0.5
+uncertain: 0
+```
+
+selfではstanceを省略してよい。
+
+## person_modelsへの統合
+
+Relationshipという名前を廃止し、
+selfとotherの人物像を`person_models`へ統合する。
+
+```text
+person_models
   id
-  agent_id
+  observer_agent_id
   subject_id
-  role
+  identity
+  version
   created_at
   updated_at
 
-relationship_aspects
-  relationship_id
+person_model_aspects
+  person_model_id
   aspect
   summary
   confidence
@@ -151,29 +173,49 @@ relationship_aspects
 ```
 
 ```text
-unique(agent_id, subject_id)
-unique(relationship_id, aspect)
+unique(observer_agent_id, subject_id)
+unique(person_model_id, aspect)
 ```
 
-### role
-
-人物像ではなく関係上の位置。
+### 方向
 
 ```text
-owner
-peer
-collaborator
-teacher
-friend
-unknown
+observer_agent_id:
+  人物像を持つAgent
+
+subject_id:
+  人物像の対象
 ```
 
-`role`はaspectではなく`relationships`のcolumnに置く。
-coverageには数えない。
+例:
+
+```text
+botA -> botA:
+  observer_agent_id = botA
+  subject_id = botA
+  self person model
+
+botA -> user-main:
+  observer_agent_id = botA
+  subject_id = user-main
+
+botA -> botB:
+  observer_agent_id = botA
+  subject_id = botB
+```
+
+`role`と`subject_kind`は持たない。
+
+```text
+- owner = user
+- userは1人
+- subject_idはuser-main / agent:* の規則で判定する
+```
+
+`observer_agent_id`は`agents.id`へのFK。
+`subject_id`はuser/agentの両方を指す。
 
 ### aspect
-
-5つに絞る。
 
 ```text
 character
@@ -182,6 +224,9 @@ communicationStyle
 boundaries
 stance
 ```
+
+`role`はaspectにしない。
+`stance`はselfでは省略可能。
 
 #### character
 
@@ -193,7 +238,8 @@ stance
 - 締切前は確認回数が増える
 ```
 
-`thinkingStyle`はここへ統合する。
+`selfNarrative`はここへ統合する。
+`thinkingStyle`もここへ含める。
 
 #### values
 
@@ -204,7 +250,7 @@ stance
 - 複雑な問題を分解して理解したい
 ```
 
-`motivations`はここへ統合する。
+`selfContinuity`と`motivations`はここへ統合する。
 
 #### communicationStyle
 
@@ -236,6 +282,7 @@ stance
 ```
 
 `trust`はここへ統合する。
+selfでは省略してよい。
 
 ### 持たないもの
 
@@ -259,54 +306,201 @@ thinkingStyle:
   characterへ統合
 ```
 
-Relationshipに予定・個別Event・Task・Mood・Desire・Concern・
+予定・個別Event・Task・Mood・Desire・Concern・
 関係の変化履歴は持たない。
-
-### confidence
-
-```ts
-confidence: "confirmed" | "inferred" | "uncertain";
-```
-
-### relationshipCoverage
-
-```text
-character:           1.0
-values:              1.0
-communicationStyle:  1.0
-boundaries:          1.0
-stance:              0.8
-```
-
-```text
-relationshipCoverage =
-  Σ(weight * filled * confidenceWeight)
-  / Σ(weight)
-```
-
-```text
-confirmed: 1.0
-inferred: 0.5
-uncertain: 0
-```
 
 ### 移行
 
-既存の`agent_states.relationships`は移行しない。
+後方互換は残さない。
 
 ```text
 - 既存Relationshipデータは削除する
-- legacy_summaryは持たない
-- 互換性のための変換は行わない
-- relationships / relationship_aspectsは空で開始する
+- 既存のself_story / dispositionは移行しない
+- legacy_summaryなどは持たない
+- person_models / person_model_aspectsは空で開始する
 ```
 
-新しいRelationshipは、
-移行後のReflectionとMemoryから再構築する。
+`agent_states.relationships`のJSON columnは廃止する。
 
-`agent_states.relationships`のJSON columnは廃止し、
-Relationshipの正本を`relationships` /
-`relationship_aspects`へ移す。
+新しい人物像はReflectionとMemoryから再構築する。
+
+### 既存テーブルの変更
+
+agents:
+
+```text
+削除:
+  identity
+  initial_disposition
+```
+
+agent_families:
+
+```text
+削除:
+  shared_disposition
+  base_instruction
+```
+
+agent_states:
+
+```text
+削除:
+  disposition
+  self_story
+  relationships
+
+残す:
+  commitments
+  mood
+  mood_vector
+  version
+  updated_at
+```
+
+concernsはもともとagent_statesに持っていない。
+Concern tableを正本とする。
+
+### config/initial-self
+
+`initialDisposition`、`sharedDisposition`、`selfNarrative`、
+`selfContinuity`、`selfStory`は削除し、初期値を作り直す。
+
+```yaml
+version: 1
+
+family:
+  id: social-agents
+  name: Social Agents
+
+agent:
+  id: aka
+
+personModels:
+  - subjectId: aka
+    identity: ...
+    aspects:
+      character:
+        summary: ...
+        confidence: confirmed
+      values:
+        summary: ...
+        confidence: confirmed
+      communicationStyle:
+        summary: ...
+        confidence: inferred
+      boundaries:
+        summary: ...
+        confidence: inferred
+
+  - subjectId: user-main
+    identity: ...
+    aspects:
+      ...
+
+  - subjectId: agent:shiro
+    identity: ...
+    aspects:
+      ...
+
+commitments:
+  - ...
+
+initialState:
+  mood: ...
+  concerns: []
+
+attention: ...
+substrate: ...
+```
+
+`initialState.relationships`は廃止する。
+`baseInstruction`は削除する。
+`attention` / `substrate`はperson modelではなくruntime設定として別に持つ。
+
+### currentSelf
+
+`currentSelf`はself person_modelから組み立てる。
+
+```ts
+type CurrentSelfView = {
+  agentId: string;
+  identity: string;
+  character: string;
+  values: string;
+  communicationStyle: string;
+  boundaries: string;
+  commitments: string[];
+  version: number;
+};
+```
+
+削除:
+
+```text
+disposition
+selfStory
+```
+
+`stance`はselfでは使わない。
+
+agent_states.versionはmood / commitmentsの更新用。
+person_models.versionはself / other person modelの更新用。
+
+### SelfChange
+
+SelfChangeはagent_statesのdisposition / selfStoryを更新しない。
+
+self person_modelのaspectを更新する。
+
+対象:
+
+```text
+identity
+character
+values
+communicationStyle
+boundaries
+```
+
+commitmentsは従来通り別扱い。
+stanceはselfでは更新対象外。
+
+### Agent Core / Desire / Gate
+
+currentSelfを参照する層を修正対象にする。
+
+```text
+Context Loader
+Agent Core prompt
+Desire Selector
+Observation Gate
+Idle Gate
+Peer Initiation Gate
+Concern Create
+SelfChange
+Debug UI
+Evaluation fixtures
+```
+
+selfStory / disposition依存を削除し、
+identity / character / values / commitmentsへ置き換える。
+
+### background_experiences
+
+background_experiencesはMemoryへinsertする。
+既存スクリプトを使う。
+
+確認事項:
+
+```text
+- Memory kind
+- perspective
+- subjects
+- occurredAt
+- evidence
+- background_experiencesテーブルを廃止するか
+```
 
 ### overall
 
@@ -331,10 +525,10 @@ Stage 1: basic
 
 Stage 2: getting-to-know
   基本情報がある程度埋まった
-  Memory / Relationshipを増やす
+  Memory / person_modelsを増やす
 
 Stage 3: established
-  Memory / Relationshipが蓄積した
+  Memory / person_modelsが蓄積した
   自分の興味・調査の頻度が上がる
 ```
 
@@ -345,7 +539,7 @@ Stageは固定値ではなく、KnowingLevelから導出する。
 ```text
 PersonBasicKnowledge
 Memory
-Relationship
+person_models
   ↓
 KnowingLevel
   ↓
@@ -360,7 +554,7 @@ Skill
 |---|---|---|---|
 | PersonBasicKnowledge | nameを最優先 | 残りの基本情報 | 基本情報は既知 |
 | Memory | 基本情報 | 相手の出来事・価値観 | 自分の興味の調査 |
-| Relationship | まだ薄い | 人となりを蓄積 | 関係が安定 |
+| person_models | まだ薄い | 人となりを蓄積 | 関係が安定 |
 | Concern | 人物関心を候補にしやすい | 人物関心を継続 | 自分の興味を候補にしやすい |
 | Attention | name-gap / basic-gap | person-depth | concern |
 | Desire | 基本情報質問 | 人となりを知る話題 | 調査・論文・web |
@@ -499,7 +693,7 @@ Concernには保存しない。
 ```text
 Memory
 PersonBasicKnowledge
-Relationship
+person_models
   ↓
 ConcernFocusContext
   ↓
@@ -612,7 +806,7 @@ StageをSkillへ直接渡さない。
 | 基本情報 | PersonBasicKnowledge | ほぼOK |
 | name優先 | fieldPriorityで一部表現 | name-gapを明示 |
 | Stage 2 | person-memoryのみ | person-depthを追加 |
-| relationshipCoverage | なし | Relationship aspectの充実度 |
+| relationshipCoverage | なし | person_model_aspectsの充実度 |
 | KnowingLevel | なし | 追加 |
 | Stage 2/3頻度 | なし | scoreで表現 |
 | Concern | stable=trueで通常 | KnowingLevelで候補重みを変える |
@@ -628,7 +822,7 @@ Stage 1:
   Stage 3は低め
 
 Stage 2:
-  Memory / Relationshipを蓄積
+  Memory / person_modelsを蓄積
   person-depthを高く
   Stage 3も可能
 
@@ -655,5 +849,5 @@ Skill:
 ```
 
 この整理により、相手を知る流れを固定Stageではなく、
-Memory / Relationship / PersonBasicKnowledgeの蓄積に応じた
+Memory / person_models / PersonBasicKnowledgeの蓄積に応じた
 連続的な頻度として扱える。
