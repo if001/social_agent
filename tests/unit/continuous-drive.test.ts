@@ -25,6 +25,7 @@ describe("continuous drive", () => {
     const high = computeContinuousDrive({ profile: profile({ basicCoverage: 1, topicBreadth: 0.8, topicDepth: 0.5, personModelCoverage: 0.8 }), nameDeficit: 0 });
     expect(middle.personScore).toBeGreaterThan(low.personScore);
     expect(high.concernScore).toBeGreaterThan(middle.concernScore);
+    expect(high.personScore).toBeLessThan(middle.personScore);
     expect(high.nameScore).toBe(0);
     expect(high.basicScore).toBe(0);
   });
