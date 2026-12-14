@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11]
@@ -43,9 +43,9 @@ self/otherの人物像を一つのテーブルへ統合し、Memoryのtopic clus
 
 ## Acceptance criteria
 
-- [ ] AC-1: person_models / person_model_aspects / topic cluster tablesが存在する。
-- [ ] AC-2: 型とrepositoryが参照できる。
-- [ ] AC-3: migrationがtest DBへ適用できる。
+- [x] AC-1: person_models / person_model_aspects / topic cluster tablesが存在する。
+- [x] AC-2: 型とrepositoryが参照できる。
+- [x] AC-3: migrationがtest DBへ適用できる。
 
 ## Tests
 
