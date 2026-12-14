@@ -44,7 +44,8 @@ Stage 3の頻度が上がる
 固定Stageではなく、次の3つから算出する。
 
 ```ts
-type KnowingLevel = {
+type PersonKnowingProfile = {
+  subjectId: string;
   basicCoverage: number;
   topicBreadth: number;
   topicDepth: number;
@@ -588,35 +589,138 @@ self person_modelの存在確認は起動時に行い、
 
 ### overall
 
-例:
+PersonKnowingProfileの各値を1つのscalarへ集約しない。
+Attentionは各値を直接使う。
+
+## Continuous Drive（A案）
+
+Stageを行動分岐に使わず、
+欠け具合と蓄積具合からAttentionの強さを直接計算する。
 
 ```text
-overall =
-  0.4 * basicCoverage
-  + 0.35 * topicBreadth
-  + 0.15 * topicDepth
-  + 0.10 * personModelCoverage
+nameDeficit =
+  callNameがknownなら0、それ以外1
+
+basicDeficit =
+  1 - basicCoverage
+
+personCoverage =
+  wBreadth * topicBreadth
+  + wDepth * topicDepth
+  + wModel * personModelCoverage
+
+personDeficit =
+  1 - personCoverage
+
+basicRamp =
+  clamp(basicCoverage / 0.6, 0, 1)
 ```
-
-重みはbotごとに設定してもよい。
-
-## Stageの目安
 
 ```text
-Stage 1: basic
-  基本情報が薄い
-  nameを優先する
+nameScore =
+  wName * nameDeficit
 
-Stage 2: getting-to-know
-  基本情報がある程度埋まった
-  Memory / person_modelsを増やす
+basicScore =
+  wBasic * basicDeficit^1.5
 
-Stage 3: established
-  Memory / person_modelsが蓄積した
-  自分の興味・調査の頻度が上がる
+personScore =
+  wPerson * personDeficit * basicRamp
+
+concernScore =
+  wConcern
+  * (0.3 + 0.7 * basicRamp)
+  * (0.4 + 0.6 * personCoverage)
 ```
 
-Stageは固定値ではなく、KnowingLevelから導出する。
+`wName` / `wBasic` / `wPerson` / `wConcern` は
+botごとのAttention weightとして設定できる。
+
+### 意図
+
+```text
+basicCoverageが低い:
+  nameScoreが最高
+  basicScoreが高い
+  personScoreはbasicRampで低い
+  concernScoreは低い
+
+basicCoverageが上がる:
+  nameScoreが0に近づく
+  basicScoreが下がる
+  personScoreが上がる
+  concernScoreも上がる
+
+personCoverageが上がる:
+  personScoreが下がる
+  concernScoreが上がる
+```
+
+ただし、どの行動も完全禁止にしない。
+
+```text
+基本情報が薄い間もweb調査を選べるが、
+優先度は低い
+```
+
+## 段階の表示
+
+Stageは行動分岐に使わない。
+必要ならDebug UIの表示用にprofileから派生させる。
+
+```ts
+function displayStage(profile: PersonKnowingProfile): string {
+  if (profile.basicCoverage < 0.4) return "basic";
+  if (profile.personCoverage < 0.5) return "getting-to-know";
+  return "established";
+}
+```
+
+```text
+Stage:
+  Debug UIの表示のみ
+
+Desire / Attention:
+  profileの数値から直接scoreを計算
+```
+
+StageをConcernに保存しない。
+StageでConcernのfocusを強制変更しない。
+
+## profileの更新とキャッシュ
+
+topic clusteringは毎回実行しない。
+
+```text
+person_knowing_profiles
+  observer_agent_id
+  subject_id
+
+  basic_coverage
+  topic_breadth
+  topic_depth
+  person_model_coverage
+
+  source_memory_count
+  topic_cluster_version
+  computed_at
+```
+
+Context構築時はキャッシュを読む。
+
+再計算:
+
+```text
+- Reflection時
+- 新しいMemoryが一定数追加されたとき
+- 定期処理
+- 手動再計算
+```
+
+新規Memoryは既存clusterのcentroidへ増分割り当てし、
+一定数または一定期間でfull reclusterする。
+
+`source_memory_count`が現在の対象Memory数と違う場合は
+profileが古いと判断する。
 
 ## レイヤーへの影響
 
@@ -625,7 +729,9 @@ PersonBasicKnowledge
 Memory
 person_models
   ↓
-KnowingLevel
+PersonKnowingProfile
+  ↓
+Continuous Drive score
   ↓
 Concernのfocus選択
 Attention
@@ -634,61 +740,11 @@ Agent Core
 Skill
 ```
 
-| 層 | Stage 1 | Stage 2 | Stage 3 |
+| 局面 | 基本情報 | 人となり | 自分の興味 |
 |---|---|---|---|
-| PersonBasicKnowledge | nameを最優先 | 残りの基本情報 | 基本情報は既知 |
-| Memory | 基本情報 | 相手の出来事・価値観 | 自分の興味の調査 |
-| person_models | まだ薄い | 人となりを蓄積 | 関係が安定 |
-| Concern | 人物関心を候補にしやすい | 人物関心を継続 | 自分の興味を候補にしやすい |
-| Attention | name-gap / basic-gap | person-depth | concern |
-| Desire | 基本情報質問 | 人となりを知る話題 | 調査・論文・web |
-| Agent Core | 名前で呼ぶ | 価値観に配慮 | 調査結果を話す |
-| Skill | 質問を一つ | 尋問しない | 調査を自然に共有 |
-
-## Stage 1の優先度
-
-```text
-name
-  > その他の基本情報
-  ≒ 人となりを知る
-  > 自分の興味・調査
-```
-
-初期状態:
-
-```text
-callName unknown
-  → 名前を聞く候補が最優先
-
-callName known
-occupation / location unknown
-  → その他の基本情報と
-    人となりを知る候補が並行
-
-自分の興味・調査
-  → 基本情報が薄い間は低め
-```
-
-nameは最優先。
-その他の基本情報はStage 3より優先するが、
-Stage 2と並行してよい。
-
-## Stage 2とStage 3
-
-```text
-KnowingLevelが低い:
-  Stage 2の頻度が高い
-  Stage 3も可能だが低い
-
-KnowingLevelが中程度:
-  Stage 2とStage 3が同程度
-
-KnowingLevelが高い:
-  Stage 3の頻度が高い
-```
-
-頻度はAttention scoreとDesire Selectorで表現する。
-候補を完全に禁止しない。
+| 基本情報不足 | name-gapが強い | person-depthは弱い | concernは弱い |
+| 基本情報が集まる | basic-gapが下がる | person-depthが強い | concernは中程度 |
+| 人となりが蓄積 | basic-gapは低い | person-depthは中程度 | concernが強い |
 
 ## Concern
 
@@ -701,43 +757,16 @@ type Concern = {
 };
 ```
 
-StageはConcernのfieldにしない。
+StageをConcernのfieldにしない。
 
-```text
-Concern:
-  長期的な関心対象
-
-KnowingLevel:
-  相手をどれだけ知っているか
-```
-
-### Stageが影響する場所
+Stageが影響する場所:
 
 ```text
 - Concernを作るときのfocus候補
 - Concernのfocusを更新するときの候補
 ```
 
-例:
-
-```text
-Stage 1:
-  ユーザーの基本的な人物像
-  ユーザーの呼び名と呼び方
-
-Stage 2:
-  ユーザーの価値観と最近の関心
-  ユーザーとの関係の深まり
-
-Stage 3:
-  iEEGとfNIRSの座標対応
-  展示の比較条件
-```
-
-Stage 3でもユーザーに関する話題を排除しない。
-Stageはfocus候補の重みであり、禁止ではない。
-
-### Stageが影響しない場所
+Stageが影響しない場所:
 
 ```text
 - active Concernの自動close
@@ -745,26 +774,15 @@ Stageはfocus候補の重みであり、禁止ではない。
 - Concern Reviewのclose判定
 ```
 
-Stageが変わっても、
-active Concernは通常のConcern Reviewまで残る。
-
-```text
-active Concern:
-  論文の比較
-
-Stage 1:
-  ユーザーの基本情報をまだ知らない
-```
-
-この場合もConcernを書き換えない。
-Attention / Desireが今回のEventで基本情報質問を優先する。
+active Concernは通常のConcern Reviewまで残す。
 
 ## Concern focus selection
 
 ```ts
 type ConcernFocusContext = {
-  knowingStage: "basic" | "getting-to-know" | "established";
+  subjectId: string;
   basicGaps: string[];
+  basicCoverage: number;
   topicBreadth: number;
   topicDepth: number;
   personModelCoverage: number;
@@ -775,9 +793,7 @@ type ConcernFocusContext = {
 Concernには保存しない。
 
 ```text
-Memory
-PersonBasicKnowledge
-person_models
+PersonKnowingProfile
   ↓
 ConcernFocusContext
   ↓
@@ -786,63 +802,77 @@ ConcernLifecycle.create
 focus候補の選択
 ```
 
+focus候補の重みはprofileの値から計算する。
+`knowingStage`は使わない。
+
 ## Attention
 
-Stageの影響が最も直接出る層。
-
-```text
-Stage 1:
-  name-gap 最高
-  basic-gap 高い
-  person-depth 中
-  concern 低い
-
-Stage 2:
-  name-gap 0
-  basic-gap 中
-  person-depth 高い
-  concern 中
-
-Stage 3:
-  name-gap 0
-  basic-gap 低い
-  person-depth 中
-  concern 高い
-```
-
-現在の`concern / person-gap / person-memory`に加えて、
-次を分ける必要がある。
+候補:
 
 ```text
 name-gap
 basic-gap
 person-depth
+concern
 ```
+
+score:
+
+```text
+name-gap =
+  wName * nameDeficit
+
+basic-gap =
+  wBasic * basicDeficit^1.5
+
+person-depth =
+  wPerson * personDeficit * basicRamp
+
+concern =
+  wConcern
+  * (0.3 + 0.7 * basicRamp)
+  * (0.4 + 0.6 * personCoverage)
+```
+
+`person-depth`候補は、
+
+```text
+kind: person-depth
+label: 相手の最近の関心 / 相手の価値観 / 最近の出来事
+reason: personDeficitが高い
+score: 上記
+```
+
+とする。
+
+候補は上位3件をDesire Selectorへ渡す。
+scoreが高くてもEventと無関係なら採用しない。
 
 ## Desire
 
 Desireは1Eventの具体的な方向。
-
-Stageは候補の種類と頻度に影響する。
+Continuous Driveの強さを候補の重みとして使う。
 
 ```text
-Stage 1:
+基本情報不足:
   Desire.focus:
     相手の呼び名
     相手の仕事・役割
 
-Stage 2:
+基本情報が集まる:
   Desire.focus:
     相手の最近の関心
     相手の価値観に触れる話題
-    最近の出来事の続き
 
-Stage 3:
+人となりが蓄積:
   Desire.focus:
     論文の比較
     webで調べたこと
     Concernの進展
 ```
+
+完全に排他的にしない。
+基本情報不足でもweb調査は可能だが弱い。
 
 ## Agent Core
 
@@ -853,21 +883,11 @@ Agent CoreはStageを直接見ない。
 ```text
 Desire
 personBasicValues
+self person_model
 histories
 ```
 
-Stageの影響はDesireとknown valueを通じて間接的に受ける。
-
-```text
-Desire.focus:
-  相手の呼び名
-
-personBasicValues:
-  callName: アオ
-
-Agent Core:
-  「アオさんは普段何をしている人？」
-```
+Stageの影響はDesireを通じて間接的に受ける。
 
 ## Skill
 
@@ -883,55 +903,77 @@ Skillは質問の作り方だけを担当する。
 
 StageをSkillへ直接渡さない。
 
+## Debug UI
+
+State pageへPersonKnowingProfileを表示する。
+
+```text
+subjectId
+basicCoverage
+topicBreadth
+topicDepth
+personModelCoverage
+nameDeficit
+basicDeficit
+personCoverage
+personDeficit
+basicRamp
+```
+
+Event pageへAttention候補を表示する。
+
+```text
+kind
+label
+reason
+score
+```
+
+必要なら`displayStage`も表示する。
+ただし表示専用であり、行動判定には使わない。
+
 ## 現在の実装との差
 
 | 項目 | 現在 | 必要 |
 |---|---|---|
 | 基本情報 | PersonBasicKnowledge | ほぼOK |
 | name優先 | fieldPriorityで一部表現 | name-gapを明示 |
-| Stage 2 | person-memoryのみ | person-depthを追加 |
+| person-depth | person-memoryのみ | 追加 |
 | personModelCoverage | なし | person_model_aspectsの充実度 |
-| KnowingLevel | なし | 追加 |
-| Stage 2/3頻度 | なし | scoreで表現 |
-| Concern | stable=trueで通常 | KnowingLevelで候補重みを変える |
+| PersonKnowingProfile | なし | 保存/キャッシュ |
+| Continuous Drive | なし | Attention scoreへ反映 |
+| concern | stable=trueで通常 | profileの値で重みを変える |
 | Concernの強制変更 | なし | 維持 |
 | Agent Core | known valueを使用 | 維持 |
 
 ## 結論
 
 ```text
-Stage 1:
-  nameを最優先
-  その他の基本情報はStage 2と並行
-  Stage 3は低め
+Nameが欠けている:
+  name-gapが最優先
 
-Stage 2:
-  Memory / person_modelsを蓄積
-  person-depthを高く
-  Stage 3も可能
+基本情報が薄い:
+  basic-gapが強い
+  person-depthは弱い
+  concernは弱い
 
-Stage 3:
-  KnowingLevelが上がるにつれて
-  concernの頻度を上げる
+基本情報が集まる:
+  person-depthが強い
+  concernも可能
+
+人となりが蓄積:
+  concernが強い
+  person-depthも可能
+
+Stage:
+  持たなくてもよい
+  Debug表示用の派生なら可
 
 Concern:
-  focus / motiveKindsだけを持つ
-  Stageを保存しない
-  active Concernを強制変更しない
-  Stageはfocus選択の候補重みにだけ使う
+  focus / motiveKindsのみ
+  Stageで強制変更しない
 
-Desire:
-  Eventごとの具体的な方向
-  Stageで候補の種類と頻度を変える
-
-Agent Core:
-  Desireとknown valueから発話
-  Stageを直接見ない
-
-Skill:
-  質問の作り方と境界
+Clustering:
+  Reflection時に計算し、profileをキャッシュ
+  新規Memoryは増分cluster
 ```
-
-この整理により、相手を知る流れを固定Stageではなく、
-Memory / person_models / PersonBasicKnowledgeの蓄積に応じた
-連続的な頻度として扱える。
