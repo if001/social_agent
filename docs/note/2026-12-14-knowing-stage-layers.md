@@ -48,7 +48,7 @@ type KnowingLevel = {
   basicCoverage: number;
   topicBreadth: number;
   topicDepth: number;
-  relationshipDepth: number;
+  relationshipCoverage: number;
 };
 ```
 
@@ -117,50 +117,201 @@ cluster B: 1件
 embeddingの分散は外れ値に弱いため、
 cluster sizeの分布・entropyを併用する。
 
-### relationshipDepth
+### relationshipCoverage
 
-Relationshipそのものの内容を評価する。
+Relationshipのaspect充実度から算出する。
 
-Relationshipはcommon-ground / person Memoryから作られるため、
-同じMemoryをdepthの主根拠にすると循環する。
+Relationshipは、agent Aが相手について持つ
+現在の人物像の解釈である。
 
-RelationshipDepthは次から派生させる。
+予測誤差は使わず、
+**aspectがどれだけ具体化されているか**を指標にする。
 
-```text
-- Relationshipに現れている理解の広さ
-- Relationshipの安定性
-- 最近のMemoryとの整合性
-- 予測・更新のずれ
-```
+## Relationshipの構造化
 
-現状のRelationshipは2〜4文のテキストで、
-更新理由・subject・evidenceを構造化して持たない。
-そのため、Relationship更新回数だけをdepthにしない。
-
-簡易的には、Relationshipの内容を
-「最近のMemoryを説明できるか」で評価する。
+Relationshipは`agent_states.relationships`のJSONから分離し、
+テーブルとして持つ。
 
 ```text
-Relationshipから最近のMemoryを予測する
-  ↓
-実際のMemoryと比較する
-  ↓
-予測が外れる
-  → まだ知らない部分がある
-  → Relationshipを更新する
-```
+relationships
+  id
+  agent_id
+  subject_id
+  role
+  legacy_summary
+  created_at
+  updated_at
 
-現時点では、この完全な予測loopは複雑なので、
-次の代理指標から始める。
+relationship_aspects
+  relationship_id
+  aspect
+  summary
+  confidence
+  created_at
+  updated_at
+```
 
 ```text
-- Relationship descriptionが扱っている理解の種類
-  （価値観・コミュニケーション・境界・関係の変化など）
-- currentDescriptionからdescriptionへの変化量
-- 変化が同じ内容の言い換えか、新しい理解か
-- Relationship更新後の安定性
-- Relationshipと最近のMemoryの矛盾・未説明部分
+unique(agent_id, subject_id)
+unique(relationship_id, aspect)
 ```
+
+### role
+
+人物像ではなく関係上の位置。
+
+```text
+owner
+peer
+collaborator
+teacher
+friend
+unknown
+```
+
+`role`はaspectではなく`relationships`のcolumnに置く。
+coverageには数えない。
+
+### aspect
+
+5つに絞る。
+
+```text
+character
+values
+communicationStyle
+boundaries
+stance
+```
+
+#### character
+
+安定した行動・思考の傾向。
+
+```text
+- 前提を疑う
+- 具体例から考える
+- 締切前は確認回数が増える
+```
+
+`thinkingStyle`はここへ統合する。
+
+#### values
+
+価値観・優先順位・動機。
+
+```text
+- 根拠と納得感を重視する
+- 複雑な問題を分解して理解したい
+```
+
+`motivations`はここへ統合する。
+
+#### communicationStyle
+
+話し方・受け取り方。
+
+```text
+- 前置きを嫌う
+- 結論と根拠を短く求める
+- 雑談では砕ける
+```
+
+#### boundaries
+
+避けるべきこと・敏感なこと。
+
+```text
+- 未確認の推測を断定されない
+- 予定を勝手に決められない
+```
+
+#### stance
+
+現在の関係的な態度・信頼・距離。
+
+```text
+- 対等に議論できる
+- 指摘は率直で、約束は守る
+- まだ距離がある
+```
+
+`trust`はここへ統合する。
+
+### 持たないもの
+
+```text
+interests:
+  Memoryのtopic clusterで扱う
+
+sharedGround:
+  common-ground Memoryで扱う
+
+emotionalStyle:
+  character / communicationStyleへ統合
+
+trust:
+  stanceへ統合
+
+motivations:
+  valuesへ統合
+
+thinkingStyle:
+  characterへ統合
+```
+
+Relationshipに予定・個別Event・Task・Mood・Desire・Concern・
+関係の変化履歴は持たない。
+
+### confidence
+
+```ts
+confidence: "confirmed" | "inferred" | "uncertain";
+```
+
+### relationshipCoverage
+
+```text
+character:           1.0
+values:              1.0
+communicationStyle:  1.0
+boundaries:          1.0
+stance:              0.8
+```
+
+```text
+relationshipCoverage =
+  Σ(weight * filled * confidenceWeight)
+  / Σ(weight)
+```
+
+```text
+confirmed: 1.0
+inferred: 0.5
+uncertain: 0
+```
+
+### 移行
+
+既存の`agent_states.relationships`は、
+
+```text
+relationships:
+  agent_id
+  subject_id
+  role = "unknown"
+  legacy_summary = 既存description
+
+relationship_aspects:
+  まだ作らない
+```
+
+として移行する。
+
+既存descriptionは複数aspectが混ざっているため、
+`character`などへ直接割り当てない。
+次のReflectionでaspectへ分解する。
+`legacy_summary`はcoverageに数えない。
 
 ### overall
 
@@ -171,7 +322,7 @@ overall =
   0.4 * basicCoverage
   + 0.35 * topicBreadth
   + 0.15 * topicDepth
-  + 0.10 * relationshipDepth
+  + 0.10 * relationshipCoverage
 ```
 
 重みはbotごとに設定してもよい。
@@ -343,7 +494,7 @@ type ConcernFocusContext = {
   basicGaps: string[];
   topicBreadth: number;
   topicDepth: number;
-  relationshipDepth: number;
+  relationshipCoverage: number;
 };
 ```
 
@@ -466,7 +617,7 @@ StageをSkillへ直接渡さない。
 | 基本情報 | PersonBasicKnowledge | ほぼOK |
 | name優先 | fieldPriorityで一部表現 | name-gapを明示 |
 | Stage 2 | person-memoryのみ | person-depthを追加 |
-| RelationshipDepth | なし | Memory/Relationshipから派生 |
+| relationshipCoverage | なし | Relationship aspectの充実度 |
 | KnowingLevel | なし | 追加 |
 | Stage 2/3頻度 | なし | scoreで表現 |
 | Concern | stable=trueで通常 | KnowingLevelで候補重みを変える |
