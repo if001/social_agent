@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Pool } from "pg";
 import { OllamaEmbeddingProvider } from "./infrastructure/embedding/ollama-embedding.js";
 import { PostgresMemoryEmbeddingLifecycle } from "./infrastructure/persistence/postgres-memory-embedding.js";
+import { PostgresMemoryTopicAssignmentService } from "./infrastructure/persistence/postgres-memory-topic-assignment.js";
 import { PostgresBackgroundExperienceEmbeddingLifecycle } from "./infrastructure/persistence/postgres-background-experience-embedding.js";
 import { AddressedFileQueue } from "./infrastructure/queue/addressed-file-queue.js";
 import { initializeAgent, listDeadLetters, requeueDeadLetter } from "./operations/operations.js";
@@ -42,7 +43,9 @@ async function main(): Promise<void> {
     const pool = new Pool({ connectionString: databaseUrl });
     try {
       const lifecycle = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new OllamaEmbeddingProvider({ baseUrl, model, dimension }), model);
-      process.stdout.write(`${JSON.stringify(await lifecycle.backfill({ ...(agentId === undefined ? {} : { agentId }), limit, signal: AbortSignal.timeout(120_000) }))}\n`);
+      const backfilled = await lifecycle.backfill({ ...(agentId === undefined ? {} : { agentId }), limit, signal: AbortSignal.timeout(120_000) });
+      const assigned = await new PostgresMemoryTopicAssignmentService(createRuntimeDatabase(pool)).assignPending(agentId);
+      process.stdout.write(`${JSON.stringify({ ...backfilled, assigned })}\n`);
     } finally { await pool.end(); }
     return;
   }

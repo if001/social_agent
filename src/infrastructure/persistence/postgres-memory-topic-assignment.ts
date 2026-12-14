@@ -11,6 +11,13 @@ export class PostgresMemoryTopicAssignmentService {
     private readonly assignThreshold = 0.8
   ) {}
 
+  async assignPending(agentId?: string, limit = 100): Promise<number> {
+    const rows = await this.database.native.query<{ id: string }>(`SELECT DISTINCT m.id FROM app.memories m JOIN app.memory_subjects ms ON ms.memory_id=m.id LEFT JOIN app.person_topic_assignments a ON a.observer_agent_id=m.agent_id AND a.subject_id=ms.subject_id AND a.memory_id=m.id WHERE m.embedding_status='ready' AND m.embedding IS NOT NULL AND m.embedding_model IS NOT NULL AND m.embedding_dimension IS NOT NULL AND ms.subject_id<>m.agent_id AND a.memory_id IS NULL AND ($1::text IS NULL OR m.agent_id=$1) ORDER BY m.id LIMIT $2`, [agentId ?? null, Math.max(1, Math.min(limit, 500))]);
+    let assigned = 0;
+    for (const { id } of rows.rows) assigned += await this.assignNewMemory(id);
+    return assigned;
+  }
+
   async assignNewMemory(memoryId: string): Promise<number> {
     const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension, embeddingStatus: memories.embeddingStatus }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
     if (memory === undefined || memory.embeddingStatus !== "ready" || memory.embedding === null || memory.embeddingModel === null || memory.embeddingDimension === null) return 0;
