@@ -118,6 +118,107 @@ cluster B: 1件
 embeddingの分散は外れ値に弱いため、
 cluster sizeの分布・entropyを併用する。
 
+### topic clustering
+
+MemoryはEventごとに1〜2件程度追加される。
+clusteringはMemory保存時にincrementalで行う。
+
+```text
+cluster:
+  1件から作成可能
+
+topic:
+  size >= 2のcluster
+```
+
+```text
+clusterCount:
+  全cluster数
+
+topicCount:
+  size >= 2のcluster数
+```
+
+`topicBreadth`は`topicCount`を使い、
+`clusterCount`はDebug表示に使う。
+
+#### 新しいMemoryのassign
+
+```text
+embeddingをL2正規化
+  ↓
+observer × subjectの既存cluster centroidとcosine similarity
+  ↓
+最も近いclusterがassign threshold以上
+  → そのclusterへ追加
+  → centroidとsizeを更新
+
+threshold未満
+  → 新規clusterを作成
+```
+
+最初のMemoryはclusterを作る。
+2件目以降で既存clusterに入れるか新規clusterにするかを判定する。
+
+#### merge
+
+新規clusterを作成した直後、
+既存clusterとmerge threshold以上に近い場合はmergeする。
+
+```text
+assign threshold < merge threshold
+```
+
+centroidは単純平均で更新する。
+
+#### split
+
+sizeだけでsplitしない。
+大きなclusterが1つの話題を深く扱っている場合があるためである。
+
+```text
+split条件:
+  cluster size >= minSplitSize
+  かつ
+  intra-cluster similarityが低い
+```
+
+`minSplitSize`はsplitを検討できる最小サイズであり、
+これだけでsplitしない。
+
+最初のv1ではsplitを実装しなくてよい。
+必要になった場合だけ追加する。
+
+#### embedding更新
+
+Memoryのembeddingが更新された場合:
+
+```text
+既存assignmentを外す
+  ↓
+centroidとsizeを再計算
+  ↓
+新しいembeddingで再assign
+```
+
+clusterが空になった場合は削除する。
+
+#### 対象
+
+clusteringは、
+
+```text
+observer_agent_id × subject_id
+```
+
+ごとに持つ。
+
+同じMemoryが複数subjectに紐づく場合、
+subjectごとにclusterを持つ。
+
+同じEvent由来のMemoryは重複除外しない。
+それぞれのMemoryをassignする。
+
 ### personModelCoverage
 
 person_model_aspectsの充実度から算出する。
