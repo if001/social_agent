@@ -16,6 +16,7 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("9. predictionContext");
     expect(desireSelectorSystemPrompt).toContain("10. attentionCandidates");
     expect(desireSelectorSystemPrompt).toContain("11. substrateBoundary");
+    expect(desireSelectorSystemPrompt).toContain("12. personKnowingProfile");
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
     expect(desireSelectorSystemPrompt).toContain("自然なhook");
@@ -26,6 +27,8 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("known value");
     expect(desireSelectorSystemPrompt).not.toContain("Conversation Goal");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
+    expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
+    expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
   });
 
   it("uses Mood only as a weight after Event/Concern/constraints", () => {
