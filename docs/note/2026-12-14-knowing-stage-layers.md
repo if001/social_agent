@@ -158,7 +158,6 @@ person_models
   id
   observer_agent_id
   subject_id
-  identity
   version
   created_at
   updated_at
@@ -216,22 +215,6 @@ botA -> botB:
 `subject_id`はuser/agentの両方を指す。
 agentは`agent:` prefixを付けず、`agents.id`と同じ値にする。
 `user-main`は予約済みとし、agent IDには使わない。
-
-### identityとcallName
-
-identityは人物の要約・役割・自己理解であり、
-呼び名を保存するfieldではない。
-
-```text
-person_models.identity:
-  アカという個体として知りたいことを追いかけるAgent
-
-PersonBasicKnowledge.callName:
-  アカ
-```
-
-呼び名はPersonBasicKnowledgeの`callName`を正本とする。
-identityへ名前を必須にしない。
 
 ### aspect
 
@@ -435,7 +418,6 @@ agent:
 
 personModels:
   - subjectId: aka
-    identity: ...
     aspects:
       character:
         summary: ...
@@ -451,12 +433,10 @@ personModels:
         confidence: inferred
 
   - subjectId: user-main
-    identity: ...
     aspects:
       ...
 
   - subjectId: shiro
-    identity: ...
     aspects:
       ...
 
@@ -482,7 +462,6 @@ substrate: ...
 ```ts
 type CurrentSelfView = {
   agentId: string;
-  identity: string;
   character: string;
   values: string;
   communicationStyle: string;
@@ -495,6 +474,7 @@ type CurrentSelfView = {
 削除:
 
 ```text
+identity
 disposition
 selfStory
 ```
@@ -513,7 +493,6 @@ self person_modelのaspectを更新する。
 対象:
 
 ```text
-identity
 character
 values
 communicationStyle
@@ -541,7 +520,7 @@ Evaluation fixtures
 ```
 
 selfStory / disposition依存を削除し、
-identity / character / values / commitmentsへ置き換える。
+character / values / communicationStyle / boundaries / commitmentsへ置き換える。
 
 ### background_experiences
 
@@ -550,12 +529,11 @@ background_experiencesは`background_experiences`テーブルへ保持する。
 ```text
 background_experiences
   ↓
-別tableのまま
+background_experiencesテーブルのまま
 ```
 
-Memoryへはinsertしない。
-background_experiencesをMemoryとして扱う必要がある場合は、
-既存のbackground_experiencesを検索対象にする。
+Memoryへinsertしない。
+background_experiencesに対する追加対応は不要。
 
 ### 初期化
 
