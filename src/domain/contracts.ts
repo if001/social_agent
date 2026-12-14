@@ -621,6 +621,7 @@ export const AgentCoreInputSchema = z.object({
     counterpart: z.string().trim().min(1).max(120).optional().describe("自律的なpeer開始又はidle再開で使う自然言語の相手表示。IDや配送先ではない")
   }).strict().optional().describe("現在のConversation文脈。Goalやmodeは持たない"),
   personBasicKnowledge: PersonBasicKnowledgeViewSchema.optional(),
+  personKnowingProfile: PersonKnowingProfileSchema.optional(),
   attentionCandidates: z.array(AttentionCandidateSchema).max(3).optional(),
   availableTools: z.array(z.object({ name: Id, description: NaturalLanguage, inputSchema: z.record(z.string(), z.unknown()) })),
   runtimeConstraints: z.array(NaturalLanguage),

@@ -779,6 +779,8 @@ describeDatabase("PostgreSQL persistence", () => {
     const loaded = await loader.load({ id: "person-context-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
     expect(loaded.personBasicKnowledge?.subjectKind).toBe("user");
     expect(loaded.personBasicKnowledge?.stable).toBe(false);
+    expect(loaded.personKnowingProfile).toMatchObject({ subjectId: "user-main" });
+    expect(loaded.personKnowingProfile?.basicCoverage).toBeCloseTo(0.14, 6);
     const basicFields = loaded.personBasicKnowledge?.fields ?? [];
     expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural", value: "京都" });
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
