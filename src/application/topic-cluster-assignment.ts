@@ -26,7 +26,7 @@ export function assignTopicCluster(input: TopicClusterAssignmentInput): TopicClu
   }
   if (best !== undefined && best.similarity >= input.assignThreshold) {
     const size = best.cluster.size + 1;
-    const centroid = normalize(best.cluster.centroid!.map((value, index) => (value * best.cluster.size + vector[index]!) / size));
+    const centroid = best.cluster.centroid!.map((value, index) => (value * best.cluster.size + vector[index]!) / size);
     return { kind: "existing", cluster: { ...best.cluster, centroid, size } };
   }
   return {

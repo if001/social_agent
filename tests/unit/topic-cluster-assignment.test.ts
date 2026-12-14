@@ -13,7 +13,10 @@ describe("topic cluster assignment", () => {
     expect(result.kind).toBe("existing");
     expect(result.cluster.clusterId).toBe("c1");
     expect(result.cluster.size).toBe(3);
-    expect(result.cluster.centroid).toHaveLength(2);
+    const input = [0.98, 0.2];
+    const length = Math.hypot(...input);
+    expect(result.cluster.centroid?.[0]).toBeCloseTo((2 * 1 + input[0]! / length) / 3, 9);
+    expect(result.cluster.centroid?.[1]).toBeCloseTo((2 * 0 + input[1]! / length) / 3, 9);
   });
 
   it("FR-90: creates a new cluster when similarity is below threshold", () => {
