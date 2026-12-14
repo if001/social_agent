@@ -3,10 +3,11 @@ import { lstat, rename } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import type { Pool } from "pg";
 import { initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
+import { initialSelfPersonModelChanges } from "../application/initial-self-person-model.js";
 import type { SchedulerTimings } from "../config/config.js";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
-import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
+import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, personModelAspects, personModels, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
@@ -57,6 +58,14 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       const initialSelf = initialSelfFromConfig(config);
       const updatedAt = new Date();
       await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
+      const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
+      const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, id), eq(personModels.subjectId, id))).limit(1))[0];
+      if (selfModel === undefined) throw new Error(`self person model was not found: ${id}`);
+      for (const change of initialSelfPersonModelChanges(config)) {
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: updatedAt, updatedAt })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt } });
+      }
+      await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, selfModel.id));
       await new ConcernRepository(tx).replace(id, initialState.concerns, updatedAt);
       }
     const suffix = `.before-reset-${randomUUID()}`;

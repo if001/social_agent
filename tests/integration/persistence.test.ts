@@ -110,6 +110,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
     await initializeAgent(pool, config, initialTimings);
     expect((await pool.query<{ kind: string }>("SELECT kind FROM autonomous_schedules WHERE agent_id=$1 AND kind='idle'", [config.agent.id])).rows).toEqual([{ kind: "idle" }]);
+    expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
     expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "reflection", delay_ms: 3_000 }]);
     await pool.query("UPDATE agent_states SET disposition='経験で得た傾向',mood_vector=$2,relationships=$3 WHERE agent_id=$1", [config.agent.id, { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, JSON.stringify([{ subjectId: "owner", description: "継続する関係" }])]);
     await setConcerns(config.agent.id, [{ id: "concern-existing", focus: "継続中の関心", motiveKinds: ["self-continuity"], status: "active" }]);
@@ -119,12 +120,17 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     const redesigned = await pool.query<{ disposition: string; self_story: string; commitments: string[]; relationships: unknown[] }>("SELECT disposition,self_story,commitments,relationships FROM agent_states WHERE agent_id=$1", [config.agent.id]);
     expect(redesigned.rows[0]?.disposition).toBe("経験で得た傾向"); expect(redesigned.rows[0]?.self_story).toContain("始まったばかり"); expect(redesigned.rows[0]?.commitments).toContain("対話相手との約束を守る"); expect(await getConcerns(config.agent.id)).toMatchObject([{ id: "concern-existing" }]); expect(redesigned.rows[0]?.relationships).toMatchObject([{ subjectId: "owner" }]);
-    await initializeAgent(pool, { ...config, family: { ...config.family, sharedDisposition: "更新した共通傾向" }, agent: { ...config.agent, initialDisposition: "映像史とAI技術が好きで、誇張は嫌い" } }, initialTimings, { overwriteConfiguredSelf: true });
+    await initializeAgent(pool, { ...config, family: { ...config.family, sharedDisposition: "更新した共通傾向" }, agent: { ...config.agent, initialDisposition: "映像史とAI技術が好きで、誇張は嫌い", selfStory: "更新した自己理解" } }, initialTimings, { overwriteConfiguredSelf: true });
     const overwritten = await pool.query<{ shared_disposition: string; disposition: string; commitments: string[]; mood: unknown; relationships: unknown; version: number }>("SELECT f.shared_disposition,s.disposition,s.commitments,s.mood_vector AS mood,s.relationships,s.version FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id WHERE a.id=$1", [config.agent.id]);
     expect(overwritten.rows[0]).toMatchObject({ shared_disposition: "更新した共通傾向", mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, relationships: [{ subjectId: "owner" }], version: 1 });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     expect(overwritten.rows[0]?.disposition).toContain("更新した共通傾向");
     expect(overwritten.rows[0]?.disposition).toContain("映像史とAI技術が好き");
+    const overwrittenSelf = await pool.query<{ summary: string }>("SELECT pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 AND pa.aspect='character'", [config.agent.id]);
+    expect(overwrittenSelf.rows[0]?.summary).toContain("更新した共通傾向");
+    expect(overwrittenSelf.rows[0]?.summary).toContain("映像史とAI技術が好き");
+    const overwrittenValues = await pool.query<{ summary: string }>("SELECT pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 AND pa.aspect='values'", [config.agent.id]);
+    expect(overwrittenValues.rows[0]?.summary).toContain("更新した自己理解");
   });
 
   it("NFR-8: rolls back event and outbox as one unit", async () => {
@@ -716,6 +722,24 @@ describeDatabase("PostgreSQL persistence", () => {
     await repository.repairEventExperience({ integrationId: "experience-requeue-integration", agentId, sourceEvent: { id: "experience-requeue-event", agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} }, sourceRunId: "experience-requeue-run", input, result: { output: { desire: { focus: "整理", intention: "rest" }, action: { type: "no-external-action", reason: "maintenance" } }, toolExecutions: [] } }, { summary: "補完対象のEventを整理した", facts: ["Event Experienceを補完した"] });
     expect((await pool.query<{ status: string; mood: unknown; output: { memories: unknown[]; experience: { summary: string } } }>("SELECT i.status,i.output,s.mood_vector AS mood FROM experience_integrations i JOIN agent_runs r ON r.id=i.source_run_id JOIN agent_states s ON s.agent_id=r.agent_id WHERE i.id='experience-requeue-integration' ")).rows[0]).toMatchObject({ status: "completed", mood: { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} }, output: { memories: [], experience: { summary: "補完対象のEventを整理した" } } });
     expect((await pool.query("SELECT 1 FROM event_experiences WHERE event_id='experience-requeue-event'")).rowCount).toBe(1);
+  });
+
+  it("NFR-11: rolls back the self person model when initialization fails", async () => {
+    const config = {
+      version: 1 as const,
+      family: { id: "rollback-family", name: "Rollback", sharedDisposition: "共通傾向", baseInstruction: "根拠を区別する" },
+      agent: { id: "rollback-agent", identity: "Rollback Agent", initialDisposition: "慎重に判断する", selfNarrative: "開始", selfContinuity: "経験をつなぐ" },
+      initialState: { mood: {}, concerns: [], relationships: [] }
+    };
+    const failedConfig = {
+      ...config,
+      initialState: { ...config.initialState, concerns: [
+        { id: "rollback-concern-1", focus: "失敗するConcern 1", motiveKinds: ["curiosity" as const], status: "active" as const },
+        { id: "rollback-concern-2", focus: "失敗するConcern 2", motiveKinds: ["curiosity" as const], status: "active" as const }
+      ] }
+    };
+    await expect(initializeAgent(pool, failedConfig)).rejects.toThrow();
+    expect((await pool.query<{ agents: number; models: number; concerns: number }>("SELECT (SELECT count(*) FROM agents WHERE id='rollback-agent')::int AS agents,(SELECT count(*) FROM person_models WHERE observer_agent_id='rollback-agent')::int AS models,(SELECT count(*) FROM concerns WHERE agent_id='rollback-agent')::int AS concerns")).rows[0]).toEqual({ agents: 0, models: 0, concerns: 0 });
   });
 
   it("FR-44: rejects a Concern Reflector create before the targeted writer can persist it", async () => {

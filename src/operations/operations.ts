@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 
 import { initialSelfFromConfig, type BackgroundExperienceFile, type InitialSelfConfig } from "../domain/contracts.js";
+import { initialSelfPersonModelChanges } from "../application/initial-self-person-model.js";
 import { replaceBackgroundExperiences } from "./background-experiences.js";
 import type { SchedulerTimings } from "../config/config.js";
 
@@ -9,7 +10,7 @@ import type { LifecycleState } from "../bootstrap/lifecycle.js";
 import { redactSecrets } from "../observability/redaction.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
-import { agentFamilies, agents, agentStates, autonomousSchedules } from "../infrastructure/persistence/schema.js";
+import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
 type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
@@ -22,6 +23,17 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
   await database.transaction(async (tx) => {
     await tx.insert(agentFamilies).values({ id: family.id, name: family.name, sharedDisposition: family.sharedDisposition, baseInstruction: family.baseInstruction }).onConflictDoNothing({ target: agentFamilies.id });
     await tx.insert(agents).values({ id: agent.id, familyId: family.id, identity: agent.identity, initialDisposition: agent.initialDisposition }).onConflictDoNothing({ target: agents.id });
+    const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${agent.id}`, observerAgentId: agent.id, subjectId: agent.id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
+    if (insertedSelfModel.length === 1 || options.overwriteConfiguredSelf === true) {
+      const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, agent.id))).limit(1))[0];
+      if (selfModel === undefined) throw new Error("self person model was not created");
+      const now = new Date();
+      for (const change of initialSelfPersonModelChanges(config)) {
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });
+      }
+      await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
+    }
     const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);
     if (options.overwriteConfiguredSelf === true) {
