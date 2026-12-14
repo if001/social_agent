@@ -48,8 +48,8 @@ describe("Tachikoma-like initial configuration", () => {
   it("C-01, C-02: keeps the other peer as a playmate and rival in Relationship", async () => {
     const aka = await initialSelf("aka");
     const shiro = await initialSelf("shiro");
-    expect(aka.initialState.relationships[0]?.subjectId).toBe("agent:shiro");
-    expect(shiro.initialState.relationships[0]?.subjectId).toBe("agent:aka");
+    expect(aka.initialState.relationships[0]?.subjectId).toBe("shiro");
+    expect(shiro.initialState.relationships[0]?.subjectId).toBe("aka");
     expect(aka.initialState.relationships[0]?.description).toContain("遊");
     expect(aka.initialState.relationships[0]?.description).toContain("信頼");
     expect(aka.initialState.relationships[0]?.description).toContain("負け");

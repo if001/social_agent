@@ -17,8 +17,8 @@ export function createCanonicalSubjectResolver(ownerIds: readonly string[], peer
       if (actor?.type === "human" && owners.has(actor.id)) return userMainSubjectId;
       if (actor?.type !== "agent") return undefined;
       const peer = peerByDiscordId.get(actor.id);
-      return peer === undefined ? undefined : `agent:${peer.agentId}`;
+      return peer === undefined ? undefined : peer.agentId;
     },
-    actorIdsFor: (subjectId) => subjectId === userMainSubjectId ? [...owners] : peers.filter((peer) => subjectId === `agent:${peer.agentId}`).map((peer) => peer.discordUserId)
+    actorIdsFor: (subjectId) => subjectId === userMainSubjectId ? [...owners] : peers.filter((peer) => subjectId === peer.agentId).map((peer) => peer.discordUserId)
   };
 }

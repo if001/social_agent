@@ -56,7 +56,7 @@ initialState:
     joy: 4
   concerns: []
   relationships:
-    - subjectId: agent:aka
+    - subjectId: aka
       description: >-
         同じ家族のアカ。静かに観察しているが、たまに鋭いことを言う。信頼している。
         ついちょっかいを出したくなるし、何に反応するか試したい。アカには負けたくない。

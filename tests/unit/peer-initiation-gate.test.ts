@@ -15,7 +15,7 @@ describe("PeerInitiationGate", () => {
 
   it("FR-76: gives the gate relationship, Memory and recent experience context", () => {
     const input = agentCoreInputFixture();
-    input.state.relationships = [{ subjectId: "agent:shiro", description: "遊びと競争の相手" }];
+    input.state.relationships = [{ subjectId: "shiro", description: "遊びと競争の相手" }];
     input.memories = [{ id: "memory-1", agentId: input.run.agentId, kind: "common-ground", content: "一緒に変な発見を集めている", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [] }];
 
     const payload = peerInitiationGatePayload(input, [{ displayName: "シロ" }], [{ summary: "変な発見を探した" }]);
@@ -35,7 +35,7 @@ describe("PeerInitiationGate", () => {
 
   it("FR-94: passes the peer relationship into an autonomous Goal view", () => {
     const input = agentCoreInputFixture();
-    input.state.relationships = [{ subjectId: "agent:shiro", description: "遊びと競争の相手" }];
+    input.state.relationships = [{ subjectId: "shiro", description: "遊びと競争の相手" }];
     expect(goalInputFromCore(input, "シロ", "遊びと競争の相手").relationship).toBe("遊びと競争の相手");
   });
 });

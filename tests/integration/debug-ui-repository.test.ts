@@ -30,7 +30,7 @@ describeDatabase("Debug UI repository", () => {
 
   it("FR-94, NFR-12: shows Conversation status on messages without Goal/mode", async () => {
     const at = new Date("2026-12-03T13:00:00.000Z");
-    await database.pool.query("INSERT INTO conversations(id,agent_id,status,counterpart_subject_id,started_event_id,last_event_id,last_activity_at) VALUES ('debug-agent:goal-conversation','debug-agent','active','agent:peer',NULL,NULL,$1)", [at]);
+    await database.pool.query("INSERT INTO conversations(id,agent_id,status,counterpart_subject_id,started_event_id,last_event_id,last_activity_at) VALUES ('debug-agent:goal-conversation','debug-agent','active','peer',NULL,NULL,$1)", [at]);
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('goal-root','debug-agent','message-received','{\"summary\":\"root\"}','test','completed',$1),('goal-reply-1','debug-agent','message-received','{\"summary\":\"reply\"}','test','completed',$1)", [at]);
     await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at) VALUES ('goal-run-1','debug-agent','goal-root',1,$1,$1),('goal-run-2','debug-agent','goal-reply-1',1,$1,$1)", [at]);
     await database.pool.query("INSERT INTO conversation_messages(agent_id,external_message_id,parent_known,conversation_id,direction,event_id,run_id,created_at) VALUES ('debug-agent','goal-message-root',true,'debug-agent:goal-conversation','inbound','goal-root',NULL,$1),('debug-agent','goal-message-reply-1',true,'debug-agent:goal-conversation','outbound','goal-root','goal-run-1',$1),('debug-agent','goal-message-reply-2',true,'debug-agent:goal-conversation','outbound','goal-reply-1','goal-run-2',$1)", [at]);

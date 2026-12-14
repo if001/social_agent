@@ -265,7 +265,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
 
   async personBasicUnits(input: ReflectionInput): Promise<readonly PersonBasicExtractionUnit[]> {
     const subjects = [...new Set([...input.state.relationships.map(({ subjectId }) => subjectId), ...input.memories.flatMap(({ subjects: ids }) => ids)])]
-      .filter((subjectId) => subjectId === userMainSubjectId || subjectId.startsWith("agent:"))
+      
       .slice(0, 3);
     if (subjects.length === 0) return [];
     const existingRows = await this.database.db.select({ subjectId: personBasicKnowledge.subjectId, field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, input.agentId), inArray(personBasicKnowledge.subjectId, subjects)));
@@ -550,7 +550,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
     const current = RelationshipSchema.array().parse(row.relationships);
     const changes: RelationshipChange[] = output.relationshipChanges.flatMap<RelationshipChange>((change) => {
-      const matches = current.filter((relationship) => relationship.description === change.currentDescription && (relationship.subjectId === userMainSubjectId || relationship.subjectId.startsWith("agent:")));
+      const matches = current.filter((relationship) => relationship.description === change.currentDescription && true);
       const previous = matches.length === 1 ? matches[0] : undefined;
       if (previous === undefined) return [];
       return change.operation === "remove"
