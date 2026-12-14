@@ -46,9 +46,9 @@ Stage 3の頻度が上がる
 ```ts
 type KnowingLevel = {
   basicCoverage: number;
-  personMemoryDepth: number;
+  topicBreadth: number;
+  topicDepth: number;
   relationshipDepth: number;
-  overall: number;
 };
 ```
 
@@ -63,31 +63,104 @@ location
 など
 ```
 
-### personMemoryDepth
+### topicBreadth
 
-相手に関するMemoryの蓄積。
+相手に関するMemoryをembeddingでクラスタリングし、
+話題の広さを表す。
 
 ```text
-- 相手に紐づくMemory数
-- 話題の多様性
-- 最近のMemoryか
-- 未完了の予定・出来事があるか
+cluster = 一つの話題
 ```
 
-単純な件数ではなく、distinct topics / recency / unresolved themes を見る。
+推奨する指標:
+
+```text
+topicCount:
+  有効なcluster数
+
+topicDepth:
+  clusterあたりのMemory数（平均または中央値）
+
+topicBalance:
+  cluster間の偏りの少なさ
+```
+
+```text
+topicBreadth =
+  topicCountを飽和させた値 * topicBalance
+```
+
+例:
+
+```text
+cluster A: 8件
+cluster B: 7件
+cluster C: 6件
+  → topicCount 3、topicBalance 高い
+
+cluster A: 20件
+cluster B: 1件
+  → topicCount 2、topicBalance 低い
+```
+
+`topicCount`だけをbreadthにしない。
+ノイズclusterを防ぐため、次を固定する。
+
+```text
+- 最小cluster size
+  例: 2件未満はノイズ
+- 近いclusterのmerge
+- 同じEvent由来Memoryの重複排除
+- clustering algorithm / distance threshold / seed
+```
+
+embeddingの分散は外れ値に弱いため、
+cluster sizeの分布・entropyを併用する。
 
 ### relationshipDepth
 
-Relationshipの蓄積。
+Relationshipそのものの内容を評価する。
+
+Relationshipはcommon-ground / person Memoryから作られるため、
+同じMemoryをdepthの主根拠にすると循環する。
+
+RelationshipDepthは次から派生させる。
 
 ```text
-- Relationshipが最近更新されたか
-- state_changesのrelationships更新
-- 価値観・境界・コミュニケーションに関するMemory
-- 未解決の関係的な話題
+- Relationshipに現れている理解の広さ
+- Relationshipの安定性
+- 最近のMemoryとの整合性
+- 予測・更新のずれ
 ```
 
-Relationshipの文章量だけでは測らない。
+現状のRelationshipは2〜4文のテキストで、
+更新理由・subject・evidenceを構造化して持たない。
+そのため、Relationship更新回数だけをdepthにしない。
+
+簡易的には、Relationshipの内容を
+「最近のMemoryを説明できるか」で評価する。
+
+```text
+Relationshipから最近のMemoryを予測する
+  ↓
+実際のMemoryと比較する
+  ↓
+予測が外れる
+  → まだ知らない部分がある
+  → Relationshipを更新する
+```
+
+現時点では、この完全な予測loopは複雑なので、
+次の代理指標から始める。
+
+```text
+- Relationship descriptionが扱っている理解の種類
+  （価値観・コミュニケーション・境界・関係の変化など）
+- currentDescriptionからdescriptionへの変化量
+- 変化が同じ内容の言い換えか、新しい理解か
+- Relationship更新後の安定性
+- Relationshipと最近のMemoryの矛盾・未説明部分
+```
 
 ### overall
 
@@ -96,8 +169,9 @@ Relationshipの文章量だけでは測らない。
 ```text
 overall =
   0.4 * basicCoverage
-  + 0.35 * personMemoryDepth
-  + 0.25 * relationshipDepth
+  + 0.35 * topicBreadth
+  + 0.15 * topicDepth
+  + 0.10 * relationshipDepth
 ```
 
 重みはbotごとに設定してもよい。
@@ -267,7 +341,8 @@ Attention / Desireが今回のEventで基本情報質問を優先する。
 type ConcernFocusContext = {
   knowingStage: "basic" | "getting-to-know" | "established";
   basicGaps: string[];
-  personMemoryDepth: number;
+  topicBreadth: number;
+  topicDepth: number;
   relationshipDepth: number;
 };
 ```
