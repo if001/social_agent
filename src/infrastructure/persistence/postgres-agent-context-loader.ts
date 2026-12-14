@@ -116,9 +116,11 @@ export class PostgresGateSummaryReader {
 export class PostgresAgentContextLoader {
   readonly #builder: ContextBuilder;
   readonly #personKnowing: PostgresPersonKnowingProfileService;
+  readonly #personModels: PostgresPersonModelRepository;
   constructor(private readonly options: PostgresAgentContextLoaderOptions) {
     this.#builder = new ContextBuilder(options.logger);
-    this.#personKnowing = new PostgresPersonKnowingProfileService(options.database, new PostgresPersonModelRepository(options.database, options.ids, () => new Date()), new PostgresPersonTopicClusterRepository(options.database));
+    this.#personModels = new PostgresPersonModelRepository(options.database, options.ids, () => new Date());
+    this.#personKnowing = new PostgresPersonKnowingProfileService(options.database, this.#personModels, new PostgresPersonTopicClusterRepository(options.database));
   }
 
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
@@ -219,6 +221,9 @@ export class PostgresAgentContextLoader {
       ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });
+    const selfModel = await this.#personModels.find(event.agentId, event.agentId);
+    const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary ?? agent.disposition;
+    const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary ?? agent.self_story;
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
@@ -227,7 +232,7 @@ export class PostgresAgentContextLoader {
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: agent.disposition, selfStory: agent.self_story, commitments: agent.commitments }) },
+      currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: selfCharacter, selfStory: selfValues, commitments: agent.commitments }) },
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
