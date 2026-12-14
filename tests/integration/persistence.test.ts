@@ -1337,6 +1337,43 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM tool_executions WHERE run_id='failed-filter-run'")).rowCount).toBe(0);
   });
 
+  it("FR-90, NFR-11: assigns topic clusters for Memories created by Experience Integration", async () => {
+    const agentId = "topic-wired-agent"; const eventId = "topic-wired-event"; const integrationId = "topic-wired-integration"; const runId = "topic-wired-run";
+    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Topic Wired Agent','Careful')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "京都の話をした" }, fixtureInstant]);
+    const core = agentCoreInputFixture();
+    const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
+    const result = { output: { desire: { focus: "居住地", intention: "verify" as const }, action: { type: "no-external-action" as const, reason: "maintenance" } }, toolExecutions: [] };
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,$6,$6)", [runId, agentId, eventId, input, result, fixtureInstant]);
+    const request = { integrationId, agentId, sourceEvent: { id: eventId, agentId, kind: "internal" as const, occurredAt: fixtureInstant, payload: { actorId: "owner", actorType: "human" as const } }, sourceRunId: runId, input, result };
+    const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+    const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["topic-wired-memory"]), () => new Date(fixtureInstant), { prepareMemory: () => Promise.resolve({ status: "ready", vector, model: "embed", dimension: 768 }) }, createCanonicalSubjectResolver(["owner"]));
+    await repository.begin(request);
+    await repository.apply(request, { experience: { summary: "京都の話をした", facts: ["ユーザーは京都に住んでいると言った"] }, memories: [{ content: "ユーザーは京都に住んでいると言った", target: "semantic" as const, perspective: "user" as const }] });
+    expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM person_topic_assignments WHERE observer_agent_id=$1 AND subject_id='user-main'", [agentId])).rows[0]?.count).toBe(1);
+    expect((await pool.query<{ size: number }>("SELECT size FROM person_topic_clusters WHERE observer_agent_id=$1 AND subject_id='user-main'", [agentId])).rows[0]?.size).toBe(1);
+  });
+
+  it("FR-90, NFR-11: keeps saved Memory when topic assignment fails", async () => {
+    const agentId = "topic-failure-agent"; const eventId = "topic-failure-event"; const integrationId = "topic-failure-integration"; const runId = "topic-failure-run";
+    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Topic Failure Agent','Careful')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "不正なsubjectの話" }, fixtureInstant]);
+    const core = agentCoreInputFixture();
+    const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
+    const result = { output: { desire: { focus: "居住地", intention: "verify" as const }, action: { type: "no-external-action" as const, reason: "maintenance" } }, toolExecutions: [] };
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,$6,$6)", [runId, agentId, eventId, input, result, fixtureInstant]);
+    const request = { integrationId, agentId, sourceEvent: { id: eventId, agentId, kind: "internal" as const, occurredAt: fixtureInstant, payload: { actorId: "owner", actorType: "human" as const } }, sourceRunId: runId, input, result };
+    const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+    const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["topic-failure-memory"]), () => new Date(fixtureInstant), { prepareMemory: () => Promise.resolve({ status: "ready", vector, model: "embed", dimension: 768 }) }, { resolve: () => "missing-agent-subject", actorIdsFor: () => [] });
+    await repository.begin(request);
+    await repository.apply(request, { experience: { summary: "不正なsubjectの話", facts: ["保存は成功する"] }, memories: [{ content: "保存は成功する", target: "semantic" as const, perspective: "user" as const }] });
+    expect((await pool.query<{ status: string }>("SELECT status FROM experience_integrations WHERE id=$1", [integrationId])).rows[0]?.status).toBe("completed");
+    expect((await pool.query("SELECT 1 FROM memories WHERE id='topic-failure-memory'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT 1 FROM person_topic_assignments WHERE observer_agent_id=$1", [agentId])).rowCount).toBe(0);
+  });
+
   it("FR-15, NFR-8: records Tool side effects when final Agent output fails without marking the message complete", async () => {
     const version = (await pool.query<{ version: number }>("SELECT version FROM agent_states WHERE agent_id='a'")).rows[0]?.version ?? 0;
     const input = agentCoreInputFixture();

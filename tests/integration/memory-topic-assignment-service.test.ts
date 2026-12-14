@@ -54,4 +54,19 @@ describeDatabase("memory topic assignment service", () => {
     expect(await clusters.listClusters("mtas-observer", "user-main")).toHaveLength(2);
     expect((await clusters.listAssignments("mtas-observer", "mtas-observer"))).toEqual([]);
   });
+
+  it("FR-90, NFR-11: assignPending processes ready memories without assignments", async () => {
+    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('mtas-pending-agent','mtas-family','Pending Agent','Curious')");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-pending-ready','mtas-pending-agent','semantic','未処理の話題',now(),$1::vector,'embed',768,'ready')", [vector(2)]);
+    await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-pending-ready','user-main')");
+    expect(await service.assignPending("mtas-pending-agent")).toBe(1);
+    expect(await service.assignPending("mtas-pending-agent")).toBe(0);
+  });
+
+  it("FR-90, NFR-11: skips a failing memory and continues the batch", async () => {
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-aa-poison','mtas-observer','semantic','壊れたsubject',now(),$1::vector,'embed',768,'ready'),('mtas-zz-valid','mtas-observer','semantic','有効なsubject',now(),$2::vector,'embed',768,'ready')", [vector(3), vector(4)]);
+    await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-aa-poison','unknown-subject'),('mtas-zz-valid','user-main')");
+    expect(await service.assignPending("mtas-observer")).toBe(1);
+    expect((await clusters.listAssignments("mtas-observer", "user-main")).some(({ memoryId }) => memoryId === "mtas-zz-valid")).toBe(true);
+  });
 });

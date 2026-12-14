@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { assignTopicCluster } from "../../application/topic-cluster-assignment.js";
 import { DomainError } from "../../domain/contracts.js";
@@ -10,6 +10,20 @@ export class PostgresMemoryTopicAssignmentService {
     private readonly database: RuntimeDatabase,
     private readonly assignThreshold = 0.8
   ) {}
+
+  async assignPending(agentId?: string, limit = 100): Promise<number> {
+    const rows = await this.database.db.selectDistinct({ id: memories.id }).from(memories)
+      .innerJoin(memorySubjects, eq(memorySubjects.memoryId, memories.id))
+      .leftJoin(personTopicAssignments, and(eq(personTopicAssignments.observerAgentId, memories.agentId), eq(personTopicAssignments.subjectId, memorySubjects.subjectId), eq(personTopicAssignments.memoryId, memories.id)))
+      .where(and(eq(memories.embeddingStatus, "ready"), isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
+      .orderBy(asc(memories.id))
+      .limit(Math.max(1, Math.min(limit, 500)));
+    let assigned = 0;
+    for (const { id } of rows) {
+      try { assigned += await this.assignNewMemory(id); } catch { /* Leave the failing memory unassigned for a later retry. */ }
+    }
+    return assigned;
+  }
 
   async assignNewMemory(memoryId: string): Promise<number> {
     const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension, embeddingStatus: memories.embeddingStatus }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
