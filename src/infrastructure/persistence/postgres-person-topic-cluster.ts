@@ -23,7 +23,7 @@ export class PostgresPersonTopicClusterRepository implements PersonTopicClusterR
     const value = PersonTopicClusterSchema.parse(cluster);
     const at = new Date();
     await this.database.db.insert(personTopicClusters).values({ observerAgentId: value.observerAgentId, subjectId: value.subjectId, clusterId: value.clusterId, centroid: value.centroid === undefined ? null : [...value.centroid], embeddingModel: value.embeddingModel ?? null, embeddingDimension: value.embeddingDimension ?? null, size: value.size, updatedAt: at })
-      .onConflictDoUpdate({ target: [personTopicClusters.observerAgentId, personTopicClusters.subjectId, personTopicClusters.clusterId], set: { centroid: value.centroid === undefined ? null : [...value.centroid], embeddingModel: value.embeddingModel ?? null, embeddingDimension: value.embeddingDimension ?? null, size: value.size, updatedAt: at } });
+      .onConflictDoUpdate({ target: [personTopicClusters.observerAgentId, personTopicClusters.subjectId, personTopicClusters.clusterId], set: { size: value.size, updatedAt: at, ...(value.centroid === undefined ? {} : { centroid: [...value.centroid] }), ...(value.embeddingModel === undefined ? {} : { embeddingModel: value.embeddingModel }), ...(value.embeddingDimension === undefined ? {} : { embeddingDimension: value.embeddingDimension }) } });
   }
 
   async removeCluster(observerAgentId: string, subjectId: string, clusterId: string): Promise<void> {

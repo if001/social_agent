@@ -23,7 +23,11 @@ describeDatabase("person topic cluster repository", () => {
     const centroid = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     await repository.upsertCluster({ observerAgentId: "ptc-observer", subjectId: "user-main", clusterId: "c1", centroid, embeddingModel: "embed", embeddingDimension: 768, size: 1 });
     await repository.upsertAssignment({ observerAgentId: "ptc-observer", subjectId: "user-main", memoryId: "ptc-memory", clusterId: "c1" });
-    expect(await repository.listClusters("ptc-observer", "user-main")).toMatchObject([{ clusterId: "c1", size: 1, centroid: expect.any(Array) }]);
+    const clusters = await repository.listClusters("ptc-observer", "user-main");
+    expect(clusters).toMatchObject([{ clusterId: "c1", size: 1 }]);
+    expect(clusters[0]?.centroid).toHaveLength(768);
+    await repository.upsertCluster({ observerAgentId: "ptc-observer", subjectId: "user-main", clusterId: "c1", size: 2 });
+    expect((await repository.listClusters("ptc-observer", "user-main"))[0]?.centroid).toHaveLength(768);
     expect(await repository.listAssignments("ptc-observer", "user-main")).toMatchObject([{ memoryId: "ptc-memory", clusterId: "c1" }]);
     await repository.removeCluster("ptc-observer", "user-main", "c1");
     expect(await repository.listAssignments("ptc-observer", "user-main")).toEqual([]);
