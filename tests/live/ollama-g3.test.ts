@@ -31,8 +31,12 @@ describe("live Ollama G3", () => {
       await adminPool.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA app TO ${identifier(runtimeRole)}`);
       await initializeAgent(pool, {
         version: 1,
-        family: { id: "live-g3-family", name: "Live G3", sharedDisposition: "観察を言語化する", baseInstruction: "会話を続ける" },
-        agent: { id: "live-g3-agent", identity: "Live G3 Agent", initialDisposition: "観察を確かめる", raisonDetre: "経験を意味づける", selfNarrative: "検証中", selfContinuity: "経験を次へつなぐ" },
+        family: { id: "live-g3-family", name: "Live G3" },
+        agent: { id: "live-g3-agent", raisonDetre: "経験を意味づける" },
+        personModels: [{ subjectId: "live-g3-agent", aspects: [
+          { aspect: "character" as const, summary: "観察を言語化する\n観察を確かめる", confidence: "confirmed" as const },
+          { aspect: "values" as const, summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
+        ] }],
         initialState: { mood: {}, concerns: [], relationships: [] }
       });
       const occurredAt = new Date().toISOString();

@@ -21,7 +21,6 @@
     "concern:migrate:single-active": "node --env-file=.env --import tsx scripts/migrate-concerns-single-active.ts",
     "concern:migrate:single-active:test": "node --env-file=.env.db.test --import tsx scripts/migrate-concerns-single-active.ts --allow-runtime-url",
     "relationship:reset": "node --env-file=.env --import tsx scripts/reset-relationships.ts",
-    "self-story:reset": "node --env-file=.env --import tsx scripts/reset-self-story.ts",
     "db:grant:reflection-tools": "node --env-file=.env --import tsx scripts/grant-reflection-tool-executions.ts",
     "db:rebaseline:app-schema": "node --import tsx scripts/rebaseline-drizzle-app-schema.ts",
     "db:rebaseline:test-migrations": "node --env-file=.env.db.test --import tsx scripts/rebaseline-test-migration-ledger.ts",

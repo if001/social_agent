@@ -14,9 +14,9 @@ describeDatabase("Concern creation persistence", () => {
   beforeAll(async () => {
     database = createIntegrationDatabase();
     await database.prepare();
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('family','Family','Curious','Help')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('a','family','Agent A','Calm'),('b','family','Agent B','Bold'),('c','family','Agent C','Quiet')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ('a','Careful learner','Growing continuously','[]','[]','Calm'),('b','Bold learner','Growing continuously','[]','[]','Bold'),('c','Quiet learner','Growing continuously','[]','[]','Quiet')");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family'),('c','family')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood) VALUES ('a','[]','[]','Calm'),('b','[]','[]','Bold'),('c','[]','[]','Quiet')");
     repository = new PostgresConcernCreationRepository(createRuntimeDatabase(database.pool));
   });
 

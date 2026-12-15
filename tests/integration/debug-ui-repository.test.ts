@@ -19,9 +19,9 @@ describeDatabase("Debug UI repository", () => {
     const role = (await database.pool.query<{ current_user: string }>("SELECT current_user")).rows[0]?.current_user;
     if (role !== undefined) await database.admin.query(`GRANT SELECT ON TABLE app.conversation_route_decisions TO ${JSON.stringify(role).replaceAll('"', '"')}`);
     const occurredAt = new Date("2026-11-28T00:00:00.000Z");
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('family','Family','Curious','Observe')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('debug-agent','family','Debug','Curious')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood,version) VALUES ('debug-agent','Curious','Story','[]','[]','calm',1)");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('debug-agent','family')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood,version) VALUES ('debug-agent','[]','[]','calm',1)");
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('debug-event','debug-agent','user-message','{}','test','completed',$1)", [occurredAt]);
     await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at) VALUES ('debug-run','debug-agent','debug-event',1,$1,$1)", [occurredAt]);
   });

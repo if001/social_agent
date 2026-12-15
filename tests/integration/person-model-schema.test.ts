@@ -21,8 +21,8 @@ describeDatabase("person model schema", () => {
   });
 
   it("NFR-11: enforces person model uniqueness and aspect constraints", async () => {
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('pm-family','Family','Curious','Observe')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('pm-observer','pm-family','Observer','Curious')");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('pm-family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('pm-observer','pm-family')");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id) VALUES ('pm-self','pm-observer','pm-observer')");
     await expect(database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id) VALUES ('pm-self-duplicate','pm-observer','pm-observer')")).rejects.toThrow();
     await expect(database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('pm-self','unknown','x')")).rejects.toThrow();

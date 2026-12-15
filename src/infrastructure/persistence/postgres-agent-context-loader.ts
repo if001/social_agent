@@ -22,10 +22,9 @@ import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type
 import { selfChangeText } from "../../application/self-change.js";
 
 type AgentRow = {
-  id: string; family_id: string; identity: string; initial_disposition: string; active: boolean;
-  disposition: string; self_story: string; commitments: unknown; relationships: unknown;
+  id: string; family_id: string; active: boolean;
+  commitments: unknown; relationships: unknown;
   mood: unknown; version: number; state_updated_at: Date;
-  shared_disposition: string; base_instruction: string;
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
 
@@ -129,15 +128,11 @@ export class PostgresAgentContextLoader {
     const auditedObservation = observationFromEvent(event);
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({
-      id: agents.id, family_id: agents.familyId, identity: agents.identity,
-      initial_disposition: agents.initialDisposition, active: agents.active,
-      disposition: agentStates.disposition, self_story: agentStates.selfStory,
+      id: agents.id, family_id: agents.familyId, active: agents.active,
       commitments: agentStates.commitments,
       relationships: agentStates.relationships, mood: agentStates.moodVector,
-      version: agentStates.version, state_updated_at: agentStates.updatedAt,
-      shared_disposition: agentFamilies.sharedDisposition, base_instruction: agentFamilies.baseInstruction
+      version: agentStates.version, state_updated_at: agentStates.updatedAt
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
-      .innerJoin(agentFamilies, eq(agentFamilies.id, agents.familyId))
       .where(eq(agents.id, event.agentId)).limit(1))[0] as AgentRow | undefined;
     if (agent === undefined || !agent.active) throw new DomainError("NOT_FOUND", `Active Agent not found: ${event.agentId}`);
     const currentConcerns = await new ConcernRepository(this.options.database.db).list(event.agentId);
@@ -222,8 +217,8 @@ export class PostgresAgentContextLoader {
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });
     const selfModel = await this.#personModels.find(event.agentId, event.agentId);
-    const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary ?? agent.disposition;
-    const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary ?? agent.self_story;
+    const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary;
+    const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary;
     const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
     const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
@@ -234,14 +229,14 @@ export class PostgresAgentContextLoader {
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, character: selfCharacter, values: selfValues, ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }), commitments: CurrentCommitmentsSchema.parse(agent.commitments) },
+      currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }), commitments: CurrentCommitmentsSchema.parse(agent.commitments) },
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
-      runtimeConstraints: [agent.base_instruction.trim(), "Toolの結果と他Agentからの伝聞は出典を区別すること"].filter((value) => value.length > 0),
+      runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
       limits: this.options.limits
     }, this.options.budget));
     return { ...built, persistentState: state, ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };

@@ -57,7 +57,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       ]);
       const initialSelf = initialSelfFromConfig(config);
       const updatedAt = new Date();
-      await tx.update(agentStates).set({ disposition: initialSelf.character ?? "", selfStory: initialSelf.values ?? "", commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
+      await tx.update(agentStates).set({ commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
       const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, id), eq(personModels.subjectId, id))).limit(1))[0];
       if (selfModel === undefined) throw new Error(`self person model was not found: ${id}`);

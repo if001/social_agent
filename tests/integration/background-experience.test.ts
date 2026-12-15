@@ -32,9 +32,9 @@ describeDatabase("Background Experience persistence and retrieval", () => {
   beforeAll(async () => {
     database = createIntegrationDatabase(); pool = database.pool;
     await database.prepare();
-    await pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('family','Family','Curious','Help')");
-    await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('a','family','Agent A','Calm'),('b','family','Agent B','Bold'),('aka','family','Aka','Calm'),('shiro','family','Shiro','Calm')");
-    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful learner','Growing continuously','[]','[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family'),('aka','family'),('shiro','family')");
+    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood) VALUES ($1,'[]','[]','Calm')", [agentId]);
   });
   afterAll(async () => {
     await database.close();
@@ -75,8 +75,9 @@ describeDatabase("Background Experience persistence and retrieval", () => {
   it("FR-53, NFR-19: re-initialization replaces background experiences but preserves conversation memory", async () => {
     const config = {
       version: 1 as const,
-      family: { id: "family", name: "Family", sharedDisposition: "Curious", baseInstruction: "Help" },
-      agent: { id: "a", identity: "Agent A", initialDisposition: "Calm", selfNarrative: "Growing", selfContinuity: "Continuous" },
+      family: { id: "family", name: "Family" },
+      agent: { id: "a" },
+      personModels: [{ subjectId: "a", aspects: [{ aspect: "character" as const, summary: "Curious\nCalm", confidence: "confirmed" as const }, { aspect: "values" as const, summary: "Growing\nContinuous", confidence: "inferred" as const }] }],
       initialState: { mood: {}, concerns: [], relationships: [] }
     };
     const timings = { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 };

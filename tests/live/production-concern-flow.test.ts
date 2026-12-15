@@ -53,8 +53,12 @@ describeProduction("production DB concern flow", () => {
       }
       await initializeAgent(pool, {
         version: 1,
-        family: { id: familyId, name: "Live production verification", sharedDisposition: "経験を確かめる", baseInstruction: "日本語で短く応答する" },
-        agent: { id: agentId, identity: "Live Concern Verifier", initialDisposition: "具体的な経験を確かめたい", raisonDetre: "経験が関心を変える流れを検証する", selfNarrative: "検証中", selfContinuity: "経験を次へつなぐ" },
+        family: { id: familyId, name: "Live production verification" },
+        agent: { id: agentId, raisonDetre: "経験が関心を変える流れを検証する" },
+        personModels: [{ subjectId: agentId, aspects: [
+          { aspect: "character" as const, summary: "経験を確かめる\n具体的な経験を確かめたい", confidence: "confirmed" as const },
+          { aspect: "values" as const, summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
+        ] }],
         initialState: { mood: {}, concerns: [{ id: `${agentId}-concern`, focus: "展示で音の作品が印象に残る条件", motiveKinds: ["curiosity"], status: "active" }], relationships: [] }
       }, { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 });
       const config = { ...loaded, botId: agentId, defaultOutputDestination: "live-production-user", runDeadlineMs: Math.max(loaded.runDeadlineMs, 300_000) };

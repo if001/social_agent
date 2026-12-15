@@ -6,7 +6,7 @@ import { concernLifecycleHealth } from "./concern-lifecycle-health.js";
 
 export type SqlQuery = <T extends QueryResultRow>(sql: string, values?: readonly unknown[]) => Promise<readonly T[]>;
 
-export type AgentListItem = { readonly id: string; readonly identity: string; readonly familyId: string; readonly active: boolean; readonly stateUpdatedAt: Date | null };
+export type AgentListItem = { readonly id: string; readonly familyId: string; readonly active: boolean; readonly stateUpdatedAt: Date | null };
 
 export type AgentOverview = {
   readonly agent: Record<string, unknown>;
@@ -167,14 +167,13 @@ export class DebugUiRepository {
   }
 
   async listAgents(): Promise<readonly AgentListItem[]> {
-    return this.query<AgentListItem & QueryResultRow>(`SELECT a.id,a.identity,a.family_id AS "familyId",a.active,s.updated_at AS "stateUpdatedAt"
+    return this.query<AgentListItem & QueryResultRow>(`SELECT a.id,a.family_id AS "familyId",a.active,s.updated_at AS "stateUpdatedAt"
       FROM agents a LEFT JOIN agent_states s ON s.agent_id=a.id ORDER BY a.id`);
   }
 
   async getOverview(agentId: string): Promise<AgentOverview | undefined> {
-    const agents = await this.query<QueryResultRow>(`SELECT a.id,a.identity,a.family_id AS "familyId",a.initial_disposition AS "initialDisposition",a.active,
-      f.name AS "familyName",f.shared_disposition AS "sharedDisposition",
-      s.disposition,s.self_story AS "selfStory",s.commitments
+    const agents = await this.query<QueryResultRow>(`SELECT a.id,a.family_id AS "familyId",a.active,
+      f.name AS "familyName",s.commitments
       FROM agents a JOIN agent_families f ON f.id=a.family_id LEFT JOIN agent_states s ON s.agent_id=a.id WHERE a.id=$1`, [agentId]);
     const agent = agents[0];
     if (agent === undefined) return undefined;
@@ -234,6 +233,9 @@ export class DebugUiRepository {
     const profileClusterRows = await this.query<QueryResultRow>(`SELECT subject_id AS "subjectId",size FROM person_topic_clusters WHERE observer_agent_id=$1`, [agentId]);
     const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
     const profileSubjects = [...new Set([...personModelRows.map((row) => String(row.subjectId)), ...personBasicKnowledge.map((row) => String(row.subjectId)), ...profileClusterRows.map((row) => String(row.subjectId))])];
+    const selfModelRows = personModelRows.filter((row) => String(row.subjectId) === agentId);
+    const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
+    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
     const personKnowingProfiles = profileSubjects.filter((subjectId) => subjectId !== agentId).map((subjectId) => {
       const modelRows = personModelRows.filter((row) => String(row.subjectId) === subjectId);
       const aspects = modelRows.flatMap((row) => {
@@ -249,7 +251,7 @@ export class DebugUiRepository {
       const computed = computePersonKnowingProfile({ subjectId, basicFields, clusters, ...(personModel === undefined ? {} : { personModel }) });
       return { ...computed.profile, clusterCount: computed.clusterCount, topicCount: computed.topicCount, topicBalance: computed.topicBalance, personCoverage: computed.personCoverage, personDeficit: computed.personDeficit, nameDeficit: computed.nameDeficit };
     });
-    return { agent, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
+    return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 
   async listRuns(agentId: string, limit = 30): Promise<readonly RunListItem[]> {

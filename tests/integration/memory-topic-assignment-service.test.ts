@@ -17,8 +17,8 @@ describeDatabase("memory topic assignment service", () => {
 
   beforeAll(async () => {
     await database.prepare();
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('mtas-family','Family','Curious','Observe')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('mtas-observer','mtas-family','Observer','Curious')");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('mtas-family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('mtas-observer','mtas-family')");
     await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-m1','mtas-observer','semantic','仕事の話',now(),$1::vector,'embed',768,'ready'),('mtas-m2','mtas-observer','semantic','仕事の続き',now(),$2::vector,'embed',768,'ready'),('mtas-m3','mtas-observer','semantic','旅行の話',now(),$3::vector,'embed',768,'ready')", [vector(0), vector(0, 0.9), vector(1)]);
     await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-m1','user-main'),('mtas-m2','user-main'),('mtas-m3','user-main'),('mtas-m1','mtas-observer')");
   });
@@ -56,7 +56,7 @@ describeDatabase("memory topic assignment service", () => {
   });
 
   it("FR-90, NFR-11: assignPending processes ready memories without assignments", async () => {
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('mtas-pending-agent','mtas-family','Pending Agent','Curious')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('mtas-pending-agent','mtas-family')");
     await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension,embedding_status) VALUES ('mtas-pending-ready','mtas-pending-agent','semantic','未処理の話題',now(),$1::vector,'embed',768,'ready')", [vector(2)]);
     await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-pending-ready','user-main')");
     expect(await service.assignPending("mtas-pending-agent")).toBe(1);

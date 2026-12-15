@@ -18,8 +18,8 @@ describeDatabase("person knowing profile service", () => {
 
   beforeAll(async () => {
     await database.prepare();
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('pkp-family','Family','Curious','Observe')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('pkp-observer','pkp-family','Observer','Curious'),('pkp-other','pkp-family','Other','Curious')");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('pkp-family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('pkp-observer','pkp-family'),('pkp-other','pkp-family')");
     await database.pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value) VALUES ('pkp-observer','user-main','callName','known','アオ')");
     await personModels.upsert("pkp-observer", "user-main", [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed", operation: "upsert" }]);
     await clusters.upsertCluster({ observerAgentId: "pkp-observer", subjectId: "user-main", clusterId: "c1", size: 2 });
