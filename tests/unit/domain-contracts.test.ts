@@ -141,4 +141,11 @@ describe("domain contracts", () => {
     expect(AgentCoreInputSchema.safeParse({ ...input, self: { id: input.run.agentId } }).success).toBe(false);
   });
 
+  it("FR-77: rejects other person models from another observer or with the self subject", () => {
+    const input = agentCoreInputFixture();
+    const model = { id: "pm-1", observerAgentId: "other-agent", subjectId: "user-main", version: 0, aspects: [{ aspect: "character", summary: "傾向", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] };
+    expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [model] }).success).toBe(false);
+    expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [{ ...model, observerAgentId: input.run.agentId, subjectId: input.run.agentId }] }).success).toBe(false);
+  });
+
 });

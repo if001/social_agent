@@ -58,7 +58,7 @@ export class ContextBuilder {
       .filter(({ role }) => role === "user" || role === "assistant" || role === "peer")
       .slice(-6)
       .map((item) => ({ ...item, content: text(item.content, 1_000) }));
-    const requiredForModelBudget = { ...required, state: undefined };
+    const requiredForModelBudget = { ...required, state: undefined, otherPersonModels: undefined };
     let used = estimateTokens(requiredForModelBudget);
     if (used > budget.maxTokens) throw new Error(`Context budget is too small for required state: required=${String(used)}, max=${String(budget.maxTokens)}`);
     used += estimateTokens(histories);

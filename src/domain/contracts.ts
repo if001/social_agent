@@ -652,6 +652,8 @@ export const AgentCoreInputSchema = z.object({
   const owners = [value.currentSelf.agentId, value.state.agentId, ...value.memories.map((item) => item.agentId)];
   if (owners.some((owner) => owner !== value.run.agentId)) context.addIssue({ code: "custom", message: "context contains data owned by another agent" });
   if (value.predictionContext !== undefined && value.predictionContext.agentId !== value.run.agentId) context.addIssue({ code: "custom", message: "prediction context belongs to another agent" });
+  if (value.otherPersonModels.some(({ observerAgentId }) => observerAgentId !== value.run.agentId)) context.addIssue({ code: "custom", message: "other person model belongs to another observer" });
+  if (value.otherPersonModels.some(({ subjectId }) => subjectId === value.run.agentId)) context.addIssue({ code: "custom", message: "self person model cannot be an other person model" });
 });
 export type AgentCoreInput = z.infer<typeof AgentCoreInputSchema>;
 

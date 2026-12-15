@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { ObservationGateContextLoader, ObservationGateInput } from "../../application/observation-gate.js";
 import type { RetrievalService } from "../../application/ports.js";
 import { DomainError, MoodSchema, type DomainEvent } from "../../domain/contracts.js";
+import { describePersonModel } from "../../application/other-person-model.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agentStates, concernActivities, conversationMessages, conversations, events, eventSubjects, memories as memoriesTable, personModelAspects, personModels } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -34,9 +35,11 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
     const text = typeof event.payload.text === "string" ? event.payload.text : undefined;
     const peerName = typeof event.payload.peerName === "string" ? event.payload.peerName : event.payload.senderKind === "human" ? "ユーザー" : undefined;
     if (text === undefined || peerName === undefined) throw new DomainError("VALIDATION", "Observed peer Event requires text and peerName");
-    const [state, selfAspects, currentConcerns, retrievedMemories, priorInteractions] = await Promise.all([
-      this.database.db.select({ mood: agentStates.moodVector, relationships: agentStates.relationships }).from(agentStates).where(eq(agentStates.agentId, event.agentId)).limit(1),
+    const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
+    const [state, selfAspects, subjectAspects, currentConcerns, retrievedMemories, priorInteractions] = await Promise.all([
+      this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, event.agentId)).limit(1),
       this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, event.agentId), eq(personModels.subjectId, event.agentId))),
+      subjectId === undefined ? Promise.resolve([]) : this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, event.agentId), eq(personModels.subjectId, subjectId))),
       new ConcernRepository(this.database.db).list(event.agentId),
       this.retrieval.retrieve({ agentId: event.agentId, query: text, scope: "conversation", ...(typeof event.payload.subjectId === "string" ? { subjectIds: [event.payload.subjectId], subjectFilter: true } : {}), limit: 3 }),
       typeof event.payload.subjectId !== "string" ? Promise.resolve([]) : this.database.db.select({ observation: events.observation, result: agentRuns.result })
@@ -48,10 +51,7 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
     ]);
     const currentState = state[0];
     if (currentState === undefined) throw new DomainError("NOT_FOUND", `Agent state not found: ${event.agentId}`);
-    const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    const relationship = Array.isArray(currentState.relationships) && subjectId !== undefined
-      ? currentState.relationships.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null).find((item) => item.subjectId === subjectId && typeof item.description === "string")?.description as string | undefined
-      : undefined;
+    const peerPersonModel = subjectAspects.length === 0 ? undefined : describePersonModel({ aspects: subjectAspects });
     const rawConcerns: unknown = currentConcerns;
     const activeConcerns = Array.isArray(rawConcerns) ? rawConcerns.filter((item: unknown): item is { id: string; status: "active"; focus: string; motiveKinds: string[] } => typeof item === "object" && item !== null && "status" in item && item.status === "active" && "focus" in item && typeof item.focus === "string") : [];
     const concerns = activeConcerns.slice(0, 3).map((item) => bounded(item.focus, 240));
@@ -83,6 +83,6 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
     const rawReplyTo = typeof event.payload.replyTo === "object" && event.payload.replyTo !== null ? event.payload.replyTo as Record<string, unknown> : undefined;
     const replyTo = rawReplyTo !== undefined && typeof rawReplyTo.speakerName === "string" && typeof rawReplyTo.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(rawReplyTo.addressedTo) ? { speakerName: bounded(rawReplyTo.speakerName, 120), addressedTo: rawReplyTo.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" } : undefined;
     const selfByAspect = Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary]));
-    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { character: bounded(selfByAspect.character ?? "", 240), values: bounded(selfByAspect.values ?? "", 320), communicationStyle: bounded(selfByAspect.communicationStyle ?? "", 240), boundaries: bounded(selfByAspect.boundaries ?? "", 240) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(addressedTo === undefined ? {} : { addressedTo }), ...(replyTo === undefined ? {} : { replyTo }), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
+    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { character: bounded(selfByAspect.character ?? "", 240), values: bounded(selfByAspect.values ?? "", 320), communicationStyle: bounded(selfByAspect.communicationStyle ?? "", 240), boundaries: bounded(selfByAspect.boundaries ?? "", 240) }, mood: MoodSchema.parse(currentState.mood), ...(peerPersonModel === undefined ? {} : { peerPersonModel: bounded(peerPersonModel, 400) }), concerns: strings(concerns, 3), ...(addressedTo === undefined ? {} : { addressedTo }), ...(replyTo === undefined ? {} : { replyTo }), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
   }
 }

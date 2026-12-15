@@ -93,4 +93,10 @@ describe("embedding and context", () => {
     expect(() => new ContextBuilder().build({ ...input, predictionContext: { ...context, agentId: "agent-b" } }, { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 })).toThrow("Prediction context owner mismatch");
     expect(() => new ContextBuilder().build(input, { maxTokens: 10, maxMemories: 5, maxSocialContexts: 1 })).toThrow("too small");
   });
+
+  it("NFR-3: charges only model-facing state against the Agent Core prompt budget", () => {
+    const input = agentCoreInputFixture();
+    input.otherPersonModels = Array.from({ length: 12 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "あ".repeat(1_000), confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }));
+    expect(() => new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 1, maxSocialContexts: 1 })).not.toThrow();
+  });
 });

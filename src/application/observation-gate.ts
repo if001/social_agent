@@ -29,7 +29,7 @@ export type ObservationGateInput = {
   readonly self: { readonly character: string; readonly values: string; readonly communicationStyle: string; readonly boundaries: string };
   /** Current durable affective stance, not a requested response or plan. */
   readonly mood: Mood;
-  readonly relationship?: string;
+  readonly peerPersonModel?: string;
   readonly concerns: readonly string[];
   readonly addressedTo?: SocialAddressee;
   readonly replyTo?: SocialReplyTo;

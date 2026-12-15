@@ -1381,6 +1381,8 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:b','b','b',0) ON CONFLICT (observer_agent_id,subject_id) DO UPDATE SET version=excluded.version");
     await pool.query("DELETE FROM person_model_aspects WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id='b' AND subject_id='b')");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:b','character','気ままで好奇心が強い','confirmed'),('self:b','values','食い違いを見つけると首を突っ込みたくなる','inferred')");
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:b:aka','b','aka',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:b:aka','character','議論すると張り合いたくなる相手','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     await pool.query("UPDATE agent_states SET mood=$2,relationships=$3 WHERE agent_id=$1", ["b", "退屈していて刺激が欲しい", JSON.stringify([{ subjectId: "aka", description: "議論すると張り合いたくなる相手" }])]);
     await setConcerns("b", [{ id: "hidden-concern-id", status: "active", focus: "噂が変質する仕組み", motiveKinds: ["curiosity"] }]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('gate-prior-event','b','message-received',$1,'test','completed','2026-11-20T00:00:00.000Z')", [JSON.stringify({ summary: "akaの観測投稿", facts: [] })]);
@@ -1394,7 +1396,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const retrieval = { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "hidden-memory-id", kind: "episodic", content: "以前akaと出典について言い合った", occurredAt: fixtureInstant, matchedBy: ["subject" as const], finalRank: 1 }]) };
     const context = new PostgresObservationGateContext(createRuntimeDatabase(pool), retrieval);
     const input = await context.load({ id: "hidden-event-id", agentId: "b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "噂の出典がまた変わった", senderKind: "peer", addressing: "observed", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, subjectId: "aka" } }, new AbortController().signal);
-    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, self: { character: "気ままで好奇心が強い", values: "食い違いを見つけると首を突っ込みたくなる", communicationStyle: "", boundaries: "" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
+    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, self: { character: "気ままで好奇心が強い", values: "食い違いを見つけると首を突っ込みたくなる", communicationStyle: "", boundaries: "" }, mood: { levels: {} }, peerPersonModel: "character: 議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
     expect(input.recentInteractions).toEqual([
       { speaker: "counterpart", content: "akaの観測投稿" },
       { speaker: "self", content: "前に自分が言ったこと" },
@@ -1411,7 +1413,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agent_runs WHERE id='gate-prior-run'");
     await pool.query("DELETE FROM events WHERE id='gate-prior-event'");
     await pool.query("UPDATE agent_states SET mood='Calm',relationships='[]' WHERE agent_id='b'");
-    await pool.query("DELETE FROM person_models WHERE observer_agent_id='b' AND subject_id='b'");
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id='b'");
     await setConcerns("b", []);
   });
 
