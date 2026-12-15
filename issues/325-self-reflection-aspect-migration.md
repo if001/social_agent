@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11]
@@ -35,10 +35,10 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: ReflectionInput.selfがcharacter / values / communicationStyle / boundaries / commitmentsを持つ。
-- [ ] AC-2: self-mood Reflectionがself person_model aspectsを更新する。
-- [ ] AC-3: SelfChange / Observation Gate / Concern Creationが新Self shapeで動作する。
-- [ ] AC-4: testが通る。
+- [x] AC-1: ReflectionInput.selfがcharacter / values / communicationStyle / boundaries / commitmentsを持つ。
+- [x] AC-2: self-mood Reflectionがself person_model aspectsを更新する。
+- [x] AC-3: SelfChange / Observation Gate / Concern Creationが新Self shapeで動作する。
+- [x] AC-4: testが通る。
 
 ## Tests
 
