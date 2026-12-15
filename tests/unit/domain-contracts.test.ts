@@ -42,19 +42,19 @@ describe("domain contracts", () => {
   it("FR-6: gives every Self field a distinct compact current-state contract", () => {
     const schema = z.toJSONSchema(SelfSchema);
     const properties = schema.properties as Record<string, Record<string, unknown>>;
-    expect(properties.character).toMatchObject({ maxLength: 1200 });
-    expect(properties.values).toMatchObject({ maxLength: 600 });
-    expect(properties.communicationStyle).toMatchObject({ maxLength: 600 });
-    expect(properties.boundaries).toMatchObject({ maxLength: 600 });
+    expect(properties.character).toMatchObject({ maxLength: 1000 });
+    expect(properties.values).toMatchObject({ maxLength: 1000 });
+    expect(properties.communicationStyle).toMatchObject({ maxLength: 1000 });
+    expect(properties.boundaries).toMatchObject({ maxLength: 1000 });
     expect(properties.commitments?.description).toContain("守りたいもの");
     expect(properties.commitments).toMatchObject({ maxItems: 12 });
     expect(properties.commitments?.items).toMatchObject({ maxLength: 400 });
     expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: Array.from({ length: 13 }, () => "約束を守る") }).success).toBe(false);
     expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: ["あ".repeat(401)] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ character: "あ".repeat(1201), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ values: "あ".repeat(601), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ communicationStyle: "あ".repeat(601), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ boundaries: "あ".repeat(601), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ character: "あ".repeat(1001), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ values: "あ".repeat(1001), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ communicationStyle: "あ".repeat(1001), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ boundaries: "あ".repeat(1001), commitments: [] }).success).toBe(false);
   });
 
   it("FR-6: enforces the bounded Self contract for persisted and model-facing reads", () => {
@@ -74,7 +74,7 @@ describe("domain contracts", () => {
     expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], values: "自己理解\n継続性" });
     expect(initialSelfFromConfig({ ...config, agent: { ...config.agent, selfStory: "明示的な自己理解" } })).toMatchObject({ values: "明示的な自己理解" });
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(501), selfContinuity: "い".repeat(501) } }))).toThrow();
   });
 
   it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {

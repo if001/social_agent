@@ -66,10 +66,10 @@ export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
 export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
 
 const SelfAspectSchema = z.object({
-  character: z.string().trim().min(1).max(1200).optional(),
-  values: z.string().trim().min(1).max(600).optional(),
-  communicationStyle: z.string().trim().min(1).max(600).optional(),
-  boundaries: z.string().trim().min(1).max(600).optional(),
+  character: z.string().trim().min(1).max(1000).optional(),
+  values: z.string().trim().min(1).max(1000).optional(),
+  communicationStyle: z.string().trim().min(1).max(1000).optional(),
+  boundaries: z.string().trim().min(1).max(1000).optional(),
   commitments: CurrentCommitmentsSchema
 }).strict();
 export const PersistedSelfSchema = SelfAspectSchema.describe("永続化済みの現在Self");
@@ -129,10 +129,10 @@ export const AgentStateSchema = z.object({
 export type AgentState = z.infer<typeof AgentStateSchema>;
 export const CurrentSelfSchema = z.object({
   agentId: Id,
-  character: z.string().trim().min(1).max(1200).optional(),
-  values: z.string().trim().min(1).max(600).optional(),
-  communicationStyle: z.string().trim().min(1).max(600).optional(),
-  boundaries: z.string().trim().min(1).max(600).optional(),
+  character: z.string().trim().min(1).max(1000).optional(),
+  values: z.string().trim().min(1).max(1000).optional(),
+  communicationStyle: z.string().trim().min(1).max(1000).optional(),
+  boundaries: z.string().trim().min(1).max(1000).optional(),
   commitments: CurrentCommitmentsSchema,
   version: z.number().int().nonnegative()
 }).strict();
