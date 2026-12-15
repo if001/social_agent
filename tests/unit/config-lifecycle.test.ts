@@ -18,13 +18,13 @@ describe("configuration and lifecycle", () => {
   it("FR-6: validates versioned Initial Self YAML separately from Persona", async () => {
     const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
     const valid = `${cwd}/initial-self.yaml`;
-    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      - aspect: character\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n        confidence: confirmed\n      - aspect: values\n        summary: |\n          経験を始めた\n          経験をつなぐ\n        confidence: inferred\n`);
+    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      character:\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n        confidence: confirmed\n      values:\n        summary: |\n          経験を始めた\n          経験をつなぐ\n        confidence: inferred\ncommitments: []\n`);
     const loaded = await loadInitialSelfFile(valid);
     expect(loaded).toMatchObject({ family: { id: "family" }, agent: { id: "ao" }, initialState: { concerns: [], relationships: [] } });
-    expect(loaded.personModels[0]?.aspects.find(({ aspect }) => aspect === "character")?.summary).toContain("技術を試す");
+    expect(loaded.personModels[0]?.aspects.character?.summary).toContain("技術を試す");
     for (const legacyField of ["values", "interests", "preferences", "roles"]) {
       const path = `${cwd}/legacy-${legacyField}.yaml`;
-      await writeFile(path, `version: 1\nfamily: { id: family, name: Family }\nagent: { id: ao, ${legacyField}: 古い値 }\npersonModels:\n  - subjectId: ao\n    aspects:\n      - { aspect: character, summary: 傾向 }\n`);
+      await writeFile(path, `version: 1\nfamily: { id: family, name: Family }\nagent: { id: ao, ${legacyField}: 古い値 }\npersonModels:\n  - subjectId: ao\n    aspects:\n      character: { summary: 傾向 }\n`);
       await expect(loadInitialSelfFile(path)).rejects.toThrow();
     }
     await writeFile(`${cwd}/invalid-self.yaml`, `version: 1\nfamily: { id: family, name: Family }\nagent: { id: ao }\n`);
@@ -34,7 +34,7 @@ describe("configuration and lifecycle", () => {
 
   it("FR-6, FR-7: validates the committed Initial Self files", async () => {
     const [ao, aka, shiro] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml"), loadInitialSelfFile("config/initial-self/shiro.yaml")]);
-    const aspect = (value: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: string) => value.personModels.find(({ subjectId }) => subjectId === value.agent.id)?.aspects.find(({ aspect }) => aspect === name)?.summary ?? "";
+    const aspect = (value: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: "character" | "values") => value.personModels.find(({ subjectId }) => subjectId === value.agent.id)?.aspects[name]?.summary ?? "";
     expect(ao.family).toEqual(aka.family);
     expect(ao.substrate?.continuity.body).toContain("器が変わっても自分は続く");
     expect(aka.substrate?.continuity.memory).toContain("経験は器に依存しない");

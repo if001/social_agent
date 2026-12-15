@@ -41,11 +41,12 @@ describe("production-like text UI user response", () => {
       await initializeAgent(pool, {
         version: 1,
         family: { id: "live-family", name: "Live E2E" },
-        agent: { id: "live-e2e-agent", raisonDetre: "誠実な対話を続ける" },
-        personModels: [{ subjectId: "live-e2e-agent", aspects: [
-          { aspect: "character" as const, summary: "事実を確認し、簡潔に応答する\n正確で簡潔な対話が好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
-          { aspect: "values" as const, summary: "対話を始めた\n経験を次の応答へつなぐ", confidence: "inferred" as const }
-        ] }],
+        agent: { id: "live-e2e-agent" },
+        personModels: [{ subjectId: "live-e2e-agent", aspects: {
+          character: { summary: "事実を確認し、簡潔に応答する\n正確で簡潔な対話が好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
+          values: { summary: "対話を始めた\n経験を次の応答へつなぐ", confidence: "inferred" as const }
+        } }],
+        commitments: ["誠実な対話を続ける"],
         initialState: { mood: {}, concerns: [], relationships: [] }
       });
       await pool.query("INSERT INTO prediction_records(id,agent_id,source_event_id,source_run_id,output,created_at) VALUES ('legacy-prediction','live-e2e-agent','legacy-event','legacy-run',$1,now())", [JSON.stringify({

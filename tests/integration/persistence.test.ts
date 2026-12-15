@@ -104,11 +104,12 @@ describeDatabase("PostgreSQL persistence", () => {
     const config = {
       version: 1 as const,
       family: { id: "configured-family", name: "Configured" },
-      agent: { id: "configured-agent", raisonDetre: "対話相手との約束を守る" },
-      personModels: [{ subjectId: "configured-agent", aspects: [
-        { aspect: "character" as const, summary: "共通傾向\n具体的な対象を調べることが好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
-        { aspect: "values" as const, summary: "始まったばかり\n経験をつなぐ", confidence: "inferred" as const }
-      ] }],
+      agent: { id: "configured-agent" },
+      personModels: [{ subjectId: "configured-agent", aspects: {
+        character: { summary: "共通傾向\n具体的な対象を調べることが好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
+        values: { summary: "始まったばかり\n経験をつなぐ", confidence: "inferred" as const }
+      } }],
+      commitments: ["対話相手との約束を守る"],
       initialState: { mood: {}, concerns: [], relationships: [] }
     };
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
@@ -123,10 +124,11 @@ describeDatabase("PostgreSQL persistence", () => {
     const loaded = await pool.query<{ character: string; commitments: string[]; mood: unknown; relationships: unknown }>("SELECT pa.summary AS character,s.commitments,s.mood_vector AS mood,s.relationships FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pa ON pa.person_model_id=pm.id AND pa.aspect='character' WHERE a.id=$1", [config.agent.id]);
     expect(loaded.rows[0]).toMatchObject({ character: "経験で得た傾向", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, relationships: [{ subjectId: "owner" }] });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
-    const updatedConfig = { ...config, personModels: [{ subjectId: "configured-agent", aspects: [
-      { aspect: "character" as const, summary: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", confidence: "confirmed" as const },
-      { aspect: "values" as const, summary: "更新した自己理解", confidence: "inferred" as const }
-    ] }] };
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:configured-agent','communicationStyle','学習した話し方','inferred')");
+    const updatedConfig = { ...config, personModels: [{ subjectId: "configured-agent", aspects: {
+      character: { summary: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", confidence: "confirmed" as const },
+      values: { summary: "更新した自己理解", confidence: "inferred" as const }
+    } }] };
     await initializeAgent(pool, updatedConfig, initialTimings, { overwriteConfiguredSelf: true });
     const overwritten = await pool.query<{ character: string; values: string; commitments: string[]; mood: unknown; relationships: unknown; version: number }>("SELECT pc.summary AS character,pv.summary AS values,s.commitments,s.mood_vector AS mood,s.relationships,s.version FROM agents a JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pc ON pc.person_model_id=pm.id AND pc.aspect='character' JOIN person_model_aspects pv ON pv.person_model_id=pm.id AND pv.aspect='values' WHERE a.id=$1", [config.agent.id]);
     expect(overwritten.rows[0]).toMatchObject({ character: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", values: "更新した自己理解", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, relationships: [{ subjectId: "owner" }], version: 1 });
@@ -745,10 +747,11 @@ describeDatabase("PostgreSQL persistence", () => {
       version: 1 as const,
       family: { id: "rollback-family", name: "Rollback" },
       agent: { id: "rollback-agent" },
-      personModels: [{ subjectId: "rollback-agent", aspects: [
-        { aspect: "character" as const, summary: "共通傾向\n慎重に判断する", confidence: "confirmed" as const },
-        { aspect: "values" as const, summary: "開始\n経験をつなぐ", confidence: "inferred" as const }
-      ] }],
+      personModels: [{ subjectId: "rollback-agent", aspects: {
+        character: { summary: "共通傾向\n慎重に判断する", confidence: "confirmed" as const },
+        values: { summary: "開始\n経験をつなぐ", confidence: "inferred" as const }
+      } }],
+      commitments: [],
       initialState: { mood: {}, concerns: [], relationships: [] }
     };
     const failedConfig = {

@@ -12,7 +12,7 @@ import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contrac
 describe("Initial disposition → autonomous action", () => {
   it("FR-26, FR-27, FR-39: starts one bounded Tool exploration without a persisted Concern", async () => {
     const [ao, aka] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml")]);
-    const aspect = (config: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: string) => config.personModels.find(({ subjectId }) => subjectId === config.agent.id)?.aspects.find(({ aspect }) => aspect === name)?.summary ?? "";
+    const aspect = (config: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: "character" | "values") => config.personModels.find(({ subjectId }) => subjectId === config.agent.id)?.aspects[name]?.summary ?? "";
     expect(aspect(ao, "character")).toContain("経験と他者への配慮");
     expect(aspect(ao, "values")).toContain("世界と相手を知る");
 
@@ -29,7 +29,7 @@ describe("Initial disposition → autonomous action", () => {
     const lifecycle = new ProcessLifecycle(); lifecycle.transition("ready"); let claimed = false; const completions: (Date | null)[] = [];
     const target: ScheduledTarget = { id: "idle:ao", agentId: "ao", kind: "idle", reason: "一定期間の無活動を契機に再検討する" };
     const scheduler = new Scheduler({ repository: { claimDue: () => { if (claimed) return Promise.resolve([]); claimed = true; return Promise.resolve([target]); }, complete: (_target, next) => { completions.push(next); return Promise.resolve(); }, release: () => Promise.resolve() }, runtime: { process: async (event, signal) => {
-      const input = agentCoreInputFixture(); input.run = { runId: "autonomy-run", eventId: event.id, agentId: "ao", occurredAt: event.occurredAt }; input.observation = { eventId: event.id, kind: "internal", summary: target.reason, facts: ["Concernと継続中のScheduled Taskはない"], observedAt: event.occurredAt, content: event.payload }; input.currentSelf = { ...input.currentSelf, agentId: "ao", character: aspect(ao, "character"), values: aspect(ao, "values"), commitments: ao.agent.raisonDetre === undefined ? [] : [ao.agent.raisonDetre] }; input.state = { ...input.state, agentId: "ao", concerns: [] }; input.memories = []; input.availableTools = [{ name: "web_page", description: "Read and archive a page", inputSchema: {} }];
+      const input = agentCoreInputFixture(); input.run = { runId: "autonomy-run", eventId: event.id, agentId: "ao", occurredAt: event.occurredAt }; input.observation = { eventId: event.id, kind: "internal", summary: target.reason, facts: ["Concernと継続中のScheduled Taskはない"], observedAt: event.occurredAt, content: event.payload }; input.currentSelf = { ...input.currentSelf, agentId: "ao", character: aspect(ao, "character"), values: aspect(ao, "values"), commitments: ao.commitments }; input.state = { ...input.state, agentId: "ao", concerns: [] }; input.memories = []; input.availableTools = [{ name: "web_page", description: "Read and archive a page", inputSchema: {} }];
       expect(input.observation.content).toMatchObject({ targetKind: "idle" });
       return (await harness.run(input, signal)).output.action;
     } }, clock: new FixedClock(new Date(fixtureInstant)), ids: new SequenceIdGenerator(["autonomy-event"]), lifecycle, defaultDestination: () => undefined, autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 });

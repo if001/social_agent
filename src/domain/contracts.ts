@@ -199,13 +199,19 @@ export const AttentionWeightsSchema = z.object({
 }).strict();
 export type AttentionWeights = z.infer<typeof AttentionWeightsSchema>;
 
+export const InitialPersonModelAspectConfigSchema = z.object({
+  summary: z.string().trim().min(1).max(1000),
+  confidence: z.enum(["confirmed", "inferred", "uncertain"]).default("confirmed")
+}).strict();
 export const InitialPersonModelConfigSchema = z.object({
   subjectId: Id,
-  aspects: z.array(z.object({
-    aspect: z.enum(["character", "values", "communicationStyle", "boundaries", "stance"]),
-    summary: z.string().trim().min(1).max(1000),
-    confidence: z.enum(["confirmed", "inferred", "uncertain"]).default("confirmed")
-  }).strict()).min(1)
+  aspects: z.object({
+    character: InitialPersonModelAspectConfigSchema.optional(),
+    values: InitialPersonModelAspectConfigSchema.optional(),
+    communicationStyle: InitialPersonModelAspectConfigSchema.optional(),
+    boundaries: InitialPersonModelAspectConfigSchema.optional(),
+    stance: InitialPersonModelAspectConfigSchema.optional()
+  }).strict().refine((aspects) => Object.keys(aspects).length > 0, "at least one aspect is required")
 }).strict();
 export type InitialPersonModelConfig = z.infer<typeof InitialPersonModelConfigSchema>;
 
@@ -216,10 +222,10 @@ export const InitialSelfConfigSchema = z.object({
     name: NaturalLanguage
   }).strict(),
   agent: z.object({
-    id: Id,
-    raisonDetre: NaturalLanguage.optional()
+    id: Id
   }).strict(),
   personModels: z.array(InitialPersonModelConfigSchema).min(1),
+  commitments: CurrentCommitmentsSchema.default([]),
   initialState: z.object({
     mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
     concerns: z.array(ConcernSchema).default([]),
@@ -232,9 +238,6 @@ export const InitialSelfConfigSchema = z.object({
   const selfModels = value.personModels.filter(({ subjectId }) => subjectId === value.agent.id);
   if (selfModels.length !== 1) context.addIssue({ code: "custom", path: ["personModels"], message: "exactly one self person model is required" });
   if (new Set(value.personModels.map(({ subjectId }) => subjectId)).size !== value.personModels.length) context.addIssue({ code: "custom", path: ["personModels"], message: "person model subjects must be unique" });
-  for (const [index, model] of value.personModels.entries()) {
-    if (new Set(model.aspects.map(({ aspect }) => aspect)).size !== model.aspects.length) context.addIssue({ code: "custom", path: ["personModels", index, "aspects"], message: "person model aspects must be unique" });
-  }
 });
 export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
 
@@ -244,10 +247,10 @@ export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
 export function initialSelfFromConfig(config: InitialSelfConfig): Self {
   const self = config.personModels.find(({ subjectId }) => subjectId === config.agent.id);
   if (self === undefined) throw new Error(`Self person model is required: ${config.agent.id}`);
-  const aspects = Object.fromEntries(self.aspects.filter(({ aspect }) => aspect !== "stance").map(({ aspect, summary }) => [aspect, summary]));
+  const aspects = Object.fromEntries(Object.entries(self.aspects).filter(([aspect, value]) => aspect !== "stance" && value !== undefined).map(([aspect, value]) => [aspect, value?.summary]));
   return SelfSchema.parse({
     ...aspects,
-    commitments: config.agent.raisonDetre === undefined ? [] : [config.agent.raisonDetre]
+    commitments: config.commitments
   });
 }
 /** `user-message` is retained solely to read records written before #062. */

@@ -34,6 +34,7 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, agent.id))).limit(1))[0];
       if (selfModel === undefined) throw new Error("self person model was not created");
       const now = new Date();
+      await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
         await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: now, updatedAt: now })
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });

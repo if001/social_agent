@@ -61,6 +61,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, id), eq(personModels.subjectId, id))).limit(1))[0];
       if (selfModel === undefined) throw new Error(`self person model was not found: ${id}`);
+      await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
         await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: updatedAt, updatedAt })
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt } });

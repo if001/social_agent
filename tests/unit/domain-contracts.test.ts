@@ -69,13 +69,14 @@ describe("domain contracts", () => {
     const config = InitialSelfConfigSchema.parse({
       version: 1,
       family: { id: "family", name: "family" },
-      agent: { id: "agent", raisonDetre: "守るもの" },
-      personModels: [{ subjectId: "agent", aspects: [{ aspect: "character", summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, { aspect: "values", summary: "自己理解\n継続性", confidence: "inferred" }] }]
+      agent: { id: "agent" },
+      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }],
+      commitments: ["守るもの"]
     });
     expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], values: "自己理解\n継続性" });
     expect(initialSelfFromConfig(config)).toMatchObject({ character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: [{ aspect: "character", summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, { aspect: "values", summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" }] }] }))).toThrow();
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" } } }] }))).toThrow();
   });
 
   it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {

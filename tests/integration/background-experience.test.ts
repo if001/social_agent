@@ -77,7 +77,8 @@ describeDatabase("Background Experience persistence and retrieval", () => {
       version: 1 as const,
       family: { id: "family", name: "Family" },
       agent: { id: "a" },
-      personModels: [{ subjectId: "a", aspects: [{ aspect: "character" as const, summary: "Curious\nCalm", confidence: "confirmed" as const }, { aspect: "values" as const, summary: "Growing\nContinuous", confidence: "inferred" as const }] }],
+      personModels: [{ subjectId: "a", aspects: { character: { summary: "Curious\nCalm", confidence: "confirmed" as const }, values: { summary: "Growing\nContinuous", confidence: "inferred" as const } } }],
+      commitments: [],
       initialState: { mood: {}, concerns: [], relationships: [] }
     };
     const timings = { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 };
