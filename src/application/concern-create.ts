@@ -172,7 +172,7 @@ export class ConcernLifecycleCreate {
       ? [input.parent?.focus, ...input.explorationCandidates.slice(0, 3)].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ")
       : policy === "distant"
         ? this.#randomCandidates(input.explorationCandidates, 2).join(" ")
-        : [input.self.selfStory, input.currentDesire?.focus, input.memories[0]?.content].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
+        : [input.self.values, input.currentDesire?.focus, input.memories[0]?.content].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
     if (query === "") return undefined;
     try {
       const article = await this.seenArticleProvider.select({ query, limit: 3 }, signal);

@@ -378,7 +378,10 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(Array.isArray(userContextValue.knownFacts) ? userContextValue.knownFacts.length : 99).toBeLessThanOrEqual(5);
     expect(userContextValue.relationshipSummary).toBe("Trusted");
     expect(userContextValue.recentlyAskedTopics).toEqual(["最近、何に関心がありますか？"]);
-    await expect(contextToolRegistry.execute("self_get", { fields: ["disposition"] }, { ...toolContext, idempotencyKey: "self-tool" }, new AbortController().signal)).resolves.toMatchObject({ value: { disposition: "Careful learner" } });
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:a','a','a',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:a','character','Careful learner','confirmed'),('self:a','values','Growing continuously','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
+    await expect(contextToolRegistry.execute("self_get", { fields: ["character"] }, { ...toolContext, idempotencyKey: "self-tool" }, new AbortController().signal)).resolves.toMatchObject({ value: { character: "Careful learner" } });
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");
     const allowed = await loader.load({ id: "context-event-2", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
     expect(allowed.availableTools.map(({ name }) => name)).toEqual(input.availableTools.map(({ name }) => name));
     const other = await loader.load({ id: "context-event-b", agentId: "b", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
@@ -877,11 +880,14 @@ describeDatabase("PostgreSQL persistence", () => {
     const agentId = "self-change-agent"; const reflectionId = "self-change-session";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Self Change Agent','Careful')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:self-change-agent','self-change-agent','self-change-agent',0)");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:self-change-agent','character','Careful','confirmed'),('self:self-change-agent','values','Story','inferred')");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('self-change-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "関係を更新した経験" }]);
-    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { identity: "Self Change Agent", disposition: "Careful", selfStory: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関係を更新した経験" }], memories: [], stateChanges: [] };
+    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関係を更新した経験" }], memories: [], stateChanges: [] };
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(session)]);
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-id", "self-change-record-relationship", "self-change-record-self"]), () => new Date("2026-03-02T00:00:00Z"));
-    await pool.query("UPDATE agent_states SET self_story='Changed Story', relationships=$2 WHERE agent_id=$1", [agentId, JSON.stringify([{ subjectId: "aka", description: "記録を照合する相手" }])]);
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-id", "self-change-record-relationship", "self-change-record-self", "self-change-record-extra"]), () => new Date("2026-03-02T00:00:00Z"));
+    await pool.query("UPDATE person_model_aspects SET summary='Changed Story' WHERE person_model_id='self:self-change-agent' AND aspect='values'");
+    await pool.query("UPDATE agent_states SET relationships=$2 WHERE agent_id=$1", [agentId, JSON.stringify([{ subjectId: "aka", description: "記録を照合する相手" }])]);
     const refreshed = await repository.refresh(session);
     expect(refreshed.stateChanges).toContainEqual({ target: "self", operation: "set" });
     expect(refreshed.stateChanges).toContainEqual({ target: "relationships", operation: "upsert" });
@@ -889,7 +895,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await repository.commitTarget(refreshed, "self-change", { output: { selfChange: { changed: "Relationshipと自己理解が更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } }, toolExecutions: [] });
     const change = (await pool.query<{ changed: string }>("SELECT changed FROM self_changes WHERE agent_id=$1", [agentId])).rows[0];
     expect(change?.changed).toContain("Relationshipと自己理解が更新された");
-    expect((await pool.query("SELECT target,field,subject_id FROM self_change_records WHERE self_change_id='self-change-id' ORDER BY target,field NULLS FIRST")).rows).toEqual([{ target: "relationships", field: null, subject_id: "aka" }, { target: "self", field: "selfStory", subject_id: null }]);
+    expect((await pool.query("SELECT target,field,subject_id FROM self_change_records WHERE self_change_id='self-change-id' ORDER BY target,field NULLS FIRST")).rows).toEqual([{ target: "relationships", field: null, subject_id: "aka" }, { target: "self", field: "values", subject_id: null }]);
     expect((await pool.query("SELECT id FROM memories WHERE agent_id=$1 AND kind='self-change'", [agentId])).rowCount).toBe(0);
     await expect(repository.searchSelfChanges(agentId, "Relationship", 5)).resolves.toEqual([expect.objectContaining({ changed: "Relationshipと自己理解が更新された" })]);
     const after = await repository.refresh(refreshed);
@@ -901,22 +907,28 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, NFR-11: mirrors Self/mood reflection updates into the self person model", async () => {
     const input: ReflectionInput = {
       reflectionId: "self-mood-person-model", agentId: "a", expectedVersion: 0,
-      self: { identity: "Agent A", disposition: "Careful", selfStory: "Story", commitments: [] },
+      self: { character: "Careful", values: "Story", commitments: [] },
       state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] },
       events: [], memories: []
     };
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:a','a','a',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:a','communicationStyle','Firm','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-mood-tool"]), () => new Date("2026-03-01T00:00:00Z"));
-    await repository.commitTarget(input, "self-mood", { output: { self: { identity: "Agent A", disposition: "Updated disposition", selfStory: "Updated story", commitments: ["Care"] } }, toolExecutions: [] });
-    const aspects = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id='a' AND pm.subject_id='a' AND pa.aspect IN ('character','values') ORDER BY pa.aspect");
-    expect(aspects.rows).toEqual([{ aspect: "character", summary: "Updated disposition" }, { aspect: "values", summary: "Updated story" }]);
+    await repository.commitTarget(input, "self-mood", { output: { self: { character: "Updated disposition", values: "Updated story", commitments: ["Care"] } }, toolExecutions: [] });
+    const aspects = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id='a' AND pm.subject_id='a' AND pa.aspect IN ('character','values','communicationStyle') ORDER BY pa.aspect");
+    expect(aspects.rows).toEqual([{ aspect: "character", summary: "Updated disposition" }, { aspect: "communicationStyle", summary: "Firm" }, { aspect: "values", summary: "Updated story" }]);
+    expect((await pool.query<{ disposition: string; self_story: string }>("SELECT disposition,self_story FROM agent_states WHERE agent_id='a'")).rows[0]).toEqual({ disposition: "Careful learner", self_story: "Growing continuously" });
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");
   });
 
   it("AC-191-2, FR-129: records a Reflection concern change before creating SelfChange", async () => {
     const agentId = "self-change-concern-agent"; const reflectionId = "self-change-concern-session";
     await pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ($1,'family','Concern Change Agent','Careful')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,disposition,self_story,commitments,relationships,mood) VALUES ($1,'Careful','Story','[]','[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:self-change-concern-agent','self-change-concern-agent','self-change-concern-agent',0)");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:self-change-concern-agent','character','Careful','confirmed'),('self:self-change-concern-agent','values','Story','inferred')");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('self-change-concern-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "関心が変わった経験" }]);
-    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { identity: "Concern Change Agent", disposition: "Careful", selfStory: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-concern-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関心が変わった経験" }], memories: [] };
+    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [], relationships: [] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-concern-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関心が変わった経験" }], memories: [] };
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(session)]);
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('self-change-concern',$1,'記録の変質を照合する','[\"curiosity\"]','active')", [agentId]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-concern-id", "self-change-concern-record"]), () => new Date("2026-03-02T00:00:00Z"));
@@ -944,7 +956,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["reconciliation-resolution-audit"]), () => new Date("2026-01-03T00:00:00Z"));
     const session: ReflectionInput = {
       reflectionId, agentId, expectedVersion: 0,
-      self: { identity: "Reconciliation Agent", disposition: "Careful", selfStory: "Story", commitments: [] },
+      self: { character: "Careful", values: "Story", commitments: [] },
       state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [] },
       eventWindowEnd: "2026-01-03T00:00:00Z",
       events: [{ id: "reconciliation-event", occurredAt: "2026-01-03T00:00:00Z", summary: "現在のEvent" }],
@@ -1284,7 +1296,10 @@ describeDatabase("PostgreSQL persistence", () => {
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {
-    await pool.query("UPDATE agent_states SET disposition=$2,self_story=$3,mood=$4,relationships=$5 WHERE agent_id=$1", ["b", "気ままで好奇心が強い", "食い違いを見つけると首を突っ込みたくなる", "退屈していて刺激が欲しい", JSON.stringify([{ subjectId: "aka", description: "議論すると張り合いたくなる相手" }])]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:b','b','b',0) ON CONFLICT (observer_agent_id,subject_id) DO UPDATE SET version=excluded.version");
+    await pool.query("DELETE FROM person_model_aspects WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id='b' AND subject_id='b')");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:b','character','気ままで好奇心が強い','confirmed'),('self:b','values','食い違いを見つけると首を突っ込みたくなる','inferred')");
+    await pool.query("UPDATE agent_states SET mood=$2,relationships=$3 WHERE agent_id=$1", ["b", "退屈していて刺激が欲しい", JSON.stringify([{ subjectId: "aka", description: "議論すると張り合いたくなる相手" }])]);
     await setConcerns("b", [{ id: "hidden-concern-id", status: "active", focus: "噂が変質する仕組み", motiveKinds: ["curiosity"] }]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('gate-prior-event','b','message-received',$1,'test','completed','2026-11-20T00:00:00.000Z')", [JSON.stringify({ summary: "akaの観測投稿", facts: [] })]);
     await pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('gate-prior-event','aka')");
@@ -1314,6 +1329,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agent_runs WHERE id='gate-prior-run'");
     await pool.query("DELETE FROM events WHERE id='gate-prior-event'");
     await pool.query("UPDATE agent_states SET disposition='Careful learner',self_story='Growing continuously',mood='Calm',relationships='[]' WHERE agent_id='b'");
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id='b' AND subject_id='b'");
     await setConcerns("b", []);
   });
 

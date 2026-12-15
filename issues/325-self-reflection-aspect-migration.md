@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11]
@@ -24,7 +24,8 @@ requires: agent
 - self-mood Reflectionの出力とcommitをself aspect更新へ移行する。
 - SelfChangeの入力を新shapeへ変更する。
 - Observation Gate Context、Concern Creation、agent-context-toolsのself取得をself person_modelから行う。
-- 旧DB columnは残してもよいが、読み書きに使わない。
+- Reflection / Gate / Concern Creation / self_getのself読み取りをperson_modelから行う。
+- 初期化時の旧DB column書き込みと旧DB column削除は326へ送る。
 
 ## Out of scope
 

@@ -6,7 +6,7 @@ import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPoli
 const input: ConcernPolicyInput = {
   agentId: "a",
   trigger: "concern-due",
-  self: { identity: "観察する個体", disposition: "根拠を確かめる", selfStory: "静かに育ててきた", commitments: [] },
+  self: { character: "根拠を確かめる", values: "静かに育ててきた", commitments: [] },
   relationships: [{ description: "アカとは記録を照合する" }],
   mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
   recentExperiences: [],

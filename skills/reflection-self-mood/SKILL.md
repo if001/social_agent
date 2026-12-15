@@ -7,7 +7,7 @@ description: Reflection Sessionで確定経験に基づくSelfまたはMoodだ�
 
 ## 入力
 
-- `self`: 現在のidentity、disposition、selfStory、commitments。
+- `self`: 現在のcharacter、values、communicationStyle、boundaries、commitments。
 - `memories`: このReflection Sessionで確定したMemory。
 - 現在のMoodはRuntimeが管理する。このReflectorはMoodを出力・更新しない。
 
@@ -18,7 +18,7 @@ description: Reflection Sessionで確定経験に基づくSelfまたはMoodだ�
 ```text
 - 同じ価値・役割・約束が複数Eventで反復している
 - 強い経験、不可逆な選択、明確な境界侵害がある
-- 現在のidentity / disposition / selfStory / commitmentsと明確に矛盾する
+- 現在のcharacter / values / communicationStyle / boundaries / commitmentsと明確に矛盾する
 ```
 
 単発の出来事、一時的なFeeling、今回だけのDesireではSelfを変更しません。
@@ -77,8 +77,8 @@ Commitmentにしないもの:
 
 ## 出力
 
-- `self`は現在の完全な値として返す。
-- `identity`、`disposition`、`selfStory`、`commitments`を一貫させる。
+- `self`には変更するaspectとcommitmentsを返す。省略したaspectは保持される。
+- `character`、`values`、`communicationStyle`、`boundaries`、`commitments`を一貫させる。
 - `commitments`は各400文字以内、最大12件。
 - 1件は「守るもの」「続ける関係」「譲らないこと」のいずれか一つとして読める文にする。
 - 既存Commitmentは、新しい根拠がない限り保持する。

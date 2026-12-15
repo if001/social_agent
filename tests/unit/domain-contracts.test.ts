@@ -29,7 +29,7 @@ describe("domain contracts", () => {
   });
 
   it("FR-6, FR-7, FR-10: defines the redesigned natural-language Self, State, Memory, Assessment and Turn", () => {
-    expect(SelfSchema.parse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: ["約束を守る"] })).toBeDefined();
+    expect(SelfSchema.parse({ character: "曖昧さを急いで埋めない", values: "対話から学んできた", communicationStyle: "簡潔に話す", boundaries: "推測を断定しない", commitments: ["約束を守る"] })).toBeDefined();
     expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }], relationships: [{ subjectId: "user", description: "率直に話せる相手" }] })).toBeDefined();
     expect(EpisodicMemorySchema.parse({ id: "m1", summary: "約束が破られた", significance: "信頼への懸念が生じた", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:01Z" })).toBeDefined();
     expect(EventAssessmentSchema.parse({ feeling: [{ emotion: "anger", intensity: 4 }, { emotion: "sadness", intensity: 2 }] })).toBeDefined();
@@ -42,21 +42,19 @@ describe("domain contracts", () => {
   it("FR-6: gives every Self field a distinct compact current-state contract", () => {
     const schema = z.toJSONSchema(SelfSchema);
     const properties = schema.properties as Record<string, Record<string, unknown>>;
-    expect(properties.identity?.description).toContain("自分が誰であるか");
-    expect(properties.disposition?.description).toContain("価値を感じやすい");
-    expect(properties.selfStory?.description).toContain("現在の自己理解");
-    expect(properties.selfStory?.description).toContain("2〜4文");
-    expect(properties.selfStory?.description).toContain("Task名");
-    expect(properties.selfStory).toMatchObject({ maxLength: 600 });
+    expect(properties.character).toMatchObject({ maxLength: 1200 });
+    expect(properties.values).toMatchObject({ maxLength: 600 });
+    expect(properties.communicationStyle).toMatchObject({ maxLength: 600 });
+    expect(properties.boundaries).toMatchObject({ maxLength: 600 });
     expect(properties.commitments?.description).toContain("守りたいもの");
     expect(properties.commitments).toMatchObject({ maxItems: 12 });
     expect(properties.commitments?.items).toMatchObject({ maxLength: 400 });
-    expect(properties.identity).toMatchObject({ maxLength: 600 });
-    expect(properties.disposition).toMatchObject({ maxLength: 800 });
-    expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: Array.from({ length: 13 }, () => "約束を守る") }).success).toBe(false);
-    expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: ["あ".repeat(401)] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ identity: "あ".repeat(601), disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ identity: "探究する個体", disposition: "あ".repeat(801), selfStory: "対話から学んできた", commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: Array.from({ length: 13 }, () => "約束を守る") }).success).toBe(false);
+    expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: ["あ".repeat(401)] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ character: "あ".repeat(1201), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ values: "あ".repeat(601), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ communicationStyle: "あ".repeat(601), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ boundaries: "あ".repeat(601), commitments: [] }).success).toBe(false);
   });
 
   it("FR-6: enforces the bounded Self contract for persisted and model-facing reads", () => {
@@ -73,8 +71,8 @@ describe("domain contracts", () => {
       family: { id: "family", name: "family", sharedDisposition: "共通の傾向" },
       agent: { id: "agent", identity: "Agent", initialDisposition: "初期傾向", raisonDetre: "守るもの", selfNarrative: "自己理解", selfContinuity: "継続性" }
     });
-    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], selfStory: "自己理解\n継続性" });
-    expect(initialSelfFromConfig({ ...config, agent: { ...config.agent, selfStory: "明示的な自己理解" } })).toMatchObject({ selfStory: "明示的な自己理解" });
+    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], values: "自己理解\n継続性" });
+    expect(initialSelfFromConfig({ ...config, agent: { ...config.agent, selfStory: "明示的な自己理解" } })).toMatchObject({ values: "明示的な自己理解" });
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(400), selfContinuity: "い".repeat(400) } }))).toThrow();
   });
