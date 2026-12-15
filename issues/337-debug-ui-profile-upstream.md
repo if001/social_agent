@@ -1,0 +1,57 @@
+---
+created_at: 2026-12-16
+status: created
+type: docs
+plan: []
+requirements: [追加]
+requires: human
+---
+
+# 337 Debug UIのprofile表示とbasicRamp方針を要件・設計へ反映する
+
+## Background
+
+Issue 332でDebug UI State pageにPersonKnowingProfileの全指標、displayStage、selfのcommitments、person_models由来relationship表示を追加した。
+しかし、`docs/REQUIREMENTS.md`のNFR-12、`docs/DEBUG_UI.md`のState項目、`docs/TEST_STRATEGY.md`はこれらの表示を定義していない。
+また、設計メモはState pageに`basicRamp`を表示するとしているが、Debug UIはbot別の`AttentionWeights`を取得できないためIssue 332では表示から外した。この判断も上流文書に記録されていない。
+
+spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-332-change.md](../docs/work/analyze/2026-12-16-332-change.md)
+
+## Dependencies
+
+なし。
+
+## Scope
+
+- Debug UIのPersonKnowingProfile表示項目とテスト方針を定義する。
+- Debug UIのself / relationship表示を現在のperson_models modelへ合わせる。
+- basicRampを表示するか、表示しないかを決定し、その理由を記録する。
+- 決定を要件・設計・テスト方針へ反映する。
+
+## Out of scope
+
+- Debug UI実装の変更（決定後に別Issueで行う）。
+- evaluation scenario（333）。
+
+## Implementation notes
+
+人の作業:
+
+- Debug UIの表示項目とbasicRamp表示方針の承認。
+- 一次ドキュメントを変更する場合の承認。
+
+エージェントの作業:
+
+- 要件・設計・テスト方針への追記案の作成。
+- 影響範囲の調査。
+
+## Acceptance criteria
+
+- [ ] AC-1: Debug UIのprofile指標・self・relationship表示が要件と設計に定義されている。
+- [ ] AC-2: basicRampの表示有無と理由が設計に記録されている。
+- [ ] AC-3: TEST_STRATEGYのNFR-12が新しいDebug UI検証を参照している。
+- [ ] AC-4: spec-analyze changeでCRITICAL / HIGHがない。
+
+## Tests
+
+- NFR-12: Debug UIの表示項目とテスト方針がトレースできること。

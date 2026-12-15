@@ -57,6 +57,8 @@ describeDatabase("Debug UI repository", () => {
     await database.pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value) VALUES ('debug-agent','debug-no-model','callName','known','テスト') ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='テスト'");
     await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','debug-no-model','debug-no-model-cluster',2) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-person-model','debug-agent','user-main',1) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-self-model','debug-agent','debug-agent',1) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-self-model','character','落ち着いて確かめる','confirmed'),('debug-self-model','values','記録を残す','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-person-model','character','落ち着いて判断する','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-multi-person-model','debug-agent','debug-multi','1') ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-multi-person-model','character','傾向','confirmed'),('debug-multi-person-model','values','価値','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
@@ -68,6 +70,9 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.concernActivities).toContainEqual(expect.objectContaining({ concernId: "debug-concern", kind: "reviewed", direction: "keep" }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3, nameDeficit: 0, personModelCoverage: 0 }));
+    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 0.86, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
+    expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す", commitments: [] });
+    expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
     const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
     expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
   });

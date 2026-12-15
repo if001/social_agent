@@ -4,6 +4,7 @@ import { describePersonModel } from "../application/other-person-model.js";
 import { PersonBasicFieldSchema, PersonBasicStatusSchema, PersonModelAspectRecordSchema, PersonModelViewSchema } from "../domain/contracts.js";
 import type { RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { concernLifecycleHealth } from "./concern-lifecycle-health.js";
+import { personKnowingProfileView } from "./person-knowing-profile.js";
 
 export type SqlQuery = <T extends QueryResultRow>(sql: string, values?: readonly unknown[]) => Promise<readonly T[]>;
 
@@ -243,7 +244,7 @@ export class DebugUiRepository {
       return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }) }];
     });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
-    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
+    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries, commitments: Array.isArray(agent.commitments) ? agent.commitments : [] };
     const personKnowingProfiles = profileSubjects.filter((subjectId) => subjectId !== agentId).map((subjectId) => {
       const modelRows = personModelRows.filter((row) => String(row.subjectId) === subjectId);
       const aspects = modelRows.flatMap((row) => {
@@ -257,7 +258,7 @@ export class DebugUiRepository {
       });
       const clusters = profileClusterRows.filter((row) => String(row.subjectId) === subjectId).map((row) => ({ size: Number(row.size) }));
       const computed = computePersonKnowingProfile({ subjectId, basicFields, clusters, ...(personModel === undefined ? {} : { personModel }) });
-      return { ...computed.profile, clusterCount: computed.clusterCount, topicCount: computed.topicCount, topicBalance: computed.topicBalance, personCoverage: computed.personCoverage, personDeficit: computed.personDeficit, nameDeficit: computed.nameDeficit };
+      return personKnowingProfileView(computed);
     });
     return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns, relationships: relationshipViews }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
