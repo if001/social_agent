@@ -73,9 +73,8 @@ describe("domain contracts", () => {
       personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }],
       commitments: ["守るもの"]
     });
-    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], values: "自己理解\n継続性" });
-    expect(initialSelfFromConfig(config)).toMatchObject({ character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
+    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, commitments: ["あ".repeat(401)] }))).toThrow();
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" } } }] }))).toThrow();
   });
 
