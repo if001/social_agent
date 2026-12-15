@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: created
+status: stop
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-12]
@@ -53,3 +53,11 @@ Memoryのincremental clusterとperson_modelsから相手を知っている度合
 
 - FR-90 / FR-94: profileとAttentionのunit test。
 - NFR-12: integration testでMemory保存とcluster更新を確認する。
+
+## 分割後
+
+残りのScopeを分割した。
+
+- 329 memory embedding / cluster update
+- 330 topic cluster merge
+- 331 concern focus profile

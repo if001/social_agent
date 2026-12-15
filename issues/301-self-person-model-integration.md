@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: created
+status: stop
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11, NFR-12]
@@ -50,3 +50,11 @@ currentSelfをidentity / disposition / selfStoryからperson_model aspectsへ置
 
 - FR-90 / FR-94: contextとSelfChangeのintegration test。
 - NFR-12: Agent Core promptのunit test。
+
+## 分割後
+
+残りのScopeを分割した。
+
+- 324 currentSelf aspect contract
+- 325 self reflection aspect migration
+- 326 self config / old fields removal

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: created
+status: stop
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11, NFR-12]
@@ -48,3 +48,10 @@ Relationship textをperson_model aspectsへ移行し、agent_states.relationship
 
 - FR-90 / FR-94: ReflectionとContextのintegration test。
 - NFR-11: migration test。
+
+## 分割後
+
+残りのScopeを分割した。
+
+- 327 other person_model write path
+- 328 switch other person_model reads

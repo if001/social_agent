@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-14
-status: created
+status: stop
 type: change
 plan: []
 requirements: [NFR-12]
@@ -41,3 +41,10 @@ PersonKnowingProfileとContinuous Driveのscoreを確認できないと、質問
 
 - NFR-12: Debug UI unit test。
 - FR-90 / FR-94: evaluation scenario。
+
+## 分割後
+
+残りのScopeを分割した。
+
+- 332 debug ui remaining profile
+- 333 evaluation scenarios
