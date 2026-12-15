@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: change
 plan: []
 requirements: [追加]
