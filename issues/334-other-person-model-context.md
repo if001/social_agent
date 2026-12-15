@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-12]
@@ -36,10 +36,10 @@ Context / Memory query / Desire / Gate / Observation Gate / Concern Createは
 
 ## Acceptance criteria
 
-- [ ] AC-1: AgentCoreInputにotherPersonModelsが入る。
-- [ ] AC-2: Context / Desire / Gate / Concern作成がother person_modelを使う。
-- [ ] AC-3: LLM入力にsubjectIdが露出しない。
-- [ ] AC-4: testが通る。
+- [x] AC-1: AgentCoreInputにotherPersonModelsが入る。
+- [x] AC-2: Context / Desire / Gate / Concern作成がother person_modelを使う。
+- [x] AC-3: LLM入力にsubjectIdが露出しない。
+- [x] AC-4: testが通る。
 
 ## Tests
 
