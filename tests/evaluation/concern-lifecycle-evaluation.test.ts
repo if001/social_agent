@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ConcernLifecycleCreate, type ConcernCreationContext, type ConcernGenerationInput, type ConcernPolicyInput } from "../../src/application/concern-create.js";
+import { ConcernLifecycleCreate, type ConcernCreationContext, type ConcernFocusContext, type ConcernGenerationInput, type ConcernPolicyInput } from "../../src/application/concern-create.js";
 import { ConcernLifecycle, type ConcernReviewSignals } from "../../src/application/concern-deactivation.js";
 import { ConcernLifecycleService } from "../../src/application/concern-lifecycle.js";
 import * as contracts from "../../src/domain/contracts.js";
@@ -15,18 +15,22 @@ const signals: ConcernReviewSignals = {
 
 type Store = { concerns: Concern[]; activities: { concernId: string; kind: string; direction?: string; reason?: string }[] };
 
-function context(self: ConcernCreationContext["self"]): ConcernCreationContext {
+const lowProfile: ConcernFocusContext = { subjectId: "user-main", basicGaps: ["callName"], basicCoverage: 0.1, topicBreadth: 0.1, topicDepth: 0.1, personModelCoverage: 0.1, weights: { basic: 0.25, breadth: 0.25, depth: 0.25, personModel: 0.25 } };
+const highProfile: ConcernFocusContext = { subjectId: "user-main", basicGaps: [], basicCoverage: 0.8, topicBreadth: 0.8, topicDepth: 0.8, personModelCoverage: 0.8, weights: { basic: 0, breadth: 0, depth: 0, personModel: 0 } };
+
+function context(self: ConcernCreationContext["self"], focusContext: ConcernFocusContext = lowProfile): ConcernCreationContext {
   return {
     self,
     otherPersonModels: [],
     mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
     recentExperiences: [{ summary: "数学の比較を続けたが進展がなかった", facts: [] }],
     memories: [{ content: "菌糸と数学の比較" }],
+    concernFocusContext: focusContext,
     explorationCandidates: ["古代の都市"]
   };
 }
 
-function lifecycleFor(store: Store, self: ConcernCreationContext["self"], reviewSignals: ConcernReviewSignals = signals) {
+function lifecycleFor(store: Store, self: ConcernCreationContext["self"], reviewSignals: ConcernReviewSignals = signals, focusContext: ConcernFocusContext = lowProfile) {
   const deactivationRepository = {
     loadActive: () => Promise.resolve(store.concerns.find(({ status }) => status === "active")),
     loadSignals: () => Promise.resolve(reviewSignals),
@@ -43,7 +47,7 @@ function lifecycleFor(store: Store, self: ConcernCreationContext["self"], review
   };
   const creationRepository = {
     loadParent: (_agentId: string, concernId: string) => Promise.resolve(store.concerns.find(({ id }) => id === concernId)),
-    loadContext: () => Promise.resolve(context(self)),
+    loadContext: () => Promise.resolve(context(self, focusContext)),
     insertActive: (input: { candidate: { focus: string; motiveKinds: Concern["motiveKinds"] }; parent?: Concern; policy: string }) => {
       if (store.concerns.some(({ status }) => status === "active")) return Promise.reject(new Error("one active"));
       const concern: Concern = { id: `new-${String(store.concerns.length)}`, focus: input.candidate.focus, motiveKinds: input.candidate.motiveKinds, status: "active" };
@@ -111,5 +115,17 @@ describe("Concern lifecycle evaluation", () => {
     const contract = await readFile("src/domain/contracts.ts", "utf8");
     expect(tools).not.toContain("concern_propose");
     expect(contract).not.toContain("explorationMode");
+  });
+
+  it("NFR-12, FR-90: profile changes do not force-change an active Concern", async () => {
+    for (const focusContext of [lowProfile, highProfile]) {
+      const store: Store = { concerns: [math], activities: [] };
+      const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] }, { keepReviewCount: 1 }, focusContext);
+      await expect(lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal)).rejects.toThrow("one active");
+      expect(store.concerns).toEqual([math]);
+      expect(store.activities).toEqual([]);
+      await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだclose根拠がない" });
+      expect(store.concerns).toEqual([math]);
+    }
   });
 });
