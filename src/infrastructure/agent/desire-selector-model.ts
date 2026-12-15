@@ -13,7 +13,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 1. Event: 今回の事実・依頼・宛先。
 2. currentConcern: 長期的に関心を向けている対象とmotiveKinds。
 3. histories: 直近の会話。
-4. Self: identity、disposition、selfStory、commitments。
+4. Self: character、values、communicationStyle、boundaries、commitments。
 5. Relationship: 現在の相手理解。
 6. personBasicKnowledge: 相手の基本情報coverage。stable、fieldごとのunknown / known / stale、askPolicyを持つ。
 7. memories: 今回のEventに関連するMemory。予定・出来事・発言を含む。
@@ -136,7 +136,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
     currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
     histories: input.histories ?? [],
-    self: { identity: input.currentSelf.identity, disposition: input.currentSelf.disposition, selfStory: input.currentSelf.selfStory },
+    self: { character: input.currentSelf.character, values: input.currentSelf.values, communicationStyle: input.currentSelf.communicationStyle, boundaries: input.currentSelf.boundaries, commitments: input.currentSelf.commitments },
     commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
     relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
     personBasicKnowledge: input.personBasicKnowledge,

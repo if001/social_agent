@@ -10,7 +10,7 @@ export const peerInitiationGateSystemPrompt = `あなたはAgentの軽量 Peer I
 export function peerInitiationGatePayload(input: AgentCoreInput, peers: readonly { readonly displayName: string }[], recentSummaries: readonly { readonly summary: string }[]) {
   return {
     event: input.observation.summary.slice(0, 800),
-    self: { disposition: input.currentSelf.disposition.slice(0, 320), story: input.currentSelf.selfStory.slice(0, 320) },
+    self: { character: (input.currentSelf.character ?? "").slice(0, 320), values: (input.currentSelf.values ?? "").slice(0, 320), communicationStyle: (input.currentSelf.communicationStyle ?? "").slice(0, 240), boundaries: (input.currentSelf.boundaries ?? "").slice(0, 240) },
     mood: input.state.mood,
     concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
     relationships: input.state.relationships.slice(0, 6).map(({ description }) => description.slice(0, 400)),

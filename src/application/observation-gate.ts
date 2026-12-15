@@ -26,7 +26,7 @@ export type ObservationGateInput = {
   readonly text: string;
   readonly peerName: string;
   /** Compact current self-view; it is not a biography or a persistent identifier. */
-  readonly self: { readonly disposition: string; readonly story: string };
+  readonly self: { readonly character: string; readonly values: string; readonly communicationStyle: string; readonly boundaries: string };
   /** Current durable affective stance, not a requested response or plan. */
   readonly mood: Mood;
   readonly relationship?: string;

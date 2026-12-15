@@ -20,7 +20,7 @@ requires: agent
 
 ## Scope
 
-- ReflectionInput.selfを新shapeへ変更する。
+- PersistedSelfSchema / SelfSchema / ReflectionInput.selfを新shapeへ変更する。
 - self-mood Reflectionの出力とcommitをself aspect更新へ移行する。
 - SelfChangeの入力を新shapeへ変更する。
 - Observation Gate Context、Concern Creation、agent-context-toolsのself取得をself person_modelから行う。

@@ -16,7 +16,7 @@ class Gateway implements DiscordGateway {
   send(context: DiscordReplyContext, content: string): Promise<string> { this.contexts.push(context); this.sent.push(content); return Promise.resolve(`discord-output-${String(this.sent.length)}`); }
 }
 const eventually = async (assertion: () => void): Promise<void> => { for (let attempt = 0; attempt < 200; attempt += 1) { try { assertion(); return; } catch (error) { if (attempt === 199) throw error; await new Promise((resolve) => setTimeout(resolve, 10)); } } };
-const observationGate = () => new ObservationGate({ load: () => Promise.resolve({ text: "投稿", peerName: "agent-b", self: { disposition: "気まま", story: "寄り道する" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "少し気になる" }) });
+const observationGate = () => new ObservationGate({ load: () => Promise.resolve({ text: "投稿", peerName: "agent-b", self: { character: "気まま", values: "寄り道する", communicationStyle: "", boundaries: "" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }) }, { decide: () => Promise.resolve({ decision: "engage" as const, reason: "少し気になる" }) });
 
 describe("ST-02 Discord round trip", () => {
   it("FR-1: uses the same agent state for Terminal and Discord", async () => {

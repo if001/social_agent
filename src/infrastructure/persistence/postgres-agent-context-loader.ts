@@ -5,7 +5,7 @@ import { buildContinuousDriveCandidates } from "../../application/continuous-dri
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersistedSelfSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, personBasicStable, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, CurrentCommitmentsSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, personBasicStable, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -224,6 +224,8 @@ export class PostgresAgentContextLoader {
     const selfModel = await this.#personModels.find(event.agentId, event.agentId);
     const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary ?? agent.disposition;
     const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary ?? agent.self_story;
+    const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
+    const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
     const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
@@ -232,7 +234,7 @@ export class PostgresAgentContextLoader {
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, ...PersistedSelfSchema.parse({ identity: agent.identity, disposition: selfCharacter, selfStory: selfValues, commitments: agent.commitments }) },
+      currentSelf: { agentId: agent.id, version: agent.version, character: selfCharacter, values: selfValues, ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }), commitments: CurrentCommitmentsSchema.parse(agent.commitments) },
       state,
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),

@@ -350,8 +350,8 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
     expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { replyTo: "discord:a" } });
     expect(input.currentSelf.agentId).toBe("a");
-    expect(input.currentSelf.disposition).toBe("Careful learner");
-    expect(input.currentSelf).toMatchObject({ agentId: "a", disposition: "Careful learner", selfStory: "Growing continuously", commitments: ["Care"] });
+    expect(input.currentSelf.character).toBe("Careful learner");
+    expect(input.currentSelf).toMatchObject({ agentId: "a", character: "Careful learner", values: "Growing continuously", commitments: ["Care"] });
     expect(input.substrate?.description).toContain("software-process");
     expect(input.state).toMatchObject({ agentId: "a", concerns: [], relationships: [{ subjectId: "owner" }] });
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
@@ -382,7 +382,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const allowed = await loader.load({ id: "context-event-2", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
     expect(allowed.availableTools.map(({ name }) => name)).toEqual(input.availableTools.map(({ name }) => name));
     const other = await loader.load({ id: "context-event-b", agentId: "b", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello" } });
-    expect(other.currentSelf.disposition).toBe("Careful learner");
+    expect(other.currentSelf.character).toBe("Careful learner");
     const saved = await getConcerns("a");
     await pool.query("DELETE FROM concerns WHERE agent_id='a'");
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('invalid-concern','a','不正なConcern','[]','invalid')");
@@ -840,8 +840,11 @@ describeDatabase("PostgreSQL persistence", () => {
       limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
     const loaded = await loader.load({ id: "self-model-context-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct" } });
-    expect(loaded.currentSelf.disposition).toBe("モデル由来の傾向");
-    expect(loaded.currentSelf.selfStory).toBe("モデル由来の自己理解");
+    expect(loaded.currentSelf.character).toBe("モデル由来の傾向");
+    expect(loaded.currentSelf.values).toBe("モデル由来の自己理解");
+    expect(loaded.currentSelf).not.toHaveProperty("identity");
+    expect(loaded.currentSelf).not.toHaveProperty("disposition");
+    expect(loaded.currentSelf).not.toHaveProperty("selfStory");
     await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");
   });
 
@@ -1032,7 +1035,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
     const message = messageFixture({ id: "gate-ignore-message", destination: "a" });
     const event = { id: "gate-ignore-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, payload: { text: "独り言", senderKind: "peer", addressing: "observed", peerName: "aka", subjectId: "aka" } };
-    await expect(persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "関心と接続しない", input: { text: "独り言", peerName: "aka", self: { disposition: "気まま", story: "寄り道を好む" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }, modelCalls: 1, retrievalCount: 1 }, ["aka"])).resolves.toBe("committed");
+    await expect(persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "関心と接続しない", input: { text: "独り言", peerName: "aka", self: { character: "気まま", values: "寄り道を好む", communicationStyle: "", boundaries: "" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], memories: [] }, modelCalls: 1, retrievalCount: 1 }, ["aka"])).resolves.toBe("committed");
     await expect(persistence.recordIgnoredObservation(message, event, { decision: "ignore", reason: "duplicate", modelCalls: 1, retrievalCount: 0 }, ["aka"])).resolves.toBe("duplicate");
     expect((await pool.query<{ status: string }>("SELECT status FROM events WHERE id='gate-ignore-event'")).rows).toEqual([{ status: "completed" }]);
     expect((await pool.query("SELECT 1 FROM agent_runs WHERE event_id='gate-ignore-event'")).rowCount).toBe(0);
@@ -1048,7 +1051,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const message = messageFixture({ id: "conversation-message", destination: "a" });
     const event = { id: "conversation-event", agentId: "a", kind: "message-received" as const, occurredAt: fixtureInstant, correlationId: "conversation-1", payload: { text: "時間帯で違うと思う", senderKind: "peer", addressing: "observed", subjectId: "b", replyContext: { channelId: "channel", messageId: "discord-inbound-1", referencedMessageId: "discord-parent-1" } } };
     const result = { output: { desire: { focus: "差の原因", intention: "connect" as const }, action: { type: "respond" as const, content: "実行者の差は切り分けた？" } }, toolExecutions: [] };
-    const composition = { source: "observed" as const, input: { text: "時間帯で違うと思う", peerName: "aka", self: { disposition: "Careful learner", story: "Growing continuously" }, mood: { updatedAt: fixtureInstant, levels: {} }, concerns: [], memories: [] }, reason: "原因の帰属が気になった", modelCalls: 1, retrievalCount: 1 };
+    const composition = { source: "observed" as const, input: { text: "時間帯で違うと思う", peerName: "aka", self: { character: "Careful learner", values: "Growing continuously", communicationStyle: "", boundaries: "" }, mood: { updatedAt: fixtureInstant, levels: {} }, concerns: [], memories: [] }, reason: "原因の帰属が気になった", modelCalls: 1, retrievalCount: 1 };
     await expect(persistence.commit(message, event, input, result, { state: input.state, changes: [], concernActivities: [] }, [messageFixture({ id: "conversation-outbox", destination: "discord", payload: { type: "agent-response", text: "実行者の差は切り分けた？", replyContext: { channelId: "channel", messageId: "discord-inbound-1" } } })], [], { decision: "engage", reason: "原因の帰属が気になった", modelCalls: 1, retrievalCount: 1 }, false, composition)).resolves.toBe("committed");
     const counters = (await pool.query<{ outbound_turn_count: number; burst_turn_count: number; reply_cooldown_until: Date | null; last_activity_at: Date | null }>("SELECT outbound_turn_count,burst_turn_count,reply_cooldown_until,last_activity_at FROM conversations WHERE id='a:conversation-1'")).rows[0];
     expect(counters).toMatchObject({ outbound_turn_count: 1, burst_turn_count: 1 });
@@ -1294,7 +1297,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const retrieval = { retrieve: () => Promise.resolve([{ source: "conversation" as const, id: "hidden-memory-id", kind: "episodic", content: "以前akaと出典について言い合った", occurredAt: fixtureInstant, matchedBy: ["subject" as const], finalRank: 1 }]) };
     const context = new PostgresObservationGateContext(createRuntimeDatabase(pool), retrieval);
     const input = await context.load({ id: "hidden-event-id", agentId: "b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "噂の出典がまた変わった", senderKind: "peer", addressing: "observed", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, subjectId: "aka" } }, new AbortController().signal);
-    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, self: { disposition: "気ままで好奇心が強い", story: "食い違いを見つけると首を突っ込みたくなる" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
+    expect(input).toMatchObject({ text: "噂の出典がまた変わった", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" }, self: { character: "気ままで好奇心が強い", values: "食い違いを見つけると首を突っ込みたくなる", communicationStyle: "", boundaries: "" }, mood: { levels: {} }, relationship: "議論すると張り合いたくなる相手", concerns: ["噂が変質する仕組み"], memories: ["以前akaと出典について言い合った"] });
     expect(input.recentInteractions).toEqual([
       { speaker: "counterpart", content: "akaの観測投稿" },
       { speaker: "self", content: "前に自分が言ったこと" },
