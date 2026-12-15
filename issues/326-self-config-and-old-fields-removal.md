@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, NFR-11, NFR-12]
@@ -37,10 +37,10 @@ agent_states.disposition / self_storyも残っている。
 
 ## Acceptance criteria
 
-- [ ] AC-1: configがpersonModels / aspects形式でselfを初期化する。
-- [ ] AC-2: 旧self columnと旧config項目が存在しない。
-- [ ] AC-3: self person_modelがないAgentの起動が失敗する。
-- [ ] AC-4: testが通る。
+- [x] AC-1: configがpersonModels / aspects形式でselfを初期化する。
+- [x] AC-2: 旧self columnと旧config項目が存在しない。
+- [x] AC-3: self person_modelがないAgentの起動が失敗する。
+- [x] AC-4: testが通る。
 
 ## Tests
 
