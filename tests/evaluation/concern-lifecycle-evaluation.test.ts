@@ -22,6 +22,7 @@ function context(self: ConcernCreationContext["self"]): ConcernCreationContext {
     mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
     recentExperiences: [{ summary: "数学の比較を続けたが進展がなかった", facts: [] }],
     memories: [{ content: "菌糸と数学の比較" }],
+    concernFocusContext: { subjectId: "user-main", basicGaps: ["callName"], basicCoverage: 0.1, topicBreadth: 0.1, topicDepth: 0.1, personModelCoverage: 0.1, weights: { basic: 0.25, breadth: 0.25, depth: 0.25, personModel: 0.25 } },
     explorationCandidates: ["古代の都市"]
   };
 }
@@ -111,5 +112,15 @@ describe("Concern lifecycle evaluation", () => {
     const contract = await readFile("src/domain/contracts.ts", "utf8");
     expect(tools).not.toContain("concern_propose");
     expect(contract).not.toContain("explorationMode");
+  });
+
+  it("NFR-12, FR-90: profile changes do not force-change an active Concern", async () => {
+    const store: Store = { concerns: [math], activities: [] };
+    const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] }, { keepReviewCount: 1 });
+    await expect(lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal)).rejects.toThrow("one active");
+    expect(store.concerns).toEqual([math]);
+    expect(store.activities).toEqual([]);
+    await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだclose根拠がない" });
+    expect(store.concerns).toEqual([math]);
   });
 });
