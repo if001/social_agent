@@ -45,7 +45,7 @@ export function moodChanges(detail: Detail): readonly Row[] {
 export function eventSpeakerView(event: Row): Row {
   const kind = text(event.kind);
   const processor = text(event.agentId);
-  if (kind !== "message-received") return { speaker: null, processor, messageEvent: false };
+  if (kind !== "message-received" && kind !== "user-message") return { speaker: null, processor, messageEvent: false };
   const observation = event.observation as Row | undefined;
   const content = observation?.content as Row | undefined;
   const peerName = typeof content?.peerName === "string" && content.peerName.trim() !== "" ? content.peerName : undefined;

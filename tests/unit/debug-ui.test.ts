@@ -353,6 +353,7 @@ describe("Agent Debug UI", () => {
   it("NFR-12: separates the message speaker from the processing Agent in Event views", () => {
     expect(eventSpeakerView({ kind: "message-received", agentId: "shiro", observation: { actor: { id: "discord-peer-1", type: "agent" }, content: { peerName: "アカ", subjectId: "aka" } } })).toEqual({ speaker: "アカ", processor: "shiro", messageEvent: true });
     expect(eventSpeakerView({ kind: "message-received", agentId: "shiro", observation: { actor: { id: "discord-peer-1", type: "agent" }, content: { subjectId: "aka" } } })).toEqual({ speaker: "discord-peer-1", processor: "shiro", messageEvent: true });
+    expect(eventSpeakerView({ kind: "user-message", agentId: "shiro", observation: { actor: { id: "discord-user-1", type: "human" }, content: { text: "こんにちは" } } })).toEqual({ speaker: "discord-user-1", processor: "shiro", messageEvent: true });
     expect(eventSpeakerView({ kind: "internal", agentId: "shiro", observation: { content: { targetKind: "idle" } } })).toEqual({ speaker: null, processor: "shiro", messageEvent: false });
   });
 });
