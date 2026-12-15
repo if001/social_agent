@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, rename } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import type { Pool } from "pg";
-import { initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
+import { DomainError, initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
 import { initialSelfPersonModelChanges } from "../application/initial-self-person-model.js";
 import type { SchedulerTimings } from "../config/config.js";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, personModelAspects, personModels, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
@@ -56,6 +56,11 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         { id: `reflection:${id}`, agentId: id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs) }
       ]);
       const initialSelf = initialSelfFromConfig(config);
+      for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== id)) {
+        if (configured.subjectId === "user-main") continue;
+        const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, configured.subjectId)).limit(1))[0];
+        if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${configured.subjectId}`);
+      }
       const updatedAt = new Date();
       await tx.update(agentStates).set({ commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
       const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
@@ -67,6 +72,19 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, selfModel.id));
+      await tx.delete(personModels).where(and(eq(personModels.observerAgentId, id), ne(personModels.subjectId, id)));
+      for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== id)) {
+        const modelId = `other:${id}:${configured.subjectId}`;
+        await tx.insert(personModels).values({ id: modelId, observerAgentId: id, subjectId: configured.subjectId, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] });
+        const stored = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, id), eq(personModels.subjectId, configured.subjectId))).limit(1))[0];
+        if (stored === undefined) throw new Error(`person model was not created: ${configured.subjectId}`);
+        await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, stored.id));
+        for (const [aspect, value] of Object.entries(configured.aspects)) {
+          if (value === undefined) continue;
+          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, confidence: value.confidence, createdAt: updatedAt, updatedAt });
+        }
+        await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, stored.id));
+      }
       await new ConcernRepository(tx).replace(id, initialState.concerns, updatedAt);
       }
     const suffix = `.before-reset-${randomUUID()}`;

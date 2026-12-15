@@ -14,7 +14,7 @@ import { ConcernLifecycleService } from "../../application/concern-lifecycle.js"
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema, selfChangeText, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
-import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersonBasicFieldSchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type Relationship, type RelationshipChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersonBasicFieldSchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -22,7 +22,6 @@ import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
 
 type ConcernChange = z.infer<typeof ConcernChangeSchema>;
-type RelationshipChange = z.infer<typeof RelationshipChangeSchema>;
 type EventProjectionRow = QueryResultRow & { id: string; content: string; subjects: unknown; occurred_at: Date; vector_score: number | null };
 type MemoryRow = QueryResultRow & { id: string; kind: "episodic" | "semantic" | "self-related" | "self-change" | "common-ground"; content: string; occurred_at: Date; created_at: Date; evidence_event_ids: unknown; subjects: unknown };
 
@@ -68,11 +67,6 @@ function toolExecutionsFromFailure(error: unknown): readonly ToolExecutionRecord
 
 const concernLifecycle = new ConcernLifecycleService();
 
-function applyRelationships(current: readonly Relationship[], changes: readonly ({ readonly operation: "upsert"; readonly relationship: Relationship } | { readonly operation: "remove"; readonly subjectId: string })[]): Relationship[] {
-  const values = new Map(current.map((value) => [value.subjectId, value]));
-  for (const change of changes) if (change.operation === "remove") values.delete(change.subjectId); else values.set(change.relationship.subjectId, change.relationship);
-  return [...values.values()];
-}
 
 export class PostgresReflectionRepository implements TargetedReflectionRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly memoryUpdateSink?: MemoryUpdateSink, private readonly memoryEmbedding?: MemoryEmbeddingPreparer, private readonly concernLifecycle: ConcernLifecycleSettings = defaultConcernLifecycleSettings, private readonly concernLifecycleRuntime?: ConcernLifecycle, private readonly substrateTools: readonly string[] = [], private readonly substrateProfile: StaticSubstrateProfile = defaultStaticSubstrateProfile, private readonly substrateCapabilities?: SubstrateCapabilities, private readonly retrievalService?: RetrievalService) {}
@@ -83,7 +77,16 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   async #state(agentId: string) {
     const row = await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, relationships: agentStates.relationships, version: agentStates.version })
       .from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id)).where(and(eq(agents.id, agentId), eq(agents.active, true))).limit(1).then((rows) => rows[0]);
-    return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), concerns: await new ConcernRepository(this.database.db).list(agentId) };
+    return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), relationshipTargets: await this.#relationshipTargets(agentId, row.relationships), concerns: await new ConcernRepository(this.database.db).list(agentId) };
+  }
+  async #relationshipTargets(agentId: string, relationships: unknown) {
+    const models = await this.database.db.select({ id: personModels.id, subjectId: personModels.subjectId }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
+    const bySubject = new Map<string, Record<string, { summary: string; confidence: "confirmed" | "inferred" | "uncertain" }>>();
+    for (const model of models) {
+      const aspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary, confidence: personModelAspects.confidence }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
+      bySubject.set(model.subjectId, Object.fromEntries(aspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence: confidence as "confirmed" | "inferred" | "uncertain" }])));
+    }
+    return RelationshipSchema.array().parse(relationships).map(({ subjectId, description }) => ({ currentDescription: description, aspects: bySubject.get(subjectId) ?? {} }));
   }
   async #self(agentId: string, commitments: unknown) {
     const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
@@ -133,6 +136,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       reflectionId, agentId, eventWindowEnd: eventWindowEnd.toISOString(), expectedVersion: row.version,
       self: row.self,
       state: reflectionState,
+      relationshipTargets: row.relationshipTargets,
       events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary })), memories: memoryRows, stateChanges: changeRows,
       ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
       substrate: substrateView(buildAgentSubstrate(this.substrateProfile, this.substrateTools, this.substrateCapabilities))
@@ -172,6 +176,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       expectedVersion: state.version,
       self,
       state: AgentStateSchema.parse({ mood: state.mood, concerns: state.concerns, relationships: state.relationships }),
+      relationshipTargets: state.relationshipTargets,
       events: input.events,
       ...(stateChanges.length === 0 ? {} : { stateChanges }),
       ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
@@ -550,20 +555,37 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   }
 
   async #commitRelationshipTarget(input: ReflectionInput, output: z.infer<typeof RelationshipReflectorOutputSchema>): Promise<void> {
-    const state = await this.database.db.select({ relationships: agentStates.relationships, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
-    const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
-    const current = RelationshipSchema.array().parse(row.relationships);
-    const changes: RelationshipChange[] = output.relationshipChanges.flatMap<RelationshipChange>((change) => {
-      const matches = current.filter((relationship) => relationship.description === change.currentDescription);
-      const previous = matches.length === 1 ? matches[0] : undefined;
-      if (previous === undefined) return [];
-      return change.operation === "remove"
-        ? [{ operation: "remove" as const, subjectId: previous.subjectId }]
-        : [{ operation: "upsert" as const, relationship: { subjectId: previous.subjectId, description: change.description } }];
+    if (output.personModelChanges.length === 0) return;
+    const targets = new Set((input.relationshipTargets ?? []).map(({ currentDescription }) => currentDescription));
+    const at = this.now();
+    await this.database.transaction(async (tx) => {
+      const resolved: { readonly subjectId: string; readonly changes: readonly { aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance"; summary: string; confidence: "confirmed" | "inferred" | "uncertain"; operation: "upsert" | "remove" }[] }[] = [];
+      for (const group of output.personModelChanges) {
+        if (!targets.has(group.currentDescription)) throw new DomainError("VALIDATION", "Relationship target was not provided");
+        const matches = input.state.relationships.filter(({ description }) => description === group.currentDescription);
+        if (matches.length !== 1) throw new DomainError("VALIDATION", "Relationship target did not resolve uniquely");
+        const subjectId = matches[0]?.subjectId;
+        if (subjectId === undefined) throw new DomainError("VALIDATION", "Relationship target did not resolve");
+        if (subjectId === input.agentId) throw new DomainError("VALIDATION", "Relationship cannot update the self person model");
+        if (resolved.some((value) => value.subjectId === subjectId)) throw new DomainError("VALIDATION", "Relationship target was updated more than once");
+        if (subjectId !== "user-main") {
+          const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, subjectId)).limit(1))[0];
+          if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${subjectId}`);
+        }
+        resolved.push({ subjectId, changes: group.changes });
+      }
+      for (const { subjectId, changes } of resolved) {
+        const existing = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, subjectId))).limit(1))[0];
+        const modelId = existing?.id ?? this.ids.next();
+        if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId, version: 0, createdAt: at, updatedAt: at });
+        for (const change of changes) {
+          if (change.operation === "remove") await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
+          else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
+            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });
+        }
+        await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
+      }
     });
-    const relationships = applyRelationships(current, changes);
-    const updated = await this.database.db.update(agentStates).set({ relationships, version: sql`${agentStates.version}+1`, updatedAt: this.now() }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
-    if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Relationship state version conflict");
   }
 
   async #commitPersonBasicTarget(input: ReflectionInput, output: z.infer<typeof PersonBasicReflectorOutputSchema>): Promise<void> {

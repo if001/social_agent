@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, PersonBasicFieldSchema, RelationshipChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
+import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, PersonBasicFieldSchema, PersonModelChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema } from "./self-change.js";
 import { AgentSubstrateSchema, SubstrateViewSchema } from "./substrate.js";
@@ -14,6 +14,20 @@ const ReflectionTargetSnapshotSchema = z.object({
   memories: z.array(EpisodicMemorySchema)
 });
 
+const RelationshipModelAspectSchema = z.object({
+  summary: z.string().trim().min(1).max(1000),
+  confidence: z.enum(["confirmed", "inferred", "uncertain"])
+}).strict();
+export const RelationshipTargetSchema = z.object({
+  currentDescription: CurrentRelationshipDescriptionSchema,
+  aspects: z.object({
+    character: RelationshipModelAspectSchema.optional(),
+    values: RelationshipModelAspectSchema.optional(),
+    communicationStyle: RelationshipModelAspectSchema.optional(),
+    boundaries: RelationshipModelAspectSchema.optional(),
+    stance: RelationshipModelAspectSchema.optional()
+  }).strict()
+}).strict();
 export const ReflectionInputSchema = z.object({
   reflectionId: Id,
   agentId: Id,
@@ -25,6 +39,7 @@ export const ReflectionInputSchema = z.object({
   expectedVersion: z.number().int().nonnegative(),
   self: PersistedSelfSchema,
   state: AgentStateSchema,
+  relationshipTargets: z.array(RelationshipTargetSchema).optional(),
   events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(1),
   memories: z.array(EpisodicMemorySchema),
   /** Semantic state changes inside the fixed Reflection Event window. */
@@ -114,11 +129,18 @@ export const ConcernReflectorOutputSchema = z.object({
   ]).optional().describe("現在のactive Concern 1件に対する、複数Eventにわたる、一つの関心対象への変更方針。会話ログや調査記録を複製しない。省略=keep、update=更新方針、deactivate=終了。focus/motiveKindsの具体化はConcernLifecycle.updateが行う")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
-  relationshipChanges: z.array(z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("upsert"), currentDescription: CurrentRelationshipDescriptionSchema.describe("更新対象を示す現在のRelationship本文。IDや局所参照ではない"), description: CurrentRelationshipDescriptionSchema }).strict(),
-    z.object({ operation: z.literal("remove"), currentDescription: CurrentRelationshipDescriptionSchema.describe("削除対象を示す現在のRelationship本文。IDや局所参照ではない") }).strict()
-  ])).max(4).describe("持続的なRelationship差分。Runtimeが本文から対象を解決する。新規の対象IDは作らない")
-}).strict();
+  personModelChanges: z.array(z.object({
+    currentDescription: CurrentRelationshipDescriptionSchema,
+    changes: z.array(PersonModelChangeSchema).min(1).max(5)
+  }).strict()).max(4)
+}).strict().superRefine((value, context) => {
+  const descriptions = value.personModelChanges.map(({ currentDescription }) => currentDescription);
+  if (new Set(descriptions).size !== descriptions.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "relationship targets must be unique" });
+  for (const [index, group] of value.personModelChanges.entries()) {
+    const aspects = group.changes.map(({ aspect }) => aspect);
+    if (new Set(aspects).size !== aspects.length) context.addIssue({ code: "custom", path: ["personModelChanges", index, "changes"], message: "aspects must be unique" });
+  }
+});
 export const PersonBasicClaimOutputSchema = z.object({
   value: z.string().trim().min(1).max(400).describe("対象fieldに対する実際の値。名前なら呼ぶ名前、仕事なら役割、住まいなら場所。推測やIDを含めない"),
   assertion: z.enum(["affirmative", "negative", "uncertain"]).describe("発言の性質"),

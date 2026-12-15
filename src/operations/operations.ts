@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 
-import { initialSelfFromConfig, type BackgroundExperienceFile, type InitialSelfConfig } from "../domain/contracts.js";
+import { DomainError, initialSelfFromConfig, type BackgroundExperienceFile, type InitialSelfConfig } from "../domain/contracts.js";
 import { initialSelfPersonModelChanges } from "../application/initial-self-person-model.js";
 import { replaceBackgroundExperiences } from "./background-experiences.js";
 import type { SchedulerTimings } from "../config/config.js";
@@ -8,7 +8,7 @@ import type { SchedulerTimings } from "../config/config.js";
 import type { AddressedFileQueue, DeadLetter } from "../infrastructure/queue/addressed-file-queue.js";
 import type { LifecycleState } from "../bootstrap/lifecycle.js";
 import { redactSecrets } from "../observability/redaction.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
@@ -19,6 +19,16 @@ export async function requireSelfPersonModel(pool: Pool, agentId: string): Promi
   const model = (await database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
   if (model === undefined) throw new Error(`Self person model is required: ${agentId}`);
 }
+export async function registerInitialAgents(pool: Pool, configs: readonly InitialSelfConfig[]): Promise<void> {
+  const database = createRuntimeDatabase(pool);
+  await database.transaction(async (tx) => {
+    for (const config of configs) {
+      await tx.insert(agentFamilies).values({ id: config.family.id, name: config.family.name }).onConflictDoNothing({ target: agentFamilies.id });
+      await tx.insert(agents).values({ id: config.agent.id, familyId: config.family.id }).onConflictDoNothing({ target: agents.id });
+    }
+  });
+}
+
 type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
 
 export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {
@@ -30,6 +40,11 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
     await tx.insert(agentFamilies).values({ id: family.id, name: family.name }).onConflictDoNothing({ target: agentFamilies.id });
     await tx.insert(agents).values({ id: agent.id, familyId: family.id }).onConflictDoNothing({ target: agents.id });
     const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${agent.id}`, observerAgentId: agent.id, subjectId: agent.id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
+    for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== agent.id)) {
+      if (configured.subjectId === "user-main") continue;
+      const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, configured.subjectId)).limit(1))[0];
+      if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${configured.subjectId}`);
+    }
     if (insertedSelfModel.length === 1 || options.overwriteConfiguredSelf === true) {
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, agent.id))).limit(1))[0];
       if (selfModel === undefined) throw new Error("self person model was not created");
@@ -40,6 +55,19 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
+    }
+    for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== agent.id)) {
+      const stored = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, configured.subjectId))).limit(1))[0];
+      if (stored !== undefined && options.overwriteConfiguredSelf !== true) continue;
+      const modelId = stored?.id ?? `other:${agent.id}:${configured.subjectId}`;
+      const now = new Date();
+      if (stored === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: agent.id, subjectId: configured.subjectId, version: 0, createdAt: now, updatedAt: now });
+      await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, modelId));
+      for (const [aspect, value] of Object.entries(configured.aspects)) {
+        if (value === undefined) continue;
+        await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, confidence: value.confidence, createdAt: now, updatedAt: now });
+      }
+      await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, modelId));
     }
     const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);

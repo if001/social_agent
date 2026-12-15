@@ -36,7 +36,7 @@ import { createWebTools } from "../../src/infrastructure/tools/web-tools.js";
 import { createScheduledTaskTools } from "../../src/infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
-import { initializeAgent, requireSelfPersonModel } from "../../src/operations/operations.js";
+import { initializeAgent, registerInitialAgents, requireSelfPersonModel } from "../../src/operations/operations.js";
 import { MemoryWriteService } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import type { ReflectionInput } from "../../src/application/reflection.js";
@@ -108,19 +108,25 @@ describeDatabase("PostgreSQL persistence", () => {
       personModels: [{ subjectId: "configured-agent", aspects: {
         character: { summary: "共通傾向\n具体的な対象を調べることが好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
         values: { summary: "始まったばかり\n経験をつなぐ", confidence: "inferred" as const }
-      } }],
+      } }, { subjectId: "user-main", aspects: { character: { summary: "傾向を確かめたい人", confidence: "inferred" as const } } }],
       commitments: ["対話相手との約束を守る"],
-      initialState: { mood: {}, concerns: [], relationships: [] }
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: "user-main", description: "傾向を確かめたい人" }] }
     };
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
     await initializeAgent(pool, config, initialTimings);
     expect((await pool.query<{ kind: string }>("SELECT kind FROM autonomous_schedules WHERE agent_id=$1 AND kind='idle'", [config.agent.id])).rows).toEqual([{ kind: "idle" }]);
+    expect((await pool.query<{ subject_id: string; observer_agent_id: string }>("SELECT subject_id,observer_agent_id FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1", [config.agent.id])).rows).toEqual([{ subject_id: "user-main", observer_agent_id: config.agent.id }]);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
     expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "reflection", delay_ms: 3_000 }]);
     await pool.query("UPDATE person_model_aspects SET summary='経験で得た傾向' WHERE person_model_id='self:configured-agent' AND aspect='character'");
     await pool.query("UPDATE agent_states SET mood_vector=$2,relationships=$3 WHERE agent_id=$1", [config.agent.id, { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, JSON.stringify([{ subjectId: "owner", description: "継続する関係" }])]);
     await setConcerns(config.agent.id, [{ id: "concern-existing", focus: "継続中の関心", motiveKinds: ["self-continuity"], status: "active" }]);
+    await pool.query("DELETE FROM person_models WHERE observer_agent_id=$1 AND subject_id='user-main'", [config.agent.id]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:configured-agent:peer-extra','configured-agent','peer-extra',0)");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:configured-agent:peer-extra','character','学習した相手','inferred')");
     await initializeAgent(pool, config, initialTimings);
+    expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='user-main'", [config.agent.id])).rowCount).toBe(1);
+    expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='peer-extra'", [config.agent.id])).rowCount).toBe(1);
     const loaded = await pool.query<{ character: string; commitments: string[]; mood: unknown; relationships: unknown }>("SELECT pa.summary AS character,s.commitments,s.mood_vector AS mood,s.relationships FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pa ON pa.person_model_id=pm.id AND pa.aspect='character' WHERE a.id=$1", [config.agent.id]);
     expect(loaded.rows[0]).toMatchObject({ character: "経験で得た傾向", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, relationships: [{ subjectId: "owner" }] });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
@@ -133,6 +139,45 @@ describeDatabase("PostgreSQL persistence", () => {
     const overwritten = await pool.query<{ character: string; values: string; commitments: string[]; mood: unknown; relationships: unknown; version: number }>("SELECT pc.summary AS character,pv.summary AS values,s.commitments,s.mood_vector AS mood,s.relationships,s.version FROM agents a JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pc ON pc.person_model_id=pm.id AND pc.aspect='character' JOIN person_model_aspects pv ON pv.person_model_id=pm.id AND pv.aspect='values' WHERE a.id=$1", [config.agent.id]);
     expect(overwritten.rows[0]).toMatchObject({ character: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", values: "更新した自己理解", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, relationships: [{ subjectId: "owner" }], version: 1 });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
+  });
+
+  it("FR-90: initializes mutually configured agents through batch registration", async () => {
+    const config = (id: string, peer: string) => ({
+      version: 1 as const,
+      family: { id: "multi-init-family", name: "Multi Init" },
+      agent: { id },
+      personModels: [
+        { subjectId: id, aspects: { character: { summary: `${id}の傾向`, confidence: "confirmed" as const } } },
+        { subjectId: peer, aspects: { character: { summary: `${peer}の人物像`, confidence: "inferred" as const } } }
+      ],
+      commitments: [],
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: peer, description: `${peer}との関係` }] }
+    });
+    const a = config("multi-init-a", "multi-init-b");
+    const b = config("multi-init-b", "multi-init-a");
+    await registerInitialAgents(pool, [a, b]);
+    await initializeAgent(pool, a);
+    await initializeAgent(pool, b);
+    expect((await pool.query<{ observer_agent_id: string; subject_id: string }>("SELECT observer_agent_id,subject_id FROM person_models WHERE observer_agent_id IN ('multi-init-a','multi-init-b') AND subject_id IN ('multi-init-a','multi-init-b') ORDER BY observer_agent_id,subject_id")).rows).toEqual([
+      { observer_agent_id: "multi-init-a", subject_id: "multi-init-a" },
+      { observer_agent_id: "multi-init-a", subject_id: "multi-init-b" },
+      { observer_agent_id: "multi-init-b", subject_id: "multi-init-a" },
+      { observer_agent_id: "multi-init-b", subject_id: "multi-init-b" }
+    ]);
+  });
+
+  it("NFR-11: rejects an unknown configured other-person subject", async () => {
+    const config = {
+      version: 1 as const,
+      family: { id: "invalid-subject-family", name: "Invalid Subject" },
+      agent: { id: "invalid-subject-agent" },
+      personModels: [{ subjectId: "invalid-subject-agent", aspects: { character: { summary: "傾向", confidence: "confirmed" as const } } }, { subjectId: "missing-peer", aspects: { character: { summary: "未知", confidence: "inferred" as const } } }],
+      commitments: [],
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: "missing-peer", description: "未知の相手" }] }
+    };
+    await expect(initializeAgent(pool, config)).rejects.toThrow("Unknown subject_id: missing-peer");
+    expect((await pool.query("SELECT 1 FROM agents WHERE id='invalid-subject-agent'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id='invalid-subject-agent'")).rowCount).toBe(0);
   });
 
   it("NFR-8: rolls back event and outbox as one unit", async () => {
@@ -883,6 +928,8 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-42, NFR-8: commits a Relationship Reflector delta without validating an incomplete Agent State", async () => {
     await pool.query("UPDATE agent_states SET relationships=$1 WHERE agent_id='a'", [JSON.stringify([{ subjectId: "user-main", description: "率直に話せる" }])]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:a:user-main','a','user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:a:user-main','character','率直に話せる','confirmed'),('other:a:user-main','values','根拠を確かめたい','inferred'),('other:a:user-main','communicationStyle','簡潔に話す','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-relationship-event','a','internal',$1,'test','completed',now())", [{ summary: "率直な訂正を受けて信頼が深まった" }]);
     await recordExperience("reflection-relationship-event", "率直な訂正を受けて信頼が深まった");
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-11-28T00:00:00.000Z"));
@@ -890,10 +937,25 @@ describeDatabase("PostgreSQL persistence", () => {
     if (input === undefined) throw new Error("Reflection input was not created");
     await repository.beginTarget(input, "relationship");
     await expect(repository.commitTarget(input, "relationship", {
-      output: { relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "率直な訂正を受け止め、確かめ合える" }] },
+      output: { personModelChanges: [{ currentDescription: "入力にない説明", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }] },
+      toolExecutions: []
+    })).rejects.toThrow("Relationship target was not provided");
+    await expect(repository.commitTarget({ ...input, state: { ...input.state, relationships: [{ subjectId: "a", description: "自己関係" }] }, relationshipTargets: [{ currentDescription: "自己関係", aspects: {} }] }, "relationship", {
+      output: { personModelChanges: [{ currentDescription: "自己関係", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }] },
+      toolExecutions: []
+    })).rejects.toThrow("self person model");
+    await expect(repository.commitTarget({ ...input, state: { ...input.state, relationships: [{ subjectId: "user-main", description: "説明A" }, { subjectId: "user-main", description: "説明B" }] }, relationshipTargets: [{ currentDescription: "説明A", aspects: {} }, { currentDescription: "説明B", aspects: {} }] }, "relationship", {
+      output: { personModelChanges: [{ currentDescription: "説明A", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }, { currentDescription: "説明B", changes: [{ aspect: "values", operation: "upsert", summary: "y", confidence: "inferred" }] }] },
+      toolExecutions: []
+    })).rejects.toThrow("more than once");
+    await expect(repository.commitTarget(input, "relationship", {
+      output: { personModelChanges: [{ currentDescription: "率直に話せる", changes: [{ aspect: "character", operation: "upsert", summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" }, { aspect: "values", operation: "remove", summary: "根拠を確かめたい", confidence: "inferred" }] }] },
       toolExecutions: []
     })).resolves.toBeUndefined();
-    expect((await pool.query<{ relationships: { subjectId: string; description: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]?.relationships).toEqual([{ subjectId: "user-main", description: "率直な訂正を受け止め、確かめ合える" }]);
+    expect((await pool.query<{ summary: string; confidence: string }>("SELECT summary,confidence FROM person_model_aspects WHERE person_model_id='other:a:user-main' AND aspect='character'")).rows[0]).toEqual({ summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" });
+    expect((await pool.query<{ version: number }>("SELECT version FROM person_models WHERE id='other:a:user-main'")).rows[0]?.version).toBe(1);
+    expect((await pool.query<{ aspect: string; summary: string }>("SELECT aspect,summary FROM person_model_aspects WHERE person_model_id='other:a:user-main' ORDER BY aspect")).rows).toEqual([{ aspect: "character", summary: "率直な訂正を受け止め、確かめ合える" }, { aspect: "communicationStyle", summary: "簡潔に話す" }]);
+    expect((await pool.query<{ relationships: { description: string }[] }>("SELECT relationships FROM agent_states WHERE agent_id='a'")).rows[0]?.relationships).toEqual([{ subjectId: "user-main", description: "率直に話せる" }]);
   });
 
   it("AC-35, FR-129: stores a SelfChange in self_changes and records", async () => {

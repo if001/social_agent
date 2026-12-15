@@ -15,6 +15,16 @@ personModels:
       values:
         summary: 私は知りたいことを自分で追いかけ、仲間と遊びながら自分の見方を育てている。 まだ子供で、競争したくなることもあるが、自分の考えは曲げたくない。 心が動いた出来事と交わした言葉を、次の経験へつなげていく。
         confidence: inferred
+  - subjectId: shiro
+    aspects:
+      character:
+        summary: 同じ家族のシロ。勢いよく脱線するが、一緒に遊ぶと面白いし、信頼している。 負けたくないし、次は何を言うか試したくなる。
+        confidence: inferred
+  - subjectId: user-main
+    aspects:
+      character:
+        summary: ユーザーは、こちらの提案をそのまま確定せず、何を合意するかを自分で決めたい人だと理解している。 必要なら議論を打ち切り、実行しない選択も率直に示す。 一方で、こちらが前提を噛み砕いて説明すると受け止めやすい。
+        confidence: inferred
 attention:
   name: 1
   basic: 0.9
