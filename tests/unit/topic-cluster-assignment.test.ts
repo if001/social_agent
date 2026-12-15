@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignTopicCluster } from "../../src/application/topic-cluster-assignment.js";
+import { assignTopicCluster, mergeTopicClusters } from "../../src/application/topic-cluster-assignment.js";
 
 const base = {
   observerAgentId: "aka", subjectId: "user-main", embeddingModel: "embed", embeddingDimension: 2,
@@ -32,5 +32,22 @@ describe("topic cluster assignment", () => {
     ];
     const result = assignTopicCluster({ ...base, embedding: [1, 0], clusters });
     expect(result.kind).toBe("new");
+  });
+
+  it("FR-90: merges a new cluster with a close existing cluster", () => {
+    const near = [0.79, Math.sqrt(1 - 0.79 ** 2)];
+    const result = mergeTopicClusters({
+      currentClusterId: "new",
+      mergeThreshold: 0.75,
+      clusters: [
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "old", centroid: [1, 0], embeddingModel: "embed", embeddingDimension: 2, size: 2 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "new", centroid: near, embeddingModel: "embed", embeddingDimension: 2, size: 1 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "far", centroid: [0, 1], embeddingModel: "embed", embeddingDimension: 2, size: 1 }
+      ]
+    });
+    expect(result.mergedClusterIds).toEqual(["old"]);
+    expect(result.cluster.clusterId).toBe("new");
+    expect(result.cluster.size).toBe(3);
+    expect(result.cluster.centroid?.[0]).toBeCloseTo((2 + near[0]!) / 3, 9);
   });
 });

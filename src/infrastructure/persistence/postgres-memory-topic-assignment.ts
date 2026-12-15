@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
-import { assignTopicCluster } from "../../application/topic-cluster-assignment.js";
+import { assignTopicCluster, mergeTopicClusters } from "../../application/topic-cluster-assignment.js";
 import { DomainError } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, memories, memorySubjects, personTopicAssignments, personTopicClusters } from "./schema.js";
@@ -10,8 +10,11 @@ const normalize = (values: readonly number[]): number[] => { const norm = Math.h
 export class PostgresMemoryTopicAssignmentService {
   constructor(
     private readonly database: RuntimeDatabase,
-    private readonly assignThreshold = 0.8
-  ) {}
+    private readonly assignThreshold = 0.8,
+    private readonly mergeThreshold = 0.75
+  ) {
+    if (mergeThreshold > assignThreshold) throw new Error("mergeThreshold must be less than or equal to assignThreshold");
+  }
 
   async assignPending(agentId?: string, limit = 100): Promise<number> {
     const rows = await this.database.db.selectDistinct({ id: memories.id }).from(memories)
@@ -82,7 +85,15 @@ export class PostgresMemoryTopicAssignmentService {
         const at = new Date();
         await client.insert(personTopicClusters).values({ observerAgentId: decision.cluster.observerAgentId, subjectId: decision.cluster.subjectId, clusterId: decision.cluster.clusterId, centroid: decision.cluster.centroid === undefined ? null : [...decision.cluster.centroid], embeddingModel: decision.cluster.embeddingModel ?? null, embeddingDimension: decision.cluster.embeddingDimension ?? null, size: decision.cluster.size, updatedAt: at })
           .onConflictDoUpdate({ target: [personTopicClusters.observerAgentId, personTopicClusters.subjectId, personTopicClusters.clusterId], set: { centroid: decision.cluster.centroid === undefined ? null : [...decision.cluster.centroid], embeddingModel: decision.cluster.embeddingModel ?? null, embeddingDimension: decision.cluster.embeddingDimension ?? null, size: decision.cluster.size, updatedAt: at } });
-        await client.insert(personTopicAssignments).values({ observerAgentId: memory.agentId, subjectId, memoryId, clusterId: decision.cluster.clusterId, assignedAt: at });
+        const allClusters = await client.select().from(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId)));
+        const parsedClusters = allClusters.map((row) => ({ observerAgentId: row.observerAgentId, subjectId: row.subjectId, clusterId: row.clusterId, ...(row.centroid === null ? {} : { centroid: row.centroid }), ...(row.embeddingModel === null ? {} : { embeddingModel: row.embeddingModel }), ...(row.embeddingDimension === null ? {} : { embeddingDimension: row.embeddingDimension }), size: row.size }));
+        const merged = mergeTopicClusters({ clusters: parsedClusters, currentClusterId: decision.cluster.clusterId, mergeThreshold: this.mergeThreshold });
+        for (const mergedClusterId of merged.mergedClusterIds) {
+          await client.update(personTopicAssignments).set({ clusterId: merged.cluster.clusterId }).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.clusterId, mergedClusterId)));
+          await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, mergedClusterId)));
+        }
+        if (merged.mergedClusterIds.length > 0) await client.update(personTopicClusters).set({ centroid: merged.cluster.centroid === undefined ? null : [...merged.cluster.centroid], size: merged.cluster.size, updatedAt: at }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, merged.cluster.clusterId)));
+        await client.insert(personTopicAssignments).values({ observerAgentId: memory.agentId, subjectId, memoryId, clusterId: merged.cluster.clusterId, assignedAt: at });
         return true;
       });
       if (didAssign) assigned += 1;

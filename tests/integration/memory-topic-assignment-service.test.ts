@@ -81,4 +81,19 @@ describeDatabase("memory topic assignment service", () => {
     expect(cluster?.size).toBe(1);
     expect(cluster?.centroid).toContain("1");
   });
+
+  it("FR-90, NFR-11: merges clusters created by a near-threshold assignment", async () => {
+    const near = [0.79, Math.sqrt(1 - 0.79 ** 2)];
+    const first = `[${[1, 0, ...Array.from({ length: 766 }, () => 0)].join(",")}]`;
+    const second = `[${[...near, ...Array.from({ length: 766 }, () => 0)].join(",")}]`;
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('mtas-merge-agent','mtas-family')");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_dimension) VALUES ('mtas-merge-1','mtas-merge-agent','semantic','近い話題1',now(),$1::vector,'embed',768),('mtas-merge-2','mtas-merge-agent','semantic','近い話題2',now(),$2::vector,'embed',768)", [first, second]);
+    await database.pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mtas-merge-1','user-main'),('mtas-merge-2','user-main')");
+    expect(await service.assignNewMemory("mtas-merge-1")).toBe(1);
+    expect(await service.assignNewMemory("mtas-merge-2")).toBe(1);
+    const rows = (await database.pool.query<{ cluster_id: string; size: number }>("SELECT cluster_id,size FROM person_topic_clusters WHERE observer_agent_id='mtas-merge-agent' AND subject_id='user-main'")).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.size).toBe(2);
+    expect((await database.pool.query<{ count: number }>("SELECT count(*)::int AS count FROM person_topic_assignments WHERE observer_agent_id='mtas-merge-agent' AND subject_id='user-main'")).rows[0]?.count).toBe(2);
+  });
 });
