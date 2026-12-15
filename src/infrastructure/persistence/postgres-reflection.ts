@@ -565,6 +565,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const targets = new Set((input.relationshipTargets ?? []).map(({ currentDescription }) => currentDescription));
     const at = this.now();
     await this.database.transaction(async (tx) => {
+      const resolved: { readonly subjectId: string; readonly changes: readonly { aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance"; summary: string; confidence: "confirmed" | "inferred" | "uncertain"; operation: "upsert" | "remove" }[] }[] = [];
       for (const group of output.personModelChanges) {
         if (!targets.has(group.currentDescription)) throw new DomainError("VALIDATION", "Relationship target was not provided");
         const matches = input.state.relationships.filter(({ description }) => description === group.currentDescription);
@@ -572,14 +573,18 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
         const subjectId = matches[0]?.subjectId;
         if (subjectId === undefined) throw new DomainError("VALIDATION", "Relationship target did not resolve");
         if (subjectId === input.agentId) throw new DomainError("VALIDATION", "Relationship cannot update the self person model");
+        if (resolved.some((value) => value.subjectId === subjectId)) throw new DomainError("VALIDATION", "Relationship target was updated more than once");
         if (subjectId !== "user-main") {
           const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, subjectId)).limit(1))[0];
           if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${subjectId}`);
         }
+        resolved.push({ subjectId, changes: group.changes });
+      }
+      for (const { subjectId, changes } of resolved) {
         const existing = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, subjectId))).limit(1))[0];
         const modelId = existing?.id ?? this.ids.next();
         if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId, version: 0, createdAt: at, updatedAt: at });
-        for (const change of group.changes) {
+        for (const change of changes) {
           if (change.operation === "remove") await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
           else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
             .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });

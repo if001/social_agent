@@ -19,6 +19,16 @@ export async function requireSelfPersonModel(pool: Pool, agentId: string): Promi
   const model = (await database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
   if (model === undefined) throw new Error(`Self person model is required: ${agentId}`);
 }
+export async function registerInitialAgents(pool: Pool, configs: readonly InitialSelfConfig[]): Promise<void> {
+  const database = createRuntimeDatabase(pool);
+  await database.transaction(async (tx) => {
+    for (const config of configs) {
+      await tx.insert(agentFamilies).values({ id: config.family.id, name: config.family.name }).onConflictDoNothing({ target: agentFamilies.id });
+      await tx.insert(agents).values({ id: config.agent.id, familyId: config.family.id }).onConflictDoNothing({ target: agents.id });
+    }
+  });
+}
+
 type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
 
 export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {

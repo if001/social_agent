@@ -36,7 +36,7 @@ import { createWebTools } from "../../src/infrastructure/tools/web-tools.js";
 import { createScheduledTaskTools } from "../../src/infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
-import { initializeAgent, requireSelfPersonModel } from "../../src/operations/operations.js";
+import { initializeAgent, registerInitialAgents, requireSelfPersonModel } from "../../src/operations/operations.js";
 import { MemoryWriteService } from "../../src/infrastructure/persistence/memory-write-repository.js";
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
 import type { ReflectionInput } from "../../src/application/reflection.js";
@@ -110,7 +110,7 @@ describeDatabase("PostgreSQL persistence", () => {
         values: { summary: "始まったばかり\n経験をつなぐ", confidence: "inferred" as const }
       } }, { subjectId: "user-main", aspects: { character: { summary: "傾向を確かめたい人", confidence: "inferred" as const } } }],
       commitments: ["対話相手との約束を守る"],
-      initialState: { mood: {}, concerns: [], relationships: [] }
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: "user-main", description: "傾向を確かめたい人" }] }
     };
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
     await initializeAgent(pool, config, initialTimings);
@@ -141,6 +141,31 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
   });
 
+  it("FR-90: initializes mutually configured agents through batch registration", async () => {
+    const config = (id: string, peer: string) => ({
+      version: 1 as const,
+      family: { id: "multi-init-family", name: "Multi Init" },
+      agent: { id },
+      personModels: [
+        { subjectId: id, aspects: { character: { summary: `${id}の傾向`, confidence: "confirmed" as const } } },
+        { subjectId: peer, aspects: { character: { summary: `${peer}の人物像`, confidence: "inferred" as const } } }
+      ],
+      commitments: [],
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: peer, description: `${peer}との関係` }] }
+    });
+    const a = config("multi-init-a", "multi-init-b");
+    const b = config("multi-init-b", "multi-init-a");
+    await registerInitialAgents(pool, [a, b]);
+    await initializeAgent(pool, a);
+    await initializeAgent(pool, b);
+    expect((await pool.query<{ observer_agent_id: string; subject_id: string }>("SELECT observer_agent_id,subject_id FROM person_models WHERE observer_agent_id IN ('multi-init-a','multi-init-b') AND subject_id IN ('multi-init-a','multi-init-b') ORDER BY observer_agent_id,subject_id")).rows).toEqual([
+      { observer_agent_id: "multi-init-a", subject_id: "multi-init-a" },
+      { observer_agent_id: "multi-init-a", subject_id: "multi-init-b" },
+      { observer_agent_id: "multi-init-b", subject_id: "multi-init-a" },
+      { observer_agent_id: "multi-init-b", subject_id: "multi-init-b" }
+    ]);
+  });
+
   it("NFR-11: rejects an unknown configured other-person subject", async () => {
     const config = {
       version: 1 as const,
@@ -148,7 +173,7 @@ describeDatabase("PostgreSQL persistence", () => {
       agent: { id: "invalid-subject-agent" },
       personModels: [{ subjectId: "invalid-subject-agent", aspects: { character: { summary: "傾向", confidence: "confirmed" as const } } }, { subjectId: "missing-peer", aspects: { character: { summary: "未知", confidence: "inferred" as const } } }],
       commitments: [],
-      initialState: { mood: {}, concerns: [], relationships: [] }
+      initialState: { mood: {}, concerns: [], relationships: [{ subjectId: "missing-peer", description: "未知の相手" }] }
     };
     await expect(initializeAgent(pool, config)).rejects.toThrow("Unknown subject_id: missing-peer");
     expect((await pool.query("SELECT 1 FROM agents WHERE id='invalid-subject-agent'")).rowCount).toBe(0);
@@ -919,6 +944,10 @@ describeDatabase("PostgreSQL persistence", () => {
       output: { personModelChanges: [{ currentDescription: "自己関係", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }] },
       toolExecutions: []
     })).rejects.toThrow("self person model");
+    await expect(repository.commitTarget({ ...input, state: { ...input.state, relationships: [{ subjectId: "user-main", description: "説明A" }, { subjectId: "user-main", description: "説明B" }] }, relationshipTargets: [{ currentDescription: "説明A", aspects: {} }, { currentDescription: "説明B", aspects: {} }] }, "relationship", {
+      output: { personModelChanges: [{ currentDescription: "説明A", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }, { currentDescription: "説明B", changes: [{ aspect: "values", operation: "upsert", summary: "y", confidence: "inferred" }] }] },
+      toolExecutions: []
+    })).rejects.toThrow("more than once");
     await expect(repository.commitTarget(input, "relationship", {
       output: { personModelChanges: [{ currentDescription: "率直に話せる", changes: [{ aspect: "character", operation: "upsert", summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" }, { aspect: "values", operation: "remove", summary: "根拠を確かめたい", confidence: "inferred" }] }] },
       toolExecutions: []
