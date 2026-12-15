@@ -20,7 +20,7 @@ describe("live Ollama user response", () => {
       const text = typeof event.payload.text === "string" ? event.payload.text : "";
       input.run = { runId: "live-user-run", eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt };
       input.observation = { eventId: event.id, summary: text, facts: ["ユーザーの生活、仕事、趣味、習慣はまだ分からない"], observedAt: event.occurredAt, kind: "user-message", actor: { id: "live-user", type: "human" } };
-      input.currentSelf = { ...input.currentSelf, agentId: event.agentId, identity: "簡潔で誠実なテストエージェント", disposition: "人と話すことが好き。相手をまだよく知らないと少しそわそわし、日常や最近楽しかったことを一つ知りたくなる。" };
+      input.currentSelf = { ...input.currentSelf, agentId: event.agentId, character: "人と話すことが好き。相手をまだよく知らないと少しそわそわし、日常や最近楽しかったことを一つ知りたくなる。", values: "簡潔で誠実なテストエージェント" };
       input.state = { ...input.state, agentId: event.agentId, concerns: [] };
       input.limits = { ...input.limits, deadlineMs: Math.max(config.runDeadlineMs, 300_000), maxSteps: 8, maxToolCalls: 0 };
       return input;

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-12]
@@ -25,7 +25,8 @@ Agent Core / Desire / Gate / Concern Createが旧fieldを参照している。
 
 ## Scope
 
-- PersistedSelfSchema / CurrentSelfSchemaをcharacter / values / communicationStyle / boundaries / commitmentsへ変更する。
+- CurrentSelfSchemaをcharacter / values / communicationStyle / boundaries / commitmentsへ変更する。
+- PersistedSelfSchema / SelfSchemaはReflection側の責務として325で変更する。
 - identity / disposition / selfStoryをcurrentSelfから削除する。
 - ContextBuilder / ContextLoaderを新shapeへ変更する。
 - Agent Core prompt view、Desire Selector、Observation Gate、Idle Conversation Gate、Peer Initiation Gate、AgentRuntimeを新shapeへ変更する。
@@ -40,10 +41,10 @@ Agent Core / Desire / Gate / Concern Createが旧fieldを参照している。
 
 ## Acceptance criteria
 
-- [ ] AC-1: currentSelfにidentity / disposition / selfStoryがない。
-- [ ] AC-2: Agent Core / Desire / Gateがcharacter / values / communicationStyle / boundaries / commitmentsを参照する。
-- [ ] AC-3: self person_modelのaspectがcurrentSelfへ反映される。
-- [ ] AC-4: 関連testが通る。
+- [x] AC-1: currentSelfにidentity / disposition / selfStoryがない。
+- [x] AC-2: Agent Core / Desire / Gateがcharacter / values / communicationStyle / boundaries / commitmentsを参照する。
+- [x] AC-3: self person_modelのaspectがcurrentSelfへ反映される。
+- [x] AC-4: 関連testが通る。
 
 ## Tests
 

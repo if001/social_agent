@@ -21,7 +21,7 @@ export function observationGatePayload(input: ObservationGateInput) {
   return {
     post: input.text.slice(0, 1_200),
     peerName: input.peerName,
-    self: { disposition: input.self.disposition.slice(0, 240), story: input.self.story.slice(0, 320) },
+    self: { character: input.self.character.slice(0, 240), values: input.self.values.slice(0, 320), communicationStyle: input.self.communicationStyle.slice(0, 240), boundaries: input.self.boundaries.slice(0, 240) },
     mood: input.mood,
     ...(input.relationship === undefined ? {} : { relationship: input.relationship.slice(0, 400) }),
     concerns: input.concerns.slice(0, 3).map((value) => value.slice(0, 240)),

@@ -36,12 +36,12 @@ describe("embedding and context", () => {
   it("NFR-3: bounds required state and drops oversized Observation content before budgeting", () => {
     const input = agentCoreInputFixture();
     input.observation = { ...input.observation, summary: "s".repeat(2_000), facts: Array.from({ length: 20 }, () => "f".repeat(500)), content: { markdown: "x".repeat(100_000) } };
-    input.currentSelf = { ...input.currentSelf, selfStory: "n".repeat(10_000), commitments: Array.from({ length: 30 }, () => "i".repeat(1_000)) };
+    input.currentSelf = { ...input.currentSelf, values: "n".repeat(10_000), commitments: Array.from({ length: 30 }, () => "i".repeat(1_000)) };
     const result = new ContextBuilder().build(input, { maxTokens: 4_000, maxMemories: 1, maxSocialContexts: 1 });
     expect(result.observation.summary).toHaveLength(1_000);
     expect(result.observation.facts).toHaveLength(8);
     expect(result.observation.content).toBeUndefined();
-    expect(result.currentSelf.selfStory).toHaveLength(600);
+    expect(result.currentSelf.values).toHaveLength(600);
     expect(result.currentSelf.commitments).toHaveLength(12);
   });
 

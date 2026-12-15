@@ -32,7 +32,7 @@ describe("Agent Core prompt view", () => {
     const viewText = JSON.stringify(buildAgentCorePromptView(input));
     const texts = await Promise.all(promptFiles.map((file) => readFile(resolve(process.cwd(), file), "utf8")));
     const promptText = texts.join("\n");
-    for (const term of ["identity", "disposition"]) {
+    for (const term of ["character", "values"]) {
       const inPrompt = promptText.includes(term);
       const inView = viewText.includes(term);
       expect(inView, `${term} is in prompt but not in AgentCorePromptView`).toBe(inPrompt);

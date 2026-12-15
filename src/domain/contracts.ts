@@ -130,7 +130,15 @@ export const AgentStateSchema = z.object({
   relationships: z.array(RelationshipSchema)
 });
 export type AgentState = z.infer<typeof AgentStateSchema>;
-export const CurrentSelfSchema = PersistedSelfSchema.extend({ agentId: Id, version: z.number().int().nonnegative() });
+export const CurrentSelfSchema = z.object({
+  agentId: Id,
+  character: z.string().trim().min(1).max(1200).optional(),
+  values: z.string().trim().min(1).max(600).optional(),
+  communicationStyle: z.string().trim().min(1).max(600).optional(),
+  boundaries: z.string().trim().min(1).max(600).optional(),
+  commitments: CurrentCommitmentsSchema,
+  version: z.number().int().nonnegative()
+}).strict();
 export type CurrentSelf = z.infer<typeof CurrentSelfSchema>;
 export const CurrentAgentStateSchema = AgentStateSchema.extend({ agentId: Id, updatedAt: Instant });
 export type CurrentAgentState = z.infer<typeof CurrentAgentStateSchema>;

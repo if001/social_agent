@@ -66,7 +66,7 @@ const channelContext = (value: unknown): { readonly channelId: string } | undefi
 export const goalInputFromCore = (input: AgentCoreInput, peerName: string, relationship?: string): ObservationGateInput => ({
   text: input.observation.summary,
   peerName,
-  self: { disposition: input.currentSelf.disposition.slice(0, 240), story: input.currentSelf.selfStory.slice(0, 320) },
+  self: { character: (input.currentSelf.character ?? "").slice(0, 240), values: (input.currentSelf.values ?? "").slice(0, 320), communicationStyle: (input.currentSelf.communicationStyle ?? "").slice(0, 240), boundaries: (input.currentSelf.boundaries ?? "").slice(0, 240) },
   mood: input.state.mood,
   ...(relationship === undefined ? {} : { relationship: relationship.slice(0, 400) }),
   concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
