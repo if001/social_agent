@@ -52,6 +52,15 @@ describeDatabase("MemoryWriteService", () => {
     expect((await pool.query<{ embedding: string | null; embedding_model: string | null }>("SELECT embedding::text AS embedding,embedding_model FROM memories WHERE content='providerなしのMemory'")).rows[0]).toEqual({ embedding: null, embedding_model: null });
   });
 
+  it("FR-90, NFR-11: stores a synchronous embedding on Memory reconciliation update", async () => {
+    const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version) VALUES ('reconcile-embedding','a','semantic','更新前の内容',now(),now(),'[]',0)");
+    await service(async (_client, writer) => {
+      await writer.reconcile("a", { memoryId: "reconcile-embedding", operation: "update", content: "更新後の内容", evidenceEventIds: ["event-1"] }, { sourceEventId: "event-1", intentIndex: 0, embedding: { status: "ready", vector, model: "fake", dimension: 768 } });
+    });
+    expect((await pool.query<{ content: string; embedding_model: string; has_embedding: boolean }>("SELECT content,embedding_model,embedding IS NOT NULL AS has_embedding FROM memories WHERE id='reconcile-embedding'")).rows[0]).toEqual({ content: "更新後の内容", embedding_model: "fake", has_embedding: true });
+  });
+
   it("FR-56, FR-57, AC-12: does not create a low-confidence unmatched intent and records no-op", async () => {
     await service(async (_client, writer) => { await expect(writer.apply("a", intent({ content: "低確度の推測", confidence: "low" }))).resolves.toEqual({ operation: "no-op" }); });
     expect((await pool.query("SELECT id FROM memories WHERE content='低確度の推測'")).rowCount).toBe(0);

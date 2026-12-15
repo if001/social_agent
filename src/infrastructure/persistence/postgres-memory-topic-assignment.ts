@@ -5,6 +5,8 @@ import { DomainError } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, memories, memorySubjects, personTopicAssignments, personTopicClusters } from "./schema.js";
 
+const normalize = (values: readonly number[]): number[] => { const norm = Math.hypot(...values); return norm === 0 ? [...values] : values.map((value) => value / norm); };
+
 export class PostgresMemoryTopicAssignmentService {
   constructor(
     private readonly database: RuntimeDatabase,
@@ -32,20 +34,17 @@ export class PostgresMemoryTopicAssignmentService {
     for (const subjectId of subjects) {
       await this.database.transaction(async (client) => {
         await client.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('person-topic:' || ${memory.agentId} || ':' || ${subjectId}, 0))`);
+        const previous = (await client.select({ clusterId: personTopicAssignments.clusterId }).from(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId))).limit(1))[0];
+        if (previous === undefined) return;
         await client.delete(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId)));
-        const rows = await client.select({ clusterId: personTopicAssignments.clusterId, embedding: memories.embedding }).from(personTopicAssignments).innerJoin(memories, eq(memories.id, personTopicAssignments.memoryId)).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId)));
-        const grouped = new Map<string, number[][]>();
-        for (const row of rows) {
-          if (row.embedding === null) continue;
-          grouped.set(row.clusterId, [...(grouped.get(row.clusterId) ?? []), Array.from(row.embedding)]);
+        const rows = await client.select({ embedding: memories.embedding }).from(personTopicAssignments).innerJoin(memories, eq(memories.id, personTopicAssignments.memoryId)).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.clusterId, previous.clusterId)));
+        if (rows.length === 0) {
+          await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
+          return;
         }
-        const existingClusters = await client.select({ clusterId: personTopicClusters.clusterId }).from(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId)));
-        for (const cluster of existingClusters) {
-          const vectors = grouped.get(cluster.clusterId);
-          if (vectors === undefined || vectors.length === 0) { await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, cluster.clusterId))); continue; }
-          const centroid = Array.from({ length: vectors[0]?.length ?? 0 }, (_, index) => vectors.reduce((sum, vector) => sum + (vector[index] ?? 0), 0) / vectors.length);
-          await client.update(personTopicClusters).set({ centroid, size: vectors.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, cluster.clusterId)));
-        }
+        const vectors = rows.flatMap(({ embedding }) => embedding === null ? [] : [normalize(Array.from(embedding))]);
+        const centroid = Array.from({ length: vectors[0]?.length ?? 0 }, (_, index) => vectors.reduce((sum, vector) => sum + (vector[index] ?? 0), 0) / vectors.length);
+        await client.update(personTopicClusters).set({ centroid, size: rows.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
       });
     }
     return this.assignNewMemory(memoryId);
