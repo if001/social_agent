@@ -104,7 +104,7 @@ describe("structured Reflection model", () => {
   it("FR-60, NFR-3: keeps target-specific maintenance instructions in runtime Skills", () => {
     expect(skill("reflection-memory")).toContain("Memoryだけを扱う");
     expect(skill("reflection-concern")).toContain("局所参照を出力しない");
-    expect(skill("reflection-relationship")).toContain("Relationship");
+    expect(skill("reflection-relationship")).toContain("person_model");
     expect(skill("reflection-self-mood")).toContain("MoodはRuntime");
     expect(skill("reflection-memory")).toContain("構造化出力Toolを必ず1回");
     expect(skill("reflection-memory")).toContain('{"memories":[]}');

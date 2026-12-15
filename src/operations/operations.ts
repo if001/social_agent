@@ -8,7 +8,7 @@ import type { SchedulerTimings } from "../config/config.js";
 import type { AddressedFileQueue, DeadLetter } from "../infrastructure/queue/addressed-file-queue.js";
 import type { LifecycleState } from "../bootstrap/lifecycle.js";
 import { redactSecrets } from "../observability/redaction.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
@@ -40,6 +40,19 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
+      await tx.delete(personModels).where(and(eq(personModels.observerAgentId, agent.id), ne(personModels.subjectId, agent.id)));
+      for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== agent.id)) {
+        const modelId = `other:${agent.id}:${configured.subjectId}`;
+        await tx.insert(personModels).values({ id: modelId, observerAgentId: agent.id, subjectId: configured.subjectId, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] });
+        const stored = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, configured.subjectId))).limit(1))[0];
+        if (stored === undefined) throw new Error(`person model was not created: ${configured.subjectId}`);
+        await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, stored.id));
+        for (const [aspect, value] of Object.entries(configured.aspects)) {
+          if (value === undefined) continue;
+          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, confidence: value.confidence, createdAt: now, updatedAt: now });
+        }
+        await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, stored.id));
+      }
     }
     const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);

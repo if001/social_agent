@@ -34,8 +34,8 @@ describe("Reflection", () => {
   });
 
   it("FR-77: Relationship Reflector identifies an existing relationship by text, never subject ID", () => {
-    expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", currentDescription: "率直に話せる", description: "予定を確かめ合う" }] }).success).toBe(true);
-    expect(RelationshipReflectorOutputSchema.safeParse({ relationshipChanges: [{ operation: "upsert", subjectId: "user", description: "予定を確かめ合う" }] }).success).toBe(false);
+    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ subjectId: "user-main", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }] }).success).toBe(true);
+    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ subjectId: "user", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }, { subjectId: "user", changes: [{ aspect: "values", operation: "upsert", summary: "再定義", confidence: "inferred" }] }] }).success).toBe(false);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(true);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(false);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", assertion: "weird", confidence: "confirmed" } }).success).toBe(false);
@@ -83,7 +83,7 @@ describe("Reflection", () => {
       calls.push({ target, eventIds: value.events.map(({ id }) => id) });
       if (target === "memory") return Promise.resolve({ output: { memories: [{ content: `Memory ${String(value.events[0]?.summary)}`, target: "episodic", perspective: "self" }] }, toolExecutions: [] });
       if (target === "concern" || target === "person-basic") return Promise.resolve({ output: {}, toolExecutions: [] });
-      if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
+      if (target === "relationship") return Promise.resolve({ output: { personModelChanges: [] }, toolExecutions: [] });
       return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
     } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
@@ -107,7 +107,7 @@ describe("Reflection", () => {
       calls.push(target);
       if (target === "memory") return Promise.resolve({ output: { memories: [{ content: "Retry memory", target: "episodic", perspective: "self" }] }, toolExecutions: [] });
       if (target === "concern" || target === "person-basic") return Promise.resolve({ output: {}, toolExecutions: [] });
-      if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
+      if (target === "relationship") return Promise.resolve({ output: { personModelChanges: [] }, toolExecutions: [] });
       return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
     } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
@@ -187,7 +187,7 @@ describe("Reflection", () => {
       load: () => Promise.resolve(noChange), refresh: (value) => Promise.resolve(value),
       beginTarget: (_input, target) => Promise.resolve(target === "person-basic" ? "completed" : "pending"), memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
       commitTarget: (_input, target) => { committed.push(target); return Promise.resolve(); }, failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
-    }, { reflect: (target) => { reflected.push(target); const output = target === "memory" ? { memories: [] } : target === "concern" ? {} : target === "relationship" ? { relationshipChanges: [] } : { evidenceMemoryIds: [] }; return Promise.resolve({ output, toolExecutions: [] }); } });
+    }, { reflect: (target) => { reflected.push(target); const output = target === "memory" ? { memories: [] } : target === "concern" ? {} : target === "relationship" ? { personModelChanges: [] } : { evidenceMemoryIds: [] }; return Promise.resolve({ output, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(reflected).not.toContain("self-change");
     expect(committed).toContain("self-change");
@@ -239,7 +239,7 @@ describe("Reflection", () => {
       reflect: (target, value) => {
         if (target === "memory") return Promise.resolve({ output: { memories: [{ content: committedMemory.summary, target: "episodic", perspective: "user" }] }, toolExecutions: [] });
         if (target === "concern") { concernInputs.push(value); return Promise.resolve({ output: { concernChange: { operation: "update", currentFocus: "既存の関心", focus: "経験を踏まえた既存の関心", motiveKinds: ["verification"] } }, toolExecutions: [] }); }
-        if (target === "relationship") return Promise.resolve({ output: { relationshipChanges: [] }, toolExecutions: [] });
+        if (target === "relationship") return Promise.resolve({ output: { personModelChanges: [] }, toolExecutions: [] });
         return Promise.resolve({ output: { evidenceMemoryIds: [] }, toolExecutions: [] });
       }
     });
