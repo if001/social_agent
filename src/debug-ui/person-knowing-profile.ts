@@ -20,7 +20,6 @@ export function personKnowingProfileView(computed: PersonKnowingProfileComputati
     personDeficit: computed.personDeficit,
     nameDeficit: computed.nameDeficit,
     basicDeficit: 1 - computed.profile.basicCoverage,
-    basicRamp: Math.min(1, Math.max(0, computed.profile.basicCoverage / 0.6)),
     displayStage: displayPersonKnowingStage({ basicCoverage: computed.profile.basicCoverage, personCoverage: computed.personCoverage })
   };
 }
