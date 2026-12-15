@@ -202,7 +202,7 @@ export class ConcernLifecycle {
 
   async generateUpdate(input: ConcernUpdateInput & { readonly concern: Concern }, signal: AbortSignal): Promise<ConcernUpdateCandidate> {
     if (this.updater === undefined) throw new Error("Concern update generator is not configured");
-    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }) }, signal);
+    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }), ...(input.concernFocusSubjectId === undefined ? {} : { concernFocusSubjectId: input.concernFocusSubjectId }), ...(input.personKnowingProfile === undefined ? {} : { personKnowingProfile: input.personKnowingProfile }) }, signal);
   }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {
