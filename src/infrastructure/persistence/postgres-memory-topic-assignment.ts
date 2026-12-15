@@ -13,7 +13,7 @@ export class PostgresMemoryTopicAssignmentService {
     private readonly assignThreshold = 0.8,
     private readonly mergeThreshold = 0.75
   ) {
-    if (mergeThreshold > assignThreshold) throw new Error("mergeThreshold must be less than or equal to assignThreshold");
+    if (mergeThreshold >= assignThreshold) throw new Error("mergeThreshold must be less than assignThreshold");
   }
 
   async assignPending(agentId?: string, limit = 100): Promise<number> {

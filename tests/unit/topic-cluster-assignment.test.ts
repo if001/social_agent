@@ -50,4 +50,33 @@ describe("topic cluster assignment", () => {
     expect(result.cluster.size).toBe(3);
     expect(result.cluster.centroid?.[0]).toBeCloseTo((2 + near[0]!) / 3, 9);
   });
+
+  it("FR-90: merges chained clusters and ignores incompatible clusters", () => {
+    const result = mergeTopicClusters({
+      currentClusterId: "current",
+      mergeThreshold: 0.75,
+      clusters: [
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "current", centroid: [1, 0], embeddingModel: "embed", embeddingDimension: 2, size: 1 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "near-1", centroid: [0.9, Math.sqrt(1 - 0.9 ** 2)], embeddingModel: "embed", embeddingDimension: 2, size: 1 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "near-2", centroid: [0.85, Math.sqrt(1 - 0.85 ** 2)], embeddingModel: "embed", embeddingDimension: 2, size: 2 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "other-model", centroid: [1, 0], embeddingModel: "other", embeddingDimension: 2, size: 5 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "far", centroid: [0, 1], embeddingModel: "embed", embeddingDimension: 2, size: 1 }
+      ]
+    });
+    expect(new Set(result.mergedClusterIds)).toEqual(new Set(["near-1", "near-2"]));
+    expect(result.cluster.size).toBe(4);
+    expect(result.cluster.clusterId).toBe("current");
+  });
+
+  it("FR-90: does not merge a cluster below the merge threshold", () => {
+    const result = mergeTopicClusters({
+      currentClusterId: "current", mergeThreshold: 0.75,
+      clusters: [
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "current", centroid: [1, 0], embeddingModel: "embed", embeddingDimension: 2, size: 1 },
+        { observerAgentId: "aka", subjectId: "user-main", clusterId: "far", centroid: [0.7, Math.sqrt(1 - 0.7 ** 2)], embeddingModel: "embed", embeddingDimension: 2, size: 1 }
+      ]
+    });
+    expect(result.mergedClusterIds).toEqual([]);
+    expect(result.cluster.size).toBe(1);
+  });
 });
