@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, rename } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import type { Pool } from "pg";
-import { initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
+import { DomainError, initialSelfFromConfig, type InitialSelfConfig } from "../domain/contracts.js";
 import { initialSelfPersonModelChanges } from "../application/initial-self-person-model.js";
 import type { SchedulerTimings } from "../config/config.js";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
@@ -56,6 +56,11 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         { id: `reflection:${id}`, agentId: id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs) }
       ]);
       const initialSelf = initialSelfFromConfig(config);
+      for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== id)) {
+        if (configured.subjectId === "user-main") continue;
+        const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, configured.subjectId)).limit(1))[0];
+        if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${configured.subjectId}`);
+      }
       const updatedAt = new Date();
       await tx.update(agentStates).set({ commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: updatedAt.toISOString(), levels: initialState.mood }, version: 0, updatedAt }).where(eq(agentStates.agentId, id));
       const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });

@@ -19,7 +19,7 @@ const RelationshipModelAspectSchema = z.object({
   confidence: z.enum(["confirmed", "inferred", "uncertain"])
 }).strict();
 export const RelationshipTargetSchema = z.object({
-  subjectId: Id,
+  currentDescription: CurrentRelationshipDescriptionSchema,
   aspects: z.object({
     character: RelationshipModelAspectSchema.optional(),
     values: RelationshipModelAspectSchema.optional(),
@@ -130,12 +130,12 @@ export const ConcernReflectorOutputSchema = z.object({
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
   personModelChanges: z.array(z.object({
-    subjectId: Id,
+    currentDescription: CurrentRelationshipDescriptionSchema,
     changes: z.array(PersonModelChangeSchema).min(1).max(5)
   }).strict()).max(4)
 }).strict().superRefine((value, context) => {
-  const subjects = value.personModelChanges.map(({ subjectId }) => subjectId);
-  if (new Set(subjects).size !== subjects.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "person model subjects must be unique" });
+  const descriptions = value.personModelChanges.map(({ currentDescription }) => currentDescription);
+  if (new Set(descriptions).size !== descriptions.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "relationship targets must be unique" });
   for (const [index, group] of value.personModelChanges.entries()) {
     const aspects = group.changes.map(({ aspect }) => aspect);
     if (new Set(aspects).size !== aspects.length) context.addIssue({ code: "custom", path: ["personModelChanges", index, "changes"], message: "aspects must be unique" });

@@ -34,8 +34,8 @@ describe("Reflection", () => {
   });
 
   it("FR-77: Relationship Reflector identifies an existing relationship by text, never subject ID", () => {
-    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ subjectId: "user-main", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }] }).success).toBe(true);
-    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ subjectId: "user", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }, { subjectId: "user", changes: [{ aspect: "values", operation: "upsert", summary: "再定義", confidence: "inferred" }] }] }).success).toBe(false);
+    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ currentDescription: "率直に話せる", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }] }).success).toBe(true);
+    expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ currentDescription: "率直に話せる", changes: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う", confidence: "inferred" }] }, { currentDescription: "率直に話せる", changes: [{ aspect: "values", operation: "upsert", summary: "再定義", confidence: "inferred" }] }] }).success).toBe(false);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(true);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(false);
     expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", assertion: "weird", confidence: "confirmed" } }).success).toBe(false);

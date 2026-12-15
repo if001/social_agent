@@ -83,17 +83,16 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   async #state(agentId: string) {
     const row = await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, relationships: agentStates.relationships, version: agentStates.version })
       .from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id)).where(and(eq(agents.id, agentId), eq(agents.active, true))).limit(1).then((rows) => rows[0]);
-    return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), relationshipTargets: await this.#relationshipTargets(agentId), concerns: await new ConcernRepository(this.database.db).list(agentId) };
+    return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), relationshipTargets: await this.#relationshipTargets(agentId, row.relationships), concerns: await new ConcernRepository(this.database.db).list(agentId) };
   }
-  async #relationshipTargets(agentId: string) {
+  async #relationshipTargets(agentId: string, relationships: unknown) {
     const models = await this.database.db.select({ id: personModels.id, subjectId: personModels.subjectId }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
-    const targets = [];
+    const bySubject = new Map<string, Record<string, { summary: string; confidence: "confirmed" | "inferred" | "uncertain" }>>();
     for (const model of models) {
       const aspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary, confidence: personModelAspects.confidence }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
-      const values = Object.fromEntries(aspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence }]));
-      targets.push({ subjectId: model.subjectId, aspects: values });
+      bySubject.set(model.subjectId, Object.fromEntries(aspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence: confidence as "confirmed" | "inferred" | "uncertain" }])));
     }
-    return targets;
+    return RelationshipSchema.array().parse(relationships).map(({ subjectId, description }) => ({ currentDescription: description, aspects: bySubject.get(subjectId) ?? {} }));
   }
   async #self(agentId: string, commitments: unknown) {
     const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
@@ -563,19 +562,23 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
 
   async #commitRelationshipTarget(input: ReflectionInput, output: z.infer<typeof RelationshipReflectorOutputSchema>): Promise<void> {
     if (output.personModelChanges.length === 0) return;
-    const targets = new Set((input.relationshipTargets ?? []).map(({ subjectId }) => subjectId));
+    const targets = new Set((input.relationshipTargets ?? []).map(({ currentDescription }) => currentDescription));
     const at = this.now();
     await this.database.transaction(async (tx) => {
       for (const group of output.personModelChanges) {
-        if (group.subjectId === input.agentId) throw new DomainError("VALIDATION", "Relationship cannot update the self person model");
-        if (!targets.has(group.subjectId)) throw new DomainError("VALIDATION", `Relationship target was not provided: ${group.subjectId}`);
-        if (group.subjectId !== "user-main") {
-          const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, group.subjectId)).limit(1))[0];
-          if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${group.subjectId}`);
+        if (!targets.has(group.currentDescription)) throw new DomainError("VALIDATION", "Relationship target was not provided");
+        const matches = input.state.relationships.filter(({ description }) => description === group.currentDescription);
+        if (matches.length !== 1) throw new DomainError("VALIDATION", "Relationship target did not resolve uniquely");
+        const subjectId = matches[0]?.subjectId;
+        if (subjectId === undefined) throw new DomainError("VALIDATION", "Relationship target did not resolve");
+        if (subjectId === input.agentId) throw new DomainError("VALIDATION", "Relationship cannot update the self person model");
+        if (subjectId !== "user-main") {
+          const subject = (await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, subjectId)).limit(1))[0];
+          if (subject === undefined) throw new DomainError("VALIDATION", `Unknown subject_id: ${subjectId}`);
         }
-        const existing = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, group.subjectId))).limit(1))[0];
+        const existing = (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, subjectId))).limit(1))[0];
         const modelId = existing?.id ?? this.ids.next();
-        if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId: group.subjectId, version: 0, createdAt: at, updatedAt: at });
+        if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId, version: 0, createdAt: at, updatedAt: at });
         for (const change of group.changes) {
           if (change.operation === "remove") await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
           else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
