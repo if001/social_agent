@@ -185,7 +185,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
           : target === "person-basic"
             ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
             : target === "self-change"
-              ? { self: input.self, memories, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), concerns: input.state.concerns }
+              ? { self: input.self, memories, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), concerns: input.state.concerns.map(({ focus, motiveKinds, status }) => ({ focus, motiveKinds, status })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }) }
               : { self: input.self, memories };
     // Tool call counters restart for each Reflector.  Scope the tool-run key by
     // target and, for each Memory formation batch, by its stable first Event.
