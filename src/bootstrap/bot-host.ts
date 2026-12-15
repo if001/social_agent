@@ -12,6 +12,7 @@ import { DiscordAdapter } from "../infrastructure/ui/discord-adapter.js";
 import { DiscordJsGateway } from "../infrastructure/ui/discord-js-gateway.js";
 import { createStdoutLogger, errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 import { createBotComposition } from "./bot-composition.js";
+import { requireSelfPersonModel } from "../operations/operations.js";
 import { ProcessLifecycle } from "./lifecycle.js";
 
 type Runtime = { start(signal: AbortSignal): Promise<void>; drain(): Promise<void> };
@@ -123,6 +124,7 @@ export async function createProductionBotHost(config: AppConfig): Promise<BotHos
     // Existing databases may have lost one or more recurring schedules.
     // Install all three idempotently without moving an existing next run.
     await new PostgresAgentLeaseRepository(createRuntimeDatabase(pool)).ensureAutonomousSchedules(config.botId, { autonomyReviewIntervalMs: timings.autonomyReviewIntervalMs, concernFormationIntervalMs: timings.concernFormationIntervalMs, stateReviewIntervalMs: timings.stateReviewIntervalMs });
+    await requireSelfPersonModel(pool, config.botId);
     composition = createBotComposition({ pool, config, logger });
   }
   catch (error) { await pool.end(); throw error; }

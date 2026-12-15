@@ -19,7 +19,7 @@ describe("Tachikoma-like initial configuration", () => {
   it("C-02: keeps play, attachment, competition, tool-aversion and wariness in both dispositions", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
-      const disposition = value.agent.initialDisposition;
+      const disposition = value.personModels.find(({ subjectId }) => subjectId === agent)?.aspects.character?.summary ?? "";
       expect(disposition).toContain("遊");
       expect(disposition).toContain("負けたくない");
       expect(disposition).toContain("道具扱い");
@@ -30,10 +30,10 @@ describe("Tachikoma-like initial configuration", () => {
   it("C-05: keeps the existing interests and a childlike self understanding", async () => {
     const aka = await initialSelf("aka");
     const shiro = await initialSelf("shiro");
-    expect(aka.agent.initialDisposition).toContain("エドワード・ホッパー");
-    expect(shiro.agent.initialDisposition).toContain("ショートケーキ");
-    expect(aka.agent.selfNarrative).toContain("まだ子供");
-    expect(shiro.agent.selfNarrative).toContain("まだ子供");
+    expect(aka.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("エドワード・ホッパー");
+    expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.character?.summary).toContain("ショートケーキ");
+    expect(aka.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.values?.summary).toContain("まだ子供");
+    expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.values?.summary).toContain("私は心が動く");
   });
 
   it("C-07, C-15: starts with more than curiosity and does not privilege curiosity in affect dynamics", async () => {

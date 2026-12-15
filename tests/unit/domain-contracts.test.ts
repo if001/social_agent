@@ -68,13 +68,14 @@ describe("domain contracts", () => {
   it("FR-6: applies the writer contract when initial configuration becomes Self", () => {
     const config = InitialSelfConfigSchema.parse({
       version: 1,
-      family: { id: "family", name: "family", sharedDisposition: "共通の傾向" },
-      agent: { id: "agent", identity: "Agent", initialDisposition: "初期傾向", raisonDetre: "守るもの", selfNarrative: "自己理解", selfContinuity: "継続性" }
+      family: { id: "family", name: "family" },
+      agent: { id: "agent" },
+      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }],
+      commitments: ["守るもの"]
     });
-    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], values: "自己理解\n継続性" });
-    expect(initialSelfFromConfig({ ...config, agent: { ...config.agent, selfStory: "明示的な自己理解" } })).toMatchObject({ values: "明示的な自己理解" });
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, raisonDetre: "あ".repeat(401) } }))).toThrow();
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, agent: { ...config.agent, selfNarrative: "あ".repeat(501), selfContinuity: "い".repeat(501) } }))).toThrow();
+    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, commitments: ["あ".repeat(401)] }))).toThrow();
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" } } }] }))).toThrow();
   });
 
   it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {

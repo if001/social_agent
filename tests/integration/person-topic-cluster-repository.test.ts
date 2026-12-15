@@ -13,8 +13,8 @@ describeDatabase("person topic cluster repository", () => {
 
   beforeAll(async () => {
     await database.prepare();
-    await database.pool.query("INSERT INTO agent_families(id,name,shared_disposition,base_instruction) VALUES ('ptc-family','Family','Curious','Observe')");
-    await database.pool.query("INSERT INTO agents(id,family_id,identity,initial_disposition) VALUES ('ptc-observer','ptc-family','Observer','Curious')");
+    await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('ptc-family','Family')");
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('ptc-observer','ptc-family')");
     await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('ptc-memory','ptc-observer','semantic','ユーザーは京都に住んでいる',now())");
   });
   afterAll(async () => { await database.close(); });

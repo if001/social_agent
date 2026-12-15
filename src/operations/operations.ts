@@ -13,6 +13,12 @@ import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-dat
 import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
+
+export async function requireSelfPersonModel(pool: Pool, agentId: string): Promise<void> {
+  const database = createRuntimeDatabase(pool);
+  const model = (await database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
+  if (model === undefined) throw new Error(`Self person model is required: ${agentId}`);
+}
 type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
 
 export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {
@@ -21,26 +27,27 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
   const database = createRuntimeDatabase(pool);
   const initializedAt = new Date();
   await database.transaction(async (tx) => {
-    await tx.insert(agentFamilies).values({ id: family.id, name: family.name, sharedDisposition: family.sharedDisposition, baseInstruction: family.baseInstruction }).onConflictDoNothing({ target: agentFamilies.id });
-    await tx.insert(agents).values({ id: agent.id, familyId: family.id, identity: agent.identity, initialDisposition: agent.initialDisposition }).onConflictDoNothing({ target: agents.id });
+    await tx.insert(agentFamilies).values({ id: family.id, name: family.name }).onConflictDoNothing({ target: agentFamilies.id });
+    await tx.insert(agents).values({ id: agent.id, familyId: family.id }).onConflictDoNothing({ target: agents.id });
     const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${agent.id}`, observerAgentId: agent.id, subjectId: agent.id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
     if (insertedSelfModel.length === 1 || options.overwriteConfiguredSelf === true) {
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, agent.id))).limit(1))[0];
       if (selfModel === undefined) throw new Error("self person model was not created");
       const now = new Date();
+      await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
         await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: now, updatedAt: now })
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
     }
-    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, disposition: initialSelf.character ?? "", selfStory: initialSelf.values ?? "", commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
+    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);
     if (options.overwriteConfiguredSelf === true) {
       const now = new Date();
-      await tx.update(agentFamilies).set({ name: family.name, sharedDisposition: family.sharedDisposition, baseInstruction: family.baseInstruction, updatedAt: now }).where(eq(agentFamilies.id, family.id));
-      await tx.update(agents).set({ familyId: family.id, identity: agent.identity, initialDisposition: agent.initialDisposition, updatedAt: now }).where(eq(agents.id, agent.id));
-      await tx.update(agentStates).set({ disposition: initialSelf.character ?? "", selfStory: initialSelf.values ?? "", commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
+      await tx.update(agentFamilies).set({ name: family.name, updatedAt: now }).where(eq(agentFamilies.id, family.id));
+      await tx.update(agents).set({ familyId: family.id, updatedAt: now }).where(eq(agents.id, agent.id));
+      await tx.update(agentStates).set({ commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
     }
     await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review"])));
     // Persist the same clock value as `updatedAt`; otherwise a slow transaction

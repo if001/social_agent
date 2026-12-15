@@ -18,51 +18,44 @@ describe("configuration and lifecycle", () => {
   it("FR-6: validates versioned Initial Self YAML separately from Persona", async () => {
     const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
     const valid = `${cwd}/initial-self.yaml`;
-    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\n  sharedDisposition: 共通の傾向\nagent:\n  id: ao\n  identity: アオ\n  initialDisposition: 技術を試すことが好きで、根拠のない断定は嫌い\n  selfNarrative: 経験を始めた\n  selfContinuity: 経験をつなぐ\n`);
+    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      character:\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n        confidence: confirmed\n      values:\n        summary: |\n          経験を始めた\n          経験をつなぐ\n        confidence: inferred\ncommitments: []\n`);
     const loaded = await loadInitialSelfFile(valid);
-    expect(loaded).toMatchObject({ family: { id: "family", baseInstruction: "" }, agent: { id: "ao" }, initialState: { concerns: [], relationships: [] } });
-    expect(loaded.agent.initialDisposition).toContain("技術を試す");
+    expect(loaded).toMatchObject({ family: { id: "family" }, agent: { id: "ao" }, initialState: { concerns: [], relationships: [] } });
+    expect(loaded.personModels[0]?.aspects.character?.summary).toContain("技術を試す");
     for (const legacyField of ["values", "interests", "preferences", "roles"]) {
       const path = `${cwd}/legacy-${legacyField}.yaml`;
-      await writeFile(path, `version: 1\nfamily: { id: family, name: Family, sharedDisposition: 共通の傾向 }\nagent: { id: ao, identity: アオ, initialDisposition: 好奇心が強い, ${legacyField}: 古い値, selfNarrative: 経験を始めた, selfContinuity: 経験をつなぐ }\n`);
+      await writeFile(path, `version: 1\nfamily: { id: family, name: Family }\nagent: { id: ao, ${legacyField}: 古い値 }\npersonModels:\n  - subjectId: ao\n    aspects:\n      character: { summary: 傾向 }\n`);
       await expect(loadInitialSelfFile(path)).rejects.toThrow();
     }
-    await writeFile(`${cwd}/invalid-self.yaml`, `version: 1\nfamily: { id: family }\nagent: { id: ao }\n`);
+    await writeFile(`${cwd}/invalid-self.yaml`, `version: 1\nfamily: { id: family, name: Family }\nagent: { id: ao }\n`);
     await expect(loadInitialSelfFile(`${cwd}/invalid-self.yaml`)).rejects.toThrow();
     await scope.close();
   });
 
   it("FR-6, FR-7: validates the committed Initial Self files", async () => {
     const [ao, aka, shiro] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml"), loadInitialSelfFile("config/initial-self/shiro.yaml")]);
+    const aspect = (value: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: "character" | "values") => value.personModels.find(({ subjectId }) => subjectId === value.agent.id)?.aspects[name]?.summary ?? "";
     expect(ao.family).toEqual(aka.family);
     expect(ao.substrate?.continuity.body).toContain("器が変わっても自分は続く");
     expect(aka.substrate?.continuity.memory).toContain("経験は器に依存しない");
     expect(shiro.substrate?.continuity.tools).toContain("できることが変わっても自己は連続する");
-    expect(ao.agent.initialDisposition).not.toBe(aka.agent.initialDisposition);
-    expect(ao.agent.initialDisposition).toContain("坂本龍一");
-    expect(ao.agent.initialDisposition).toContain("試さずに分かったつもり");
-    expect(aka.agent.initialDisposition).toContain("エドワード・ホッパー");
-    expect(aka.agent.initialDisposition).toContain("根拠のない断定");
-    expect(ao.agent.initialDisposition).toContain("未来への期待を想像してわくわく");
-    expect(aka.agent.initialDisposition).toContain("道具扱い");
-    expect(shiro.agent.initialDisposition).toContain("アカには負けたくない");
-    expect(shiro.agent.initialDisposition).toContain("面白くない調べ物は後回し");
+    expect(aspect(ao, "character")).not.toBe(aspect(aka, "character"));
+    expect(aspect(ao, "character")).toContain("坂本龍一");
+    expect(aspect(ao, "character")).toContain("試さずに分かったつもり");
+    expect(aspect(aka, "character")).toContain("エドワード・ホッパー");
+    expect(aspect(aka, "character")).toContain("根拠のない断定");
+    expect(aspect(ao, "character")).toContain("未来への期待を想像してわくわく");
+    expect(aspect(aka, "character")).toContain("道具扱い");
+    expect(aspect(shiro, "character")).toContain("アカには負けたくない");
+    expect(aspect(shiro, "character")).toContain("面白くない調べ物は後回し");
     expect(aka.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(shiro.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "aka" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(aka.substrate).toMatchObject({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る" } });
     expect(ao.attention).toMatchObject({ concern: 0.8 });
     expect(aka.attention).toMatchObject({ basic: 0.9, person: 0.7 });
     expect(shiro.attention).toMatchObject({ basic: 0.4 });
-    expect(ao.agent.initialDisposition).not.toContain("問いを一つ選び");
-    expect(aka.agent.initialDisposition).not.toContain("複数の可能性を比べ");
-    for (const config of [ao, aka, shiro]) {
-      expect(config.agent).not.toHaveProperty("values");
-      expect(config.agent).not.toHaveProperty("interests");
-      expect(config.agent).not.toHaveProperty("preferences");
-      expect(config.agent).not.toHaveProperty("roles");
-    }
-    expect(ao.agent).not.toHaveProperty("firstPerson");
-    expect(aka.agent).not.toHaveProperty("tone");
+    expect(aspect(ao, "character")).not.toContain("問いを一つ選び");
+    expect(aspect(aka, "character")).not.toContain("複数の可能性を比べ");
   });
 
   it("FR-28: loads a broad and duplicate-free exploration domain catalog", async () => {

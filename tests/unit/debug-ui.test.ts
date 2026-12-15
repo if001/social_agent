@@ -187,12 +187,12 @@ describe("Agent Debug UI", () => {
 
   it("NFR-12: serves overview and returns 404 for an unknown Run", async () => {
     const repository = {
-      listAgents: () => Promise.resolve([{ id: "ao", identity: "アオ", familyId: "social-agents", active: true, stateUpdatedAt: null }]),
+      listAgents: () => Promise.resolve([{ id: "ao", familyId: "social-agents", active: true, stateUpdatedAt: null }]),
       getOverview: () => Promise.resolve({ agent: { id: "ao" }, state: {}, scheduledTasks: [], schedules: [], reflections: [] }),
       listRuns: () => Promise.resolve([]), getRun: () => Promise.resolve(undefined), listMemories: () => Promise.resolve([])
     } as unknown as DebugUiRepository;
     const server = createDebugUiServer(repository);
-    expect(JSON.parse((await request(server, "/api/agents")).body)).toEqual([{ id: "ao", identity: "アオ", familyId: "social-agents", active: true, stateUpdatedAt: null }]);
+    expect(JSON.parse((await request(server, "/api/agents")).body)).toEqual([{ id: "ao", familyId: "social-agents", active: true, stateUpdatedAt: null }]);
     expect((await request(server, "/api/agents/ao/runs/missing")).status).toBe(404);
     expect((await request(server, "/")).headers["content-type"]).toContain("text/html");
     expect((await request(server, "/agents/ao/timeline")).status).toBe(200);

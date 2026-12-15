@@ -171,8 +171,7 @@ export type RunLimits = z.infer<typeof RunLimitsSchema>;
 
 export const AgentFamilySchema = z.object({
   id: Id,
-  name: NaturalLanguage,
-  sharedDisposition: NaturalLanguage
+  name: NaturalLanguage
 });
 
 export const BotPersonaSchema = z.object({
@@ -200,23 +199,33 @@ export const AttentionWeightsSchema = z.object({
 }).strict();
 export type AttentionWeights = z.infer<typeof AttentionWeightsSchema>;
 
+export const InitialPersonModelAspectConfigSchema = z.object({
+  summary: z.string().trim().min(1).max(1000),
+  confidence: z.enum(["confirmed", "inferred", "uncertain"]).default("confirmed")
+}).strict();
+export const InitialPersonModelConfigSchema = z.object({
+  subjectId: Id,
+  aspects: z.object({
+    character: InitialPersonModelAspectConfigSchema.optional(),
+    values: InitialPersonModelAspectConfigSchema.optional(),
+    communicationStyle: InitialPersonModelAspectConfigSchema.optional(),
+    boundaries: InitialPersonModelAspectConfigSchema.optional(),
+    stance: InitialPersonModelAspectConfigSchema.optional()
+  }).strict().refine((aspects) => Object.keys(aspects).length > 0, "at least one aspect is required")
+}).strict();
+export type InitialPersonModelConfig = z.infer<typeof InitialPersonModelConfigSchema>;
+
 export const InitialSelfConfigSchema = z.object({
   version: z.literal(1),
   family: z.object({
     id: Id,
-    name: NaturalLanguage,
-    sharedDisposition: NaturalLanguage,
-    baseInstruction: z.string().trim().max(16_000).default("")
-  }),
-  agent: z.object({
-    id: Id,
-    identity: NaturalLanguage,
-    initialDisposition: NaturalLanguage,
-    raisonDetre: NaturalLanguage.optional(),
-    selfNarrative: NaturalLanguage,
-    selfContinuity: NaturalLanguage,
-    selfStory: CurrentSelfStorySchema.optional()
+    name: NaturalLanguage
   }).strict(),
+  agent: z.object({
+    id: Id
+  }).strict(),
+  personModels: z.array(InitialPersonModelConfigSchema).min(1),
+  commitments: CurrentCommitmentsSchema.default([]),
   initialState: z.object({
     mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
     concerns: z.array(ConcernSchema).default([]),
@@ -225,6 +234,10 @@ export const InitialSelfConfigSchema = z.object({
   affectDynamics: AffectDynamicsSchema.optional(),
   attention: AttentionWeightsSchema.optional(),
   substrate: StaticSubstrateProfileSchema.optional()
+}).strict().superRefine((value, context) => {
+  const selfModels = value.personModels.filter(({ subjectId }) => subjectId === value.agent.id);
+  if (selfModels.length !== 1) context.addIssue({ code: "custom", path: ["personModels"], message: "exactly one self person model is required" });
+  if (new Set(value.personModels.map(({ subjectId }) => subjectId)).size !== value.personModels.length) context.addIssue({ code: "custom", path: ["personModels"], message: "person model subjects must be unique" });
 });
 export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
 
@@ -232,10 +245,12 @@ export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
  * contract used by Reflection.  Initialization and reset must never bypass
  * the output boundary merely because their source is YAML rather than an LLM. */
 export function initialSelfFromConfig(config: InitialSelfConfig): Self {
+  const self = config.personModels.find(({ subjectId }) => subjectId === config.agent.id);
+  if (self === undefined) throw new Error(`Self person model is required: ${config.agent.id}`);
+  const aspects = Object.fromEntries(Object.entries(self.aspects).filter(([aspect, value]) => aspect !== "stance" && value !== undefined).map(([aspect, value]) => [aspect, value?.summary]));
   return SelfSchema.parse({
-    character: [config.family.sharedDisposition, config.agent.initialDisposition].join("\n"),
-    values: config.agent.selfStory ?? [config.agent.selfNarrative, config.agent.selfContinuity].join("\n"),
-    commitments: config.agent.raisonDetre === undefined ? [] : [config.agent.raisonDetre]
+    ...aspects,
+    commitments: config.commitments
   });
 }
 /** `user-message` is retained solely to read records written before #062. */
