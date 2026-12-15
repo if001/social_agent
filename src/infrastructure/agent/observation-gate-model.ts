@@ -23,7 +23,7 @@ export function observationGatePayload(input: ObservationGateInput) {
     peerName: input.peerName,
     self: { character: input.self.character.slice(0, 240), values: input.self.values.slice(0, 320), communicationStyle: input.self.communicationStyle.slice(0, 240), boundaries: input.self.boundaries.slice(0, 240) },
     mood: input.mood,
-    ...(input.relationship === undefined ? {} : { relationship: input.relationship.slice(0, 400) }),
+    ...(input.peerPersonModel === undefined ? {} : { peerPersonModel: input.peerPersonModel.slice(0, 400) }),
     concerns: input.concerns.slice(0, 3).map((value) => value.slice(0, 240)),
     ...(input.addressedTo === undefined ? {} : { addressedTo: input.addressedTo }),
     ...(input.replyTo === undefined ? {} : { replyTo: input.replyTo }),

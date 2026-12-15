@@ -63,12 +63,12 @@ const channelContext = (value: unknown): { readonly channelId: string } | undefi
   const channelId: unknown = (value as Record<string, unknown>).channelId;
   return typeof channelId === "string" ? { channelId } : undefined;
 };
-export const goalInputFromCore = (input: AgentCoreInput, peerName: string, relationship?: string): ObservationGateInput => ({
+export const goalInputFromCore = (input: AgentCoreInput, peerName: string, peerPersonModel?: string): ObservationGateInput => ({
   text: input.observation.summary,
   peerName,
   self: { character: (input.currentSelf.character ?? "").slice(0, 240), values: (input.currentSelf.values ?? "").slice(0, 320), communicationStyle: (input.currentSelf.communicationStyle ?? "").slice(0, 240), boundaries: (input.currentSelf.boundaries ?? "").slice(0, 240) },
   mood: input.state.mood,
-  ...(relationship === undefined ? {} : { relationship: relationship.slice(0, 400) }),
+  ...(peerPersonModel === undefined ? {} : { peerPersonModel: peerPersonModel.slice(0, 400) }),
   concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
   memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320))
 });
@@ -311,7 +311,7 @@ export class AgentRuntime {
       }
     }
     const logger = eventLogger.child({ runId: input.run.runId });
-    logger.log("info", "context.loaded", { memoryCount: input.memories.length, relationshipCount: input.state.relationships.length, availableToolCount: input.availableTools.length });
+    logger.log("info", "context.loaded", { memoryCount: input.memories.length, otherPersonModelCount: input.otherPersonModels.length, availableToolCount: input.availableTools.length });
     let result: AgentRunResult;
     let pendingConcernLifecycle: { readonly kind: "formation" } | { readonly kind: "due"; readonly experience: { readonly summary: string; readonly facts: readonly string[] }; readonly evidence: readonly string[] } | undefined;
     try {

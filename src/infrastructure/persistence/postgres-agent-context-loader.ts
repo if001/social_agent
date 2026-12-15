@@ -231,6 +231,7 @@ export class PostgresAgentContextLoader {
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }), commitments: CurrentCommitmentsSchema.parse(agent.commitments) },
       state,
+      otherPersonModels: (await this.#personModels.list(event.agentId)).filter(({ subjectId }) => subjectId !== event.agentId),
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),

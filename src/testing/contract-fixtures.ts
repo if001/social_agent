@@ -13,6 +13,6 @@ export const agentCoreInputFixture = (): AgentCoreInput => ({
   observation: { eventId: "event-1", kind: "message-received", summary: "A greeting arrived", facts: ["The user said hello"], observedAt: fixtureInstant },
   currentSelf: { agentId: fixtureAgentId, character: "Curious, calm, and honest", values: "I learn through experience", commitments: ["Keep promises"], version: 0 },
   state: { agentId: fixtureAgentId, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "concern-1", focus: "Understand", motiveKinds: ["curiosity"], status: "active" }], relationships: [], updatedAt: fixtureInstant },
-  memories: [], memoryRetrievalTrace: [], availableTools: [], runtimeConstraints: ["Respect system boundaries"],
+  otherPersonModels: [], memories: [], memoryRetrievalTrace: [], availableTools: [], runtimeConstraints: ["Respect system boundaries"],
   limits: { deadlineMs: 30_000, maxSteps: 8, maxToolCalls: 4, maxAttempts: 3 }
 });

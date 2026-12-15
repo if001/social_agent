@@ -7,7 +7,7 @@ const input: ConcernPolicyInput = {
   agentId: "a",
   trigger: "concern-due",
   self: { character: "根拠を確かめる", values: "静かに育ててきた", commitments: [] },
-  relationships: [{ description: "アカとは記録を照合する" }],
+  otherPersonModels: [{ description: "アカとは記録を照合する" }],
   mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
   recentExperiences: [],
   memories: [{ content: "菌糸の比較" }],

@@ -53,12 +53,12 @@ export class ContextBuilder {
         }
       })
     };
-    const required = { run: source.run, observation: observation(source.observation), ...(predictionContext === undefined ? {} : { predictionContext }), ...(source.selfChange === undefined ? {} : { selfChange: source.selfChange }), ...(source.substrate === undefined ? {} : { substrate: source.substrate }), ...(boundedPersona === undefined ? {} : { persona: boundedPersona }), ...(source.conversation === undefined ? {} : { conversation: source.conversation }), ...(source.personBasicKnowledge === undefined ? {} : { personBasicKnowledge: source.personBasicKnowledge }), ...(source.personKnowingProfile === undefined ? {} : { personKnowingProfile: source.personKnowingProfile }), ...(source.attentionCandidates === undefined ? {} : { attentionCandidates: source.attentionCandidates }), currentSelf, state, runtimeConstraints: texts(source.runtimeConstraints, 16, 1_000), limits: source.limits };
+    const required = { run: source.run, observation: observation(source.observation), otherPersonModels: source.otherPersonModels.slice(0, 12).map((model) => ({ ...model, aspects: model.aspects.slice(0, 5).map((aspect) => ({ ...aspect, summary: text(aspect.summary, 1_000) })) })), ...(predictionContext === undefined ? {} : { predictionContext }), ...(source.selfChange === undefined ? {} : { selfChange: source.selfChange }), ...(source.substrate === undefined ? {} : { substrate: source.substrate }), ...(boundedPersona === undefined ? {} : { persona: boundedPersona }), ...(source.conversation === undefined ? {} : { conversation: source.conversation }), ...(source.personBasicKnowledge === undefined ? {} : { personBasicKnowledge: source.personBasicKnowledge }), ...(source.personKnowingProfile === undefined ? {} : { personKnowingProfile: source.personKnowingProfile }), ...(source.attentionCandidates === undefined ? {} : { attentionCandidates: source.attentionCandidates }), currentSelf, state, runtimeConstraints: texts(source.runtimeConstraints, 16, 1_000), limits: source.limits };
     const histories: HistoryMessage[] = (source.histories ?? [])
       .filter(({ role }) => role === "user" || role === "assistant" || role === "peer")
       .slice(-6)
       .map((item) => ({ ...item, content: text(item.content, 1_000) }));
-    const requiredForModelBudget = { ...required, state: undefined };
+    const requiredForModelBudget = { ...required, state: undefined, otherPersonModels: undefined };
     let used = estimateTokens(requiredForModelBudget);
     if (used > budget.maxTokens) throw new Error(`Context budget is too small for required state: required=${String(used)}, max=${String(budget.maxTokens)}`);
     used += estimateTokens(histories);

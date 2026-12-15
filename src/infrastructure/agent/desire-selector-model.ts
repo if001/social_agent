@@ -3,6 +3,7 @@ import { desireExpressionPolicy, desireIntentPolicy, type DesireSelector, type D
 import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
+import { describePersonModel } from "../../application/other-person-model.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
@@ -14,7 +15,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 2. currentConcern: 長期的に関心を向けている対象とmotiveKinds。
 3. histories: 直近の会話。
 4. Self: character、values、communicationStyle、boundaries、commitments。
-5. Relationship: 現在の相手理解。
+5. otherPersonModels: 現在の相手理解（人物像）。
 6. personBasicKnowledge: 相手の基本情報coverage。stable、fieldごとのunknown / known / stale、askPolicyを持つ。
 7. memories: 今回のEventに関連するMemory。予定・出来事・発言を含む。
 8. Mood: 現在の情緒的な背景。
@@ -138,7 +139,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     histories: input.histories ?? [],
     self: { character: input.currentSelf.character, values: input.currentSelf.values, communicationStyle: input.currentSelf.communicationStyle, boundaries: input.currentSelf.boundaries, commitments: input.currentSelf.commitments },
     commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),
-    relationships: input.state.relationships.slice(0, 6).map(({ description }) => ({ description })),
+    otherPersonModels: input.otherPersonModels.slice(0, 6).map((model) => ({ description: describePersonModel(model).slice(0, 400) })),
     personBasicKnowledge: input.personBasicKnowledge,
     personKnowingProfile: input.personKnowingProfile === undefined ? undefined : {
       basicCoverage: input.personKnowingProfile.basicCoverage,

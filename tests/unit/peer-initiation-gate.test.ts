@@ -15,12 +15,12 @@ describe("PeerInitiationGate", () => {
 
   it("FR-76: gives the gate relationship, Memory and recent experience context", () => {
     const input = agentCoreInputFixture();
-    input.state.relationships = [{ subjectId: "shiro", description: "遊びと競争の相手" }];
+    input.otherPersonModels = [{ id: "pm-shiro", observerAgentId: input.run.agentId, subjectId: "shiro", version: 0, aspects: [{ aspect: "character", summary: "遊びと競争の相手", confidence: "inferred", updatedAt: fixtureInstant }] }];
     input.memories = [{ id: "memory-1", agentId: input.run.agentId, kind: "common-ground", content: "一緒に変な発見を集めている", occurredAt: fixtureInstant, createdAt: fixtureInstant, relatedSubjectIds: [], evidenceEventIds: [] }];
 
     const payload = peerInitiationGatePayload(input, [{ displayName: "シロ" }], [{ summary: "変な発見を探した" }]);
 
-    expect(payload.relationships).toEqual(["遊びと競争の相手"]);
+    expect(payload.otherPersonModels).toEqual(["character: 遊びと競争の相手"]);
     expect(payload.memories).toEqual(["一緒に変な発見を集めている"]);
     expect(payload.recentSummaries).toEqual(["変な発見を探した"]);
     expect(payload.peers).toEqual([{ displayName: "シロ" }]);
@@ -35,7 +35,7 @@ describe("PeerInitiationGate", () => {
 
   it("FR-94: passes the peer relationship into an autonomous Goal view", () => {
     const input = agentCoreInputFixture();
-    input.state.relationships = [{ subjectId: "shiro", description: "遊びと競争の相手" }];
-    expect(goalInputFromCore(input, "シロ", "遊びと競争の相手").relationship).toBe("遊びと競争の相手");
+    input.otherPersonModels = [{ id: "pm-shiro", observerAgentId: input.run.agentId, subjectId: "shiro", version: 0, aspects: [{ aspect: "character", summary: "遊びと競争の相手", confidence: "inferred", updatedAt: fixtureInstant }] }];
+    expect(goalInputFromCore(input, "シロ", "遊びと競争の相手").peerPersonModel).toBe("遊びと競争の相手");
   });
 });
