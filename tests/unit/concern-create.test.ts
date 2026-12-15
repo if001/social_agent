@@ -6,7 +6,7 @@ import type { Concern } from "../../src/domain/contracts.js";
 
 const context: ConcernCreationContext = {
   self: { character: "根拠を確かめる", values: "静かに育ててきた", commitments: [] },
-  relationships: [],
+  otherPersonModels: [],
   mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
   recentExperiences: [],
   memories: [{ content: "菌糸の比較を続けた" }],

@@ -54,12 +54,13 @@ describe("embedding and context", () => {
 
   it("NFR-3: builds a bounded deterministic query from observation and canonical state", () => {
     const input = agentCoreInputFixture();
-    input.state = { ...input.state, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 8 } }, relationships: [{ subjectId: "user", description: "発表準備を率直に相談する関係" }] };
-    const query = buildRelevantMemoryQuery({ observation: input.observation, state: input.state });
+    input.state = { ...input.state, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 8 } } };
+    input.otherPersonModels = [{ id: "pm-user", observerAgentId: input.run.agentId, subjectId: "user", version: 0, aspects: [{ aspect: "character", summary: "発表準備を率直に相談する関係", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
+    const query = buildRelevantMemoryQuery({ observation: input.observation, state: input.state, otherPersonModels: input.otherPersonModels });
     expect(query.text).toContain("好奇心");
     expect(query.subjectIds).toEqual(["user"]);
     expect(query.keywords.length).toBeGreaterThan(0);
-    expect(buildRelevantMemoryQuery({ observation: input.observation, state: input.state })).toEqual(query);
+    expect(buildRelevantMemoryQuery({ observation: input.observation, state: input.state, otherPersonModels: input.otherPersonModels })).toEqual(query);
   });
 
   it("FR-7, NFR-3: bounds relationship count and text in canonical state", () => {

@@ -1,4 +1,5 @@
-import type { CurrentAgentState, Memory, Observation } from "../domain/contracts.js";
+import type { CurrentAgentState, Memory, Observation, PersonModelView } from "../domain/contracts.js";
+import { describePersonModel } from "./other-person-model.js";
 import { describeMood } from "./affect-dynamics.js";
 
 export type RelevantMemoryQuery = {
@@ -11,6 +12,7 @@ export type RelevantMemoryQuery = {
 export type RelevantMemoryQueryInput = {
   readonly observation: Observation;
   readonly state: CurrentAgentState;
+  readonly otherPersonModels: readonly PersonModelView[];
 };
 
 const bounded = (value: string, length = 500): string => value.trim().slice(0, length);
@@ -31,18 +33,18 @@ export function memoryKeywords(parts: readonly string[], limit = 32): readonly s
 }
 
 export function buildRelevantMemoryQuery(input: RelevantMemoryQueryInput): RelevantMemoryQuery {
-  const relationships = input.state.relationships.slice(0, 8);
+  const personModels = input.otherPersonModels.slice(0, 8);
   const parts = [
     bounded(input.observation.summary),
     ...input.observation.facts.slice(0, 8).map((value) => bounded(value, 240)),
     bounded(describeMood(input.state.mood), 240),
     ...input.state.concerns.map(({ focus, motiveKinds }) => `${bounded(focus, 240)} ${motiveKinds.join(" ")}`),
-    ...relationships.map(({ description }) => bounded(description, 240))
+    ...personModels.map((model) => bounded(describePersonModel(model), 240))
   ].filter((value) => value.length > 0);
   return {
     text: parts.join("\n").slice(0, 4_000),
     keywords: memoryKeywords(parts),
-    subjectIds: [...new Set(relationships.map(({ subjectId }) => subjectId))],
+    subjectIds: [...new Set(personModels.map(({ subjectId }) => subjectId))],
     kinds: ["episodic", "semantic", "self-related", "common-ground"]
   };
 }

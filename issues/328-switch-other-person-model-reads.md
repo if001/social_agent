@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: created
+status: stop
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11, NFR-12]
@@ -44,3 +44,10 @@ agent_states.relationshipsのtextを読んでいる。
 
 - FR-90 / FR-94: context / gate / reflection integration test。
 - NFR-12: debug-ui unit test。
+
+## 分割後
+
+残りのScopeを分割した。
+
+- 334 other person_model context integration
+- 335 remove relationships state / config / reflection / debug

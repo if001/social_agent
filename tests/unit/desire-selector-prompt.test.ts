@@ -10,7 +10,7 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("2. currentConcern");
     expect(desireSelectorSystemPrompt).toContain("3. histories");
     expect(desireSelectorSystemPrompt).toContain("4. Self");
-    expect(desireSelectorSystemPrompt).toContain("5. Relationship");
+    expect(desireSelectorSystemPrompt).toContain("5. otherPersonModels");
     expect(desireSelectorSystemPrompt).toContain("6. personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("7. memories");
     expect(desireSelectorSystemPrompt).toContain("8. Mood");

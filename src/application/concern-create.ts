@@ -35,7 +35,7 @@ export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
 
 export type ConcernCreationContext = {
   readonly self: PersistedSelf;
-  readonly relationships: readonly { readonly description: string }[];
+  readonly otherPersonModels: readonly { readonly description: string }[];
   readonly mood: Mood;
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;

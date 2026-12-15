@@ -634,6 +634,7 @@ export const AgentCoreInputSchema = z.object({
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,
+  otherPersonModels: z.array(PersonModelViewSchema).default([]),
   memories: z.array(MemorySchema),
   memoryRetrievalTrace: z.array(MemoryRetrievalTraceSchema).default([]),
   predictionContext: PredictionContextSchema.optional(),

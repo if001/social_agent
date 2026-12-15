@@ -377,6 +377,8 @@ describeDatabase("PostgreSQL persistence", () => {
       await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,$2,0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`self:${agentId}`, agentId]);
       await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ($1,'character','Careful learner','confirmed'),($1,'values','Growing continuously','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence", [`self:${agentId}`]);
     }
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:a:user-main','a','user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:a:user-main','character','Trusted','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     await pool.query("UPDATE agent_states SET relationships=$2 WHERE agent_id=$1", ["a", JSON.stringify([{ subjectId: "owner", description: "Trusted" }])]);
     await pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('memory-a1','owner') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('recent-a','a','user-message',$1,'test','completed','2026-01-01'),('recent-b','b','user-message',$2,'test','completed','2026-01-01')", [JSON.stringify({ eventId: "recent-a", summary: "previous exchange", facts: ["prior context"], observedAt: fixtureInstant, actor: { id: "owner", type: "human" } }), JSON.stringify({ eventId: "recent-b", summary: "private exchange", facts: ["other agent"], observedAt: fixtureInstant, actor: { id: "other-owner", type: "human" } })]);
@@ -403,6 +405,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.currentSelf.character).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", character: "Careful learner", values: "Growing continuously", commitments: ["Care"] });
     expect(input.substrate?.description).toContain("software-process");
+    expect(input.otherPersonModels).toEqual([expect.objectContaining({ subjectId: "user-main" })]);
     expect(input.state).toMatchObject({ agentId: "a", concerns: [], relationships: [{ subjectId: "owner" }] });
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.memories).toEqual([]);
@@ -1358,6 +1361,8 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {
     await pool.query("UPDATE agent_states SET relationships=$1 WHERE agent_id='b'", [JSON.stringify([{ subjectId: "user-main", description: "ユーザーとは記録を照合する" }])]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:b:user-main','b','user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:b:user-main','character','ユーザーとは記録を照合する','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('concern-self-change-run','b',0,'completed','{}')");
     await pool.query("INSERT INTO self_changes(id,agent_id,reflection_id,changed,preserved,reason,uncertainty,occurred_at) VALUES ('concern-self-change','b','concern-self-change-run','Selfが更新された','その他は維持','経験を照合','程度は不明','2026-11-20T00:00:00Z')");
     const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool), { explorationDomains: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], random: () => 0 });
@@ -1369,7 +1374,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const dueContext = await repository.loadContext("b", { agentId: "b", trigger: "concern-due", now: fixtureInstant }, undefined);
     expect(dueContext.selfChange?.content).toContain("Selfが更新された");
     expect(context.substrate?.description).toContain("software-process");
-    expect(context.relationships).toEqual([{ description: "ユーザーとは記録を照合する" }]);
+    expect(context.otherPersonModels).toEqual([{ description: "character: ユーザーとは記録を照合する" }]);
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {
