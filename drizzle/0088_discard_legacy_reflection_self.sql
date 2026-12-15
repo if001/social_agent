@@ -1,2 +1,3 @@
 DELETE FROM app.reflection_runs
-WHERE input -> 'self' ?| array['identity', 'disposition', 'selfStory'];
+WHERE status = 'pending'
+  AND input -> 'self' ?| array['identity', 'disposition', 'selfStory'];
