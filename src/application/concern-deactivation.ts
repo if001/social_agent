@@ -122,6 +122,7 @@ export type ConcernUpdateInput = {
   readonly reason: string;
   readonly memories?: readonly { readonly content: string }[];
   readonly concernContext?: unknown;
+  readonly concernFocusContext?: import("./concern-create.js").ConcernFocusContext;
   readonly now: string;
   readonly evidenceMemoryIds?: readonly string[];
   readonly eventId?: string;
@@ -135,7 +136,7 @@ export type ConcernUpdateCandidate = {
 };
 
 export interface ConcernUpdateGenerator {
-  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
+  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown; readonly concernFocusContext?: import("./concern-create.js").ConcernFocusContext }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
 }
 
 export type ConcernLifecycleApplyInput = {
@@ -200,7 +201,7 @@ export class ConcernLifecycle {
 
   async generateUpdate(input: ConcernUpdateInput & { readonly concern: Concern }, signal: AbortSignal): Promise<ConcernUpdateCandidate> {
     if (this.updater === undefined) throw new Error("Concern update generator is not configured");
-    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }) }, signal);
+    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }), ...(input.concernFocusContext === undefined ? {} : { concernFocusContext: input.concernFocusContext }) }, signal);
   }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {

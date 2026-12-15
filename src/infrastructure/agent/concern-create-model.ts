@@ -1,5 +1,5 @@
-import type { ConcernCandidate, ConcernGenerationInput, ConcernGenerator, ConcernPolicyDecision, ConcernPolicyInput, ConcernPolicySelector } from "../../application/concern-create.js";
-import type { ConcernUpdateGenerator, ConcernUpdateInput } from "../../application/concern-deactivation.js";
+import type { ConcernCandidate, ConcernFocusContext, ConcernGenerationInput, ConcernGenerator, ConcernPolicyDecision, ConcernPolicyInput, ConcernPolicySelector } from "../../application/concern-create.js";
+import type { ConcernUpdateGenerator, ConcernUpdateInput, ConcernUpdateIntent } from "../../application/concern-deactivation.js";
 import { ConcernMotiveKindsSchema, CurrentConcernFocusSchema, type Concern } from "../../domain/contracts.js";
 import { z } from "zod";
 import { ConcernCandidateSchema, ConcernPolicyDecisionSchema } from "../../application/concern-create.js";
@@ -12,6 +12,7 @@ import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 const concernInputGuide = `入力:
 - self: 現在のcharacter、values、communicationStyle、boundaries、commitments。
 - otherPersonModels: 現在の相手理解。IDは含まない。
+- concernFocusContext: 対象subjectの basicGaps / basicCoverage / topicBreadth / topicDepth / personModelCoverage / weights。
 - mood: 現在のMood。
 - recentExperiences: 最近の経験。summaryとfacts。
 - experience: 今回のEventで確定した経験。summaryとfacts。
@@ -47,6 +48,15 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 3. 2件目以降は、主motiveとは別の行為方向が独立した根拠を持つ場合だけ追加する。近い意味のmotiveを並べない。
 4. Mood・currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
 5. reasonには、どの入力（Memory・経験・Relationship・commitment・selfChangeなど）がmotiveKindの根拠かを書く。`;
+
+const personKnowingGuidance = `concernFocusContextの使い方:
+- weights.basic / breadth / depth / personModelはprofileの不足を正規化した重み。大きい軸ほどfocus候補で優先する。
+- weights.basicが大きい、またはbasicGapsに未確認項目がある場合は、その基本情報を確認する関心を優先する。
+- weights.breadthが大きい場合は、新しい探索領域や関係の入り口を優先する。小さい場合は既存の関心を深める候補を優先する。
+- weights.depthが大きい場合は、単発の話題より継続して確かめられる具体的な対象を優先する。小さい場合は既存の仮説をさらに確かめる候補を優先する。
+- weights.personModelが大きい場合は、相手の人物像を観察・確認できる焦点を優先する。小さい場合は既知の人物像を前提に、新しい差分や未確認の点を優先する。
+- weightsは候補の優先度の目安であり、根拠のない話題を強制しない。
+- active Concernがある場合は、profileが変わってもactive Concernを強制的にclose・focus書き換えしない。`;
 
 export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
 
@@ -94,7 +104,8 @@ ${motiveKindDetermination}
 - focusには対象に対しての動作や操作、行為を書くことは禁止する
 
 
-${instruction}`;
+${instruction}
+${personKnowingGuidance}`;
 }
 
 const policyRepair = `${concernPolicySystemPrompt} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するpolicyとreasonを返す。`;
@@ -102,10 +113,22 @@ function generationRepair(policy: ConcernGenerationInput["policy"]): string {
   return `${concernGenerationSystemPrompt(policy)} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するfocus、motiveKinds、reasonを返す。`;
 }
 
+const concernFocusModelView = (context: ConcernFocusContext | undefined) => context === undefined ? {} : {
+  concernFocusContext: {
+    basicGaps: context.basicGaps,
+    basicCoverage: context.basicCoverage,
+    topicBreadth: context.topicBreadth,
+    topicDepth: context.topicDepth,
+    personModelCoverage: context.personModelCoverage,
+    weights: context.weights
+  }
+};
+
 export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
   return toModelRecordView({
     self: input.self,
     otherPersonModels: input.otherPersonModels.slice(0, 8),
+    ...concernFocusModelView(input.concernFocusContext),
     mood: input.mood,
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
@@ -169,21 +192,26 @@ const ConcernUpdateCandidateSchema = z.object({ focus: CurrentConcernFocusSchema
 type ConcernUpdateCandidate = z.infer<typeof ConcernUpdateCandidateSchema>;
 
 const concernUpdateSystemPrompt = `あなたは既存のactive Concernを、指定された更新方針に従って具体化するReflectorです。
-入力のconcern、intent、reason、memoriesを使い、focusとmotiveKindsだけを返してください。
+入力のconcern、intent、reason、memories、concernFocusContextを使い、focusとmotiveKindsだけを返してください。
 - focusは現在の関心の核を維持し、入力にない固有名詞・事実を作らない。
 - intent=refineはより具体的に、shortenは短い核へ整理、correctは対象の誤りを訂正、reframeは別角度へ捉え直す。
 - motiveKindsは1〜3件。先頭を主motiveとし、curiosityを既定値にしない。
 ${motiveKindDetermination}
 - intent=refine/shorten/correct/reframeでfocusが変わっても、現在のmotiveKindが新しいfocusに当てはまるなら主motiveを維持する。当てはまらない場合だけ変更する。
 - 出来事・根拠・会話経緯・手順・日時・IDをfocusへ複製しない。
-- 出力は指定されたfunction toolを1回だけ呼ぶ。`;
+- 出力は指定されたfunction toolを1回だけ呼ぶ。
+${personKnowingGuidance}`;
+
+export function concernUpdateModelInput(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernFocusContext?: ConcernFocusContext }) {
+  return { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16), ...concernFocusModelView(input.concernFocusContext) };
+}
 
 export function createOllamaConcernUpdateGenerator(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernUpdateGenerator {
   const model = createOllamaFunctionCallingModel(ConcernUpdateCandidateSchema, "update_concern", config);
   return {
     async generate(input, signal) {
       try {
-        return await invokeWithRepair<ConcernUpdateCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernUpdateSystemPrompt, "最終出力がSchema不一致です。focusとmotiveKindsだけを返してください。", { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16) }, ConcernUpdateCandidateSchema, (value) => normalizeModelOutput(ConcernUpdateCandidateSchema, value), signal, logger, "concern_update", input.concern.id);
+        return await invokeWithRepair<ConcernUpdateCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernUpdateSystemPrompt, "最終出力がSchema不一致です。focusとmotiveKindsだけを返してください。", concernUpdateModelInput(input), ConcernUpdateCandidateSchema, (value) => normalizeModelOutput(ConcernUpdateCandidateSchema, value), signal, logger, "concern_update", input.concern.id);
       } catch (error) {
         const failure = providerFailure("Concern update", error, signal);
         logger.log("warn", "concern_update.failed", { agentId: input.concern.id, ...errorLogContext(failure) });

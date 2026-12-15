@@ -10,6 +10,7 @@ import { reflectionConcernContext } from "../../application/reflection-concern-c
 import { selectReactivationAnchors, type ReactivationCandidate } from "../../application/memory-reconciliation.js";
 import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
+import { buildConcernFocusContext } from "../../application/concern-create.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSchema, type SelfChangeSearchResult } from "../../application/self-change.js";
@@ -18,6 +19,10 @@ import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchem
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
+import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
+import { PostgresPersonModelRepository } from "./postgres-person-model.js";
+import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
+import { SequenceIdGenerator } from "../system.js";
 import { PostgresMemoryTopicAssignmentService } from "./postgres-memory-topic-assignment.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
@@ -422,6 +427,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const closeChange = change?.operation === "deactivate" ? change : undefined;
     const parentToClose = closeChange === undefined ? undefined : currentActive;
     const closeReason: ConcernCloseReason = closeChange === undefined ? "superseded" : closeChange.closeReason;
+    const profileSubjectId = (input.relationshipTargets ?? []).some(({ subjectId }) => subjectId === userMainSubjectId) ? userMainSubjectId : [...(input.relationshipTargets ?? [])].map(({ subjectId }) => subjectId).sort()[0] ?? userMainSubjectId;
+    const profile = change?.operation === "update" ? await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(input.agentId, profileSubjectId) : undefined;
     const updateCandidate = change?.operation === "update"
       ? await (currentActive === undefined ? Promise.reject(new Error("Active Concern was not found")) : this.concernLifecycleRuntime?.generateUpdate({
           agentId: input.agentId,
@@ -429,6 +436,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           intent: change.intent,
           reason: change.reason,
           memories: input.memories.map(({ summary }) => ({ content: summary })),
+          ...(profile === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
           now: this.now().toISOString(),
           reflectionId: input.reflectionId
         }, AbortSignal.timeout(30_000)) ?? Promise.reject(new Error("Concern update generator is not configured")))

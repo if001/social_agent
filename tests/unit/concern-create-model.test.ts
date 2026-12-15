@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ConcernCandidateSchema, ConcernPolicyDecisionSchema, type ConcernPolicyInput } from "../../src/application/concern-create.js";
-import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPolicyModelInput, concernPolicySystemPrompt } from "../../src/infrastructure/agent/concern-create-model.js";
+import { ConcernCandidateSchema, ConcernPolicyDecisionSchema, concernFocusWeights, type ConcernPolicyInput } from "../../src/application/concern-create.js";
+import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPolicyModelInput, concernPolicySystemPrompt, concernUpdateModelInput } from "../../src/infrastructure/agent/concern-create-model.js";
 
 const input: ConcernPolicyInput = {
   agentId: "a",
@@ -69,5 +69,29 @@ describe("concern create model", () => {
     expect(ConcernCandidateSchema.safeParse({ focus: "関係性のあり方", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
     expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x", evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
     expect(ConcernCandidateSchema.shape.reason.description).toContain("focus");
+  });
+
+  it("FR-90: passes profile metrics, gaps and weights to Concern focus selection without subjectId", () => {
+    const context = { subjectId: "user-main", basicGaps: ["occupation"], basicCoverage: 0.2, topicBreadth: 0.4, topicDepth: 0.6, personModelCoverage: 0.8, weights: { basic: 0.8, breadth: 0.6, depth: 0.4, personModel: 0.2 } };
+    const view = concernPolicyModelInput({ ...input, concernFocusContext: context }) as Record<string, unknown>;
+    expect(view.concernFocusContext).toEqual({ basicGaps: ["occupation"], basicCoverage: 0.2, topicBreadth: 0.4, topicDepth: 0.6, personModelCoverage: 0.8, weights: { basic: 0.8, breadth: 0.6, depth: 0.4, personModel: 0.2 } });
+    expect(JSON.stringify(view)).not.toContain("user-main");
+    expect(concernGenerationSystemPrompt("independent")).toContain("weights.basic");
+    expect(concernGenerationSystemPrompt("independent")).toContain("active Concernを強制的にclose・focus書き換えしない");
+  });
+
+  it("FR-90: passes profile metrics to Concern focus update without subjectId", () => {
+    const view = concernUpdateModelInput({ concern: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" }, intent: "refine", reason: "経験を反映", memories: [{ content: "根拠" }], concernFocusContext: { subjectId: "user-main", basicGaps: [], basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4, weights: { basic: 0.6, breadth: 0.53, depth: 0.47, personModel: 0.4 } } });
+    expect(view.concernFocusContext).toMatchObject({ basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 });
+    expect(JSON.stringify(view)).not.toContain("user-main");
+  });
+
+  it("FR-90: changes focus-candidate weights with the PersonKnowingProfile", () => {
+    const basicGap = concernFocusWeights({ subjectId: "user-main", basicCoverage: 0.1, topicBreadth: 0.9, topicDepth: 0.9, personModelCoverage: 0.9 });
+    const personGap = concernFocusWeights({ subjectId: "user-main", basicCoverage: 0.9, topicBreadth: 0.9, topicDepth: 0.9, personModelCoverage: 0.1 });
+    expect(basicGap.basic).toBeGreaterThan(basicGap.personModel);
+    expect(personGap.personModel).toBeGreaterThan(personGap.basic);
+    expect(basicGap.basic + basicGap.breadth + basicGap.depth + basicGap.personModel).toBeCloseTo(1, 9);
+    expect(personGap.basic + personGap.breadth + personGap.depth + personGap.personModel).toBeCloseTo(1, 9);
   });
 });
