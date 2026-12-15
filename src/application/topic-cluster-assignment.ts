@@ -54,3 +54,41 @@ function normalize(vector: readonly number[]): number[] {
   const length = Math.hypot(...vector);
   return length === 0 ? vector.map(() => 0) : vector.map((value) => value / length);
 }
+
+export type TopicClusterMergeInput = {
+  readonly clusters: readonly PersonTopicCluster[];
+  readonly currentClusterId: string;
+  readonly mergeThreshold: number;
+};
+
+export type TopicClusterMergeResult = {
+  readonly cluster: PersonTopicCluster;
+  readonly mergedClusterIds: readonly string[];
+};
+
+/** Merge the current cluster with every compatible cluster at or above the merge threshold. */
+export function mergeTopicClusters(input: TopicClusterMergeInput): TopicClusterMergeResult {
+  const current = input.clusters.find((cluster) => cluster.clusterId === input.currentClusterId);
+  if (current === undefined) throw new Error("Current cluster was not found");
+  let target: PersonTopicCluster = current;
+  const mergedClusterIds: string[] = [];
+  const pending = new Set(input.clusters.filter((cluster) => cluster.clusterId !== current.clusterId));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    let best: { readonly cluster: PersonTopicCluster; readonly similarity: number } | undefined;
+    for (const cluster of pending) {
+      if (cluster.observerAgentId !== target.observerAgentId || cluster.subjectId !== target.subjectId || cluster.embeddingModel !== target.embeddingModel || cluster.embeddingDimension !== target.embeddingDimension || cluster.centroid === undefined || target.centroid === undefined || cluster.centroid.length !== target.centroid.length) continue;
+      const similarity = cosineSimilarity(normalize(target.centroid), normalize(cluster.centroid));
+      if (similarity >= input.mergeThreshold && (best === undefined || similarity > best.similarity)) best = { cluster, similarity };
+    }
+    if (best === undefined) continue;
+    const totalSize = target.size + best.cluster.size;
+    const centroid = target.centroid!.map((value, index) => (value * target.size + (best.cluster.centroid?.[index] ?? 0) * best.cluster.size) / totalSize);
+    target = { ...target, centroid, size: totalSize };
+    pending.delete(best.cluster);
+    mergedClusterIds.push(best.cluster.clusterId);
+    changed = true;
+  }
+  return { cluster: target, mergedClusterIds };
+}

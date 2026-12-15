@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, NFR-11]
@@ -33,10 +33,10 @@ cluster assignmentは実装済みだが、cluster同士のmergeは未実装で�
 
 ## Acceptance criteria
 
-- [ ] AC-1: 近いclusterがmergeされる。
-- [ ] AC-2: merge後のcentroidとsizeが正しい。
-- [ ] AC-3: assignmentがmerge先を指す。
-- [ ] AC-4: testが通る。
+- [x] AC-1: 近いclusterがmergeされる。
+- [x] AC-2: merge後のcentroidとsizeが正しい。
+- [x] AC-3: assignmentがmerge先を指す。
+- [x] AC-4: testが通る。
 
 ## Tests
 
