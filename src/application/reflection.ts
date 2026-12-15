@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentRelationshipDescriptionSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, PersonBasicFieldSchema, PersonModelChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
+import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, PersonBasicFieldSchema, PersonModelChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema } from "./self-change.js";
 import { AgentSubstrateSchema, SubstrateViewSchema } from "./substrate.js";
@@ -19,7 +19,7 @@ const RelationshipModelAspectSchema = z.object({
   confidence: z.enum(["confirmed", "inferred", "uncertain"])
 }).strict();
 export const RelationshipTargetSchema = z.object({
-  currentDescription: CurrentRelationshipDescriptionSchema,
+  subjectId: Id,
   aspects: z.object({
     character: RelationshipModelAspectSchema.optional(),
     values: RelationshipModelAspectSchema.optional(),
@@ -129,17 +129,10 @@ export const ConcernReflectorOutputSchema = z.object({
   ]).optional().describe("現在のactive Concern 1件に対する、複数Eventにわたる、一つの関心対象への変更方針。会話ログや調査記録を複製しない。省略=keep、update=更新方針、deactivate=終了。focus/motiveKindsの具体化はConcernLifecycle.updateが行う")
 }).strict();
 export const RelationshipReflectorOutputSchema = z.object({
-  personModelChanges: z.array(z.object({
-    currentDescription: CurrentRelationshipDescriptionSchema,
-    changes: z.array(PersonModelChangeSchema).min(1).max(5)
-  }).strict()).max(4)
+  personModelChanges: z.array(PersonModelChangeSchema).max(5)
 }).strict().superRefine((value, context) => {
-  const descriptions = value.personModelChanges.map(({ currentDescription }) => currentDescription);
-  if (new Set(descriptions).size !== descriptions.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "relationship targets must be unique" });
-  for (const [index, group] of value.personModelChanges.entries()) {
-    const aspects = group.changes.map(({ aspect }) => aspect);
-    if (new Set(aspects).size !== aspects.length) context.addIssue({ code: "custom", path: ["personModelChanges", index, "changes"], message: "aspects must be unique" });
-  }
+  const aspects = value.personModelChanges.map(({ aspect }) => aspect);
+  if (new Set(aspects).size !== aspects.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "aspects must be unique" });
 });
 export const PersonBasicClaimOutputSchema = z.object({
   value: z.string().trim().min(1).max(400).describe("対象fieldに対する実際の値。名前なら呼ぶ名前、仕事なら役割、住まいなら場所。推測やIDを含めない"),
@@ -223,6 +216,23 @@ export class TargetedReflection {
         if (integrationReady) await this.repository.completeTarget?.(input, target);
         continue;
       }
+      if (target === "relationship") {
+        for (const relationshipTarget of input.relationshipTargets ?? []) {
+          const targetInput = { ...input, relationshipTargets: [relationshipTarget] };
+          try {
+            const result = await this.model.reflect(target, targetInput, signal);
+            this.#validateTargetOutput(target, result.output, targetInput);
+            await this.repository.commitTarget(targetInput, target, result);
+            input = await this.repository.refresh(input);
+          } catch (error) {
+            await this.repository.failTarget(targetInput, target, error);
+            integrationReady = false;
+            break;
+          }
+        }
+        if (integrationReady) await this.repository.completeTarget?.(input, target);
+        continue;
+      }
       if (target === "self-change" && !hasSelfChangeInput(input)) {
         await this.repository.commitTarget(input, target, { output: {}, toolExecutions: [] });
         input = await this.repository.refresh(input);
@@ -274,7 +284,7 @@ export class TargetedReflection {
         input = await this.repository.refresh(input);
       } catch (error) {
         await this.repository.failTarget(input, target, error);
-        if (target === "concern" || target === "relationship" || target === "person-basic") integrationReady = false;
+        if (target === "concern" || target === "person-basic") integrationReady = false;
       }
     }
     await this.repository.complete(input);
