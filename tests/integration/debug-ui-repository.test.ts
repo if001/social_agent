@@ -21,7 +21,7 @@ describeDatabase("Debug UI repository", () => {
     const occurredAt = new Date("2026-11-28T00:00:00.000Z");
     await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('debug-agent','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood,version) VALUES ('debug-agent','[]','[]','calm',1)");
+    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood,version) VALUES ('debug-agent','[]','calm',1)");
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('debug-event','debug-agent','user-message','{}','test','completed',$1)", [occurredAt]);
     await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at) VALUES ('debug-run','debug-agent','debug-event',1,$1,$1)", [occurredAt]);
   });

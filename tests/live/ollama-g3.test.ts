@@ -38,7 +38,7 @@ describe("live Ollama G3", () => {
           values: { summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
         } }],
         commitments: ["経験を意味づける"],
-        initialState: { mood: {}, concerns: [], relationships: [] }
+        initialState: { mood: {}, concerns: [],  }
       });
       const occurredAt = new Date().toISOString();
       await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('live-g3-event','live-g3-agent','user-message','{}','live-test','completed',$1)", [occurredAt]);

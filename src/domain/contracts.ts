@@ -118,13 +118,10 @@ export const ConcernActivityIntentSchema = z.object({
 export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 
 
-export const RelationshipSchema = z.object({ subjectId: Id.describe("関係する相手を識別するID"), description: CurrentRelationshipDescriptionSchema }).describe("特定の相手の人物像と現在の関係理解");
-export type Relationship = z.infer<typeof RelationshipSchema>;
 
 export const AgentStateSchema = z.object({
   mood: MoodSchema,
-  concerns: z.array(ConcernSchema),
-  relationships: z.array(RelationshipSchema)
+  concerns: z.array(ConcernSchema)
 });
 export type AgentState = z.infer<typeof AgentStateSchema>;
 export const CurrentSelfSchema = z.object({
@@ -228,9 +225,8 @@ export const InitialSelfConfigSchema = z.object({
   commitments: CurrentCommitmentsSchema.default([]),
   initialState: z.object({
     mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
-    concerns: z.array(ConcernSchema).default([]),
-    relationships: z.array(RelationshipSchema).default([])
-  }).default({ mood: {}, concerns: [], relationships: [] }),
+    concerns: z.array(ConcernSchema).default([])
+  }).default({ mood: {}, concerns: [] }),
   affectDynamics: AffectDynamicsSchema.optional(),
   attention: AttentionWeightsSchema.optional(),
   substrate: StaticSubstrateProfileSchema.optional()
@@ -494,15 +490,10 @@ export const AgentActionSchema = FinalActionSchema;
 export type AgentAction = FinalAction;
 
 const ProposedConcernSchema = ConcernSchema.safeExtend({ focus: CurrentConcernFocusSchema, motiveKinds: ConcernMotiveKindsSchema });
-const ProposedRelationshipSchema = RelationshipSchema.extend({ description: AgentStateDescription });
 export const ConcernChangeSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("upsert").describe("既存Concernを更新する"), concern: ProposedConcernSchema.describe("更新するConcernの完全な値") }),
   z.object({ operation: z.literal("deactivate").describe("既存Concernを過去の関心としてinactive化する"), id: Id.describe("inactive化するConcernのID") })
 ]).describe("Reflectionが既存Concernへ適用する変更。新規Concern形成はConcernLifecycle.createが担う。変更不要なら出力しない");
-export const RelationshipChangeSchema = z.discriminatedUnion("operation", [
-  z.object({ operation: z.literal("upsert").describe("Relationshipを追加または更新する"), relationship: ProposedRelationshipSchema.describe("追加または更新するRelationshipの完全な値") }),
-  z.object({ operation: z.literal("remove").describe("Relationshipを削除する"), subjectId: Id.describe("削除するRelationshipの相手ID") })
-]).describe("次のEventにも残すRelationshipの変更。変更不要なら出力しない");
 export const MemoryPerspectiveSchema = z.enum(["user", "self"]).describe("このMemoryを誰の経験として保存するか。userは対話相手について確認できた事実、selfはAgent自身の探索・行動・判断から得た経験");
 export const MemoryProposalSchema = z.object({
   content: z.string().trim().min(1).max(800).describe("出来事・得たこと・今後の意味が分かる、1〜2文の検索可能な経験テキスト。ユーザー事実と自分の探索経験を一つに混ぜない"),

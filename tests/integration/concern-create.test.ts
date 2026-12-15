@@ -16,7 +16,7 @@ describeDatabase("Concern creation persistence", () => {
     await database.prepare();
     await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family'),('c','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood) VALUES ('a','[]','[]','Calm'),('b','[]','[]','Bold'),('c','[]','[]','Quiet')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[]','Calm'),('b','[]','Bold'),('c','[]','Quiet')");
     repository = new PostgresConcernCreationRepository(createRuntimeDatabase(database.pool));
   });
 

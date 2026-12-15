@@ -69,7 +69,7 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, modelId));
     }
-    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
+    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);
     if (options.overwriteConfiguredSelf === true) {
       const now = new Date();

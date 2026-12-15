@@ -144,7 +144,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM autonomous_schedules"))?.sql).not.toContain("exploration_cursor");
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.values).toEqual(["ao", 100]);
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.sql).toContain("e.observation#>>'{content,targetKind}'");
-    expect(overview?.state).toEqual({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] });
+    expect(overview?.state).toEqual({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [] });
     expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).toContain("mood_vector AS mood");
     expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).not.toContain("SELECT mood,");
     expect(overview?.conversations).toEqual([expect.objectContaining({ goal: "goal", status: "active" })]);

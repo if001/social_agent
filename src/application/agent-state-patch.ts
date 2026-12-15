@@ -2,7 +2,7 @@ import { DomainError, type AffectDynamics, type ConcernActivityIntent, type Curr
 import { evolveMood } from "./affect-dynamics.js";
 
 export type AgentStatePatchChange = {
-  readonly target: "mood" | "concerns" | "relationships";
+  readonly target: "mood" | "concerns";
   readonly operation: "set" | "upsert" | "remove";
   readonly before: unknown;
   readonly after: unknown;

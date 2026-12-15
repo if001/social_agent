@@ -63,12 +63,12 @@ describe("embedding and context", () => {
     expect(buildRelevantMemoryQuery({ observation: input.observation, state: input.state, otherPersonModels: input.otherPersonModels })).toEqual(query);
   });
 
-  it("FR-7, NFR-3: bounds relationship count and text in canonical state", () => {
+  it("FR-7, NFR-3: bounds other person model count and aspect text in canonical state", () => {
     const input = agentCoreInputFixture();
-    input.state.relationships = Array.from({ length: 14 }, (_, index) => ({ subjectId: `subject-${String(index)}`, description: "s".repeat(800) }));
-    const result = new ContextBuilder().build(input, { maxTokens: 6_000, maxMemories: 2, maxSocialContexts: 24 });
-    expect(result.state.relationships).toHaveLength(12);
-    expect(result.state.relationships.every(({ description }) => description.length <= 600)).toBe(true);
+    input.otherPersonModels = Array.from({ length: 14 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "s".repeat(2_000), confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }));
+    const result = new ContextBuilder().build(input, { maxTokens: 20_000, maxMemories: 2, maxSocialContexts: 24 });
+    expect(result.otherPersonModels).toHaveLength(12);
+    expect(result.otherPersonModels.every(({ aspects }) => aspects.every(({ summary }) => summary.length <= 1_000))).toBe(true);
   });
 
   it("NFR-4: keeps the production 4,500 token context budget", () => {

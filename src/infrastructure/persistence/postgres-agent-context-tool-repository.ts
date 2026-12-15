@@ -7,6 +7,9 @@ import { PostgresRetrievalService } from "./postgres-retrieval-service.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, agentRuns, agentStates, concerns, events, memories, personModelAspects, personModels, selfChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
+import { PostgresPersonModelRepository } from "./postgres-person-model.js";
+import { SequenceIdGenerator } from "../system.js";
+import { describePersonModel } from "../../application/other-person-model.js";
 
 function actor(observation: unknown): Observation["actor"] | undefined {
   if (typeof observation !== "object" || observation === null) return undefined;
@@ -28,11 +31,10 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
   retrieveEvents(input: EventRetrievalInput): Promise<readonly RetrievedEvent[]> { return this.eventRetrieval.retrieveEvents(input); }
 
   async loadState(agentId: string): Promise<AgentContextState | undefined> {
-    const state = (await this.database.db.select({
-      relationships: agentStates.relationships,
-      mood: agentStates.moodVector
-    }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
-    return state === undefined ? undefined : { ...state, concerns: await new ConcernRepository(this.database.db).list(agentId) };
+    const state = (await this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    if (state === undefined) return undefined;
+    const models = await new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()).list(agentId);
+    return { ...state, relationships: models.filter(({ subjectId }) => subjectId !== agentId).map((model) => ({ subjectId: model.subjectId, description: describePersonModel(model) })), concerns: await new ConcernRepository(this.database.db).list(agentId) };
   }
 
   async findEventActor(agentId: string, eventId: string): Promise<Observation["actor"] | undefined> {

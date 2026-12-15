@@ -30,7 +30,7 @@ describe("domain contracts", () => {
 
   it("FR-6, FR-7, FR-10: defines the redesigned natural-language Self, State, Memory, Assessment and Turn", () => {
     expect(SelfSchema.parse({ character: "曖昧さを急いで埋めない", values: "対話から学んできた", communicationStyle: "簡潔に話す", boundaries: "推測を断定しない", commitments: ["約束を守る"] })).toBeDefined();
-    expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }], relationships: [{ subjectId: "user", description: "率直に話せる相手" }] })).toBeDefined();
+    expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }],  })).toBeDefined();
     expect(EpisodicMemorySchema.parse({ id: "m1", summary: "約束が破られた", significance: "信頼への懸念が生じた", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:01Z" })).toBeDefined();
     expect(EventAssessmentSchema.parse({ feeling: [{ emotion: "anger", intensity: 4 }, { emotion: "sadness", intensity: 2 }] })).toBeDefined();
     expect(AgentDesireSchema.safeParse({ focus: "境界", intention: "express" }).success).toBe(true);

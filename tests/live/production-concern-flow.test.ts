@@ -60,7 +60,7 @@ describeProduction("production DB concern flow", () => {
           values: { summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
         } }],
         commitments: ["経験が関心を変える流れを検証する"],
-        initialState: { mood: {}, concerns: [{ id: `${agentId}-concern`, focus: "展示で音の作品が印象に残る条件", motiveKinds: ["curiosity"], status: "active" }], relationships: [] }
+        initialState: { mood: {}, concerns: [{ id: `${agentId}-concern`, focus: "展示で音の作品が印象に残る条件", motiveKinds: ["curiosity"], status: "active" }],  }
       }, { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 });
       const config = { ...loaded, botId: agentId, defaultOutputDestination: "live-production-user", runDeadlineMs: Math.max(loaded.runDeadlineMs, 300_000) };
       const composition = createBotComposition({ pool, config, queue, limits: { maxSteps: 8, maxToolCalls: 8 } });

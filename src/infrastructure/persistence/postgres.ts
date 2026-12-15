@@ -31,10 +31,10 @@ export class AgentStateRepository {
     return (await this.client.select().from(schema.agentStates).where(eq(schema.agentStates.agentId, agentId)).limit(1))[0] as T | undefined;
   }
   async update(agentId: string, expectedVersion: number, values: Readonly<Record<string, unknown>>): Promise<number> {
-    const allowed = ["commitments", "relationships", "mood"];
+    const allowed = ["commitments", "mood"];
     const entries = Object.entries(values).filter(([key]) => allowed.includes(key));
     if (entries.length !== Object.keys(values).length || entries.length === 0) throw new DomainError("VALIDATION", "Invalid state fields");
-    const columnMap = { commitments: "commitments", relationships: "relationships", mood: "moodVector" } as const;
+    const columnMap = { commitments: "commitments", mood: "moodVector" } as const;
     const update: Record<string, unknown> = { version: sql`${schema.agentStates.version}+1`, updatedAt: new Date() };
     for (const [key, value] of entries) update[columnMap[key as keyof typeof columnMap]] = value;
     const result = await this.client.update(schema.agentStates).set(update).where(and(eq(schema.agentStates.agentId, agentId), eq(schema.agentStates.version, expectedVersion))).returning({ version: schema.agentStates.version });

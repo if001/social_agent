@@ -34,7 +34,7 @@ export class ContextBuilder {
     // A single active Concern is a compact, always-present action orientation.
     // Historical concerns remain Runtime state and never enter an Agent Core turn.
     const activeConcern = source.state.concerns.find(({ status }) => status === "active");
-    const state = { ...source.state, concerns: activeConcern === undefined ? [] : [{ ...activeConcern, focus: text(activeConcern.focus, 240) }], relationships: source.state.relationships.slice(0, 12).map((relationship) => ({ ...relationship, description: text(relationship.description, 600) })) };
+    const state = { ...source.state, concerns: activeConcern === undefined ? [] : [{ ...activeConcern, focus: text(activeConcern.focus, 240) }] };
     const boundedPersona = persona(source.persona);
     const predictionContext: PredictionContext | undefined = source.predictionContext === undefined ? undefined : {
       ...source.predictionContext,

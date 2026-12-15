@@ -39,7 +39,6 @@ initialState:
     curiosity: 4
     relief: 2
   concerns: []
-  relationships: []
 affectDynamics:
   default:
     halfLifeMs: 21600000
