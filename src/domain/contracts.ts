@@ -238,9 +238,6 @@ export const InitialSelfConfigSchema = z.object({
   const selfModels = value.personModels.filter(({ subjectId }) => subjectId === value.agent.id);
   if (selfModels.length !== 1) context.addIssue({ code: "custom", path: ["personModels"], message: "exactly one self person model is required" });
   if (new Set(value.personModels.map(({ subjectId }) => subjectId)).size !== value.personModels.length) context.addIssue({ code: "custom", path: ["personModels"], message: "person model subjects must be unique" });
-  for (const model of value.personModels.filter(({ subjectId }) => subjectId !== value.agent.id)) {
-    if (!value.initialState.relationships.some(({ subjectId }) => subjectId === model.subjectId)) context.addIssue({ code: "custom", path: ["personModels"], message: `relationship is required for other person model: ${model.subjectId}` });
-  }
 });
 export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
 

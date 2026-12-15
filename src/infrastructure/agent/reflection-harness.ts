@@ -42,7 +42,7 @@ export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTa
   if (target === "reconciliation") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は changes 配列だけです。変更根拠Eventはanchorより後のものだけを指定し、変更不要なら keep を返してください。";
   if (target === "person-basic") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。claimはvalue / assertion / confidenceだけを持ち、対象fieldに値が作れなければclaimを省略してください。";
   if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChange だけです。変更不要なら concernChange を省略し、変更する場合は update または deactivate を1件だけ返してください。";
-  if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は personModelChanges 配列だけです。変更不要なら空配列にしてください。各要素は currentDescription と changes を持ち、入力の relationshipTargets にない currentDescription は返さないでください。";
+  if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は personModelChanges 配列だけです。変更不要なら空配列にしてください。";
   if (target === "self-mood") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self、evidenceMemoryIds だけです。変更不要なら evidenceMemoryIds を空配列にし、他の任意fieldは省略してください。Moodは出力しません。";
   if (target === "self-change") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。selfChange は changed / preserved / reason / uncertainty だけを持つか、変更なしなら省略してください。";
   return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。変更がない場合も対象schemaの空配列または省略形式を返してください。";
@@ -181,7 +181,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
         : target === "concern"
         ? (() => { const context = reflectionConcernContext(input); return { memories: context.memories, concerns: context.concerns, concernContext: context.stats }; })()
         : target === "relationship"
-          ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, relationshipTargets: input.relationshipTargets ?? [] }
+          ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, ...(input.relationshipTargets?.[0] === undefined ? {} : { relationshipTarget: { aspects: input.relationshipTargets[0].aspects } }) }
           : target === "person-basic"
             ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
             : { self: input.self, memories };

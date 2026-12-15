@@ -936,20 +936,16 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = await repository.load("reflection-relationship", "a");
     if (input === undefined) throw new Error("Reflection input was not created");
     await repository.beginTarget(input, "relationship");
-    await expect(repository.commitTarget(input, "relationship", {
-      output: { personModelChanges: [{ currentDescription: "入力にない説明", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }] },
+    await expect(repository.commitTarget({ ...input, relationshipTargets: [] }, "relationship", {
+      output: { personModelChanges: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] },
       toolExecutions: []
-    })).rejects.toThrow("Relationship target was not provided");
-    await expect(repository.commitTarget({ ...input, state: { ...input.state, relationships: [{ subjectId: "a", description: "自己関係" }] }, relationshipTargets: [{ currentDescription: "自己関係", aspects: {} }] }, "relationship", {
-      output: { personModelChanges: [{ currentDescription: "自己関係", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }] },
+    })).rejects.toThrow("exactly one Runtime-bound target");
+    await expect(repository.commitTarget({ ...input, relationshipTargets: [{ subjectId: "a", aspects: {} }] }, "relationship", {
+      output: { personModelChanges: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] },
       toolExecutions: []
     })).rejects.toThrow("self person model");
-    await expect(repository.commitTarget({ ...input, state: { ...input.state, relationships: [{ subjectId: "user-main", description: "説明A" }, { subjectId: "user-main", description: "説明B" }] }, relationshipTargets: [{ currentDescription: "説明A", aspects: {} }, { currentDescription: "説明B", aspects: {} }] }, "relationship", {
-      output: { personModelChanges: [{ currentDescription: "説明A", changes: [{ aspect: "character", operation: "upsert", summary: "x", confidence: "inferred" }] }, { currentDescription: "説明B", changes: [{ aspect: "values", operation: "upsert", summary: "y", confidence: "inferred" }] }] },
-      toolExecutions: []
-    })).rejects.toThrow("more than once");
     await expect(repository.commitTarget(input, "relationship", {
-      output: { personModelChanges: [{ currentDescription: "率直に話せる", changes: [{ aspect: "character", operation: "upsert", summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" }, { aspect: "values", operation: "remove", summary: "根拠を確かめたい", confidence: "inferred" }] }] },
+      output: { personModelChanges: [{ aspect: "character", operation: "upsert", summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" }, { aspect: "values", operation: "remove", summary: "根拠を確かめたい", confidence: "inferred" }] },
       toolExecutions: []
     })).resolves.toBeUndefined();
     expect((await pool.query<{ summary: string; confidence: string }>("SELECT summary,confidence FROM person_model_aspects WHERE person_model_id='other:a:user-main' AND aspect='character'")).rows[0]).toEqual({ summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" });
