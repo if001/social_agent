@@ -122,6 +122,8 @@ export type ConcernUpdateInput = {
   readonly reason: string;
   readonly memories?: readonly { readonly content: string }[];
   readonly concernContext?: unknown;
+  readonly concernFocusSubjectId?: string;
+  readonly personKnowingProfile?: import("../domain/contracts.js").PersonKnowingProfile;
   readonly now: string;
   readonly evidenceMemoryIds?: readonly string[];
   readonly eventId?: string;
@@ -135,7 +137,7 @@ export type ConcernUpdateCandidate = {
 };
 
 export interface ConcernUpdateGenerator {
-  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
+  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown; readonly concernFocusSubjectId?: string; readonly personKnowingProfile?: import("../domain/contracts.js").PersonKnowingProfile }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
 }
 
 export type ConcernLifecycleApplyInput = {

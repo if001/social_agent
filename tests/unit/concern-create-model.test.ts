@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ConcernCandidateSchema, ConcernPolicyDecisionSchema, type ConcernPolicyInput } from "../../src/application/concern-create.js";
-import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPolicyModelInput, concernPolicySystemPrompt } from "../../src/infrastructure/agent/concern-create-model.js";
+import { concernGenerationModelInput, concernGenerationSystemPrompt, concernPolicyModelInput, concernPolicySystemPrompt, concernUpdateModelInput } from "../../src/infrastructure/agent/concern-create-model.js";
 
 const input: ConcernPolicyInput = {
   agentId: "a",
@@ -77,5 +77,11 @@ describe("concern create model", () => {
     expect(JSON.stringify(view)).not.toContain("user-main");
     expect(concernGenerationSystemPrompt("independent")).toContain("basicCoverage");
     expect(concernGenerationSystemPrompt("independent")).toContain("active Concernを強制的にclose・focus書き換えしない");
+  });
+
+  it("FR-90: passes profile metrics to Concern focus update without subjectId", () => {
+    const view = concernUpdateModelInput({ concern: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" }, intent: "refine", reason: "経験を反映", memories: [{ content: "根拠" }], personKnowingProfile: { basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 } });
+    expect(view.personKnowingProfile).toEqual({ basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 });
+    expect(JSON.stringify(view)).not.toContain("user-main");
   });
 });

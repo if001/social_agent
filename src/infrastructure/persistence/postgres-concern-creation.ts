@@ -71,8 +71,8 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId);
     const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
     const otherPersonModels = [...otherModelsBySubject.entries()].filter(([subjectId]) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(([, aspects]) => ({ description: describePersonModel({ aspects }).slice(0, 400) }));
-    const profileSubjectId = effectiveSubjects.find((subjectId) => subjectId !== agentId) ?? userMainSubjectId;
-    const profile = await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
+    const profileSubjectId = input.eventId === undefined ? userMainSubjectId : effectiveSubjects.find((subjectId) => subjectId !== agentId);
+    const profile = profileSubjectId === undefined ? undefined : await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
@@ -102,7 +102,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     return {
       self,
       otherPersonModels,
-      ...(profile === undefined ? {} : { concernFocusSubjectId: profileSubjectId, personKnowingProfile: profile.profile }),
+      ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusSubjectId: profileSubjectId, personKnowingProfile: profile.profile }),
       mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),

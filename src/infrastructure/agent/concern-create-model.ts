@@ -1,5 +1,5 @@
 import type { ConcernCandidate, ConcernGenerationInput, ConcernGenerator, ConcernPolicyDecision, ConcernPolicyInput, ConcernPolicySelector } from "../../application/concern-create.js";
-import type { ConcernUpdateGenerator, ConcernUpdateInput } from "../../application/concern-deactivation.js";
+import type { ConcernUpdateGenerator, ConcernUpdateInput, ConcernUpdateIntent } from "../../application/concern-deactivation.js";
 import { ConcernMotiveKindsSchema, CurrentConcernFocusSchema, type Concern } from "../../domain/contracts.js";
 import { z } from "zod";
 import { ConcernCandidateSchema, ConcernPolicyDecisionSchema } from "../../application/concern-create.js";
@@ -179,21 +179,26 @@ const ConcernUpdateCandidateSchema = z.object({ focus: CurrentConcernFocusSchema
 type ConcernUpdateCandidate = z.infer<typeof ConcernUpdateCandidateSchema>;
 
 const concernUpdateSystemPrompt = `あなたは既存のactive Concernを、指定された更新方針に従って具体化するReflectorです。
-入力のconcern、intent、reason、memoriesを使い、focusとmotiveKindsだけを返してください。
+入力のconcern、intent、reason、memories、personKnowingProfileを使い、focusとmotiveKindsだけを返してください。
 - focusは現在の関心の核を維持し、入力にない固有名詞・事実を作らない。
 - intent=refineはより具体的に、shortenは短い核へ整理、correctは対象の誤りを訂正、reframeは別角度へ捉え直す。
 - motiveKindsは1〜3件。先頭を主motiveとし、curiosityを既定値にしない。
 ${motiveKindDetermination}
 - intent=refine/shorten/correct/reframeでfocusが変わっても、現在のmotiveKindが新しいfocusに当てはまるなら主motiveを維持する。当てはまらない場合だけ変更する。
 - 出来事・根拠・会話経緯・手順・日時・IDをfocusへ複製しない。
-- 出力は指定されたfunction toolを1回だけ呼ぶ。`;
+- 出力は指定されたfunction toolを1回だけ呼ぶ。
+${personKnowingGuidance}`;
+
+export function concernUpdateModelInput(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly personKnowingProfile?: { readonly basicCoverage: number; readonly topicBreadth: number; readonly topicDepth: number; readonly personModelCoverage: number } }) {
+  return { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16), ...(input.personKnowingProfile === undefined ? {} : { personKnowingProfile: { basicCoverage: input.personKnowingProfile.basicCoverage, topicBreadth: input.personKnowingProfile.topicBreadth, topicDepth: input.personKnowingProfile.topicDepth, personModelCoverage: input.personKnowingProfile.personModelCoverage } }) };
+}
 
 export function createOllamaConcernUpdateGenerator(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernUpdateGenerator {
   const model = createOllamaFunctionCallingModel(ConcernUpdateCandidateSchema, "update_concern", config);
   return {
     async generate(input, signal) {
       try {
-        return await invokeWithRepair<ConcernUpdateCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernUpdateSystemPrompt, "最終出力がSchema不一致です。focusとmotiveKindsだけを返してください。", { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16) }, ConcernUpdateCandidateSchema, (value) => normalizeModelOutput(ConcernUpdateCandidateSchema, value), signal, logger, "concern_update", input.concern.id);
+        return await invokeWithRepair<ConcernUpdateCandidate>((prompt, payload, requestSignal) => model.invoke([{ role: "system", content: prompt }, { role: "user", content: JSON.stringify(payload) }], { signal: requestSignal }), concernUpdateSystemPrompt, "最終出力がSchema不一致です。focusとmotiveKindsだけを返してください。", concernUpdateModelInput(input), ConcernUpdateCandidateSchema, (value) => normalizeModelOutput(ConcernUpdateCandidateSchema, value), signal, logger, "concern_update", input.concern.id);
       } catch (error) {
         const failure = providerFailure("Concern update", error, signal);
         logger.log("warn", "concern_update.failed", { agentId: input.concern.id, ...errorLogContext(failure) });

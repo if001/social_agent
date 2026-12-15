@@ -18,6 +18,10 @@ import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchem
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
+import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
+import { PostgresPersonModelRepository } from "./postgres-person-model.js";
+import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
+import { SequenceIdGenerator } from "../system.js";
 import { PostgresMemoryTopicAssignmentService } from "./postgres-memory-topic-assignment.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
@@ -422,6 +426,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const closeChange = change?.operation === "deactivate" ? change : undefined;
     const parentToClose = closeChange === undefined ? undefined : currentActive;
     const closeReason: ConcernCloseReason = closeChange === undefined ? "superseded" : closeChange.closeReason;
+    const profileSubjectId = input.relationshipTargets?.[0]?.subjectId ?? userMainSubjectId;
+    const profile = change?.operation === "update" ? await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(input.agentId, profileSubjectId) : undefined;
     const updateCandidate = change?.operation === "update"
       ? await (currentActive === undefined ? Promise.reject(new Error("Active Concern was not found")) : this.concernLifecycleRuntime?.generateUpdate({
           agentId: input.agentId,
@@ -429,6 +435,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           intent: change.intent,
           reason: change.reason,
           memories: input.memories.map(({ summary }) => ({ content: summary })),
+          ...(profile === undefined ? {} : { concernFocusSubjectId: profileSubjectId, personKnowingProfile: profile.profile }),
           now: this.now().toISOString(),
           reflectionId: input.reflectionId
         }, AbortSignal.timeout(30_000)) ?? Promise.reject(new Error("Concern update generator is not configured")))

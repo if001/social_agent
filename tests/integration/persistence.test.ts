@@ -1364,6 +1364,15 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(context.personKnowingProfile?.personModelCoverage).toBeCloseTo(0.5 / 4.8, 6);
   });
 
+  it("FR-90: omits the knowing profile when an Event has only the agent as its subject", async () => {
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('concern-self-subject-event','b','internal','{}','test','completed',now())");
+    await pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('concern-self-subject-event','b')");
+    const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool));
+    const context = await repository.loadContext("b", { agentId: "b", eventId: "concern-self-subject-event", trigger: "post-event", now: fixtureInstant });
+    expect(context.concernFocusSubjectId).toBeUndefined();
+    expect(context.personKnowingProfile).toBeUndefined();
+  });
+
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:b','b','b',0) ON CONFLICT (observer_agent_id,subject_id) DO UPDATE SET version=excluded.version");
     await pool.query("DELETE FROM person_model_aspects WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id='b' AND subject_id='b')");
