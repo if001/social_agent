@@ -8,7 +8,7 @@ import type { SchedulerTimings } from "../config/config.js";
 import type { AddressedFileQueue, DeadLetter } from "../infrastructure/queue/addressed-file-queue.js";
 import type { LifecycleState } from "../bootstrap/lifecycle.js";
 import { redactSecrets } from "../observability/redaction.js";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
