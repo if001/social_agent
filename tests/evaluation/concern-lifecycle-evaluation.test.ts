@@ -67,7 +67,7 @@ function lifecycleFor(store: Store, self: ConcernCreationContext["self"], review
 describe("Concern lifecycle evaluation", () => {
   it("FR-95, FR-121, FR-122: switches from a stagnant Concern to a concrete derived Concern", async () => {
     const store: Store = { concerns: [math], activities: [] };
-    const { lifecycle, generation } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] });
+    const { lifecycle, generation } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] });
     const closed = await lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal);
     expect(closed).toEqual({ closed: true, concernId: "math", reason: "stagnant" });
     const ghost = await lifecycle.create({ agentId: "a", parentConcernId: "math", ...(closed.closed ? { previousCloseReason: closed.reason } : {}), trigger: "concern-due", now }, new AbortController().signal);
@@ -80,7 +80,7 @@ describe("Concern lifecycle evaluation", () => {
 
   it("FR-121: creates an emergency Concern when active is 0", async () => {
     const store: Store = { concerns: [], activities: [] };
-    const { lifecycle, generation } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] });
+    const { lifecycle, generation } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] });
     const created = await lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal);
     expect(created.status).toBe("active");
     expect(generation()?.policy).toBe("deepen");
@@ -89,13 +89,13 @@ describe("Concern lifecycle evaluation", () => {
 
   it("FR-121: rejects a second active Concern", async () => {
     const store: Store = { concerns: [math], activities: [] };
-    const { lifecycle } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] });
+    const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] });
     await expect(lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal)).rejects.toThrow("one active");
   });
 
   it("FR-123: a single transient feeling alone does not force a close", async () => {
     const store: Store = { concerns: [math], activities: [] };
-    const { lifecycle } = lifecycleFor(store, { identity: "aka", disposition: "根拠を確かめる", selfStory: "観察を続けた", commitments: [] }, { keepReviewCount: 1 });
+    const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] }, { keepReviewCount: 1 });
     await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだclose根拠がない" });
     expect(store.concerns[0]?.status).toBe("active");
   });

@@ -5,7 +5,7 @@ import type { Observation, RetrievedItem } from "../../domain/contracts.js";
 import type { AgentContextState, AgentContextToolRepository, AgentSelfState, ConcernDueFocus, ToolExecutionObservation } from "../tools/agent-context-tools.js";
 import { PostgresRetrievalService } from "./postgres-retrieval-service.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agents, agentRuns, agentStates, concerns, events, memories, selfChanges, toolExecutions } from "./schema.js";
+import { agents, agentRuns, agentStates, concerns, events, memories, personModelAspects, personModels, selfChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 function actor(observation: unknown): Observation["actor"] | undefined {
@@ -73,12 +73,13 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
 
   async loadSelf(agentId: string): Promise<AgentSelfState | undefined> {
     const row = (await this.database.db.select({
-      identity: agents.identity, disposition: agentStates.disposition,
-      selfStory: agentStates.selfStory, commitments: agentStates.commitments,
-      mood: agentStates.moodVector
+      commitments: agentStates.commitments, mood: agentStates.moodVector
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
       .where(eq(agents.id, agentId)).limit(1))[0];
-    return row;
+    if (row === undefined) return undefined;
+    const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
+    const aspects = model === undefined ? [] : await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
+    return { ...Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])), commitments: row.commitments, mood: row.mood };
   }
 
   async searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]> {

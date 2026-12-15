@@ -8,7 +8,7 @@ import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type
 import { selfChangeText } from "../../application/self-change.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, agents, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges } from "./schema.js";
+import { agentRuns, agentStates, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -52,9 +52,9 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
   }
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
-    const agent = (await this.database.db.select({ identity: agents.identity }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
-    const state = (await this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, commitments: agentStates.commitments, relationships: agentStates.relationships, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
-    const self = PersistedSelfSchema.parse({ identity: agent?.identity ?? "", disposition: state?.disposition ?? "", selfStory: state?.selfStory ?? "", commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
+    const state = (await this.database.db.select({ commitments: agentStates.commitments, relationships: agentStates.relationships, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const selfAspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId)));
+    const self = PersistedSelfSchema.parse({ ...Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])), commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
     const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId);
     const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
     const relationships = RelationshipSchema.array().parse(state?.relationships ?? []).filter(({ subjectId }) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(({ description }) => ({ description: description.slice(0, 400) }));

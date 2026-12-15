@@ -34,13 +34,13 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
     }
-    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
+    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, disposition: initialSelf.character ?? "", selfStory: initialSelf.values ?? "", commitments: initialSelf.commitments, relationships: initialState.relationships, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);
     if (options.overwriteConfiguredSelf === true) {
       const now = new Date();
       await tx.update(agentFamilies).set({ name: family.name, sharedDisposition: family.sharedDisposition, baseInstruction: family.baseInstruction, updatedAt: now }).where(eq(agentFamilies.id, family.id));
       await tx.update(agents).set({ familyId: family.id, identity: agent.identity, initialDisposition: agent.initialDisposition, updatedAt: now }).where(eq(agents.id, agent.id));
-      await tx.update(agentStates).set({ disposition: initialSelf.disposition, selfStory: initialSelf.selfStory, commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
+      await tx.update(agentStates).set({ disposition: initialSelf.character ?? "", selfStory: initialSelf.values ?? "", commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
     }
     await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review"])));
     // Persist the same clock value as `updatedAt`; otherwise a slow transaction

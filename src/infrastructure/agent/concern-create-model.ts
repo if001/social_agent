@@ -10,7 +10,7 @@ import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js"
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
 const concernInputGuide = `入力:
-- self: 現在のidentity、disposition、selfStory、commitments。
+- self: 現在のcharacter、values、communicationStyle、boundaries、commitments。
 - relationships: 現在の相手理解。IDは含まない。
 - mood: 現在のMood。
 - recentExperiences: 最近の経験。summaryとfacts。
@@ -38,7 +38,7 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 - commitment: 約束・役割・価値を守りたい。self.commitmentsや入力中の約束・役割に根拠がある場合だけ選ぶ。
 - expression: 自分の発見・感情・考えを伝えたい。伝える内容がMemory・経験・Desireにある場合だけ選ぶ。
 - play: 遊びそのものを楽しみたい。対象・ルール・相手のいずれかが入力にある場合だけ選ぶ。
-- self-continuity: 自分の連続性・一貫性を保ちたい。selfStory・selfChange・過去の判断との関係がある場合だけ選ぶ。
+- self-continuity: 自分の連続性・一貫性を保ちたい。values・character・selfChange・過去の判断との関係がある場合だけ選ぶ。
 - avoidance: 望まない結果を避けたい。避ける対象と理由が入力にある場合だけ選ぶ。
 
 選び方:

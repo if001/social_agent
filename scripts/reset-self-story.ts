@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     const targets: { readonly agentId: string; readonly seed: string; readonly current: string }[] = [];
     for (const path of paths) {
       const config = await loadInitialSelfFile(path);
-      const seed = initialSelfFromConfig(config).selfStory;
+      const seed = initialSelfFromConfig(config).values ?? "";
       const row = (await pool.query<{ self_story: string }>("SELECT self_story FROM app.agent_states WHERE agent_id=$1", [config.agent.id])).rows[0];
       if (row === undefined) throw new Error(`Agent state was not found: ${config.agent.id}`);
       targets.push({ agentId: config.agent.id, seed, current: row.self_story });

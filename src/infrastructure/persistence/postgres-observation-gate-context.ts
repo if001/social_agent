@@ -4,7 +4,7 @@ import type { ObservationGateContextLoader, ObservationGateInput } from "../../a
 import type { RetrievalService } from "../../application/ports.js";
 import { DomainError, MoodSchema, type DomainEvent } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, concernActivities, conversationMessages, conversations, events, eventSubjects, memories as memoriesTable } from "./schema.js";
+import { agentRuns, agentStates, concernActivities, conversationMessages, conversations, events, eventSubjects, memories as memoriesTable, personModelAspects, personModels } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 const bounded = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
@@ -34,8 +34,9 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
     const text = typeof event.payload.text === "string" ? event.payload.text : undefined;
     const peerName = typeof event.payload.peerName === "string" ? event.payload.peerName : event.payload.senderKind === "human" ? "ユーザー" : undefined;
     if (text === undefined || peerName === undefined) throw new DomainError("VALIDATION", "Observed peer Event requires text and peerName");
-    const [state, currentConcerns, retrievedMemories, priorInteractions] = await Promise.all([
-      this.database.db.select({ disposition: agentStates.disposition, selfStory: agentStates.selfStory, mood: agentStates.moodVector, relationships: agentStates.relationships }).from(agentStates).where(eq(agentStates.agentId, event.agentId)).limit(1),
+    const [state, selfAspects, currentConcerns, retrievedMemories, priorInteractions] = await Promise.all([
+      this.database.db.select({ mood: agentStates.moodVector, relationships: agentStates.relationships }).from(agentStates).where(eq(agentStates.agentId, event.agentId)).limit(1),
+      this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, event.agentId), eq(personModels.subjectId, event.agentId))),
       new ConcernRepository(this.database.db).list(event.agentId),
       this.retrieval.retrieve({ agentId: event.agentId, query: text, scope: "conversation", ...(typeof event.payload.subjectId === "string" ? { subjectIds: [event.payload.subjectId], subjectFilter: true } : {}), limit: 3 }),
       typeof event.payload.subjectId !== "string" ? Promise.resolve([]) : this.database.db.select({ observation: events.observation, result: agentRuns.result })
@@ -81,6 +82,7 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
     const addressedTo = typeof event.payload.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(event.payload.addressedTo) ? event.payload.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" : undefined;
     const rawReplyTo = typeof event.payload.replyTo === "object" && event.payload.replyTo !== null ? event.payload.replyTo as Record<string, unknown> : undefined;
     const replyTo = rawReplyTo !== undefined && typeof rawReplyTo.speakerName === "string" && typeof rawReplyTo.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(rawReplyTo.addressedTo) ? { speakerName: bounded(rawReplyTo.speakerName, 120), addressedTo: rawReplyTo.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" } : undefined;
-    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { character: bounded(currentState.disposition, 240), values: bounded(currentState.selfStory, 320), communicationStyle: "", boundaries: "" }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(addressedTo === undefined ? {} : { addressedTo }), ...(replyTo === undefined ? {} : { replyTo }), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
+    const selfByAspect = Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary]));
+    return { text: bounded(text, 1_200), peerName: bounded(peerName, 120), self: { character: bounded(selfByAspect.character ?? "", 240), values: bounded(selfByAspect.values ?? "", 320), communicationStyle: bounded(selfByAspect.communicationStyle ?? "", 240), boundaries: bounded(selfByAspect.boundaries ?? "", 240) }, mood: MoodSchema.parse(currentState.mood), ...(relationship === undefined ? {} : { relationship: bounded(relationship, 400) }), concerns: strings(concerns, 3), ...(addressedTo === undefined ? {} : { addressedTo }), ...(replyTo === undefined ? {} : { replyTo }), ...(activeConcern === undefined ? {} : { activeConcern }), memories, recentInteractions };
   }
 }

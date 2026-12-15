@@ -65,21 +65,18 @@ export const AffectDynamicsSchema = z.object({
 export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
 export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
 
-export const PersistedSelfSchema = z.object({
-  identity: CurrentSelfIdentitySchema,
-  disposition: CurrentDispositionSchema,
-  selfStory: CurrentSelfStorySchema,
-  commitments: PersistedCommitmentsSchema
-}).describe("永続化済みの現在Self");
+const SelfAspectSchema = z.object({
+  character: z.string().trim().min(1).max(1000).optional(),
+  values: z.string().trim().min(1).max(1000).optional(),
+  communicationStyle: z.string().trim().min(1).max(1000).optional(),
+  boundaries: z.string().trim().min(1).max(1000).optional(),
+  commitments: CurrentCommitmentsSchema
+}).strict();
+export const PersistedSelfSchema = SelfAspectSchema.describe("永続化済みの現在Self");
 export type PersistedSelf = z.infer<typeof PersistedSelfSchema>;
 
 /** Model-facing and write-side Self contract. */
-export const SelfSchema = z.object({
-  identity: CurrentSelfIdentitySchema,
-  disposition: CurrentDispositionSchema,
-  selfStory: CurrentSelfStorySchema,
-  commitments: CurrentCommitmentsSchema
-}).describe("Agent自身の比較的安定した現在の自己認識。通常Eventでは変更せず、Reflectionが十分なMemory根拠と理由を持つ場合だけ完全値で更新する");
+export const SelfSchema = SelfAspectSchema.describe("Agent自身の比較的安定した現在の自己認識。character / values / communicationStyle / boundariesをaspectとして扱い、省略aspectは保持する");
 export type Self = z.infer<typeof SelfSchema>;
 
 export const ConcernSchema = z.object({
@@ -132,10 +129,10 @@ export const AgentStateSchema = z.object({
 export type AgentState = z.infer<typeof AgentStateSchema>;
 export const CurrentSelfSchema = z.object({
   agentId: Id,
-  character: z.string().trim().min(1).max(1200).optional(),
-  values: z.string().trim().min(1).max(600).optional(),
-  communicationStyle: z.string().trim().min(1).max(600).optional(),
-  boundaries: z.string().trim().min(1).max(600).optional(),
+  character: z.string().trim().min(1).max(1000).optional(),
+  values: z.string().trim().min(1).max(1000).optional(),
+  communicationStyle: z.string().trim().min(1).max(1000).optional(),
+  boundaries: z.string().trim().min(1).max(1000).optional(),
   commitments: CurrentCommitmentsSchema,
   version: z.number().int().nonnegative()
 }).strict();
@@ -236,9 +233,8 @@ export type InitialSelfConfig = z.infer<typeof InitialSelfConfigSchema>;
  * the output boundary merely because their source is YAML rather than an LLM. */
 export function initialSelfFromConfig(config: InitialSelfConfig): Self {
   return SelfSchema.parse({
-    identity: config.agent.identity,
-    disposition: [config.family.sharedDisposition, config.agent.initialDisposition].join("\n"),
-    selfStory: config.agent.selfStory ?? [config.agent.selfNarrative, config.agent.selfContinuity].join("\n"),
+    character: [config.family.sharedDisposition, config.agent.initialDisposition].join("\n"),
+    values: config.agent.selfStory ?? [config.agent.selfNarrative, config.agent.selfContinuity].join("\n"),
     commitments: config.agent.raisonDetre === undefined ? [] : [config.agent.raisonDetre]
   });
 }
