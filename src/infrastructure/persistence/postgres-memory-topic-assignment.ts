@@ -5,6 +5,8 @@ import { DomainError } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, memories, memorySubjects, personTopicAssignments, personTopicClusters } from "./schema.js";
 
+const normalize = (values: readonly number[]): number[] => { const norm = Math.hypot(...values); return norm === 0 ? [...values] : values.map((value) => value / norm); };
+
 export class PostgresMemoryTopicAssignmentService {
   constructor(
     private readonly database: RuntimeDatabase,
@@ -15,7 +17,7 @@ export class PostgresMemoryTopicAssignmentService {
     const rows = await this.database.db.selectDistinct({ id: memories.id }).from(memories)
       .innerJoin(memorySubjects, eq(memorySubjects.memoryId, memories.id))
       .leftJoin(personTopicAssignments, and(eq(personTopicAssignments.observerAgentId, memories.agentId), eq(personTopicAssignments.subjectId, memorySubjects.subjectId), eq(personTopicAssignments.memoryId, memories.id)))
-      .where(and(eq(memories.embeddingStatus, "ready"), isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
+      .where(and(isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
       .orderBy(asc(memories.id))
       .limit(Math.max(1, Math.min(limit, 500)));
     let assigned = 0;
@@ -25,9 +27,32 @@ export class PostgresMemoryTopicAssignmentService {
     return assigned;
   }
 
+  async reassignMemory(memoryId: string): Promise<number> {
+    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
+    if (memory === undefined) return 0;
+    const subjects = (await this.database.db.select({ subjectId: memorySubjects.subjectId }).from(memorySubjects).where(eq(memorySubjects.memoryId, memoryId))).map(({ subjectId }) => subjectId).filter((subjectId) => subjectId !== memory.agentId);
+    for (const subjectId of subjects) {
+      await this.database.transaction(async (client) => {
+        await client.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('person-topic:' || ${memory.agentId} || ':' || ${subjectId}, 0))`);
+        const previous = (await client.select({ clusterId: personTopicAssignments.clusterId }).from(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId))).limit(1))[0];
+        if (previous === undefined) return;
+        await client.delete(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId)));
+        const rows = await client.select({ embedding: memories.embedding }).from(personTopicAssignments).innerJoin(memories, eq(memories.id, personTopicAssignments.memoryId)).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.clusterId, previous.clusterId)));
+        const vectors = rows.flatMap(({ embedding }) => embedding === null ? [] : [normalize(Array.from(embedding))]);
+        if (vectors.length === 0) {
+          await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
+          return;
+        }
+        const centroid = Array.from({ length: vectors[0]?.length ?? 0 }, (_, index) => vectors.reduce((sum, vector) => sum + (vector[index] ?? 0), 0) / vectors.length);
+        await client.update(personTopicClusters).set({ centroid, size: vectors.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
+      });
+    }
+    return this.assignNewMemory(memoryId);
+  }
+
   async assignNewMemory(memoryId: string): Promise<number> {
-    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension, embeddingStatus: memories.embeddingStatus }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
-    if (memory === undefined || memory.embeddingStatus !== "ready" || memory.embedding === null || memory.embeddingModel === null || memory.embeddingDimension === null) return 0;
+    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
+    if (memory === undefined || memory.embedding === null || memory.embeddingModel === null || memory.embeddingDimension === null) return 0;
     const embedding = Array.from(memory.embedding);
     const embeddingModel = memory.embeddingModel;
     const embeddingDimension = memory.embeddingDimension;

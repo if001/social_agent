@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, NFR-11]
@@ -37,11 +37,11 @@ embeddingをpendingへ戻し、cluster assignmentを解除しない。
 
 ## Acceptance criteria
 
-- [ ] AC-1: Memory更新後のembeddingが準備済みになる。
-- [ ] AC-2: Memory更新時にcluster assignmentが再作成される。
-- [ ] AC-3: provider/configがない場合だけembeddingがnullになる。
-- [ ] AC-4: pending / failed状態が存在しない。
-- [ ] AC-5: testが通る。
+- [x] AC-1: Memory更新後のembeddingが準備済みになる。
+- [x] AC-2: Memory更新時にcluster assignmentが再作成される。
+- [x] AC-3: provider/configがない場合だけembeddingがnullになる。
+- [x] AC-4: pending / failed状態が存在しない。
+- [x] AC-5: testが通る。
 
 ## Tests
 

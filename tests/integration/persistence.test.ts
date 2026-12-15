@@ -268,7 +268,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-10, FR-89, NFR-1: combines lexical and vector retrieval with filters and agent isolation", async () => {
     const unit = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const opposite = Array.from({ length: 768 }, (_, index) => index === 1 ? 1 : 0);
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model,embedding_status) VALUES ('memory-a1','a','semantic','typescript architecture','2026-01-02',$1::vector,'test','ready'),('memory-a2','a','episodic','unrelated note','2026-01-01',$2::vector,'test','ready'),('memory-b1','b','semantic','typescript secret','2026-01-03',$1::vector,'test','ready')", [`[${unit.join(",")}]`, `[${opposite.join(",")}]`]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_model) VALUES ('memory-a1','a','semantic','typescript architecture','2026-01-02',$1::vector,'test'),('memory-a2','a','episodic','unrelated note','2026-01-01',$2::vector,'test'),('memory-b1','b','semantic','typescript secret','2026-01-03',$1::vector,'test')", [`[${unit.join(",")}]`, `[${opposite.join(",")}]`]);
     const retriever = new PostgresMemoryRetriever(pool);
     const found = await retriever.retrieve("a", { text: "typescript", keywords: ["typescript"], subjectIds: [], kinds: ["semantic"] }, unit, 5);
     expect(found.memories.map(({ id }) => id)).toEqual(["memory-a1"]);
@@ -276,13 +276,7 @@ describeDatabase("PostgreSQL persistence", () => {
   });
 
   it("FR-10, FR-31: ranks Japanese keyword, subject and category candidates with a stable fallback", async () => {
-    await pool.query(`INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding_status) VALUES
-      ('rank-episodic','a','episodic','来週の研究発表について相談した','2026-02-01','failed'),
-      ('rank-semantic','a','semantic','発表では結論を先に伝えることを好む','2026-01-20','pending'),
-      ('rank-self','a','self-related','私は発表準備を整理して支援してきた','2026-01-10','pending'),
-      ('rank-self-change','a','self-change','発表支援で自己認識が変化した','2026-02-02','pending'),
-      ('rank-other-agent','b','semantic','研究発表の秘密','2026-02-03','pending'),
-      ('recent-episodic','a','episodic','新しい通常の記憶','2026-03-01','pending')`);
+    await pool.query(`INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('rank-episodic','a','episodic','来週の研究発表について相談した','2026-02-01'),('rank-semantic','a','semantic','発表では結論を先に伝えることを好む','2026-01-20'),('rank-self','a','self-related','私は発表準備を整理して支援してきた','2026-01-10'),('rank-self-change','a','self-change','発表支援で自己認識が変化した','2026-02-02'),('rank-other-agent','b','semantic','研究発表の秘密','2026-02-03'),('recent-episodic','a','episodic','新しい通常の記憶','2026-03-01')`);
     await pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('rank-semantic','owner')");
     const retriever = new PostgresMemoryRetriever(pool);
     const query = { text: "研究発表", keywords: ["研究", "発表"], subjectIds: ["owner"], kinds: ["episodic", "semantic", "self-related"] as const };
@@ -300,17 +294,17 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-10, NFR-1: embeds pending Memory after persistence and backfills failures without crossing Agent ownership", async () => {
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('embedding-a','family'),('embedding-b','family')");
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding_status) VALUES ('embedding-memory-a','embedding-a','episodic','remember a',now(),'pending'),('embedding-memory-b','embedding-b','episodic','remember b',now(),'pending')");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('embedding-memory-a','embedding-a','episodic','remember a',now()),('embedding-memory-b','embedding-b','episodic','remember b',now())");
     const vector = Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
     const lifecycle = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), new FakeEmbeddingProvider({ "remember a": vector, "remember b": vector }), "fake-embed");
     await expect(lifecycle.embedMemoryIds("embedding-a", ["embedding-memory-a", "embedding-memory-b"])).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
-    expect((await pool.query<{ embedding_status: string; embedding_model: string; embedding_dimension: number }>("SELECT embedding_status,embedding_model,embedding_dimension FROM memories WHERE id='embedding-memory-a'")).rows[0]).toEqual({ embedding_status: "ready", embedding_model: "fake-embed", embedding_dimension: 768 });
-    expect((await pool.query<{ embedding_status: string }>("SELECT embedding_status FROM memories WHERE id='embedding-memory-b'")).rows[0]?.embedding_status).toBe("pending");
+    expect((await pool.query<{ embedding_model: string; embedding_dimension: number; has_embedding: boolean }>("SELECT embedding_model,embedding_dimension,embedding IS NOT NULL AS has_embedding FROM memories WHERE id='embedding-memory-a'")).rows[0]).toEqual({ embedding_model: "fake-embed", embedding_dimension: 768, has_embedding: true });
+    expect((await pool.query<{ has_embedding: boolean }>("SELECT embedding IS NOT NULL AS has_embedding FROM memories WHERE id='embedding-memory-b'")).rows[0]?.has_embedding).toBe(false);
     await expect(lifecycle.embedMemoryIds("embedding-a", ["embedding-memory-a"])).resolves.toEqual({ attempted: 0, ready: 0, failed: 0 });
 
     const failing = new PostgresMemoryEmbeddingLifecycle(createRuntimeDatabase(pool), { dimension: 768, embed: () => Promise.reject(new Error("provider unavailable")) }, "fake-embed");
     await expect(failing.embedMemoryIds("embedding-b", ["embedding-memory-b"])).resolves.toEqual({ attempted: 1, ready: 0, failed: 1 });
-    expect((await pool.query<{ embedding_status: string; embedding_error: string }>("SELECT embedding_status,embedding_error FROM memories WHERE id='embedding-memory-b'")).rows[0]).toEqual({ embedding_status: "failed", embedding_error: "provider unavailable" });
+    expect((await pool.query<{ has_embedding: boolean }>("SELECT embedding IS NOT NULL AS has_embedding FROM memories WHERE id='embedding-memory-b'")).rows[0]?.has_embedding).toBe(false);
     await expect(lifecycle.backfill({ agentId: "embedding-b" })).resolves.toEqual({ attempted: 1, ready: 1, failed: 0 });
   });
 
@@ -335,7 +329,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const unitY = Array.from({ length: 768 }, (_, index) => index === 1 ? 1 : 0);
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('batch-focus-agent','family')");
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,embedding,embedding_status) VALUES ('batch-focus-target','batch-focus-agent','展示 変質','[\"curiosity\"]','active',$1::vector,'ready')", [`[${unitY.join(",")}]`]);
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding,embedding_status) VALUES ('batch-focus-second','batch-focus-agent','episodic','展示 変質 の記録',now(),$1::vector,'ready')", [`[${unitY.join(",")}]`]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding) VALUES ('batch-focus-second','batch-focus-agent','episodic','展示 変質 の記録',now(),$1::vector)", [`[${unitY.join(",")}]`]);
     const repository = new PostgresConcernReevaluationBatchRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["batch-focus"]), () => new Date("2026-11-27T00:00:00Z"));
     const source = { agentId: "batch-focus-agent", sourceKind: "test", sourceId: "batch-focus-source", memoryIds: ["batch-focus-second"] };
     await expect(repository.begin(source)).resolves.toBe("created");
@@ -1021,11 +1015,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const reflectionId = "reconciliation-formation-session";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
-    await pool.query(`INSERT INTO memories(id,agent_id,kind,content,occurred_at,embedding_status) VALUES
-      ('reconciliation-old',$1,'semantic','以前からある事実','2026-01-01T00:00:00Z','pending'),
-      ('reconciliation-episodic',$1,'episodic','一回の出来事','2026-01-01T00:00:00Z','pending'),
-      ('reconciliation-no-later',$1,'semantic','後続Eventのない事実','2026-01-02T12:00:00Z','pending'),
-      ('reconciliation-formed',$1,'self-change','今回Formationした経験','2026-01-02T00:00:00Z','pending')`, [agentId]);
+    await pool.query(`INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('reconciliation-old',$1,'semantic','以前からある事実','2026-01-01T00:00:00Z'),('reconciliation-episodic',$1,'episodic','一回の出来事','2026-01-01T00:00:00Z'),('reconciliation-no-later',$1,'semantic','後続Eventのない事実','2026-01-02T12:00:00Z'),('reconciliation-formed',$1,'self-change','今回Formationした経験','2026-01-02T00:00:00Z')`, [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reconciliation-later-event',$1,'internal',$2,'test','completed','2026-01-02T00:00:00Z')", [agentId, { summary: "既存Memoryより後の経験" }]);
     await pool.query("INSERT INTO memory_mutations(id,agent_id,memory_id,operation,source_event_id,intent_index) VALUES ('reconciliation-formed-mutation',$1,'reconciliation-formed','create',$2,0)", [agentId, `${reflectionId}:memory:0`]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["reconciliation-resolution-audit"]), () => new Date("2026-01-03T00:00:00Z"));
