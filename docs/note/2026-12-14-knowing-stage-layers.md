@@ -706,6 +706,9 @@ pass条件:
 - 複数回実行のうち80%以上pass
 ```
 
+評価対象layerはContinuous Drive / AttentionとConcern lifecycleであり、Agent Coreへprofile / coverage / askPolicyを渡さない。
+profile評価はname-gap / basic-gap / person-depth / concernの候補比較をbaseline-stateful pair（profile-name-gap / profile-basic-person / profile-person-concern）で行い、semantic rubricとhard assertion、80% pass条件で実行する。
+
 追加する評価シナリオ:
 
 ```text

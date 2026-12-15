@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: created
+status: doing
 type: docs
 plan: []
 requirements: [追加]
@@ -53,3 +53,9 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-333-change.md](..
 ## Tests
 
 - NFR-12 / FR-90 / FR-94: profile評価シナリオとrubricがトレースできること。
+
+
+## 実装メモ（承認待ち）
+
+- requirements / TEST_STRATEGY / 設計メモへContinuous Drive・Attention layerのprofile評価、3 pair、rubric、80%条件を追記した。
+- 一次ドキュメント`spec/personal-agent-implementation-design-v2.md`の評価シナリオ一覧はPersonKnowingProfileを含まないままであり、一次ドキュメント変更の承認待ち。承認後にIssueをdoneにする。
