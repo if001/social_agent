@@ -23,7 +23,7 @@ import { selfChangeText } from "../../application/self-change.js";
 
 type AgentRow = {
   id: string; family_id: string; active: boolean;
-  commitments: unknown; relationships: unknown;
+  commitments: unknown;
   mood: unknown; version: number; state_updated_at: Date;
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
@@ -130,7 +130,7 @@ export class PostgresAgentContextLoader {
     const agent = (await this.options.database.db.select({
       id: agents.id, family_id: agents.familyId, active: agents.active,
       commitments: agentStates.commitments,
-      relationships: agentStates.relationships, mood: agentStates.moodVector,
+      mood: agentStates.moodVector,
       version: agentStates.version, state_updated_at: agentStates.updatedAt
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
       .where(eq(agents.id, event.agentId)).limit(1))[0] as AgentRow | undefined;
@@ -174,7 +174,7 @@ export class PostgresAgentContextLoader {
       if (action.success && action.data.type === "respond") messages.push({ role: "assistant", content: action.data.content.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
       return messages;
     }).slice(-8);
-    const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns, relationships: agent.relationships }) };
+    const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns }) };
     const availableTools = this.options.tools.definitions();
     const formationMemories = event.payload.targetKind !== "concern-formation" || this.options.retrievalService === undefined
       ? []

@@ -3,7 +3,7 @@ import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryR
 const input: ReflectionInput = {
   reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2,
   self: { character: "丁寧に確かめる", values: "対話から学んでいる", commitments: ["約束を守る"] },
-  state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [] },
+  state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [],  },
   relationshipTargets: [{ subjectId: "user-main", aspects: {} }],
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],
   memories: [{ id: "memory-1", summary: "約束を果たした。信頼が深まった。", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
@@ -200,7 +200,7 @@ describe("Reflection", () => {
 
   it("FR-129: invokes the model for the self-change target and commits its result", async () => {
     const statuses: string[] = []; const reflected: string[] = []; const committed: unknown[] = [];
-    const withChanges = { ...input, stateChanges: [{ target: "relationships", operation: "set" }] };
+    const withChanges = { ...input, stateChanges: [{ target: "self", operation: "set" }] };
     const reflection = new TargetedReflection({
       load: () => Promise.resolve(withChanges), refresh: (value) => Promise.resolve(value),
       beginTarget: (_input, target) => Promise.resolve(target === "memory" || target === "relationship" || target === "self-mood" || target === "concern" || target === "person-basic" ? "completed" : "pending"),

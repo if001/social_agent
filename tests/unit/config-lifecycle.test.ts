@@ -20,7 +20,7 @@ describe("configuration and lifecycle", () => {
     const valid = `${cwd}/initial-self.yaml`;
     await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      character:\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n        confidence: confirmed\n      values:\n        summary: |\n          経験を始めた\n          経験をつなぐ\n        confidence: inferred\ncommitments: []\n`);
     const loaded = await loadInitialSelfFile(valid);
-    expect(loaded).toMatchObject({ family: { id: "family" }, agent: { id: "ao" }, initialState: { concerns: [], relationships: [] } });
+    expect(loaded).toMatchObject({ family: { id: "family" }, agent: { id: "ao" }, initialState: { concerns: [],  } });
     expect(loaded.personModels[0]?.aspects.character?.summary).toContain("技術を試す");
     for (const legacyField of ["values", "interests", "preferences", "roles"]) {
       const path = `${cwd}/legacy-${legacyField}.yaml`;
@@ -49,8 +49,6 @@ describe("configuration and lifecycle", () => {
     expect(aspect(shiro, "character")).toContain("アカには負けたくない");
     expect(aspect(shiro, "character")).toContain("面白くない調べ物は後回し");
     expect(aka.personModels).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
-    expect(aka.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
-    expect(shiro.initialState.relationships).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "aka" }), expect.objectContaining({ subjectId: "user-main" })]));
     expect(aka.substrate).toMatchObject({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る" } });
     expect(ao.attention).toMatchObject({ concern: 0.8 });
     expect(aka.attention).toMatchObject({ basic: 0.9, person: 0.7 });

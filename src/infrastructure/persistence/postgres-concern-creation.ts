@@ -53,7 +53,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
   }
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
-    const state = (await this.database.db.select({ commitments: agentStates.commitments, relationships: agentStates.relationships, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const state = (await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     const otherModelRows = await this.database.db.select({ subjectId: personModels.subjectId, aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModels).leftJoin(personModelAspects, eq(personModelAspects.personModelId, personModels.id)).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
     const otherModelsBySubject = new Map<string, { aspect: string; summary: string }[]>();
     for (const row of otherModelRows) {

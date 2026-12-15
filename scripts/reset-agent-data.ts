@@ -28,7 +28,6 @@
  *   - Take a database backup first.
  *   - Uses DELETE, because the runtime app_user has CRUD but not TRUNCATE.
  *   - agent_states.self_story / relationships / mood are NOT reset by this script.
- *     Use reset-self-story.ts / reset-relationships.ts if those should also be reset.
  */
 import { Pool } from "pg";
 

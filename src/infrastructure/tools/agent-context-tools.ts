@@ -4,9 +4,10 @@ import type { EventRetrievalInput, RetrievedEvent, RetrievalInput } from "../../
 import type { SubstrateView } from "../../application/substrate.js";
 import { userMainSubjectId, type CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
-import { ConcernSchema, PersistedSelfSchema, RelationshipSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
+import { ConcernSchema, PersistedSelfSchema, type Observation, type RetrievedItem } from "../../domain/contracts.js";
 import { MoodSchema } from "../../domain/contracts.js";
 import { describeConcern, describeMood } from "../../domain/agent-state-view.js";
+const DerivedRelationshipViewSchema = z.object({ subjectId: z.string().trim().min(1), description: z.string() }).strict();
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
 export type ToolExecutionObservation = { readonly tool: string; readonly result: unknown; readonly error: string | null; readonly finishedAt: Date };
 export type AgentSelfState = { readonly character?: string; readonly values?: string; readonly communicationStyle?: string; readonly boundaries?: string; readonly commitments: unknown; readonly mood: unknown };
@@ -129,7 +130,7 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
 
         const facts = await repository.retrieve({ agentId: context.agentId, query: "", scope: "conversation", subjectIds: [resolvedSubjectId], subjectFilter: true, limit: 5 });
         const state = await repository.loadState(context.agentId);
-        const relationship = z.array(RelationshipSchema).parse(state?.relationships ?? []).find((value) => value.subjectId === resolvedSubjectId);
+        const relationship = z.array(DerivedRelationshipViewSchema).parse(state?.relationships ?? []).find((value) => value.subjectId === resolvedSubjectId);
         const recentActions = await repository.listRecentActionResults(context.agentId, subjects.actorIdsFor(resolvedSubjectId), 12);
         const recentlyAskedTopics = recentActions.flatMap((result) => { const question = responseQuestion(result); return question === undefined ? [] : [question]; }).slice(0, 3);
         return success({
@@ -193,7 +194,7 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       } },
       execute: async ({ query, limit }: { query?: string; limit: number }, context) => {
         const row = await repository.loadState(context.agentId);
-        const relationships = z.array(RelationshipSchema).parse(row?.relationships ?? []).filter((value) => value.subjectId === userMainSubjectId && (query === undefined || value.description.toLowerCase().includes(query.toLowerCase()))).slice(0, limit).map((value) => ({ description: compact(value.description, 400) }));
+        const relationships = z.array(DerivedRelationshipViewSchema).parse(row?.relationships ?? []).filter((value) => value.subjectId === userMainSubjectId && (query === undefined || value.description.toLowerCase().includes(query.toLowerCase()))).slice(0, limit).map((value) => ({ description: compact(value.description, 400) }));
         return success({ relationships });
       }
     },

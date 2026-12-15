@@ -24,7 +24,7 @@ describeDatabase("MemoryWriteService", () => {
     await database.prepare();
     await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family')");
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,relationships,mood) VALUES ('a','[]','[]','Calm'),('b','[]','[]','Calm')");
+    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[]','Calm'),('b','[]','Calm')");
     await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version,embedding_status) VALUES ('existing','a','semantic','ユーザーAは技術の話を好む',now(),now(),'[]',0,'pending'),('other','b','semantic','ユーザーBは静かな話を好む',now(),now(),'[]',0,'pending')");
   });
   afterAll(async () => {

@@ -201,7 +201,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       receiptPreclaimed,
       ...(observationGate === undefined ? {} : { observationGate }),
       run: { id: input.run.runId, inputStateVersion: input.currentSelf.version, inputSnapshot: decisionInputSnapshot(input), ...(activeConcernId === undefined ? {} : { activeConcernId }), startedAt: new Date(input.run.occurredAt), result: { ...result, memoryRetrievalTrace: input.memoryRetrievalTrace } },
-      stateValues: { mood: update.state.mood, relationships: update.state.relationships },
+      stateValues: { mood: update.state.mood },
       changes: update.changes.map((change) => ({ ...change, id: this.ids.next(), reason: "AgentTurn patch", evidenceIds: [change.eventId] })),
       concernActivities: [...update.concernActivities, ...focusedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),
       toolExecutions: validatedTools,

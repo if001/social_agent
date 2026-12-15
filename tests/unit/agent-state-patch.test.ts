@@ -1,7 +1,7 @@
 import { AgentStatePatchService } from "../../src/application/agent-state-patch.js";
 import type { CurrentAgentState } from "../../src/domain/contracts.js";
 
-const state: CurrentAgentState = { agentId: "a", mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [], updatedAt: "2026-01-01T00:00:00Z" };
+const state: CurrentAgentState = { agentId: "a", mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], updatedAt: "2026-01-01T00:00:00Z" };
 
 describe("AgentStatePatchService", () => {
   it("FR-23: keeps ordinary persistent fields untouched until Experience Integration", () => {
@@ -16,10 +16,10 @@ describe("AgentStatePatchService", () => {
     expect(updated.changes).toEqual([expect.objectContaining({ target: "mood", operation: "set", eventId: "event-feeling" })]);
   });
 
-  it("FR-23, NFR-1: removes owned relationships and rejects another agent", () => {
-    const populated: CurrentAgentState = { ...state, concerns: [{ id: "done", focus: "done", motiveKinds: ["commitment"], status: "inactive" }], relationships: [{ subjectId: "old", description: "old context" }] };
+  it("FR-23, NFR-1: keeps owned concerns and rejects another agent", () => {
+    const populated: CurrentAgentState = { ...state, concerns: [{ id: "done", focus: "done", motiveKinds: ["commitment"], status: "inactive" }],  };
     const initial = new AgentStatePatchService().initial("a", populated);
-    expect(initial.state.relationships).toEqual([{ subjectId: "old", description: "old context" }]);
+    expect(initial.state.concerns).toEqual([{ id: "done", focus: "done", motiveKinds: ["commitment"], status: "inactive" }]);
     expect(() => new AgentStatePatchService().initial("b", state)).toThrow("another agent");
   });
 });

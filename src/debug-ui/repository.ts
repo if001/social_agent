@@ -1,5 +1,6 @@
 import type { QueryResultRow } from "pg";
 import { computePersonKnowingProfile } from "../application/person-knowing-profile.js";
+import { describePersonModel } from "../application/other-person-model.js";
 import { PersonBasicFieldSchema, PersonBasicStatusSchema, PersonModelAspectRecordSchema, PersonModelViewSchema } from "../domain/contracts.js";
 import type { RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { concernLifecycleHealth } from "./concern-lifecycle-health.js";
@@ -178,7 +179,7 @@ export class DebugUiRepository {
     const agent = agents[0];
     if (agent === undefined) return undefined;
     const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversationRouteDecisions, conversations, conversationMessages, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
-      this.query<QueryResultRow>(`SELECT mood_vector AS mood,relationships,version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
+      this.query<QueryResultRow>(`SELECT mood_vector AS mood,version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,focus,motive_kinds AS "motiveKinds",status,version,created_at AS "createdAt",updated_at AS "updatedAt" FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,execute_at AS "executeAt",instruction,status,attempt,source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",execution_event_id AS "executionEventId",failure_reason AS "failureReason",updated_at AS "updatedAt" FROM scheduled_tasks WHERE agent_id=$1 ORDER BY execute_at DESC,id LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,kind,reason,next_due_at AS "nextDueAt",lease_until AS "leaseUntil",updated_at AS "updatedAt" FROM autonomous_schedules WHERE agent_id=$1 ORDER BY next_due_at,id LIMIT 100`, [agentId]),
@@ -234,6 +235,13 @@ export class DebugUiRepository {
     const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
     const profileSubjects = [...new Set([...personModelRows.map((row) => String(row.subjectId)), ...personBasicKnowledge.map((row) => String(row.subjectId)), ...profileClusterRows.map((row) => String(row.subjectId))])];
     const selfModelRows = personModelRows.filter((row) => String(row.subjectId) === agentId);
+    const relationshipViews = [...new Set(personModelRows.map((row) => String(row.subjectId)).filter((subjectId) => subjectId !== agentId))].flatMap((subjectId) => {
+      const aspects = personModelRows.filter((candidate) => String(candidate.subjectId) === subjectId).flatMap((candidate) => {
+        const parsed = PersonModelAspectRecordSchema.safeParse({ aspect: candidate.aspect, summary: candidate.summary, confidence: candidate.confidence, updatedAt: candidate.updatedAt === null ? new Date(0).toISOString() : candidate.updatedAt instanceof Date ? candidate.updatedAt.toISOString() : String(candidate.updatedAt) });
+        return parsed.success ? [parsed.data] : [];
+      });
+      return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }) }];
+    });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
     const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
     const personKnowingProfiles = profileSubjects.filter((subjectId) => subjectId !== agentId).map((subjectId) => {
@@ -251,7 +259,7 @@ export class DebugUiRepository {
       const computed = computePersonKnowingProfile({ subjectId, basicFields, clusters, ...(personModel === undefined ? {} : { personModel }) });
       return { ...computed.profile, clusterCount: computed.clusterCount, topicCount: computed.topicCount, topicBalance: computed.topicBalance, personCoverage: computed.personCoverage, personDeficit: computed.personDeficit, nameDeficit: computed.nameDeficit };
     });
-    return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
+    return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns, relationships: relationshipViews }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 
   async listRuns(agentId: string, limit = 30): Promise<readonly RunListItem[]> {
@@ -417,8 +425,8 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE created_at>=now()-($2::int*interval '1 day'))::int AS recent FROM memories WHERE agent_id=$1`, values),
       this.query<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT COALESCE(jsonb_array_length(relationships),0)::int AS subjects FROM agent_states WHERE agent_id=$1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id WHERE sc.agent_id=$1 AND scr.target='relationships' AND sc.occurred_at>=now()-($2::int*interval '1 day')`, values),
+      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS subjects FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1`, [agentId]),
+      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1 AND updated_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`WITH messages AS (SELECT conversation_id,COUNT(*)::int AS count FROM conversation_messages WHERE agent_id=$1 GROUP BY conversation_id)
         SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='inactive')::int AS inactive,
         COUNT(*) FILTER (WHERE c.counterpart_subject_id <> 'user-main')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",

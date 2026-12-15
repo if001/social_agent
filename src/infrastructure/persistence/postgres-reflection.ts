@@ -14,7 +14,7 @@ import { ConcernLifecycleService } from "../../application/concern-lifecycle.js"
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSchema, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
-import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, RelationshipSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchema, ToolExecutionRecordSchema, type Concern, type ConcernChangeSchema, type ToolExecutionRecord } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
@@ -75,7 +75,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   private get pool(): Pool { return this.database.native; }
 
   async #state(agentId: string) {
-    const row = await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, relationships: agentStates.relationships, version: agentStates.version })
+    const row = await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, version: agentStates.version })
       .from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id)).where(and(eq(agents.id, agentId), eq(agents.active, true))).limit(1).then((rows) => rows[0]);
     return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), relationshipTargets: await this.#relationshipTargets(agentId), concerns: await new ConcernRepository(this.database.db).list(agentId) };
   }
@@ -131,7 +131,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const changeRows = await this.database.db.select({ id: stateChanges.id, target: stateChanges.target, operation: stateChanges.operation }).from(stateChanges)
       .innerJoin(agentRuns, eq(agentRuns.id, stateChanges.runId))
       .where(and(eq(agentRuns.agentId, agentId), inArray(agentRuns.eventId, eventRows.map(({ id }) => id)))).limit(200);
-    const reflectionState = AgentStateSchema.parse({ mood: row.mood, concerns: row.concerns, relationships: row.relationships });
+    const reflectionState = AgentStateSchema.parse({ mood: row.mood, concerns: row.concerns });
     const recentSelfChange = await this.#recentSelfChange(agentId);
     const input = ReflectionInputSchema.parse({
       reflectionId, agentId, eventWindowEnd: eventWindowEnd.toISOString(), expectedVersion: row.version,
@@ -164,11 +164,9 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const self = state.self;
     const original = stored[0] === undefined ? undefined : ReflectionInputSchema.safeParse(stored[0].input).data;
     const selfChanged = original !== undefined && JSON.stringify(original.self) !== JSON.stringify(self);
-    const relationshipsChanged = original !== undefined && JSON.stringify(original.state.relationships) !== JSON.stringify(state.relationships);
     const concernsChanged = original !== undefined && JSON.stringify(original.state.concerns) !== JSON.stringify(state.concerns);
     const stateChanges = [...(input.stateChanges ?? [])];
     if (selfChanged && !stateChanges.some(({ target }) => target === "self")) stateChanges.push({ target: "self", operation: "set" });
-    if (relationshipsChanged && !stateChanges.some(({ target }) => target === "relationships")) stateChanges.push({ target: "relationships", operation: "upsert" });
     if (concernsChanged && !stateChanges.some(({ target }) => target === "concerns")) stateChanges.push({ target: "concerns", operation: "upsert" });
     return ReflectionInputSchema.parse({
       reflectionId: input.reflectionId,
@@ -176,7 +174,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       ...(input.eventWindowEnd === undefined ? {} : { eventWindowEnd: input.eventWindowEnd }),
       expectedVersion: state.version,
       self,
-      state: AgentStateSchema.parse({ mood: state.mood, concerns: state.concerns, relationships: state.relationships }),
+      state: AgentStateSchema.parse({ mood: state.mood, concerns: state.concerns }),
       relationshipTargets: state.relationshipTargets,
       events: input.events,
       ...(stateChanges.length === 0 ? {} : { stateChanges }),
@@ -275,7 +273,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   }
 
   async personBasicUnits(input: ReflectionInput): Promise<readonly PersonBasicExtractionUnit[]> {
-    const subjects = [...new Set([...input.state.relationships.map(({ subjectId }) => subjectId), ...input.memories.flatMap(({ subjects: ids }) => ids)])]
+    const subjects = [...new Set([...(input.relationshipTargets ?? []).map(({ subjectId }) => subjectId), ...input.memories.flatMap(({ subjects: ids }) => ids)])]
       .slice(0, 3);
     if (subjects.length === 0) return [];
     const existingRows = await this.database.db.select({ subjectId: personBasicKnowledge.subjectId, field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, input.agentId), inArray(personBasicKnowledge.subjectId, subjects)));
@@ -411,8 +409,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       const context = reflectionConcernContext(input);
       return { target, concernIds: input.state.concerns.map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), concernContext: context.stats };
     }
-    if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
-    if (target === "person-basic") return { target, memoryIds: input.memories.map(({ id }) => id), subjectIds: input.state.relationships.map(({ subjectId }) => subjectId) };
+    if (target === "relationship") return { target, eventIds: input.events.slice(-32).map(({ id }) => id), memoryIds: input.memories.map(({ id }) => id), subjectIds: (input.relationshipTargets ?? []).map(({ subjectId }) => subjectId) };
+    if (target === "person-basic") return { target, memoryIds: input.memories.map(({ id }) => id), subjectIds: (input.relationshipTargets ?? []).map(({ subjectId }) => subjectId) };
     if (target === "self-change") return { target, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }) };
     return { target, memoryIds: input.memories.map(({ id }) => id) };
   }
@@ -607,7 +605,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       const records: { id: string; selfChangeId: string; target: string; operation: string; evidenceIds: string[]; createdAt: Date; field?: "character" | "values" | "communicationStyle" | "boundaries" | "commitments"; subjectId?: string; concernId?: string; before?: unknown; after?: unknown; sourceStateChangeId?: string }[] = [];
       const originalRow = await client.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1);
       const original = originalRow[0] === undefined ? undefined : ReflectionInputSchema.safeParse(originalRow[0].input).data;
-      const current = await client.select({ commitments: agentStates.commitments, relationships: agentStates.relationships }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
+      const current = await client.select({ commitments: agentStates.commitments }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const currentRow = current[0];
       const selfModel = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, input.agentId))).limit(1))[0];
       const selfAspects = selfModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
@@ -616,14 +614,6 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
         for (const field of ["character", "values", "communicationStyle", "boundaries", "commitments"] as const) {
           if (JSON.stringify(original.self[field]) === JSON.stringify(currentSelf[field])) continue;
           records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "self", field, operation: "set", before: original.self[field], after: currentSelf[field], evidenceIds, createdAt: at });
-        }
-        const originalRelationships = new Map(original.state.relationships.map((relationship) => [relationship.subjectId, relationship]));
-        const currentRelationships = new Map(RelationshipSchema.array().parse(currentRow.relationships).map((relationship) => [relationship.subjectId, relationship]));
-        for (const subjectId of new Set([...originalRelationships.keys(), ...currentRelationships.keys()])) {
-          const before = originalRelationships.get(subjectId); const after = currentRelationships.get(subjectId);
-          if (JSON.stringify(before) === JSON.stringify(after)) continue;
-          const sourceStateChangeId = sourceIds.get("relationships");
-          records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "relationships", subjectId, operation: before === undefined ? "upsert" : after === undefined ? "remove" : "upsert", ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }), evidenceIds, ...(sourceStateChangeId === undefined ? {} : { sourceStateChangeId }), createdAt: at });
         }
         const originalConcerns = new Map(original.state.concerns.map((concern) => [concern.id, concern]));
         const currentConcerns = new Map((await new ConcernRepository(client).list(input.agentId)).map((concern) => [concern.id, concern]));
