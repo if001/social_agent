@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-21
-status: created
+status: doing
 type: fix
 plan: []
 requirements: [NFR-12]
