@@ -36,6 +36,7 @@ export type PersonKnowingProfileComputation = {
   readonly personCoverage: number;
   readonly personDeficit: number;
   readonly nameDeficit: number;
+  readonly basicGaps: readonly PersonBasicField[];
 };
 
 export function computePersonKnowingProfile(input: PersonKnowingProfileInput): PersonKnowingProfileComputation {
@@ -57,7 +58,8 @@ export function computePersonKnowingProfile(input: PersonKnowingProfileInput): P
     topicBalance,
     personCoverage,
     personDeficit: 1 - personCoverage,
-    nameDeficit: callName === "known" ? 0 : callName === "stale" ? 0.5 : 1
+    nameDeficit: callName === "known" ? 0 : callName === "stale" ? 0.5 : 1,
+    basicGaps: input.basicFields.filter(({ status }) => status !== "known").map(({ field }) => field)
   };
 }
 

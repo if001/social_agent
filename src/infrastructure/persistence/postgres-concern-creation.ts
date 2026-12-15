@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 
-import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
+import { buildConcernFocusContext, type ConcernCreationContext, type ConcernCreationRepository, type ConcernCandidate, type CreationPolicy, type CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { describePersonModel } from "../../application/other-person-model.js";
 import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
@@ -102,7 +102,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     return {
       self,
       otherPersonModels,
-      ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusSubjectId: profileSubjectId, personKnowingProfile: profile.profile }),
+      ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
       mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),

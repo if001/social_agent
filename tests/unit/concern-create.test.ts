@@ -147,7 +147,7 @@ describe("ConcernLifecycleCreate", () => {
   it("FR-90: forwards the knowing profile to the Concern focus-update generator", async () => {
     let received: unknown;
     const lifecycle = new ConcernLifecycle({} as never, {} as never, undefined, { generate: (input) => { received = input; return Promise.resolve({ focus: "更新後のfocus", motiveKinds: ["curiosity"] }); } });
-    await lifecycle.generateUpdate({ agentId: "a", concern: parent, intent: "refine", reason: "経験を反映", now: "2026-02-01T00:00:00.000Z", concernFocusSubjectId: "user-main", personKnowingProfile: { subjectId: "user-main", basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 } }, new AbortController().signal);
-    expect(received).toMatchObject({ concernFocusSubjectId: "user-main", personKnowingProfile: { basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 } });
+    await lifecycle.generateUpdate({ agentId: "a", concern: parent, intent: "refine", reason: "経験を反映", now: "2026-02-01T00:00:00.000Z", concernFocusContext: { subjectId: "user-main", basicGaps: [], basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4, weights: { basic: 0.6, breadth: 0.533333, depth: 0.466667, personModel: 0.4 } } }, new AbortController().signal);
+    expect(received).toMatchObject({ concernFocusContext: { subjectId: "user-main", basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 } });
   });
 });

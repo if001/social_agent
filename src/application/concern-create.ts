@@ -37,8 +37,7 @@ export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
 export type ConcernCreationContext = {
   readonly self: PersistedSelf;
   readonly otherPersonModels: readonly { readonly description: string }[];
-  readonly concernFocusSubjectId?: string;
-  readonly personKnowingProfile?: PersonKnowingProfile;
+  readonly concernFocusContext?: ConcernFocusContext;
   readonly mood: Mood;
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
@@ -54,6 +53,29 @@ export type ConcernCreationContext = {
   };
   readonly explorationCandidates: readonly string[];
 };
+
+export type ConcernFocusWeights = { readonly basic: number; readonly breadth: number; readonly depth: number; readonly personModel: number };
+
+export type ConcernFocusContext = {
+  readonly subjectId: string;
+  readonly basicGaps: readonly string[];
+  readonly basicCoverage: number;
+  readonly topicBreadth: number;
+  readonly topicDepth: number;
+  readonly personModelCoverage: number;
+  readonly weights: ConcernFocusWeights;
+};
+
+export function concernFocusWeights(profile: PersonKnowingProfile): ConcernFocusWeights {
+  const deficits = { basic: 1 - profile.basicCoverage, breadth: 1 - profile.topicBreadth, depth: 1 - profile.topicDepth, personModel: 1 - profile.personModelCoverage };
+  const total = deficits.basic + deficits.breadth + deficits.depth + deficits.personModel;
+  if (total === 0) return { basic: 0, breadth: 0, depth: 0, personModel: 0 };
+  return { basic: deficits.basic / total, breadth: deficits.breadth / total, depth: deficits.depth / total, personModel: deficits.personModel / total };
+}
+
+export function buildConcernFocusContext(profile: PersonKnowingProfile, basicGaps: readonly string[]): ConcernFocusContext {
+  return { subjectId: profile.subjectId, basicGaps: [...basicGaps], basicCoverage: profile.basicCoverage, topicBreadth: profile.topicBreadth, topicDepth: profile.topicDepth, personModelCoverage: profile.personModelCoverage, weights: concernFocusWeights(profile) };
+}
 
 export type ConcernPolicyInput = ConcernCreationContext & {
   readonly agentId: string;
