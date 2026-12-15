@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94, NFR-11]
@@ -35,11 +35,11 @@ Relationship Reflectorは旧text差分を出力している。
 
 ## Acceptance criteria
 
-- [ ] AC-1: 初期化時にother person_modelが作成される。
-- [ ] AC-2: Relationship Reflectionがother person_modelのaspectを更新する。
-- [ ] AC-3: 部分更新で省略aspectが保持される。
-- [ ] AC-4: observer != subjectの制約を守る。
-- [ ] AC-5: testが通る。
+- [x] AC-1: 初期化時にother person_modelが作成される。
+- [x] AC-2: Relationship Reflectionがother person_modelのaspectを更新する。
+- [x] AC-3: 部分更新で省略aspectが保持される。
+- [x] AC-4: observer != subjectの制約を守る。
+- [x] AC-5: testが通る。
 
 ## Tests
 
