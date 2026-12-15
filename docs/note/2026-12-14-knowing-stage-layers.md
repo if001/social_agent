@@ -272,6 +272,17 @@ type ConcernFocusContext = {
 focus候補の重みはprofileから計算する。
 `knowingStage`は使わない。
 
+Concern focusで使うsubjectは次の規則とする。
+
+```text
+- Event由来の作成: Eventに非selfのsubjectがあればsubject_idをJavaScript文字列昇順（UTF-16 code unit）で並べた先頭を使う
+- Eventにsubjectがない作成: user-mainを使う
+- Eventがない作成（concern-formation / concern-due / reflection）: user-mainを使う
+- Eventのsubjectがselfだけの作成: profileを付けない
+- focus更新: relationship subjectにuser-mainがあればuser-main、なければsubjectをJavaScript文字列昇順（UTF-16 code unit）で選ぶ
+- profileはactive Concernの強制close・focus書き換えに使わない
+```
+
 ## person_models
 
 Relationshipを廃止し、selfとotherの人物像を統合する。

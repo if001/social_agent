@@ -1364,7 +1364,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(context.concernFocusContext?.weights.basic).toBeGreaterThan(0);
   });
 
-  it("FR-90: omits the knowing profile when an Event has only the agent as its subject", async () => {
+  it("FR-90, FR-97: omits the knowing profile when an Event has only the agent as its subject", async () => {
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('concern-self-subject-event','b','internal','{}','test','completed',now())");
     await pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('concern-self-subject-event','b')");
     const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool));

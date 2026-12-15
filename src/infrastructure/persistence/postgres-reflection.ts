@@ -10,7 +10,7 @@ import { reflectionConcernContext } from "../../application/reflection-concern-c
 import { selectReactivationAnchors, type ReactivationCandidate } from "../../application/memory-reconciliation.js";
 import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
-import { buildConcernFocusContext } from "../../application/concern-create.js";
+import { buildConcernFocusContext, concernFocusSubjectForUpdate } from "../../application/concern-create.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSchema, type SelfChangeSearchResult } from "../../application/self-change.js";
@@ -427,7 +427,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const closeChange = change?.operation === "deactivate" ? change : undefined;
     const parentToClose = closeChange === undefined ? undefined : currentActive;
     const closeReason: ConcernCloseReason = closeChange === undefined ? "superseded" : closeChange.closeReason;
-    const profileSubjectId = (input.relationshipTargets ?? []).some(({ subjectId }) => subjectId === userMainSubjectId) ? userMainSubjectId : [...(input.relationshipTargets ?? [])].map(({ subjectId }) => subjectId).sort()[0] ?? userMainSubjectId;
+    const profileSubjectId = concernFocusSubjectForUpdate(input.relationshipTargets ?? []);
     const profile = change?.operation === "update" ? await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(input.agentId, profileSubjectId) : undefined;
     const updateCandidate = change?.operation === "update"
       ? await (currentActive === undefined ? Promise.reject(new Error("Active Concern was not found")) : this.concernLifecycleRuntime?.generateUpdate({

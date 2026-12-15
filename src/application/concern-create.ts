@@ -77,6 +77,15 @@ export function buildConcernFocusContext(profile: PersonKnowingProfile, basicGap
   return { subjectId: profile.subjectId, basicGaps: [...basicGaps], basicCoverage: profile.basicCoverage, topicBreadth: profile.topicBreadth, topicDepth: profile.topicDepth, personModelCoverage: profile.personModelCoverage, weights: concernFocusWeights(profile) };
 }
 
+export function concernFocusSubjectForUpdate(targets: readonly { readonly subjectId: string }[]): string {
+  if (targets.some(({ subjectId }) => subjectId === "user-main")) return "user-main";
+  return [...targets].map(({ subjectId }) => subjectId).sort()[0] ?? "user-main";
+}
+
+export function firstConcernFocusSubject(subjects: readonly string[], observerAgentId: string): string | undefined {
+  return [...subjects].filter((subjectId) => subjectId !== observerAgentId).sort()[0];
+}
+
 export type ConcernPolicyInput = ConcernCreationContext & {
   readonly agentId: string;
   readonly parent?: Concern;

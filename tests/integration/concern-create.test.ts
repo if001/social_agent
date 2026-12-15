@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ConcernLifecycleCreate, type ConcernGenerationInput } from "../../src/application/concern-create.js";
 import { PostgresConcernCreationRepository } from "../../src/infrastructure/persistence/postgres-concern-creation.js";
 import type { Concern } from "../../src/domain/contracts.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
@@ -49,5 +50,22 @@ describeDatabase("Concern creation persistence", () => {
   });
   it("FR-121: rejects a second active Concern through the one-active invariant", async () => {
     await expect(repository.insertActive({ agentId: "a", candidate: { focus: "二つ目", motiveKinds: ["curiosity"], reason: "重複" }, policy: "independent", now: "2026-02-10T00:00:01.000Z" })).rejects.toThrow();
+  });
+
+  it("FR-97, AC-37: uses the stable Event subject and keeps an active Concern when profile is present", async () => {
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('profile-agent','family')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('profile-agent','[]','Calm')");
+    await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('profile-active','profile-agent','既存のactive Concern','[\"curiosity\"]','active')");
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('profile-focus-event','profile-agent','internal','{}','test','completed',now())");
+    await database.pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('profile-focus-event','profile-zeta'),('profile-focus-event','profile-alpha')");
+    let generationInput: ConcernGenerationInput | undefined;
+    const lifecycle = new ConcernLifecycleCreate(repository, { select: () => Promise.resolve({ policy: "independent" as const, reason: "方針" }) }, { generate: (input) => { generationInput = input; return Promise.resolve({ focus: "新しいfocus", motiveKinds: ["curiosity"] as const, reason: "候補" }); } });
+    await expect(lifecycle.create({ agentId: "profile-agent", eventId: "profile-focus-event", trigger: "post-event", now: "2026-02-11T00:00:00.000Z" }, new AbortController().signal)).rejects.toThrow();
+    expect(generationInput?.concernFocusContext?.subjectId).toBe("profile-alpha");
+    const firstBasicCoverage = generationInput?.concernFocusContext?.basicCoverage;
+    await database.pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value) VALUES ('profile-agent','profile-alpha','callName','known','アカ'),('profile-agent','profile-alpha','occupation','known','研究者')");
+    await expect(lifecycle.create({ agentId: "profile-agent", eventId: "profile-focus-event", trigger: "post-event", now: "2026-02-11T00:01:00.000Z" }, new AbortController().signal)).rejects.toThrow();
+    expect(generationInput?.concernFocusContext?.basicCoverage).toBeGreaterThan(firstBasicCoverage ?? 0);
+    expect((await database.pool.query<{ focus: string; status: string }>("SELECT focus,status FROM concerns WHERE id='profile-active'")).rows[0]).toEqual({ focus: "既存のactive Concern", status: "active" });
   });
 });
