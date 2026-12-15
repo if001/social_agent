@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-21
-status: created
+status: done
 type: fix
 plan: []
 requirements: [NFR-12]
@@ -29,10 +29,20 @@ peerの通常投稿は、受信側Agentが所有する観測Eventになる。Deb
 
 ## Acceptance criteria
 
-- [ ] AC-064-1：peer受信Eventで発話者と処理担当を別に表示する。
-- [ ] AC-064-2：非メッセージEventで発話者がないことを誤認させない。
-- [ ] AC-064-3：Event一覧queryは選択Agentの所有権filterを維持する。
+- [x] AC-064-1：peer受信Eventで発話者と処理担当を別に表示する。
+- [x] AC-064-2：非メッセージEventで発話者がないことを誤認させない。
+- [x] AC-064-3：Event一覧queryは選択Agentの所有権filterを維持する。
 
 ## Tests
 
 - NFR-12：Event一覧が処理担当Agent IDを取得し、表示用helperを含むことをUnit testで確認する。
+
+
+## 実装メモ
+
+- Event一覧とEvent詳細のAt a glanceに「話者」と「処理担当」を分離して表示する。
+- 話者はmessage-receivedとlegacy user-messageだけに表示し、peerNameを優先、未解決時はobservation.actor.idを使う。非メッセージEventは「—」。
+- 処理担当はEventの所有Agent IDを使う。
+- Event一覧queryの選択Agent所有権filterは変更していない。
+- 上流への反映: `docs/DEBUG_UI.md`のTimeline項目とEvent header At a glanceへ反映済み。
+- レビュー: docs/work/reviews/2026-12-16-issue-064.md

@@ -102,6 +102,8 @@ History API を使い、back / reload でも同じページへ戻る。
 - Event 一覧（直近500件）
   - 発生時刻
   - Event kind
+  - 話者（message-received と legacy user-message だけに表示。peerName を優先し、未解決時は observation.actor.id へ退避する。非メッセージEventは「—」）
+  - 処理担当（そのEventを所有・処理するAgent ID。話者とは別に表示する）
   - source
   - 概要
   - Desire / Action
@@ -152,7 +154,7 @@ History API を使い、back / reload でも同じページへ戻る。
 - 4-5. 予測 / G3
 - 4-6. Scheduled Task
 
-Event header に At a glance と前後 Event 移動を置く。
+Event header に At a glance と前後 Event 移動を置く。At a glance には話者（peerName優先、未解決時は監査actor ID、非メッセージEventは「—」）と処理担当Agentを、Event発話者とEvent処理担当の混同を避けるために別項目で表示する。
 
 ### 4.3 Conversations
 

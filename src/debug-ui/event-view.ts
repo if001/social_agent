@@ -42,6 +42,18 @@ export function moodChanges(detail: Detail): readonly Row[] {
   return changes;
 }
 
+export function eventSpeakerView(event: Row): Row {
+  const kind = text(event.kind);
+  const processor = text(event.agentId);
+  if (kind !== "message-received" && kind !== "user-message") return { speaker: null, processor, messageEvent: false };
+  const observation = event.observation as Row | undefined;
+  const content = observation?.content as Row | undefined;
+  const peerName = typeof content?.peerName === "string" && content.peerName.trim() !== "" ? content.peerName : undefined;
+  const actor = observation?.actor as Row | undefined;
+  const actorId = typeof actor?.id === "string" && actor.id.trim() !== "" ? actor.id : undefined;
+  return { speaker: peerName ?? actorId ?? null, processor, messageEvent: true };
+}
+
 export function eventCommitView(detail: Detail): Row {
   const focused = rows(detail.concernActivities).filter((activity) => activity.kind === "focused").map((activity) => ({ id: text(activity.concernId), focus: text(activity.focus), at: activity.occurredAt }));
   return { mood: moodChanges(detail), focusedConcerns: focused, outboxCreated: rows(detail.outbox).length };
@@ -64,4 +76,4 @@ export function eventPostProcessView(detail: Detail): Row {
   };
 }
 
-export const eventViewScript = [rows, text, count, moodChanges, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");
+export const eventViewScript = [rows, text, count, eventSpeakerView, moodChanges, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");

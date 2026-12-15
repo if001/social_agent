@@ -8,7 +8,7 @@ import { concernDueOutcome, concernLineage } from "../../src/debug-ui/concern-re
 import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-health.js";
 import { conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 import { debugPage } from "../../src/debug-ui/page.js";
-import { eventCommitView, eventDecisionView, eventPostProcessView } from "../../src/debug-ui/event-view.js";
+import { eventCommitView, eventDecisionView, eventPostProcessView, eventSpeakerView } from "../../src/debug-ui/event-view.js";
 
 async function request(server: Server, url: string): Promise<{ readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }> {
   return new Promise((resolve) => {
@@ -349,4 +349,11 @@ describe("Agent Debug UI", () => {
     expect(post.delivery).toEqual([{ status: "sent", attempt: 0, destination: "discord" }]);
   });
 
+
+  it("NFR-12: separates the message speaker from the processing Agent in Event views", () => {
+    expect(eventSpeakerView({ kind: "message-received", agentId: "shiro", observation: { actor: { id: "discord-peer-1", type: "agent" }, content: { peerName: "アカ", subjectId: "aka" } } })).toEqual({ speaker: "アカ", processor: "shiro", messageEvent: true });
+    expect(eventSpeakerView({ kind: "message-received", agentId: "shiro", observation: { actor: { id: "discord-peer-1", type: "agent" }, content: { subjectId: "aka" } } })).toEqual({ speaker: "discord-peer-1", processor: "shiro", messageEvent: true });
+    expect(eventSpeakerView({ kind: "user-message", agentId: "shiro", observation: { actor: { id: "discord-user-1", type: "human" }, content: { text: "こんにちは" } } })).toEqual({ speaker: "discord-user-1", processor: "shiro", messageEvent: true });
+    expect(eventSpeakerView({ kind: "internal", agentId: "shiro", observation: { content: { targetKind: "idle" } } })).toEqual({ speaker: null, processor: "shiro", messageEvent: false });
+  });
 });
