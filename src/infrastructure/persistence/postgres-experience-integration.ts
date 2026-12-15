@@ -66,7 +66,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
       await client.update(experienceIntegrations).set({ status: "completed", output, applied: { memoryCount: output.memories.length, memoryIds: writtenMemoryIds }, failureReason: null, completedAt: new Date(), updatedAt: new Date() }).where(eq(experienceIntegrations.id, input.integrationId));
     });
       const assignments = new PostgresMemoryTopicAssignmentService(this.database);
-      for (const memoryId of writtenMemoryIds) await assignments.assignNewMemory(memoryId).catch(() => 0);
+      for (const memoryId of writtenMemoryIds) await assignments.reassignMemory(memoryId).catch(() => 0);
     } catch (error) { if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.database.native, input.agentId, failedOptions, error, this.now()); throw error; }
   }
   async reevaluationSource(input: ExperienceIntegrationInput): Promise<ConcernReevaluationSource | undefined> {

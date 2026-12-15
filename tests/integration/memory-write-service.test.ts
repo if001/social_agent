@@ -25,7 +25,7 @@ describeDatabase("MemoryWriteService", () => {
     await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family')");
     await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[]','Calm'),('b','[]','Calm')");
-    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version,embedding_status) VALUES ('existing','a','semantic','ユーザーAは技術の話を好む',now(),now(),'[]',0,'pending'),('other','b','semantic','ユーザーBは静かな話を好む',now(),now(),'[]',0,'pending')");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version) VALUES ('existing','a','semantic','ユーザーAは技術の話を好む',now(),now(),'[]',0),('other','b','semantic','ユーザーBは静かな話を好む',now(),now(),'[]',0)");
   });
   afterAll(async () => {
     await database.close();
@@ -38,6 +38,18 @@ describeDatabase("MemoryWriteService", () => {
     expect((await pool.query("SELECT operation FROM memory_mutations WHERE agent_id='a' ORDER BY created_at")).rows.map((row: { operation: string }) => row.operation)).toEqual(["update", "create"]);
     expect((await pool.query<{ source_kind: string; source_id: string; source_run_id: string; evidence_event_ids: string[]; status: string; idempotency_key: string; applied_at: Date }>("SELECT source_kind,source_id,source_run_id,evidence_event_ids,status,idempotency_key,applied_at FROM memory_mutations WHERE source_id='integration-1'")).rows[0]).toMatchObject({ source_kind: "experience-integration", source_id: "integration-1", source_run_id: "run-1", evidence_event_ids: ["event-1"], status: "applied", idempotency_key: "a:experience-integration:integration-1:0", applied_at: new Date("2026-10-31T00:00:00Z") });
     expect((await pool.query<{ version: number }>("SELECT version FROM memories WHERE id='other'")).rows[0]?.version).toBe(0);
+  });
+
+  it("FR-90, NFR-11: fails Memory save when provider embedding generation fails", async () => {
+    await expect(service(async (_client, writer) => {
+      await writer.apply("a", intent({ content: "埋め込みに失敗するMemory" }), { embedding: { status: "failed", error: "provider unavailable" } });
+    })).rejects.toThrow("provider unavailable");
+    expect((await pool.query("SELECT id FROM memories WHERE content='埋め込みに失敗するMemory'")).rowCount).toBe(0);
+  });
+
+  it("FR-90, NFR-11: leaves embedding null only when no provider embedding was supplied", async () => {
+    await service(async (_client, writer) => { await writer.apply("a", intent({ content: "providerなしのMemory" })); });
+    expect((await pool.query<{ embedding: string | null; embedding_model: string | null }>("SELECT embedding::text AS embedding,embedding_model FROM memories WHERE content='providerなしのMemory'")).rows[0]).toEqual({ embedding: null, embedding_model: null });
   });
 
   it("FR-56, FR-57, AC-12: does not create a low-confidence unmatched intent and records no-op", async () => {

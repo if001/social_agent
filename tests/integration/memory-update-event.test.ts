@@ -55,7 +55,7 @@ describeDatabase("memory-update Event", () => {
     const second = await handler.handle(event(["event-1"]));
     expect(second.map(({ result }) => result.operation)).toEqual(["create", "no-op"]);
     expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM memories WHERE content='ユーザーAは技術の話を好む'")).rows[0]).toEqual({ count: 1 });
-    expect((await pool.query<{ embedding_status: string; embedding_model: string }>("SELECT embedding_status,embedding_model FROM memories WHERE content='ユーザーAは技術の話を好む'")).rows[0]).toEqual({ embedding_status: "ready", embedding_model: "fake" });
+    expect((await pool.query<{ embedding_model: string; has_embedding: boolean }>("SELECT embedding_model,embedding IS NOT NULL AS has_embedding FROM memories WHERE content='ユーザーAは技術の話を好む'")).rows[0]).toEqual({ embedding_model: "fake", has_embedding: true });
     expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM memory_mutations WHERE source_event_id='event-1' AND source_id='memory-update-event'")).rows[0]?.count).toBe(2);
     expect((await pool.query("SELECT 1 FROM concern_reevaluation_batches WHERE agent_id='a'")).rowCount).toBe(0);
     expect((await pool.query("SELECT id FROM autonomous_schedules WHERE kind='concern-due'")).rowCount).toBe(0);

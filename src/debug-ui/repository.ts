@@ -351,8 +351,7 @@ export class DebugUiRepository {
 
   async listMemories(agentId: string, limit = 50): Promise<readonly Record<string, unknown>[]> {
     const bounded = Math.min(Math.max(limit, 1), 100);
-    return this.query<QueryResultRow>(`SELECT id,kind,content,perspective,embedding_status AS "embeddingStatus",
-      embedding_error AS "embeddingError",evidence_event_ids AS "evidenceEventIds",occurred_at AS "occurredAt",created_at AS "createdAt"
+    return this.query<QueryResultRow>(`SELECT id,kind,content,perspective,evidence_event_ids AS "evidenceEventIds",occurred_at AS "occurredAt",created_at AS "createdAt"
       FROM memories WHERE agent_id=$1 ORDER BY occurred_at DESC,id LIMIT $2`, [agentId, bounded]);
   }
 

@@ -15,7 +15,7 @@ export class PostgresMemoryTopicAssignmentService {
     const rows = await this.database.db.selectDistinct({ id: memories.id }).from(memories)
       .innerJoin(memorySubjects, eq(memorySubjects.memoryId, memories.id))
       .leftJoin(personTopicAssignments, and(eq(personTopicAssignments.observerAgentId, memories.agentId), eq(personTopicAssignments.subjectId, memorySubjects.subjectId), eq(personTopicAssignments.memoryId, memories.id)))
-      .where(and(eq(memories.embeddingStatus, "ready"), isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
+      .where(and(isNotNull(memories.embedding), isNotNull(memories.embeddingModel), isNotNull(memories.embeddingDimension), ne(memorySubjects.subjectId, memories.agentId), isNull(personTopicAssignments.memoryId), agentId === undefined ? undefined : eq(memories.agentId, agentId)))
       .orderBy(asc(memories.id))
       .limit(Math.max(1, Math.min(limit, 500)));
     let assigned = 0;
@@ -25,9 +25,35 @@ export class PostgresMemoryTopicAssignmentService {
     return assigned;
   }
 
+  async reassignMemory(memoryId: string): Promise<number> {
+    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
+    if (memory === undefined) return 0;
+    const subjects = (await this.database.db.select({ subjectId: memorySubjects.subjectId }).from(memorySubjects).where(eq(memorySubjects.memoryId, memoryId))).map(({ subjectId }) => subjectId).filter((subjectId) => subjectId !== memory.agentId);
+    for (const subjectId of subjects) {
+      await this.database.transaction(async (client) => {
+        await client.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('person-topic:' || ${memory.agentId} || ':' || ${subjectId}, 0))`);
+        await client.delete(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId)));
+        const rows = await client.select({ clusterId: personTopicAssignments.clusterId, embedding: memories.embedding }).from(personTopicAssignments).innerJoin(memories, eq(memories.id, personTopicAssignments.memoryId)).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId)));
+        const grouped = new Map<string, number[][]>();
+        for (const row of rows) {
+          if (row.embedding === null) continue;
+          grouped.set(row.clusterId, [...(grouped.get(row.clusterId) ?? []), Array.from(row.embedding)]);
+        }
+        const existingClusters = await client.select({ clusterId: personTopicClusters.clusterId }).from(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId)));
+        for (const cluster of existingClusters) {
+          const vectors = grouped.get(cluster.clusterId);
+          if (vectors === undefined || vectors.length === 0) { await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, cluster.clusterId))); continue; }
+          const centroid = Array.from({ length: vectors[0]?.length ?? 0 }, (_, index) => vectors.reduce((sum, vector) => sum + (vector[index] ?? 0), 0) / vectors.length);
+          await client.update(personTopicClusters).set({ centroid, size: vectors.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, cluster.clusterId)));
+        }
+      });
+    }
+    return this.assignNewMemory(memoryId);
+  }
+
   async assignNewMemory(memoryId: string): Promise<number> {
-    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension, embeddingStatus: memories.embeddingStatus }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
-    if (memory === undefined || memory.embeddingStatus !== "ready" || memory.embedding === null || memory.embeddingModel === null || memory.embeddingDimension === null) return 0;
+    const memory = (await this.database.db.select({ id: memories.id, agentId: memories.agentId, embedding: memories.embedding, embeddingModel: memories.embeddingModel, embeddingDimension: memories.embeddingDimension }).from(memories).where(eq(memories.id, memoryId)).limit(1))[0];
+    if (memory === undefined || memory.embedding === null || memory.embeddingModel === null || memory.embeddingDimension === null) return 0;
     const embedding = Array.from(memory.embedding);
     const embeddingModel = memory.embeddingModel;
     const embeddingDimension = memory.embeddingDimension;

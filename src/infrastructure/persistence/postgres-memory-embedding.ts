@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { EmbeddingProvider, MemoryEmbedding, MemoryEmbeddingPreparer } from "../../application/ports.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -27,14 +27,11 @@ export class PostgresMemoryEmbeddingLifecycle implements MemoryEmbeddingLifecycl
     if (uniqueIds.length === 0) return { attempted: 0, ready: 0, failed: 0 };
     const pending = await this.database.db.select({ id: memories.id, content: memories.content }).from(memories).where(and(
       eq(memories.agentId, agentId), inArray(memories.id, uniqueIds),
-      or(isNull(memories.embedding), ne(memories.embeddingStatus, "ready"))
+      isNull(memories.embedding)
     )).orderBy(asc(memories.id));
     if (pending.length === 0) return { attempted: 0, ready: 0, failed: 0 };
     const ids = pending.map(({ id }) => id);
-    const attemptedAt = new Date();
-    await this.database.db.update(memories).set({
-      embeddingLastAttemptAt: attemptedAt, embeddingError: null, updatedAt: attemptedAt
-    }).where(and(eq(memories.agentId, agentId), inArray(memories.id, ids)));
+    void ids;
     let ready = 0;
     for (const row of pending) {
       const embedding = await this.prepareMemory(row.content, signal);
@@ -43,8 +40,6 @@ export class PostgresMemoryEmbeddingLifecycle implements MemoryEmbeddingLifecycl
         embedding: embedding.vector === undefined ? null : [...embedding.vector],
         embeddingModel: embedding.model ?? null,
         embeddingDimension: embedding.dimension ?? null,
-        embeddingStatus: embedding.status,
-        embeddingError: embedding.error ?? null,
         updatedAt: new Date()
       }).where(and(eq(memories.id, row.id), eq(memories.agentId, agentId)));
     }
@@ -57,7 +52,7 @@ export class PostgresMemoryEmbeddingLifecycle implements MemoryEmbeddingLifecycl
       id: memories.id, agentId: memories.agentId
     }).from(memories).where(and(
       owner,
-      or(isNull(memories.embedding), inArray(memories.embeddingStatus, ["pending", "failed"]))
+      isNull(memories.embedding)
     )).orderBy(asc(memories.createdAt), asc(memories.id)).limit(options.limit ?? 100);
     let attempted = 0; let ready = 0; let failed = 0;
     const byAgent = new Map<string, string[]>();

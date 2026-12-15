@@ -18,6 +18,7 @@ import { AgentStateSchema, DomainError, EpisodicMemorySchema, PersistedSelfSchem
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, agents, agentStates, concernActivities, concerns as concernRecords, eventExperiences, events, memories, memorySubjects, personBasicKnowledge, personModelAspects, personModels, observationGateDecisions, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, selfChangeRecords, selfChanges, stateChanges } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
+import { PostgresMemoryTopicAssignmentService } from "./postgres-memory-topic-assignment.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
 
@@ -518,16 +519,20 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const embeddings = embeddingPreparer === undefined ? [] : await Promise.all(resolved.map(({ memory }) => embeddingPreparer.prepareMemory(memory.content)));
     let failedIntent: (typeof intents)[number] | undefined;
     let failedOptions: Parameters<MemoryWriteService["apply"]>[2] | undefined;
+    const writtenMemoryIds: string[] = [];
     try {
       await this.database.transaction(async (client) => {
         for (const [index, { subjectIds }] of resolved.entries()) {
           const intent = intents[index]; if (intent === undefined) throw new DomainError("VALIDATION", "Reflection Memory intent was not created");
           const options = { subjectIds, sourceKind: "reflection-formation" as const, sourceId: sourceEventId, intentIndex: index, candidates: [], ...(embeddings[index] === undefined ? {} : { embedding: embeddings[index] }) };
           failedIntent = intent; failedOptions = options;
-          await new MemoryWriteService(client, this.ids, this.now).apply(input.agentId, intent, options);
+          const result = await new MemoryWriteService(client, this.ids, this.now).apply(input.agentId, intent, options);
+          if (result.memoryId !== undefined) writtenMemoryIds.push(result.memoryId);
           failedIntent = undefined; failedOptions = undefined;
         }
       });
+      const assignment = new PostgresMemoryTopicAssignmentService(this.database);
+      for (const memoryId of writtenMemoryIds) await assignment.reassignMemory(memoryId).catch(() => 0);
     } catch (error) {
       if (failedIntent !== undefined && failedOptions !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, failedOptions, error, this.now());
       throw error;
@@ -545,11 +550,18 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           if (change.operation !== "keep" && anchor.kind === "episodic") throw new DomainError("VALIDATION", "Episodic Memory cannot be changed");
           const evidence = await client.select({ id: events.id }).from(events).leftJoin(observationGateDecisions, eq(observationGateDecisions.eventId, events.id)).where(and(eq(events.agentId, input.agentId), eq(events.status, "completed"), sql`coalesce(${observationGateDecisions.decision}, 'engage') <> 'ignore'`, gt(events.occurredAt, new Date(anchor.occurredAt)), input.eventWindowEnd === undefined ? undefined : lte(events.occurredAt, new Date(input.eventWindowEnd)))).orderBy(asc(events.occurredAt), asc(events.id)).limit(16);
           if (change.operation !== "keep" && evidence.length === 0) throw new DomainError("VALIDATION", "Memory Reconciliation can only update from known later Events");
-          await new MemoryWriteService(client, this.ids, this.now).reconcile(input.agentId, { ...change, memoryId: anchor.id, evidenceEventIds: evidence.map(({ id }) => id) }, { sourceKind: "reflection-reconciliation", sourceId: input.reflectionId, intentIndex: index });
+          const retainedContent = change.operation === "split" ? change.split?.[0]?.content : change.content;
+          const retainedEmbedding = retainedContent === undefined || this.memoryEmbedding === undefined ? undefined : await this.memoryEmbedding.prepareMemory(retainedContent);
+          const derivedContent = change.operation === "split" ? change.split?.[1]?.content : undefined;
+          const derivedEmbedding = derivedContent === undefined || this.memoryEmbedding === undefined ? undefined : await this.memoryEmbedding.prepareMemory(derivedContent);
+          await new MemoryWriteService(client, this.ids, this.now).reconcile(input.agentId, { ...change, memoryId: anchor.id, evidenceEventIds: evidence.map(({ id }) => id) }, { sourceKind: "reflection-reconciliation", sourceId: input.reflectionId, intentIndex: index, ...(retainedEmbedding === undefined ? {} : { embedding: retainedEmbedding }), ...(derivedEmbedding === undefined ? {} : { splitEmbedding: derivedEmbedding }) });
           await client.insert(reflectionResolutions).values({ id: this.ids.next(), reflectionId: input.reflectionId, target: "reconciliation", anchorMemoryId: anchor.id, resolverVersion: "reconciliation-v1", querySummary: anchor.summary.slice(0, 240), candidateCount: evidence.length, selectedEventIds: evidence.map(({ id }) => id), rejected: [], score: { operation: change.operation }, temporalDecision: "later-events-only", outcome: change.operation === "keep" ? "no-op" : "committed" });
           failedChange = undefined; failedIndex = undefined;
         }
       });
+      const assignment = new PostgresMemoryTopicAssignmentService(this.database);
+      await assignment.reassignMemory(anchor.id).catch(() => 0);
+      await assignment.assignPending(input.agentId).catch(() => 0);
     } catch (error) { if (failedChange !== undefined && failedIndex !== undefined) await recordMemoryMutationFailure(this.pool, input.agentId, { sourceKind: "reflection-reconciliation", sourceId: input.reflectionId, intentIndex: failedIndex }, error, this.now()); throw error; }
   }
 

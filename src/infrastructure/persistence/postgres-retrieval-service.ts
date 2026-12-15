@@ -47,7 +47,7 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
     const subjectFilter = input.subjectFilter ?? false;
     const occurredAfter = input.occurredAfter ?? null;
     const result = await this.pool.query<Row>(`WITH base AS (
-      SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.occurred_at,m.embedding,m.embedding_status,
+      SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.occurred_at,m.embedding,CASE WHEN m.embedding IS NULL THEN NULL ELSE 'ready' END AS embedding_status,
         (SELECT count(*)::int FROM memory_subjects ms WHERE ms.memory_id=m.id AND ms.subject_id=ANY($4::text[])) AS subject_hits
       FROM memories m
       WHERE m.agent_id=$1 AND $6::boolean AND m.kind=ANY($5::text[]) AND ($10::timestamptz IS NULL OR m.occurred_at >= $10)

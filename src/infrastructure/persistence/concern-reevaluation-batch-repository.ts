@@ -40,7 +40,7 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
     if (written.length === 0) return undefined;
     const active = await this.database.db.select().from(concerns).where(and(eq(concerns.agentId, source.agentId), eq(concerns.status, "active"), isNull(concerns.deletedAt)));
     const words = written.flatMap(({ content }) => terms(content));
-    const embeddings = written.filter(({ embeddingStatus, embedding }) => embeddingStatus === "ready" && embedding !== null).map(({ embedding }) => embedding as readonly number[]);
+    const embeddings = written.filter(({ embedding }) => embedding !== null).map(({ embedding }) => embedding as readonly number[]);
     const selected = active.map((concern) => {
       const text = concern.focus.toLocaleLowerCase("ja");
       const keyword = words.reduce((score, word) => score + (text.includes(word) ? 1 : 0), 0);
@@ -65,7 +65,7 @@ export class PostgresConcernReevaluationBatchRepository implements ConcernReeval
   async #memories(source: ConcernReevaluationSource) {
     const batch = await this.database.db.select({ id: concernReevaluationBatches.id }).from(concernReevaluationBatches).where(and(eq(concernReevaluationBatches.agentId, source.agentId), eq(concernReevaluationBatches.sourceKind, source.sourceKind), eq(concernReevaluationBatches.sourceId, source.sourceId))).limit(1);
     const id = batch[0]?.id; if (id === undefined) return [];
-    return this.database.db.select({ content: memories.content, embedding: memories.embedding, embeddingStatus: memories.embeddingStatus }).from(concernReevaluationBatchMemories).innerJoin(memories, eq(memories.id, concernReevaluationBatchMemories.memoryId)).where(eq(concernReevaluationBatchMemories.batchId, id)).orderBy(desc(memories.updatedAt), desc(memories.id));
+    return this.database.db.select({ content: memories.content, embedding: memories.embedding }).from(concernReevaluationBatchMemories).innerJoin(memories, eq(memories.id, concernReevaluationBatchMemories.memoryId)).where(eq(concernReevaluationBatchMemories.batchId, id)).orderBy(desc(memories.updatedAt), desc(memories.id));
   }
 
   async #update(source: ConcernReevaluationSource, values: Partial<typeof concernReevaluationBatches.$inferInsert>): Promise<void> {
