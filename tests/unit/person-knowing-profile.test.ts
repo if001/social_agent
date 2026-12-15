@@ -14,6 +14,7 @@ describe("person knowing profile", () => {
     expect(basicFieldCoverage(fields)).toBeCloseTo(0.30 + 0.18 * 0.5, 6);
     expect(computePersonKnowingProfile({ subjectId: "user-main", basicFields: [{ field: "callName", status: "unknown" }], clusters: [] }).nameDeficit).toBe(1);
     expect(computePersonKnowingProfile({ subjectId: "user-main", basicFields: [{ field: "callName", status: "unknown" }, { field: "location", status: "stale" }], clusters: [] }).basicGaps).toEqual(["callName", "location"]);
+    expect(computePersonKnowingProfile({ subjectId: "user-main", basicFields: [{ field: "age", status: "unknown" }, { field: "livingSituation", status: "unknown" }], clusters: [] }).basicGaps).toEqual([]);
     expect(computePersonKnowingProfile({ subjectId: "user-main", basicFields: [{ field: "callName", status: "stale" }], clusters: [] }).nameDeficit).toBe(0.5);
   });
 

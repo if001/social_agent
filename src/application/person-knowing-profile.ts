@@ -59,7 +59,7 @@ export function computePersonKnowingProfile(input: PersonKnowingProfileInput): P
     personCoverage,
     personDeficit: 1 - personCoverage,
     nameDeficit: callName === "known" ? 0 : callName === "stale" ? 0.5 : 1,
-    basicGaps: input.basicFields.filter(({ status }) => status !== "known").map(({ field }) => field)
+    basicGaps: input.basicFields.filter(({ field, status }) => status !== "known" && field in basicFieldWeights).map(({ field }) => field)
   };
 }
 
