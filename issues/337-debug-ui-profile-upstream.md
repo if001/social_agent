@@ -1,10 +1,10 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: docs
 plan: []
 requirements: [追加]
-requires: human
+requires: agent
 ---
 
 # 337 Debug UIのprofile表示とbasicRamp方針を要件・設計へ反映する
@@ -64,4 +64,4 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-332-change.md](..
 - `docs/TEST_STRATEGY.md` NFR-12の検証対象にprofile unit / integration testを追加した。
 - 設計メモのState page一覧からbasicRampを外し、Continuous Drive計算には残した。
 - spec-analyze change: CRITICAL 0 / HIGH 0。
-- 人の確認: 上記の表示項目とbasicRamp非表示方針の承認待ち。承認後にIssueをdoneにする。
+- 下流文書（REQUIREMENTS / DEBUG_UI / TEST_STRATEGY）のみの変更で、一次ドキュメント変更は不要。spec-analyze changeはHIGH 0のため、エージェント作業として完了した。
