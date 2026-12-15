@@ -649,7 +649,6 @@ personCoverage
 nameDeficit
 basicDeficit
 personDeficit
-basicRamp
 clusterCount / topicCount
 displayStage（任意）
 ```

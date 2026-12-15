@@ -223,7 +223,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | NFR-9 | Contract, System | `tests/contract/message-queue.contract.test.ts`, `tests/system/runtime-terminal.test.ts`, `tests/system/recovery.test.ts` | retry・冪等性・Outbox |
 | NFR-10 | Unit, Contract, Integration | `tests/unit/agent-send.test.ts`, `tests/contract/message-queue.contract.test.ts`, `tests/integration/persistence.test.ts` | lock・version・TTL・rate limit・Conversation turn / active / cooldown |
 | NFR-11 | Integration | `tests/integration/persistence.test.ts`, `tests/integration/reset-runtime.test.ts` | 現行 schema のみの保持 |
-| NFR-12 | Unit | `tests/unit/debug-ui.test.ts` | 読取り専用 Debug UI |
+| NFR-12 | Unit, Integration | `tests/unit/debug-ui.test.ts`, `tests/unit/debug-ui-person-knowing-profile.test.ts`, `tests/integration/debug-ui-repository.test.ts` | 読取り専用 Debug UI、profile指標、self / relationship表示 |
 | NFR-13 | Unit, Contract, Evaluation | `tests/unit/config-lifecycle.test.ts`, `tests/unit/logger.test.ts`, `tests/evaluation/evaluation-runner.test.ts` | secret の非表示 |
 | NFR-14 | Unit | `tests/unit/memory-context.test.ts`, `tests/contract/prediction-contracts.test.ts` | predictionContextと背景経験の所有権・budget |
 | NFR-15 | Unit, Integration | `tests/unit/memory-write-service.test.ts`, `tests/integration/persistence.test.ts` | 直列化、version、冪等性 |
