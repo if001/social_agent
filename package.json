@@ -37,7 +37,6 @@
     "memory:embed:migrate": "node --env-file=.env --import tsx scripts/backfill-memory-embeddings.ts",
     "concern:embed:migrate": "node --env-file=.env --import tsx scripts/backfill-concern-embeddings.ts",
     "event:embed:migrate": "node --env-file=.env --import tsx scripts/backfill-event-projection-embeddings.ts",
-    "subject:canonicalize": "node --env-file=.env --import tsx scripts/normalize-canonical-user-subject.ts",
     "experience:requeue:missing-event-experience": "node --env-file=.env --import tsx scripts/requeue-integrations-missing-event-experience.ts",
     "start:all": "bash scripts/start-all.sh",
     "bot:start": "tsx src/bot.ts",

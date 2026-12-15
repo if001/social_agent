@@ -58,6 +58,8 @@ describeDatabase("Debug UI repository", () => {
     await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','debug-no-model','debug-no-model-cluster',2) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-person-model','debug-agent','user-main',1) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-person-model','character','落ち着いて判断する','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
+    await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-multi-person-model','debug-agent','debug-multi','1') ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('debug-multi-person-model','character','傾向','confirmed'),('debug-multi-person-model','values','価値','inferred') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','user-main','debug-cluster',1) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('debug-concern','debug-agent','展示の比較','[\"curiosity\"]','active')");
     await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,direction,occurred_at) VALUES ('debug-keep-activity','debug-concern','reviewed','keep',$1)", [at]);
@@ -66,6 +68,8 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.concernActivities).toContainEqual(expect.objectContaining({ concernId: "debug-concern", kind: "reviewed", direction: "keep" }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3, nameDeficit: 0, personModelCoverage: 0 }));
+    const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
+    expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
   });
 
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {

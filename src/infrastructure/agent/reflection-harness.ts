@@ -6,7 +6,7 @@ import { estimateTokens } from "../../application/context-builder.js";
 import { reflectionConcernContext } from "../../application/reflection-concern-context.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionTarget, type TargetedReflectionModel, type ReflectorResult } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema } from "../../application/self-change.js";
-import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, CurrentRelationshipDescriptionSchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { modelJsonSchema, modelOutputJsonSchema } from "./model-json-schema.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
@@ -148,7 +148,7 @@ function toolExecutionsFrom(error: unknown): readonly ToolExecutionRecord[] {
 /** Target-specific instructions stay small; the Self boundary is repeated
  * here because this Reflector is invoked independently. */
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
-  if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / otherPersonModels / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
+  if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。" : "";
   const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
   const selfMoodBoundary = target === "self-mood" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。Commitmentは長期的に守る原則・役割・約束、続けたい関係、譲らないことだけを表し、今回のDesire、Mood、Scheduled Task、Concern、Relationship、単発の出来事を混ぜない。Commitmentの作成・更新・削除はreflection-self-mood skillの条件に従う。Moodは出力しない。" : "";
@@ -184,7 +184,9 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
           ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, ...(input.relationshipTargets?.[0] === undefined ? {} : { relationshipTarget: { aspects: input.relationshipTargets[0].aspects } }) }
           : target === "person-basic"
             ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
-            : { self: input.self, memories };
+            : target === "self-change"
+              ? { self: input.self, memories, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), concerns: input.state.concerns }
+              : { self: input.self, memories };
     // Tool call counters restart for each Reflector.  Scope the tool-run key by
     // target and, for each Memory formation batch, by its stable first Event.
     // Otherwise `tool-1` in two different batches would reuse the same

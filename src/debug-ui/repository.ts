@@ -235,12 +235,12 @@ export class DebugUiRepository {
     const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
     const profileSubjects = [...new Set([...personModelRows.map((row) => String(row.subjectId)), ...personBasicKnowledge.map((row) => String(row.subjectId)), ...profileClusterRows.map((row) => String(row.subjectId))])];
     const selfModelRows = personModelRows.filter((row) => String(row.subjectId) === agentId);
-    const relationshipViews = personModelRows.filter((row) => String(row.subjectId) !== agentId).flatMap((row) => {
-      const aspects = personModelRows.filter((candidate) => String(candidate.subjectId) === String(row.subjectId)).flatMap((candidate) => {
+    const relationshipViews = [...new Set(personModelRows.map((row) => String(row.subjectId)).filter((subjectId) => subjectId !== agentId))].flatMap((subjectId) => {
+      const aspects = personModelRows.filter((candidate) => String(candidate.subjectId) === subjectId).flatMap((candidate) => {
         const parsed = PersonModelAspectRecordSchema.safeParse({ aspect: candidate.aspect, summary: candidate.summary, confidence: candidate.confidence, updatedAt: candidate.updatedAt === null ? new Date(0).toISOString() : candidate.updatedAt instanceof Date ? candidate.updatedAt.toISOString() : String(candidate.updatedAt) });
         return parsed.success ? [parsed.data] : [];
       });
-      return aspects.length === 0 ? [] : [{ subjectId: String(row.subjectId), description: describePersonModel({ aspects }) }];
+      return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }) }];
     });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
     const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
