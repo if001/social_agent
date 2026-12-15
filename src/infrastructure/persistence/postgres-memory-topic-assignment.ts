@@ -38,13 +38,13 @@ export class PostgresMemoryTopicAssignmentService {
         if (previous === undefined) return;
         await client.delete(personTopicAssignments).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.memoryId, memoryId)));
         const rows = await client.select({ embedding: memories.embedding }).from(personTopicAssignments).innerJoin(memories, eq(memories.id, personTopicAssignments.memoryId)).where(and(eq(personTopicAssignments.observerAgentId, memory.agentId), eq(personTopicAssignments.subjectId, subjectId), eq(personTopicAssignments.clusterId, previous.clusterId)));
-        if (rows.length === 0) {
+        const vectors = rows.flatMap(({ embedding }) => embedding === null ? [] : [normalize(Array.from(embedding))]);
+        if (vectors.length === 0) {
           await client.delete(personTopicClusters).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
           return;
         }
-        const vectors = rows.flatMap(({ embedding }) => embedding === null ? [] : [normalize(Array.from(embedding))]);
         const centroid = Array.from({ length: vectors[0]?.length ?? 0 }, (_, index) => vectors.reduce((sum, vector) => sum + (vector[index] ?? 0), 0) / vectors.length);
-        await client.update(personTopicClusters).set({ centroid, size: rows.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
+        await client.update(personTopicClusters).set({ centroid, size: vectors.length, updatedAt: new Date() }).where(and(eq(personTopicClusters.observerAgentId, memory.agentId), eq(personTopicClusters.subjectId, subjectId), eq(personTopicClusters.clusterId, previous.clusterId)));
       });
     }
     return this.assignNewMemory(memoryId);
