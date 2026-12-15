@@ -5,6 +5,10 @@ import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import type { ConcernCreationContext, ConcernCreationRepository, ConcernCandidate, CreationPolicy, CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { describePersonModel } from "../../application/other-person-model.js";
+import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
+import { PostgresPersonModelRepository } from "./postgres-person-model.js";
+import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
+import { SequenceIdGenerator } from "../system.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
@@ -67,6 +71,8 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId);
     const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
     const otherPersonModels = [...otherModelsBySubject.entries()].filter(([subjectId]) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(([, aspects]) => ({ description: describePersonModel({ aspects }).slice(0, 400) }));
+    const profileSubjectId = effectiveSubjects.find((subjectId) => subjectId !== agentId) ?? userMainSubjectId;
+    const profile = await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
@@ -96,6 +102,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     return {
       self,
       otherPersonModels,
+      ...(profile === undefined ? {} : { concernFocusSubjectId: profileSubjectId, personKnowingProfile: profile.profile }),
       mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),

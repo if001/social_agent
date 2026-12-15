@@ -70,4 +70,12 @@ describe("concern create model", () => {
     expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x", evidenceMemoryIds: ["memory-1"] }).success).toBe(false);
     expect(ConcernCandidateSchema.shape.reason.description).toContain("focus");
   });
+
+  it("FR-90: passes only profile metrics to Concern focus selection, never subjectId", () => {
+    const view = concernPolicyModelInput({ ...input, concernFocusSubjectId: "user-main", personKnowingProfile: { subjectId: "user-main", basicCoverage: 0.2, topicBreadth: 0.4, topicDepth: 0.6, personModelCoverage: 0.8 } }) as Record<string, unknown>;
+    expect(view.personKnowingProfile).toEqual({ basicCoverage: 0.2, topicBreadth: 0.4, topicDepth: 0.6, personModelCoverage: 0.8 });
+    expect(JSON.stringify(view)).not.toContain("user-main");
+    expect(concernGenerationSystemPrompt("independent")).toContain("basicCoverage");
+    expect(concernGenerationSystemPrompt("independent")).toContain("active Concernを強制的にclose・focus書き換えしない");
+  });
 });

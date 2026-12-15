@@ -12,6 +12,7 @@ import {
   type Concern,
   type ConcernCloseReason,
   type Mood,
+  type PersonKnowingProfile,
   type PersistedSelf
 } from "../domain/contracts.js";
 
@@ -36,6 +37,8 @@ export type ConcernCandidate = z.infer<typeof ConcernCandidateSchema>;
 export type ConcernCreationContext = {
   readonly self: PersistedSelf;
   readonly otherPersonModels: readonly { readonly description: string }[];
+  readonly concernFocusSubjectId?: string;
+  readonly personKnowingProfile?: PersonKnowingProfile;
   readonly mood: Mood;
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;

@@ -12,6 +12,7 @@ import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 const concernInputGuide = `入力:
 - self: 現在のcharacter、values、communicationStyle、boundaries、commitments。
 - otherPersonModels: 現在の相手理解。IDは含まない。
+- personKnowingProfile: 現在の相手についての basicCoverage / topicBreadth / topicDepth / personModelCoverage。
 - mood: 現在のMood。
 - recentExperiences: 最近の経験。summaryとfacts。
 - experience: 今回のEventで確定した経験。summaryとfacts。
@@ -47,6 +48,13 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 3. 2件目以降は、主motiveとは別の行為方向が独立した根拠を持つ場合だけ追加する。近い意味のmotiveを並べない。
 4. Mood・currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
 5. reasonには、どの入力（Memory・経験・Relationship・commitment・selfChangeなど）がmotiveKindの根拠かを書く。`;
+
+const personKnowingGuidance = `personKnowingProfileの使い方:
+- basicCoverageが低い場合は、名前・仕事・生活場所などの基本情報を確認する関心を優先する。
+- topicBreadthが低い場合は、新しい探索領域や関係の入り口を優先する。高い場合は既存の関心を深める候補を優先する。
+- topicDepthが低い場合は、単発の話題より継続して確かめられる具体的な対象を優先する。高い場合は既存の仮説をさらに確かめる候補を優先する。
+- personModelCoverageが低い場合は、相手の人物像を観察・確認できる焦点を優先する。高い場合は既知の人物像を前提に、新しい差分や未確認の点を優先する。
+- active Concernがある場合は、profileが変わってもactive Concernを強制的にclose・focus書き換えしない。`;
 
 export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
 
@@ -94,7 +102,8 @@ ${motiveKindDetermination}
 - focusには対象に対しての動作や操作、行為を書くことは禁止する
 
 
-${instruction}`;
+${instruction}
+${personKnowingGuidance}`;
 }
 
 const policyRepair = `${concernPolicySystemPrompt} 直前の出力はschema検証に失敗した。固定inputと直前出力だけを使い、同じschemaに適合するpolicyとreasonを返す。`;
@@ -106,6 +115,7 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
   return toModelRecordView({
     self: input.self,
     otherPersonModels: input.otherPersonModels.slice(0, 8),
+    ...(input.personKnowingProfile === undefined ? {} : { personKnowingProfile: { basicCoverage: input.personKnowingProfile.basicCoverage, topicBreadth: input.personKnowingProfile.topicBreadth, topicDepth: input.personKnowingProfile.topicDepth, personModelCoverage: input.personKnowingProfile.personModelCoverage } }),
     mood: input.mood,
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),

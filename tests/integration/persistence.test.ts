@@ -1359,6 +1359,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(dueContext.selfChange?.content).toContain("Selfが更新された");
     expect(context.substrate?.description).toContain("software-process");
     expect(context.otherPersonModels).toEqual([{ description: "character: ユーザーとは記録を照合する" }]);
+    expect(context.concernFocusSubjectId).toBe("user-main");
+    expect(context.personKnowingProfile?.subjectId).toBe("user-main");
+    expect(context.personKnowingProfile?.personModelCoverage).toBeCloseTo(0.5 / 4.8, 6);
   });
 
   it("FR-91: builds a bounded Self- and Mood-aware Observation Gate view from persistent state", async () => {
