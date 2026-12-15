@@ -5,6 +5,7 @@ import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import { buildConcernFocusContext, type ConcernCreationContext, type ConcernCreationRepository, type ConcernCandidate, type CreationPolicy, type CreateConcernInput } from "../../application/concern-create.js";
 import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { describePersonModel } from "../../application/other-person-model.js";
+import { firstConcernFocusSubject } from "../../application/concern-create.js";
 import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
 import { PostgresPersonModelRepository } from "./postgres-person-model.js";
 import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
@@ -68,10 +69,10 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     }
     const selfAspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId)));
     const self = PersistedSelfSchema.parse({ ...Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])), commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
-    const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId);
+    const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId).sort();
     const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
     const otherPersonModels = [...otherModelsBySubject.entries()].filter(([subjectId]) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(([, aspects]) => ({ description: describePersonModel({ aspects }).slice(0, 400) }));
-    const profileSubjectId = input.eventId === undefined ? userMainSubjectId : effectiveSubjects.find((subjectId) => subjectId !== agentId);
+    const profileSubjectId = input.eventId === undefined ? userMainSubjectId : firstConcernFocusSubject(effectiveSubjects, agentId);
     const profile = profileSubjectId === undefined ? undefined : await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
     const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 

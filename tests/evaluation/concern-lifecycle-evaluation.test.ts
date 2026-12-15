@@ -117,7 +117,7 @@ describe("Concern lifecycle evaluation", () => {
     expect(contract).not.toContain("explorationMode");
   });
 
-  it("NFR-12, FR-90: profile changes do not force-change an active Concern", async () => {
+  it("NFR-12, FR-90, AC-37: profile changes do not force-change an active Concern", async () => {
     for (const focusContext of [lowProfile, highProfile]) {
       const store: Store = { concerns: [math], activities: [] };
       const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた", commitments: [] }, { keepReviewCount: 1 }, focusContext);
