@@ -223,12 +223,22 @@ Event header に At a glance と前後 Event 移動を置く。At a glance に�
 ### 4.5 State
 
 - Self / Mood
+  - character / values / communicationStyle / boundaries（selfのperson_models）
+  - commitments（agent_states）
+  - Mood
 - active Concern
-- Relationship
+- Relationship（otherのperson_modelsから生成したsubjectと説明）
 - Reflection
 - Reflector attempts
 - Memory batch
 - Evidence resolution
+- PersonBasicKnowledge
+- PersonKnowingProfile
+  - basicCoverage / topicBreadth / topicDepth / personModelCoverage
+  - personCoverage / personDeficit / nameDeficit / basicDeficit
+  - clusterCount / topicCount
+  - displayStage（表示専用。Attention / Desire / Concernの判定には使わない）
+- basicRampは表示しない。bot別のAttentionWeightsをDebug UIが取得できないため、表示値がruntimeの計算とずれるのを避ける。
 
 ## 5. 表示規則
 

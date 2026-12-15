@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: created
+status: doing
 type: docs
 plan: []
 requirements: [追加]
@@ -47,11 +47,21 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-332-change.md](..
 
 ## Acceptance criteria
 
-- [ ] AC-1: Debug UIのprofile指標・self・relationship表示が要件と設計に定義されている。
-- [ ] AC-2: basicRampの表示有無と理由が設計に記録されている。
-- [ ] AC-3: TEST_STRATEGYのNFR-12が新しいDebug UI検証を参照している。
-- [ ] AC-4: spec-analyze changeでCRITICAL / HIGHがない。
+- [x] AC-1: Debug UIのprofile指標・self・relationship表示が要件と設計に定義されている。
+- [x] AC-2: basicRampの表示有無と理由が設計に記録されている。
+- [x] AC-3: TEST_STRATEGYのNFR-12が新しいDebug UI検証を参照している。
+- [x] AC-4: spec-analyze changeでCRITICAL / HIGHがない。
 
 ## Tests
 
 - NFR-12: Debug UIの表示項目とテスト方針がトレースできること。
+
+
+## 実装メモ
+
+- `docs/REQUIREMENTS.md` NFR-12へDebug UIのself / relationship / PersonKnowingProfile表示を追記した。
+- `docs/DEBUG_UI.md` State pageへ全profile指標とdisplayStageを追記し、basicRampはbot別AttentionWeightsを取得できないため表示しない理由を記録した。
+- `docs/TEST_STRATEGY.md` NFR-12の検証対象にprofile unit / integration testを追加した。
+- 設計メモのState page一覧からbasicRampを外し、Continuous Drive計算には残した。
+- spec-analyze change: CRITICAL 0 / HIGH 0。
+- 人の確認: 上記の表示項目とbasicRamp非表示方針の承認待ち。承認後にIssueをdoneにする。
