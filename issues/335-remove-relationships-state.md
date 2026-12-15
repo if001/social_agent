@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-15
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, NFR-11, NFR-12]
@@ -36,9 +36,9 @@ ReflectionInput / SelfChange / Debug UIには旧textが残る。
 
 ## Acceptance criteria
 
-- [ ] AC-1: AgentState / config / DBにrelationshipsが存在しない。
-- [ ] AC-2: Reflection / Debug UI / toolがperson_modelsを読む。
-- [ ] AC-3: testが通る。
+- [x] AC-1: AgentState / config / DBにrelationshipsが存在しない。
+- [x] AC-2: Reflection / Debug UI / toolがperson_modelsを読む。
+- [x] AC-3: testが通る。
 
 ## Tests
 
