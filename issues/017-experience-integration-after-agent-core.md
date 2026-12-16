@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-07
-status: doing
+status: done
 type: change
 plan: []
 requirements: [追加]
@@ -101,3 +101,11 @@ Agent Coreは今回のMeaning / Feeling / Desire / Actionを確定し、応答co
 - AgentCoreのschemaはMeaning / Feeling / Desire / Actionへ縮小した。Experience IntegrationだけがMemory、Mood、Relationshipを扱い、SelfとConcernは対象外にした。
 - 検証: `pnpm typecheck`、`pnpm lint`、`pnpm test -- --runInBand`（196 tests）、PostgreSQL integration（32 tests）。
 - レビュー: `docs/work/reviews/2026-11-07-issue-017.md`。
+
+
+## 完了確認
+
+- 実装はExperience Integrationとして成立し、Agent Core出力にMemory / Relationship / Moodの永続変更fieldを持たない。
+- 初期応答commit後のIntegration失敗隔離、MemoryWriteServiceによる候補commit、Event traceでの結果確認は既存testと実装で確認済み。
+- Relationshipは後続Issue 326 / 327 / 334 / 335でperson_modelsへ移行したため、このIssueのRelationship更新部分は現行のperson_model / Reflection境界に置き換わっている。
+- 追加のコード変更は不要で、古い実装Issueの完了状態を更新した。
