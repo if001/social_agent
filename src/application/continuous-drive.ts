@@ -36,6 +36,8 @@ export type ContinuousDriveScore = {
   readonly nameScore: number;
   readonly basicScore: number;
   readonly personScore: number;
+  readonly personModelScore: number;
+  readonly memoryScore: number;
   readonly concernScore: number;
 };
 
@@ -46,6 +48,8 @@ export function computeContinuousDrive(input: ContinuousDriveInput, weights: Con
   const personCoverage = clamp01(weights.breadth * profile.topicBreadth + weights.depth * profile.topicDepth + weights.model * profile.personModelCoverage);
   const personDeficit = 1 - personCoverage;
   const basicRamp = clamp01(profile.basicCoverage / weights.basicRamp);
+  const topicWeightTotal = weights.breadth + weights.depth;
+  const topicCoverage = topicWeightTotal === 0 ? 1 : clamp01((weights.breadth * profile.topicBreadth + weights.depth * profile.topicDepth) / topicWeightTotal);
   return {
     nameDeficit,
     basicDeficit,
@@ -55,6 +59,8 @@ export function computeContinuousDrive(input: ContinuousDriveInput, weights: Con
     nameScore: weights.name * nameDeficit,
     basicScore: weights.basic * basicDeficit ** 1.5,
     personScore: weights.person * personDeficit * basicRamp,
+    personModelScore: weights.person * (1 - profile.personModelCoverage) * basicRamp,
+    memoryScore: weights.person * (1 - topicCoverage) * basicRamp,
     concernScore: weights.concern * (0.3 + 0.7 * basicRamp) * (0.4 + 0.6 * personCoverage)
   };
 }

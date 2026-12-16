@@ -28,6 +28,15 @@ describe("continuous drive attention", () => {
     expect(established.map(({ kind }) => kind)).toContain("concern");
   });
 
+  it("FR-90: creates memory-gap from topic breadth and depth gaps", () => {
+    const candidates = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 1, topicBreadth: 0.2, topicDepth: 0.2, personModelCoverage: 1 }), nameDeficit: 0, basicFields: fields(["callName", "occupation", "location", "age", "livingSituation"]), personDepthLabels: [], concernFocus: "展示の比較" });
+    expect(candidates.find(({ kind }) => kind === "memory-gap")).toMatchObject({ label: "相手の新しい話題・経験", reason: "話題の広がり・深さがまだ少ない" });
+    const noBasic = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 0, topicBreadth: 0.2, topicDepth: 0.2, personModelCoverage: 1 }), nameDeficit: 0, basicFields: fields([]), personDepthLabels: [] });
+    expect(noBasic.some(({ kind }) => kind === "memory-gap")).toBe(false);
+    const fullMemory = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), nameDeficit: 0, basicFields: fields(["callName", "occupation", "location", "age", "livingSituation"]), personDepthLabels: [] });
+    expect(fullMemory.some(({ kind }) => kind === "memory-gap")).toBe(false);
+  });
+
   it("FR-90: skips blank person-depth labels and uses a stale-name reason", () => {
     const candidates = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 0.5 }), nameDeficit: 0.5, basicFields: fields(["occupation"]), personDepthLabels: ["   ", "価値観"] });
     expect(candidates.some(({ kind, label }) => kind === "person-depth" && label === "価値観")).toBe(true);

@@ -61,8 +61,10 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
    - personKnowingProfileがある場合、basicCoverageが低いときは
      name-gap / basic-gapを優先する。
-     topicBreadth / topicDepth / personModelCoverageが低いときは
-     person-depthを優先する。
+     personModelCoverageが低いときはperson-depthを優先し、
+     未充足aspectの候補からEventに合うものを選ぶ。
+     topicBreadth / topicDepthが低いときはmemory-gapを優先し、
+     新しい話題・経験を集める方向を検討する。
      personModelCoverageが高いときは、既知の人物像を踏まえて
      concernやweb調査も選べる。
      これらは固定Stageではなく、候補の強さとして使う。

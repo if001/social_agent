@@ -30,6 +30,12 @@ describe("continuous drive", () => {
     expect(high.basicScore).toBe(0);
   });
 
+  it("FR-90: calculates separate person-model and memory scores", () => {
+    const score = computeContinuousDrive({ profile: profile({ basicCoverage: 0.6, topicBreadth: 0.2, topicDepth: 0.4, personModelCoverage: 0.25 }), nameDeficit: 0 });
+    expect(score.personModelScore).toBeCloseTo(0.8 * 0.75, 6);
+    expect(score.memoryScore).toBeCloseTo(0.8 * (1 - (0.35 * 0.2 + 0.25 * 0.4) / 0.6), 6);
+  });
+
   it("FR-90: uses configurable weights", () => {
     const score = computeContinuousDrive({ profile: profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), nameDeficit: 1 }, { ...defaultContinuousDriveWeights, name: 2, concern: 0 });
     expect(score.nameScore).toBe(2);

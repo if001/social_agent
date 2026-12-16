@@ -1,4 +1,4 @@
-import type { PersonModelChange, PersonModelView, PersonTopicAssignment, PersonTopicCluster } from "../domain/contracts.js";
+import { PersonModelAspectSchema, type PersonModelAspect, type PersonModelChange, type PersonModelView, type PersonTopicAssignment, type PersonTopicCluster } from "../domain/contracts.js";
 
 /** Persistence boundary for self/other person models. */
 export interface PersonModelRepository {
@@ -15,4 +15,28 @@ export interface PersonTopicClusterRepository {
   removeCluster(observerAgentId: string, subjectId: string, clusterId: string): Promise<void>;
   upsertAssignment(assignment: PersonTopicAssignment): Promise<void>;
   removeAssignment(observerAgentId: string, subjectId: string, memoryId: string): Promise<void>;
+}
+
+
+const aspectLabels: Readonly<Record<PersonModelAspect, string>> = {
+  character: "相手の考え方・行動の傾向",
+  values: "相手の価値観・大切にしていること",
+  communicationStyle: "相手の話し方・受け取り方",
+  boundaries: "相手の避けたいこと・境界",
+  stance: "相手との距離感・関係への態度"
+};
+
+export type PersonModelAspectGap = {
+  readonly aspect: PersonModelAspect;
+  readonly label: string;
+  readonly confidence: PersonModelView["aspects"][number]["confidence"] | "missing";
+};
+
+/** PersonModel aspects that are not yet confirmed, including rows not present. */
+export function unfilledPersonModelAspects(model: PersonModelView | undefined): readonly PersonModelAspectGap[] {
+  return PersonModelAspectSchema.options.flatMap((aspect) => {
+    const row = model?.aspects.find((entry) => entry.aspect === aspect);
+    if (row !== undefined && row.summary.trim() !== "" && row.confidence === "confirmed") return [];
+    return [{ aspect, label: aspectLabels[aspect], confidence: row?.confidence ?? "missing" }];
+  });
 }

@@ -32,7 +32,9 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
     expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
     expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
-    expect(desireSelectorSystemPrompt).toContain("person-depthを優先する");
+    expect(desireSelectorSystemPrompt).toContain("person-depthを優先");
+    expect(desireSelectorSystemPrompt).toContain("memory-gapを優先");
+    expect(desireSelectorSystemPrompt).toContain("未充足aspect");
   });
 
   it("uses Mood only as a weight after Event/Concern/constraints", () => {

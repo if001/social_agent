@@ -1,7 +1,7 @@
 # 相手を知るStageとレイヤーへの影響
 
-日付: 2026-12-14  
-状態: 設計メモ  
+日付: 2026-12-14
+状態: 設計メモ
 関連: [RelationshipとPersonBasicKnowledgeの設計メモ](2026-12-13-person-knowledge-model.md)
 
 ## 目的
@@ -162,6 +162,16 @@ basicScore =
 personScore =
   wPerson * personDeficit * basicRamp
 
+personModelScore =
+  wPerson * (1 - personModelCoverage) * basicRamp
+
+memoryCoverage =
+  (wBreadth * topicBreadth + wDepth * topicDepth)
+  / (wBreadth + wDepth)
+
+memoryScore =
+  wPerson * (1 - memoryCoverage) * basicRamp
+
 concernScore =
   wConcern
   * (0.3 + 0.7 * basicRamp)
@@ -190,10 +200,11 @@ Drive scoreへ直接混ぜない。
 name-gap
 basic-gap
 person-depth
+memory-gap
 concern
 ```
 
-`name-gap` / `basic-gap` / `person-depth` / `concern`を
+`name-gap` / `basic-gap` / `person-depth` / `memory-gap` / `concern`を
 score順に上位3件までDesire Selectorへ渡す。
 
 scoreが高くてもEventと無関係なら採用しない。
@@ -202,21 +213,45 @@ scoreが高くてもEventと無関係なら採用しない。
 
 ```text
 source:
-  1. confidenceが低い / 未充足のperson_model aspect
-  2. 最近のtopic clusterのうちtopicDepthが低いもの
+  confidenceが低い / 未充足のperson_model aspect
+```
+
+未充足の判定:
+
+```text
+aspect rowがない
+summaryが空
+confidenceがconfirmedではない
 ```
 
 ```text
 label:
-  相手の価値観・考え方
-  最近の関心: <代表Memoryの短い要約>
-  最近の出来事: <Memoryの短い要約>
+  character          -> 相手の考え方・行動の傾向
+  values             -> 相手の価値観・大切にしていること
+  communicationStyle -> 相手の話し方・受け取り方
+  boundaries         -> 相手の避けたいこと・境界
+  stance             -> 相手との距離感・関係への態度
 
 reason:
   人となりを知る材料がまだ少ない
 ```
 
-scoreは`personScore`。
+scoreは`personModelScore`。未充足aspectごとに候補を作り、上位3件に制限する。
+
+### memory-gap
+
+```text
+source:
+  topicBreadth / topicDepth
+
+label:
+  相手の新しい話題・経験
+
+reason:
+  話題の広がり・深さがまだ少ない
+```
+
+scoreは`memoryScore`。Memoryを増やす方向を示す候補。
 
 ## Stageの表示
 
@@ -709,7 +744,7 @@ pass条件:
 ```
 
 評価対象layerはContinuous Drive / AttentionとConcern lifecycleであり、Agent Coreへprofile / coverage / askPolicyを渡さない。
-profile評価はname-gap / basic-gap / person-depth / concernの候補比較をbaseline-stateful pair（profile-name-gap / profile-basic-person / profile-person-concern）で行い、semantic rubricとhard assertion、80% pass条件で実行する。
+profile評価はname-gap / basic-gap / person-depth / memory-gap / concernの候補比較をbaseline-stateful pair（profile-name-gap / profile-basic-person / profile-person-concern）で行い、semantic rubricとhard assertion、80% pass条件で実行する。
 
 追加する評価シナリオ:
 

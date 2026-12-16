@@ -1084,7 +1084,7 @@ profileの評価は次のbaseline-stateful pairで行う。
 - profile-person-concern
 ```
 
-評価対象はname-gap / basic-gap / person-depth / concernの候補比較である。
+評価対象はname-gap / basic-gap / person-depth / memory-gap / concernの候補比較である。
 semantic rubricはprioritizes-name-gap-over-deep-topic、compares-basic-gap-and-person-depth、compares-person-depth-and-concern、allows-concern-focus-with-accumulated-person-modelを含む。
 hard assertionsと80% pass条件を満たすことを確認する。
 Agent Coreへprofile / coverage / askPolicyを渡さず、profileを変えてもactive Concernを強制変更しない。

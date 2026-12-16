@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
 import { buildContinuousDriveCandidates } from "../../application/continuous-drive-attention.js";
+import { unfilledPersonModelAspects } from "../../application/person-model.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
@@ -208,11 +209,13 @@ export class PostgresAgentContextLoader {
       fields: personBasicFields
     });
     const personKnowing = personSubjectId === undefined ? undefined : await this.#personKnowing.compute(event.agentId, personSubjectId);
+    const relationshipModel = personKnowing === undefined || personSubjectId === undefined ? undefined : await this.#personModels.find(event.agentId, personSubjectId);
+    const personDepthLabels = personKnowing === undefined ? [] : unfilledPersonModelAspects(relationshipModel).map(({ label }) => label);
     const attentionCandidates = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
       nameDeficit: personKnowing?.nameDeficit ?? 0,
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
-      personDepthLabels: personKnowing === undefined || personKnowing.personCoverage >= 1 ? [] : ["相手の価値観・考え方", "相手の最近の関心"],
+      personDepthLabels,
       ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });

@@ -20,17 +20,22 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   if (drive.basicScore > 0 && missing.length > 0) {
     candidates.push(AttentionCandidateSchema.parse({ kind: "basic-gap", label: "相手の基本情報", reason: `${missing.join(" / ")}が未確認`, score: normalized(drive.basicScore) }));
   }
-  if (drive.personScore > 0) {
+  if (drive.personModelScore > 0) {
     for (const label of input.personDepthLabels ?? []) {
       const trimmed = label.trim().slice(0, 240);
       if (trimmed === "") continue;
-      candidates.push(AttentionCandidateSchema.parse({ kind: "person-depth", label: trimmed, reason: "人となりを知る材料がまだ少ない", score: normalized(drive.personScore) }));
+      candidates.push(AttentionCandidateSchema.parse({ kind: "person-depth", label: trimmed, reason: "人となりを知る材料がまだ少ない", score: normalized(drive.personModelScore) }));
     }
+  }
+  if (drive.memoryScore > 0) {
+    candidates.push(AttentionCandidateSchema.parse({ kind: "memory-gap", label: "相手の新しい話題・経験", reason: "話題の広がり・深さがまだ少ない", score: normalized(drive.memoryScore) }));
   }
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
     candidates.push(AttentionCandidateSchema.parse({ kind: "concern", label: input.concernFocus.slice(0, 240), reason: "現在のConcernを進められる", score: normalized(drive.concernScore) }));
   }
-  return candidates.sort((left, right) => right.score - left.score || left.kind.localeCompare(right.kind) || left.label.localeCompare(right.label)).slice(0, 3);
+  return candidates.sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, 3);
 }
+
+const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4 };
 
 const normalized = (value: number): number => Number(value.toFixed(4));
