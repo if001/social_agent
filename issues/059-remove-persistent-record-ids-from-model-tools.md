@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-20
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-77, NFR-8]
@@ -22,23 +22,22 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 
 ## Scope
 
-- 全Agent Core / G3 / Reflection Toolについて、モデルに渡す入力schema、Tool結果、repair payloadに永続canonical ID、Event ID、Run ID、Concern ID、Memory ID、Discord ID、local handleが入る箇所を棚卸しする。
-- 継続読み込みが必要なToolはRuntimeが発行する短命・run-scopedな局所参照へ変更し、Event / Memory / Concernの永続IDをモデルへ露出しない。
-- Runtimeが局所参照を所有Agent・Event・run・期限・候補集合に照らして検証し、未解決・期限切れ・範囲外をfail-closedにする。
-- Debug UIと監査Recordは永続IDを利用できるが、モデル用viewと混同しない。
+- 現行FR-77に照らし、Model Toolのschema・Tool結果・repair payloadに残る永続Record IDを監査する。
+- Runtimeが後続Toolのために発行した参照（Scheduled TaskのtaskId、Web ArchiveのsnapshotIdなど）はFR-77の例外として維持する。
+- どのToolも発行していないEvent IDを入力に要求する`event_tool_results_get`を削除する。
+- 永続IDを再導入すると失敗するTool契約testを追加する。
 
 ## Out of scope
 
-- `sourceAgentId`列の削除（058）
-- `respond.peer`の配送（056）
-- Memory / Concernの概念設計変更
+- Runtime発行参照をrun-scopedな短命handleへ置き換えること。
+- Debug UIと監査Recordの永続ID表示。
 
 ## Acceptance criteria
 
-- [ ] AC-059-1：Agent Core、G3、ReflectionのTool schema・Tool結果・repair入力に永続Record ID又はtransport identityが含まれない。
-- [ ] AC-059-2：継続Tool呼出しが必要な場合も、run-scoped局所参照だけを受け、他run・他Agent・期限切れの参照では読取・更新しない。
-- [ ] AC-059-3：Runtimeだけが局所参照から永続Recordを解決し、根拠・所有権・固定候補範囲を検証する。
-- [ ] AC-059-4：既存Tool contract testとstructured-output/repair testが、IDを再導入すると失敗する。
+- [ ] AC-059-1：Model Toolのschema・Tool結果・repair入力に、Runtime発行参照以外の永続Record ID又はtransport identityが含まれない。
+- [ ] AC-059-2：Runtime発行参照は後続Toolの対象指定に必要なものだけに限定され、Tool契約testで許可リストが守られる。
+- [ ] AC-059-3：`event_tool_results_get`が削除され、Event IDをモデル入力に要求するToolが存在しない。
+- [ ] AC-059-4：永続IDを再導入すると失敗するTool契約testがある。
 
 ## Tests
 
@@ -68,3 +67,10 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 | `spec/` | C-09に従う。一次仕様変更不要 | 不要 |
 | `docs/REQUIREMENTS.md` | FR-77の既存文言で要求済み | 反映済み |
 | `docs/ARCHITECTURE.md` | ADR-20の既存文言で設計済み | 反映済み |
+
+
+## 実装メモ
+
+- 現行FR-77の「後続Toolに必要なRuntime発行参照は例外」に合わせた。
+- `event_tool_results_get`はモデル入力にEvent IDを要求し、そのIDを発行するToolが現行経路にないため削除した。
+- Scheduled TaskのtaskIdとWeb ArchiveのsnapshotIdはRuntime発行参照として維持する。

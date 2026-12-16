@@ -170,21 +170,6 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       }
     },
     {
-      name: "event_tool_results_get",
-      description: "指定した親Eventで実行されたTool観測を監査目的でだけ取得する。通常の探索やMemory根拠には使わず、event_searchの代わりにも使わない。",
-      schema: z.object({ eventId: z.string().trim().min(1).max(160).describe("親EventのID"), limit: z.number().int().min(1).max(20).default(12).describe("返す最大Tool実行数") }).strict(),
-      resultPolicy: { kind: "standard", modelView: (value) => {
-        const item = record(value); const executions = Array.isArray(item.toolExecutions) ? item.toolExecutions : [];
-        return executions.length === 0 ? "このEventのTool実行記録はない" : `Tool実行記録:\n${executions.map((entry) => {
-          const current = record(entry); return `- ${text(current.tool) ?? "Tool"}: ${current.ok === true ? "成功" : `失敗（${text(current.error) ?? "詳細不明"}）`}`;
-        }).join("\n")}`;
-      } },
-      execute: async ({ eventId, limit }: { eventId: string; limit: number }, context) => {
-        const rows = await repository.listToolExecutions(context.agentId, eventId, limit);
-        return success({ eventId, toolExecutions: rows.map((row) => ({ tool: row.tool, ok: row.error === null, ...(row.error === null ? { result: row.result } : { error: row.error }), finishedAt: row.finishedAt.toISOString() })) });
-      }
-    },
-    {
       name: "relationship_search",
       description: "現在のユーザーとのRelationshipを取得する。IDは扱わず、必要なら短い語句で説明を絞る。",
       schema: z.object({ query: z.string().trim().min(1).max(120).optional().describe("関係の説明から絞る語句"), limit: z.number().int().min(1).max(1).default(1).describe("返す最大件数") }).strict(),
