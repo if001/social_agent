@@ -50,6 +50,8 @@ language:        0.08
 timezone:        0.05
 workStudyStatus: 0.10
 pronouns:        0.05
+livingSituation: 0.05
+age:             0.05
 
 known:   1.0
 stale:   0.5
@@ -89,8 +91,8 @@ topicBreadth:
   (1 - exp(-topicCount / 3)) * topicBalance
 ```
 
-age / livingSituationはbasicCoverageに含めない。
-askPolicyを守り、必要以上に基本情報を集めないため。
+age / livingSituationもbasicCoverageに含める。
+重みは全fieldの合計1.10で正規化する。
 
 `clusterCount`（size >= 1）はDebug用。
 

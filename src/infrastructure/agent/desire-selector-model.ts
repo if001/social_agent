@@ -45,7 +45,6 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
        timezone -> 相手の生活時間帯 / intention understand
        workStudyStatus -> 相手の仕事・学業の状況 / intention understand
        pronouns -> 相手の呼ばれ方 / intention connect
-     livingSituationはif-relevantの場合だけ候補にし、ageは質問にしない。
    - name-gap / basic-gapの優先順はEvent、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
    - askPolicy=do-not-askのfieldをDesire.focusにしない。
      askPolicy=if-relevantはEventに自然なhookがある場合だけ候補にする。
@@ -57,7 +56,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
    - unknownのfieldは「まだ知らない」であり、質問義務ではない。
    - subjectIdがなくpersonBasicKnowledgeがない場合、stableを推測しない。
      Eventとhistoriesから相手を深く知らない状態かを判断する。
-   - subjectKind=peerの場合、age・residence・livingSituationを基本情報質問にしない。
+   - subjectKind=peerの場合、residenceを基本情報質問にしない。
      callName・affiliation・language・roleを優先する。
    - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
    - personKnowingProfileがある場合、basicCoverageが低いときは

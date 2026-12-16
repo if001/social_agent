@@ -78,7 +78,6 @@ Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけ
 - `personBasicValues`にない基本情報を、既知として扱わない。
 - `desire.focus`が相手の基本情報である場合、その対象について一度に一つだけ自然な質問をする。
 - 質問文をそのままDesireから受け取ったかのように扱わず、自然な会話として組み立てる。
-- age / livingSituationを自分から質問しない。
 - 同じ基本情報を繰り返し聞かない。
 - 旅行・論文・予定・興味などはMemoryの話題として扱い、基本情報と混同しない。
 

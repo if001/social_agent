@@ -68,9 +68,9 @@ describeDatabase("Debug UI repository", () => {
     const overview = await repository.getOverview("debug-agent");
     expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({ field: "location", status: "known", evidenceMemories: [expect.objectContaining({ id: "debug-person-memory", content: "ユーザーは京都に住んでいる" })] }));
     expect(overview?.concernActivities).toContainEqual(expect.objectContaining({ concernId: "debug-concern", kind: "reviewed", direction: "keep" }));
-    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
-    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3, nameDeficit: 0, personModelCoverage: 0 }));
-    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 0.86, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
+    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14 / 1.1, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
+    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3 / 1.1, nameDeficit: 0, personModelCoverage: 0 }));
+    expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 1 - 0.14 / 1.1, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
     expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す", commitments: [] });
     expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
     const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];

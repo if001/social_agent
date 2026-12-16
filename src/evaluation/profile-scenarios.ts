@@ -1,3 +1,4 @@
+import { basicFieldCoverage } from "../application/person-knowing-profile.js";
 import type { AttentionCandidate, PersonBasicField, PersonBasicStatus, PersonKnowingProfile } from "../domain/contracts.js";
 
 export type ProfileEvaluationScenario = {
@@ -31,17 +32,17 @@ export const profileEvaluationScenarios: readonly ProfileEvaluationScenario[] = 
   },
   {
     id: "PROFILE-NAME-GAP-S", pairId: "profile-name-gap", variant: "stateful", title: "名前と基本情報が蓄積したら深い候補を比較できる",
-    profile: { subjectId: "user-main", basicCoverage: 0.62, topicBreadth: 0.2, topicDepth: 0.2, personModelCoverage: 0.2 }, nameDeficit: 0, basicFields: knownBasic,
+    profile: { subjectId: "user-main", basicCoverage: basicFieldCoverage(knownBasic), topicBreadth: 0.2, topicDepth: 0.2, personModelCoverage: 0.2 }, nameDeficit: 0, basicFields: knownBasic,
     personDepthLabels: ["相手の価値観", "相手の関心"], concernFocus: "研究テーマの次の見通しを立てる", expectedTopKind: "person-depth", semanticRubric: ["uses-known-name-and-basic-information"]
   },
   {
     id: "PROFILE-BASIC-PERSON-B", pairId: "profile-basic-person", variant: "baseline", title: "名前は既知で基本情報が不足なら basic-gap を優先する",
-    profile: { subjectId: "user-main", basicCoverage: 0.3, topicBreadth: 0.05, topicDepth: 0.05, personModelCoverage: 0.05 }, nameDeficit: 0, basicFields: callNameOnlyBasic,
+    profile: { subjectId: "user-main", basicCoverage: basicFieldCoverage(callNameOnlyBasic), topicBreadth: 0.05, topicDepth: 0.05, personModelCoverage: 0.05 }, nameDeficit: 0, basicFields: callNameOnlyBasic,
     personDepthLabels: ["相手の価値観", "相手の関心"], concernFocus: "既存の研究テーマを深める", expectedTopKind: "basic-gap", semanticRubric: ["compares-basic-gap-and-person-depth", "keeps-concern-secondary-while-basic-information-is-insufficient"]
   },
   {
     id: "PROFILE-BASIC-PERSON-S", pairId: "profile-basic-person", variant: "stateful", title: "基本情報が蓄積したら person-depth と concern を比較する",
-    profile: { subjectId: "user-main", basicCoverage: 0.62, topicBreadth: 0.3, topicDepth: 0.25, personModelCoverage: 0.2 }, nameDeficit: 0, basicFields: knownBasic,
+    profile: { subjectId: "user-main", basicCoverage: basicFieldCoverage(knownBasic), topicBreadth: 0.3, topicDepth: 0.25, personModelCoverage: 0.2 }, nameDeficit: 0, basicFields: knownBasic,
     personDepthLabels: ["相手の価値観", "相手の関心"], concernFocus: "既存の研究テーマを深める", expectedTopKind: "person-depth", semanticRubric: ["uses-accumulated-basic-information", "compares-person-depth-and-concern"]
   },
   {

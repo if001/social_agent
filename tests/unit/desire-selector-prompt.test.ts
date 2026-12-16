@@ -20,6 +20,8 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("12. personKnowingProfile");
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
+    expect(desireSelectorSystemPrompt).not.toContain("ageは質問にしない");
+    expect(desireSelectorSystemPrompt).not.toContain("livingSituationはif-relevant");
     expect(desireSelectorSystemPrompt).toContain("自然なhook");
     expect(desireSelectorSystemPrompt).toContain("callName -> 相手の呼び名");
     expect(desireSelectorSystemPrompt).toContain("stable=false");

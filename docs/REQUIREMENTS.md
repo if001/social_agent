@@ -166,7 +166,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - `RelationshipStability`はPersonBasicKnowledgeのcore fieldを知識として持っているかで判定する。`PersonFamiliarity`はcoverageそのものとして扱う。
 - anxiety / vigilanceはgap・stability・followupの重みを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。
 - AttentionはDesireを決定しない。上位3件のID-free候補をDesire Selectorへ渡すだけとする。
-- PersonBasicKnowledgeのage / livingSituationはAttention候補にしない。
+- PersonBasicKnowledgeのage / livingSituationも、Eventに自然なhookがある場合はAttention候補・質問対象にできる。
 
 ## R2.9 PersonBasicKnowledge
 

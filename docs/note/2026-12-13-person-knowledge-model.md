@@ -132,7 +132,7 @@ PersonBasicKnowledgeへの抽出はReflectionで行う。
 | `affiliation` | 所属・会社・学校など | slow | natural |
 | `workStudyStatus` | 働いている・学生など | slow | if-relevant |
 | `livingSituation` | 一人暮らし・家族と同居など | slow | if-relevant |
-| `age` | 年齢 | stable | do-not-ask |
+| `age` | 年齢 | stable | if-relevant |
 
 ### 質問方針
 
@@ -151,10 +151,10 @@ unknown
 `unknown`は「まだ知らない」であり、
 質問義務ではない。
 
-`age`と`livingSituation`は、
-coverageを持っても**こちらから質問しない**。
+`age`と`livingSituation`も他の基本情報と同じく、
+Eventに自然なhookがある場合だけ確認する。
 
-相手が自分から話した場合だけ、
+相手が自分から話した場合は、
 knownとして保持する。
 
 ## 初期値
@@ -415,7 +415,7 @@ values / boundariesがunknown:
   会話から観察する
 
 age / livingSituation:
-  原則こちらから質問しない
+  他の基本情報と同じく、自然なhookがある場合だけ確認する
 
 stable情報がknown:
   再質問しない

@@ -29,7 +29,7 @@ describeDatabase("person knowing profile service", () => {
   it("FR-90, NFR-11: computes profile from stored basic fields, clusters, and person model", async () => {
     const result = await service.compute("pkp-observer", "user-main");
     expect(result?.profile).toMatchObject({ subjectId: "user-main" });
-    expect(result?.profile.basicCoverage).toBeCloseTo(0.3, 6);
+    expect(result?.profile.basicCoverage).toBeCloseTo(0.3 / 1.1, 6);
     expect(result?.topicCount).toBe(1);
     expect(result?.profile.personModelCoverage).toBeCloseTo(1 / 4.8, 6);
     expect(result?.nameDeficit).toBe(0);
