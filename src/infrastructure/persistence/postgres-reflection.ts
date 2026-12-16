@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, like, lte, ne, notLike, sql } from "drizzle-orm";
 import type { Pool, QueryResultRow } from "pg";
 import type { z } from "zod";
 
@@ -115,12 +115,19 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   }
 
   async load(reflectionId: string, agentId: string): Promise<ReflectionInput | undefined> {
+    const personReview = reflectionId.startsWith("person-review:");
     const existing = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.id, reflectionId), eq(reflectionRuns.agentId, agentId))).limit(1);
     if (existing[0] !== undefined) return ReflectionInputSchema.parse(existing[0].input);
-    const retries = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "pending"), eq(reflectionRuns.failureReason, "Reflection has retryable target failures"))).orderBy(asc(reflectionRuns.updatedAt), asc(reflectionRuns.id));
+    const retries = await this.database.db.select({ id: reflectionRuns.id, input: reflectionRuns.input }).from(reflectionRuns).where(and(
+      eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "pending"), eq(reflectionRuns.failureReason, "Reflection has retryable target failures"),
+      personReview ? like(reflectionRuns.id, "person-review:%") : notLike(reflectionRuns.id, "person-review:%")
+    )).orderBy(asc(reflectionRuns.updatedAt), asc(reflectionRuns.id));
     for (const retry of retries) return ReflectionInputSchema.parse(retry.input);
     const row = await this.#state(agentId); if (row === undefined) return undefined;
-    const last = await this.database.db.select({ completedAt: reflectionRuns.completedAt, input: reflectionRuns.input }).from(reflectionRuns).where(and(eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "completed"))).orderBy(desc(reflectionRuns.completedAt), desc(reflectionRuns.id)).limit(1);
+    const last = await this.database.db.select({ completedAt: reflectionRuns.completedAt, input: reflectionRuns.input }).from(reflectionRuns).where(and(
+      eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "completed"),
+      personReview ? undefined : notLike(reflectionRuns.id, "person-review:%")
+    )).orderBy(desc(reflectionRuns.completedAt), desc(reflectionRuns.id)).limit(1);
     const previousInput = last[0]?.input as { eventWindowEnd?: unknown } | undefined;
     const since = typeof previousInput?.eventWindowEnd === "string" ? new Date(previousInput.eventWindowEnd) : last[0]?.completedAt ?? new Date(0);
     // PostgreSQL-native database clock keeps the fixed Event window aligned
@@ -133,7 +140,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       this.database.db.select({ id: events.id, occurredAt: events.occurredAt, summary: eventExperiences.summary }).from(events).innerJoin(eventExperiences, eq(eventExperiences.eventId, events.id)).where(and(eq(events.agentId, agentId), eq(events.status, "completed"), gt(events.occurredAt, since), lte(events.occurredAt, eventWindowEnd))).orderBy(asc(events.occurredAt), asc(events.id)),
       this.#memories(agentId)
     ]);
-    if (eventRows.length === 0) return undefined;
+    if (eventRows.length === 0 && !personReview) return undefined;
     const changeRows = await this.database.db.select({ id: stateChanges.id, target: stateChanges.target, operation: stateChanges.operation }).from(stateChanges)
       .innerJoin(agentRuns, eq(agentRuns.id, stateChanges.runId))
       .where(and(eq(agentRuns.agentId, agentId), inArray(agentRuns.eventId, eventRows.map(({ id }) => id)))).limit(200);
@@ -141,6 +148,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const recentSelfChange = await this.#recentSelfChange(agentId);
     const input = ReflectionInputSchema.parse({
       reflectionId, agentId, eventWindowEnd: eventWindowEnd.toISOString(), expectedVersion: row.version,
+      ...(personReview ? { reviewScope: "person-review" as const } : {}),
       self: row.self,
       state: reflectionState,
       relationshipTargets: row.relationshipTargets,

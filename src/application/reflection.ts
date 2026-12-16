@@ -40,7 +40,8 @@ export const ReflectionInputSchema = z.object({
   self: PersistedSelfSchema,
   state: AgentStateSchema,
   relationshipTargets: z.array(RelationshipTargetSchema).optional(),
-  events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(1),
+  events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(0),
+  reviewScope: z.literal("person-review").optional(),
   memories: z.array(EpisodicMemorySchema),
   /** Semantic state changes inside the fixed Reflection Event window. */
   stateChanges: z.array(z.object({ id: Id.optional(), target: Text, operation: Text })).optional(),
@@ -181,12 +182,13 @@ export interface TargetedReflectionRepository {
 export class TargetedReflection {
   constructor(private readonly repository: TargetedReflectionRepository, private readonly model: TargetedReflectionModel) {}
 
-  async process(reflectionId: string, agentId: string, signal: AbortSignal): Promise<void> {
+  async process(reflectionId: string, agentId: string, signal: AbortSignal, targets?: readonly ReflectionTarget[]): Promise<void> {
     let input = await this.repository.load(reflectionId, agentId);
     if (input === undefined) return;
     let memoryReady = true;
     let integrationReady = true;
-    for (const target of targetOrder) {
+    const runTargets = targets === undefined ? targetOrder : targetOrder.filter((target) => targets.includes(target));
+    for (const target of runTargets) {
       // Older repository adapters intentionally do not provide reconciliation;
       // keeping it optional preserves their Formation-only contract.
       if (target === "reconciliation" && this.repository.reconciliationInput === undefined) continue;

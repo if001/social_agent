@@ -11,9 +11,9 @@ import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, bac
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
-type ResetTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
+type ResetTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs" | "personReviewQuietMs">>;
 
-export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConfig[], roots: readonly string[], timings: ResetTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }): Promise<{ agents: string[]; archivedDirectories: string[] }> {
+export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConfig[], roots: readonly string[], timings: ResetTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000, personReviewQuietMs: 600_000 }): Promise<{ agents: string[]; archivedDirectories: string[] }> {
   const paths = [...new Set(roots.map(path => resolve(path)))];
   const cwd = resolve(process.cwd());
   const runtimeRoot = resolve(cwd, "var");
@@ -62,7 +62,8 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       await tx.insert(autonomousSchedules).values([
         { id: `idle:${id}`, agentId: id, kind: "idle", reason: "一定期間の無活動を契機に、現在のSelf、State、Memoryから行動を検討する", nextDueAt: new Date(now + timings.autonomyReviewIntervalMs) },
         { id: `concern-formation:${id}`, agentId: id, kind: "concern-formation", reason: "Self、経験、関係、探索領域から今後も残る関心を形成する", nextDueAt: new Date(now + (timings.concernFormationIntervalMs ?? timings.autonomyReviewIntervalMs)) },
-        { id: `reflection:${id}`, agentId: id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs) }
+        { id: `reflection:${id}`, agentId: id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs) },
+        { id: `person-review:${id}`, agentId: id, kind: "person-review", reason: "会話の区切りでPersonBasicKnowledgeとperson_modelを更新する", nextDueAt: new Date(now + (timings.personReviewQuietMs ?? 600_000)) }
       ]);
       const initialSelf = initialSelfFromConfig(config);
       for (const configured of config.personModels.filter(({ subjectId }) => subjectId !== id)) {

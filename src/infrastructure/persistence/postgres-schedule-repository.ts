@@ -1,16 +1,16 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import type { ScheduleRepository, ScheduledTarget } from "../../application/scheduler.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { nextScheduledTaskOccurrence } from "../../domain/scheduled-task-recurrence.js";
-import { autonomousSchedules, concernReevaluationBatches, concernReevaluationBatchMemories, concerns, eventExperiences, memories, reflectionRuns, scheduledTasks } from "./schema.js";
+import { agents, autonomousSchedules, concernReevaluationBatches, concernReevaluationBatchMemories, concerns, eventExperiences, events, memories, reflectionRuns, scheduledTasks } from "./schema.js";
 
-type DueAutonomousRow = { id: string; agentId: string; kind: "idle" | "concern-formation" | "reflection"; reason: string };
+type DueAutonomousRow = { id: string; agentId: string; kind: "idle" | "concern-formation" | "reflection" | "person-review"; reason: string };
 type DueConcernBatchRow = { id: string; agentId: string; focusConcernId: string; focus: string; motiveKinds: unknown; impactReason: string | null; sourceEventId: string | null };
 type DueTaskRow = { id: string; agentId: string; instruction: string; recurrence: unknown };
 
 export class PostgresScheduleRepository implements ScheduleRepository {
-  constructor(private readonly database: RuntimeDatabase, private readonly leaseMs = 60_000, private readonly agentId?: string, private readonly retryDelayMs = 300_000) {}
+  constructor(private readonly database: RuntimeDatabase, private readonly leaseMs = 60_000, private readonly agentId?: string, private readonly retryDelayMs = 300_000, private readonly personReviewQuietMs = 600_000, private readonly personReviewMinPending = 3) {}
 
   async claimDue(now: Date, limit: number): Promise<readonly ScheduledTarget[]> {
     const leasedUntil = new Date(now.getTime() + this.leaseMs);
@@ -38,11 +38,15 @@ export class PostgresScheduleRepository implements ScheduleRepository {
       if (remaining > 0) {
         const candidates = await tx.select({ id: autonomousSchedules.id, agentId: autonomousSchedules.agentId, kind: autonomousSchedules.kind, reason: autonomousSchedules.reason })
           .from(autonomousSchedules).where(and(
-            inArray(autonomousSchedules.kind, ["idle", "concern-formation", "reflection"]), lte(autonomousSchedules.nextDueAt, now),
+            inArray(autonomousSchedules.kind, ["idle", "concern-formation", "reflection", "person-review"]), lte(autonomousSchedules.nextDueAt, now),
             or(isNull(autonomousSchedules.leaseUntil), lte(autonomousSchedules.leaseUntil, now)),
             ...(this.agentId === undefined ? [] : [eq(autonomousSchedules.agentId, this.agentId)])
           )).orderBy(asc(autonomousSchedules.nextDueAt), asc(autonomousSchedules.id)).limit(remaining);
         for (const candidate of candidates) {
+          if (candidate.kind === "person-review" && !(await this.#personReviewReady(tx, candidate.agentId, now))) {
+            await tx.update(autonomousSchedules).set({ nextDueAt: new Date(now.getTime() + this.personReviewQuietMs), updatedAt: now }).where(eq(autonomousSchedules.id, candidate.id));
+            continue;
+          }
           const [claimed] = await tx.update(autonomousSchedules).set({ leaseUntil: leasedUntil, updatedAt: now }).where(and(
             eq(autonomousSchedules.id, candidate.id), lte(autonomousSchedules.nextDueAt, now),
             or(isNull(autonomousSchedules.leaseUntil), lte(autonomousSchedules.leaseUntil, now))
@@ -103,6 +107,25 @@ export class PostgresScheduleRepository implements ScheduleRepository {
         ...signalTargets.flatMap((target): ScheduledTarget[] => target === undefined ? [] : [target])
       ];
     });
+  }
+
+  async #personReviewReady(tx: Parameters<Parameters<RuntimeDatabase["transaction"]>[0]>[0], agentId: string, now: Date): Promise<boolean> {
+    const lastReview = (await tx.select({ createdAt: reflectionRuns.createdAt, completedAt: reflectionRuns.completedAt, input: reflectionRuns.input }).from(reflectionRuns).where(and(
+      eq(reflectionRuns.agentId, agentId), eq(reflectionRuns.status, "completed"), isNotNull(reflectionRuns.completedAt)
+    )).orderBy(desc(reflectionRuns.completedAt), desc(reflectionRuns.id)).limit(1))[0];
+    const agent = (await tx.select({ createdAt: agents.createdAt }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
+    const previousInput = lastReview?.input as { eventWindowEnd?: unknown } | undefined;
+    const fallback = lastReview?.completedAt ?? lastReview?.createdAt ?? agent?.createdAt ?? new Date(0);
+    const eventBaseline = typeof previousInput?.eventWindowEnd === "string" ? new Date(previousInput.eventWindowEnd) : fallback;
+    const memoryBaseline = fallback;
+    const memoryRows = await tx.select({ count: sql<number>`count(*)::int` }).from(memories).where(and(eq(memories.agentId, agentId), gt(memories.createdAt, memoryBaseline)));
+    const eventRows = await tx.select({ count: sql<number>`count(*)::int` }).from(events).innerJoin(eventExperiences, eq(eventExperiences.eventId, events.id)).where(and(eq(events.agentId, agentId), eq(events.status, "completed"), gt(events.occurredAt, eventBaseline)));
+    const latestRows = await tx.select({ at: sql<Date | string | null>`max(${events.occurredAt})` }).from(events).innerJoin(eventExperiences, eq(eventExperiences.eventId, events.id)).where(and(eq(events.agentId, agentId), eq(events.status, "completed")));
+    const memoryCount = Number(memoryRows[0]?.count ?? 0);
+    const eventCount = Number(eventRows[0]?.count ?? 0);
+    const latestEvent = latestRows[0]?.at ?? null;
+    const quiet = latestEvent === null || new Date(latestEvent).getTime() <= now.getTime() - this.personReviewQuietMs;
+    return quiet && memoryCount > 0 && memoryCount + eventCount >= this.personReviewMinPending;
   }
 
   async complete(target: ScheduledTarget, nextReviewAt: Date | null, executionEventId?: string): Promise<void> {

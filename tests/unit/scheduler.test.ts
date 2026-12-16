@@ -81,6 +81,15 @@ describe("Scheduler", () => {
     await expect(scheduler.tick(new AbortController().signal)).resolves.toBe(1);
     expect(runtimeCalls).toBe(0); expect(reflections).toEqual(["reflection-event"]); expect(completions[0]?.toISOString()).toBe("2026-01-02T00:00:00.000Z");
   });
+  it("FR-90: runs person review without the action Runtime and passes only person targets", async () => {
+    const lifecycle = new ProcessLifecycle(); lifecycle.transition("ready"); let runtimeCalls = 0; const processes: { id: string; targets: readonly string[] | undefined }[] = []; const completions: (Date | null)[] = [];
+    const target: ScheduledTarget = { id: "person-review:agent-a", agentId: "agent-a", kind: "person-review", reason: "会話の区切り" };
+    const scheduler = new Scheduler({ repository: { claimDue: () => Promise.resolve([target]), complete: (_target, next) => { completions.push(next); return Promise.resolve(); }, release: () => Promise.resolve() }, runtime: { process: () => { runtimeCalls += 1; return Promise.resolve({ type: "respond", content: "unexpected" }); } }, reflection: { process: (id, _agentId, _signal, targets) => { processes.push({ id, targets }); return Promise.resolve(undefined); } }, clock: new FixedClock(new Date("2026-01-01T00:00:00Z")), ids: new SequenceIdGenerator(["review-event"]), lifecycle, defaultDestination: () => "terminal", ...timings, personReviewQuietMs: 600_000 });
+    await scheduler.tick(new AbortController().signal);
+    expect(runtimeCalls).toBe(0);
+    expect(processes).toEqual([{ id: "person-review:review-event", targets: ["person-basic", "relationship"] }]);
+    expect(completions[0]?.toISOString()).toBe("2026-01-01T00:10:00.000Z");
+  });
   it("FR-40: executes a Scheduled Task only through a System Event", async () => {
     const lifecycle = new ProcessLifecycle(); lifecycle.transition("ready"); const events: { kind: string; payload: Record<string, unknown> }[] = []; let completed = 0;
     const task: ScheduledTarget = { id: "task-1", agentId: "agent-a", kind: "scheduled-task", reason: "約束", instruction: "調査結果を知らせる" };
