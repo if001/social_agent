@@ -5,35 +5,49 @@ import { desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/inf
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
 describe("Desire Selector prompt", () => {
-  it("reads upper layers in order before deciding a current-event Desire", () => {
-    expect(desireSelectorSystemPrompt).toContain("1. Event");
-    expect(desireSelectorSystemPrompt).toContain("2. currentConcern");
-    expect(desireSelectorSystemPrompt).toContain("3. histories");
-    expect(desireSelectorSystemPrompt).toContain("4. Self");
-    expect(desireSelectorSystemPrompt).toContain("5. otherPersonModels");
-    expect(desireSelectorSystemPrompt).toContain("6. personBasicKnowledge");
-    expect(desireSelectorSystemPrompt).toContain("7. memories");
-    expect(desireSelectorSystemPrompt).toContain("8. Mood");
-    expect(desireSelectorSystemPrompt).toContain("9. predictionContext");
-    expect(desireSelectorSystemPrompt).toContain("10. attentionCandidates");
-    expect(desireSelectorSystemPrompt).toContain("11. substrateBoundary");
-    expect(desireSelectorSystemPrompt).toContain("12. personKnowingProfile");
+  it("describes input roles and one decision priority", () => {
+    expect(desireSelectorSystemPrompt).toContain("# 入力");
+    expect(desireSelectorSystemPrompt).toContain("## 拘束");
+    expect(desireSelectorSystemPrompt).toContain("## 方向");
+    expect(desireSelectorSystemPrompt).toContain("## 相手の知識");
+    expect(desireSelectorSystemPrompt).toContain("## 自分と根拠");
+    expect(desireSelectorSystemPrompt).toContain("## 補助");
+    expect(desireSelectorSystemPrompt).toContain("## 調整");
+    expect(desireSelectorSystemPrompt).toContain("# 判断の優先順位");
+    expect(desireSelectorSystemPrompt).toContain("event");
+    expect(desireSelectorSystemPrompt).toContain("currentConcern");
+    expect(desireSelectorSystemPrompt).toContain("histories");
+    expect(desireSelectorSystemPrompt).toContain("self");
+    expect(desireSelectorSystemPrompt).toContain("otherPersonModels");
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
+    expect(desireSelectorSystemPrompt).toContain("memories");
+    expect(desireSelectorSystemPrompt).toContain("mood");
+    expect(desireSelectorSystemPrompt).toContain("predictionContext");
+    expect(desireSelectorSystemPrompt).toContain("attentionCandidates");
+    expect(desireSelectorSystemPrompt).toContain("substrateBoundary");
+    expect(desireSelectorSystemPrompt).toContain("runtimeConstraints");
+    expect(desireSelectorSystemPrompt).toContain("personKnowingProfile");
     expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
     expect(desireSelectorSystemPrompt).not.toContain("ageは質問にしない");
     expect(desireSelectorSystemPrompt).not.toContain("livingSituationはif-relevant");
     expect(desireSelectorSystemPrompt).toContain("自然なhook");
-    expect(desireSelectorSystemPrompt).toContain("callName -> 相手の呼び名");
+    expect(desireSelectorSystemPrompt).toContain("| callName | 相手の呼び名 | connect |");
     expect(desireSelectorSystemPrompt).toContain("stable=false");
-    expect(desireSelectorSystemPrompt).toContain("askPolicy=do-not-ask");
     expect(desireSelectorSystemPrompt).toContain("subjectKind=peer");
     expect(desireSelectorSystemPrompt).toContain("known value");
     expect(desireSelectorSystemPrompt).not.toContain("Conversation Goal");
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
     expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
     expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
-    expect(desireSelectorSystemPrompt).toContain("person-depthを優先");
-    expect(desireSelectorSystemPrompt).toContain("memory-gapを優先");
+    expect(desireSelectorSystemPrompt).toContain("person-depthは未充足aspectから作られる候補");
+    expect(desireSelectorSystemPrompt).toContain("memory-gapはtopicBreadth / topicDepthの不足から作られる候補");
+    expect(desireSelectorSystemPrompt).toContain("profileの数値だけから作らない");
+    expect(desireSelectorSystemPrompt).toContain("motiveKindだけでfocusやintentionを決めない");
+    expect(desireSelectorSystemPrompt).toContain("motiveKindは長期Concernから今回の行動への重み");
+    expect(desireSelectorSystemPrompt).toContain("callName、occupation、location、affiliation、language");
+    for (const field of ["callName", "occupation", "location", "affiliation", "language", "timezone", "workStudyStatus", "pronouns"]) expect(desireSelectorSystemPrompt).toContain(field);
+    expect(desireSelectorSystemPrompt).not.toContain("residence");
+    expect(desireSelectorSystemPrompt).not.toContain("subjectId");
     expect(desireSelectorSystemPrompt).toContain("未充足aspect");
   });
 
@@ -84,6 +98,8 @@ describe("Desire Selector prompt", () => {
     input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 };
     const payload = desireSelectorPayload(input);
     expect(payload.personKnowingProfile).toEqual({ basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 });
+    expect(payload.runtimeConstraints).toEqual(input.runtimeConstraints);
+    expect(payload).not.toHaveProperty("commitments");
     expect(JSON.stringify(payload)).not.toContain("user-main");
   });
 });

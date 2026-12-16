@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-77, FR-90, FR-97]
@@ -30,12 +30,24 @@ Desire Selectorのpromptは入力12層、判断手順、field方針、motiveKind
 
 ## Acceptance criteria
 
-- [ ] AC-1: 入力の役割と判断の優先順位が1か所に整理されている。
-- [ ] AC-2: promptが参照する入力がpayloadに存在する。
-- [ ] AC-3: 重複した入力を削除する。
-- [ ] AC-4: 既存の判断方針を維持する。
-- [ ] AC-5: testが通る。
+- [x] AC-1: 入力の役割と判断の優先順位が1か所に整理されている。
+- [x] AC-2: promptが参照する入力がpayloadに存在する。
+- [x] AC-3: 重複した入力を削除する。
+- [x] AC-4: 既存の判断方針を維持する。
+- [x] AC-5: testが通る。
 
 ## Tests
 
 - FR-77 / FR-90 / FR-97: Desire Selector prompt、payload、Mood、predictionContextのunit test。
+
+
+## 実装メモ
+
+- promptの入力を拘束、方向、相手の知識、自分と根拠、補助、調整の6つへ分けた。
+- 判断の優先順位を1か所へまとめた。
+- AttentionCandidateを候補の主な入力とし、profileの数値から候補を作り直さないことを明記した。
+- runtimeConstraintsをpayloadへ追加し、トップレベルのcommitmentsを削除した。
+- 基本情報のfield優先順、motiveKindのguardrail、predictionContext、Mood、intention定義を維持した。
+- AttentionCandidateのsource説明を未充足aspectとtopic不足へ合わせた。
+- promptが参照するfield名をPersonBasicKnowledgeの実際のfield名へ合わせた。
+- unit testを更新し、全件成功した。
