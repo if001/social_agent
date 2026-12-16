@@ -72,6 +72,7 @@ describeProduction("production DB concern flow", () => {
       expect(experience).toBeDefined();
       const written = await database.db.select({ id: memories.id }).from(memories).where(eq(memories.agentId, agentId));
       expect(written.length).toBeGreaterThan(0);
+      await eventually(async () => (await database.db.select({ id: concernReevaluationBatches.id }).from(concernReevaluationBatches).where(eq(concernReevaluationBatches.agentId, agentId))).length === 1);
       const batches = await database.db.select({ id: concernReevaluationBatches.id, status: concernReevaluationBatches.status }).from(concernReevaluationBatches).where(eq(concernReevaluationBatches.agentId, agentId));
       expect(batches).toHaveLength(1);
       const pending = batches.find(({ status }) => status === "pending");
