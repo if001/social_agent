@@ -45,7 +45,6 @@
     "eval:llm": "tsx src/evaluation/run-live.ts",
     "runtime:reset": "node --env-file=.env --import tsx src/reset-runtime.ts",
     "conversation:close-active-peers": "node --env-file=.env --import tsx scripts/close-active-conversations.ts",
-    "data:reset-agent": "node --env-file=.env.ao --import tsx scripts/reset-agent-data.ts",
     "output:measure": "node --env-file=.env --import tsx scripts/measure-output-style.ts"
   },
   "devDependencies": {

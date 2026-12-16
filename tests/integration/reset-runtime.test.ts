@@ -10,7 +10,7 @@ import { createIntegrationDatabase, integrationDatabaseConfigured } from "../sup
 const describeDatabase = integrationDatabaseConfigured() ? describe : describe.skip;
 
 describeDatabase("reset runtime", () => {
-  it("NFR-11: resets isolated data, preserves bot config, and refuses a running bot", async () => {
+  it("NFR-11: resets isolated data, preserves web data and bot config, and refuses a running bot", async () => {
   const database = createIntegrationDatabase();
   const { pool } = database;
   await mkdir("var", { recursive: true });
@@ -23,6 +23,13 @@ describeDatabase("reset runtime", () => {
     lock = await pool.connect();
     await initializeAgent(pool, config);
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,output,completed_at) VALUES ('old-reflection',$1,0,'completed','{}','{}',now())", [config.agent.id]);
+    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value) VALUES ($1,'user-main','callName','known','reset-value')", [config.agent.id]);
+    await pool.query("INSERT INTO background_experiences(id,agent_id,occurred_at,phase,place,relationship,action,feeling,outcome,lesson,importance) VALUES ('reset-background',$1,now(),'phase','place','relationship','action','feeling','outcome','lesson','normal')", [config.agent.id]);
+    await pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ($1,'user-main','reset-cluster',1)", [config.agent.id]);
+    await pool.query("INSERT INTO conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('reset-conversation',$1,'active','reset','user-main',now(),now())", [config.agent.id]);
+    await pool.query("INSERT INTO conversation_messages(agent_id,external_message_id,parent_known,conversation_id,direction,created_at) VALUES ($1,'reset-message',true,'reset-conversation','inbound',now())", [config.agent.id]);
+    await pool.query("INSERT INTO web_resources(id,canonical_url,first_seen_at,last_seen_at) VALUES ('reset-web-resource','https://example.com/reset',now(),now())");
+    await pool.query("INSERT INTO web_snapshots(id,resource_id,agent_id,fetched_url,title,raw_file_path,content_hash,fetched_at,source_run_id,source_tool_call_id) VALUES ('reset-web-snapshot','reset-web-resource',$1,'https://example.com/reset','reset title','var/web-archive/reset.html','reset-hash',now(),'reset-run','reset-tool')", [config.agent.id]);
     await pool.query("UPDATE agents SET config='{\"persona\":\"keep\"}'");
     await pool.query("UPDATE agent_states SET mood='changed',version=99");
     await pool.query("INSERT INTO agent_lock_keys(agent_id,lock_key) VALUES ($1,765432109)", [config.agent.id]);
@@ -47,6 +54,13 @@ describeDatabase("reset runtime", () => {
     expect((await pool.query<{ config: unknown }>("SELECT config FROM agents")).rows[0]?.config).toEqual({ persona: "keep" });
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM autonomous_schedules")).rows[0]?.count).toBe("3");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM reflection_runs")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_basic_knowledge")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM background_experiences")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_topic_clusters")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversations")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversation_messages")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM web_resources")).rows[0]?.count).toBe("1");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM web_snapshots")).rows[0]?.count).toBe("1");
     await expect(access(root)).rejects.toThrow();
   } finally {
     if (lock !== undefined) { await lock.query("SELECT pg_advisory_unlock_all()"); lock.release(); }

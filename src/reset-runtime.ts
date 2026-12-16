@@ -10,7 +10,8 @@ async function main(): Promise<void> {
   if (!process.env.POSTGRES_URL) throw new Error("POSTGRES_URL is required");
   const directory = resolve("config/initial-self");
   const configs = await Promise.all((await readdir(directory)).filter(name => /\.ya?ml$/.test(name)).map(name => loadInitialSelfFile(resolve(directory, name))));
-  const roots = [process.env.QUEUE_ROOT ?? "./var/queue", process.env.WEB_ARCHIVE_ROOT ?? "./var/web-archive"];
+  // Runtime queue is archived; web archive is deliberately retained.
+  const roots = [process.env.QUEUE_ROOT ?? "./var/queue"];
   const pool = new Pool({ connectionString: process.env.POSTGRES_URL.replace("postgresql+psycopg://", "postgresql://"), connectionTimeoutMillis: 5000 });
   try { console.log(JSON.stringify(await resetRuntime(pool, configs, roots, parseSchedulerTimings(process.env)), null, 2)); }
   finally { await pool.end(); }

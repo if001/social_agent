@@ -7,7 +7,7 @@ import { initialSelfPersonModelChanges } from "../application/initial-self-perso
 import type { SchedulerTimings } from "../config/config.js";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
-import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, concernActivities, concerns, events, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, outboxMessages, personModelAspects, personModels, reflectionAttempts, reflectionMemoryBatches, reflectionRuns, runtimeCorrelations, runtimeRateWindows, scheduledTasks, stateChanges, toolExecutions, webResources, webSnapshots } from "../infrastructure/persistence/schema.js";
+import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, backgroundExperiences, concernActivities, concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concerns, conversationMessages, conversationRouteDecisions, conversations, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, g3Tasks, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, personBasicKnowledge, personModelAspects, personModels, personTopicAssignments, personTopicClusters, predictionRecords, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, runtimeCorrelations, runtimeRateWindows, scheduledTasks, selfChangeRecords, selfChanges, stateChanges, toolExecutions } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
@@ -44,7 +44,16 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         const lock = await tx.execute(sql<{ acquired: boolean }>`SELECT pg_try_advisory_xact_lock(${key}) AS acquired`);
         if (lock.rows[0]?.acquired !== true) throw new Error(`Stop the bot before resetting: ${id}`);
       }
-      for (const table of [stateChanges, toolExecutions, concernActivities, concerns, reflectionAttempts, reflectionMemoryBatches, agentRuns, events, reflectionRuns, memoryWebEvidence, memorySubjects, memoryMutations, memories, webSnapshots, webResources, scheduledTasks, autonomousSchedules, outboxMessages, messageReceipts, runtimeCorrelations, runtimeRateWindows]) await tx.delete(table);
+      for (const table of [
+        reflectionToolExecutions, reflectionResolutions, reflectionMemoryBatches, reflectionAttempts, selfChangeRecords, selfChanges, reflectionRuns,
+        stateChanges, toolExecutions,
+        concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concernActivities, concerns,
+        conversationRouteDecisions, conversationMessages, conversations,
+        observationGateDecisions, eventProjections, eventExperiences, eventSubjects, experienceIntegrations, agentRuns, events,
+        memoryWebEvidence, memorySubjects, memoryMutations, personTopicAssignments, personTopicClusters, memories,
+        backgroundExperiences, personBasicKnowledge, predictionRecords, g3Tasks, scheduledTasks, autonomousSchedules,
+        outboxMessages, messageReceipts, runtimeCorrelations, runtimeRateWindows
+      ]) await tx.delete(table);
       for (const { id } of storedAgents) {
       const config = configs.find(config => config.agent.id === id);
       if (!config) throw new Error(`Missing initial Self: ${id}`);
