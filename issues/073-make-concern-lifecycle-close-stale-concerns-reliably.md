@@ -126,3 +126,13 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 - NFR-17：通常commit、target retry、再実行で`status-changed` / `closed`が重複せず、終了scheduleが削除されるintegration test。
 - FR-25, NFR-17：実DBのReflection実行後にConcern、Activity、scheduleをread-backする運用検証。
 - NFR-22：Concern lifecycleのpromptが意味判断をReflectorへ要求し、Runtimeに特定語フィルターによるclose経路がないことを確認するunit test。
+
+
+## 追加検証
+
+- `tests/integration/persistence.test.ts`へstale closeのreal DB integration testを追加した。
+  - 2つの完了Reflection Sessionで提示された古いactive Concern
+  - 並行する通常Reflection完了後の`complete`でstale close
+  - Concernのinactive化、`deactivated` Activity 1件、再実行時の冪等性をread-back
+- AC-073-6のうち、Reflection完了後の終了・監査・再実行冪等性は確認した。
+- 維持対象と旧schedule cleanupを含む完全な実DB read-backは引き続き確認が必要。

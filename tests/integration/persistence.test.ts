@@ -1048,6 +1048,24 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ status: string }>("SELECT status FROM reflection_attempts WHERE reflection_id=$1 AND target='reconciliation'", [reflectionId])).rows[0]?.status).toBe("completed");
   });
 
+  it("FR-25, NFR-17, AC-073-6: closes a stale active Concern after Reflection completion idempotently", async () => {
+    const agentId = "stale-close-agent";
+    const reflectionId = "stale-current";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at,updated_at) VALUES ('stale-concern',$1,'古い関心','[\"curiosity\"]','active','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')", [agentId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('stale-created','stale-concern','created','2026-01-01T00:00:00Z')");
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('stale-ref-1',$1,0,'completed','{}','2026-01-02T00:00:00Z'),('stale-ref-2',$1,0,'completed','{}','2026-01-03T00:00:00Z'),($2,$1,0,'pending','{}',NULL)", [agentId, reflectionId]);
+    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input) VALUES ('stale-current:concern',$1,'concern','completed','{}')", [reflectionId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reflection_id,occurred_at) VALUES ('stale-presented-1','stale-concern','presented','stale-ref-1','2026-01-02T00:00:00Z'),('stale-presented-2','stale-concern','presented','stale-ref-2','2026-01-03T00:00:00Z')");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-01T00:00:00Z"), undefined, undefined, { staleAfterMs: 1_000, minReflectionSessions: 2 });
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
+    await repository.complete(input);
+    await repository.complete(input);
+    expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='stale-concern'")).rows[0]?.status).toBe("inactive");
+    expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM concern_activities WHERE concern_id='stale-concern' AND kind='deactivated'")).rows[0]?.count).toBe(1);
+    expect((await pool.query<{ status: string }>("SELECT status FROM reflection_runs WHERE id=$1", [reflectionId])).rows[0]?.status).toBe("completed");
+  });
+
   it("C-10, C-55, FR-10, FR-57: commits only the Memory Reflector's selected evidence from a 32 Event Session", async () => {
     const agentId = "reflection-memory-evidence-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
