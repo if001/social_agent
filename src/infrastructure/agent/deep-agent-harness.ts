@@ -181,7 +181,7 @@ function repairToolEvidence(executions: readonly ToolExecutionRecord[], registry
     ok: execution.ok,
     ...(execution.ok
       ? { result: projectToolResultForModel(execution.name, execution.result ?? null, registry, "recent-experience") }
-      : { error: projectToolResultForModel(execution.name, { error: execution.error ?? "Tool failed" }, registry, "recent-experience") })
+      : { error: projectToolResultForModel(execution.name, { error: execution.error ?? "Tool failed" }, undefined, "recent-experience") })
   }));
 }
 /** Removes Runtime-only record fields from fixed model input. Tool Result

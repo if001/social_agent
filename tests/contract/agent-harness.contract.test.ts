@@ -27,6 +27,21 @@ describe("AgentHarness contract", () => {
   it("FR-77: uses the shared ID-free view for repair payloads and Tool evidence", () => {
     expect(agentCoreModelView({ id: "event-1", eventId: "event-1", value: { memoryId: "memory-1", content: "根拠" } })).toEqual({ value: { content: "根拠" } });
   });
+  it("FR-77: keeps the failure reason in repair Tool evidence without applying success views", async () => {
+    let calls = 0; const prompts: string[] = [];
+    const registry = new ToolRegistry([{ name: "lookup", description: "Lookup", schema: z.object({}), resultPolicy: { kind: "standard", modelView: () => "EMPTY_SUCCESS_VIEW" }, execute: () => Promise.resolve({ ok: true }) }]);
+    const invoker: DeepAgentInvoker = { invoke: ({ messages }, options) => {
+      prompts.push(messages[0]?.content ?? "");
+      const first = calls++ === 0;
+      return Promise.resolve({ structuredResponse: first ? { invalid: true } : output, ...(first ? { toolExecutions: [{ callId: "tool-1", runId: options.runId, eventId: options.eventId, name: "lookup", input: {}, ok: false, error: "database unavailable: secret", startedAt: fixtureInstant, finishedAt: fixtureInstant }] } : {}) });
+    } };
+    const input = agentCoreInputFixture(); input.availableTools = [{ name: "lookup", description: "Lookup", inputSchema: {} }];
+    const harness = new DeepAgentHarness({ invoker, registeredToolNames: new Set(["lookup"]), toolRegistry: registry, maxRepairs: 1 });
+    await harness.run(input, new AbortController().signal);
+    expect(prompts[1]).toContain("database unavailable: secret");
+    expect(prompts[1]).not.toContain("EMPTY_SUCCESS_VIEW");
+  });
+
   it("FR-5, FR-12: rejects the removed legacy output shape", () => {
     expect(() => AgentCoreOutputSchema.parse({ interpretation: { activeMotive: { description: "legacy" } }, action: output.action })).toThrow();
   });
