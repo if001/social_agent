@@ -1074,6 +1074,23 @@ State Patch
 
 各pairはstatefulとbaselineを持ち、同じObservationで比較する。自動testの成功だけで人格らしさを実証済みとはせず、反復live evaluationと保存artifactで評価する。
 
+### PersonKnowingProfile評価（Continuous Drive / Attention layer）
+
+profileの評価は次のbaseline-stateful pairで行う。
+
+```text
+- profile-name-gap
+- profile-basic-person
+- profile-person-concern
+```
+
+評価対象はname-gap / basic-gap / person-depth / concernの候補比較である。
+semantic rubricはprioritizes-name-gap-over-deep-topic、compares-basic-gap-and-person-depth、compares-person-depth-and-concern、allows-concern-focus-with-accumulated-person-modelを含む。
+hard assertionsと80% pass条件を満たすことを確認する。
+Agent Coreへprofile / coverage / askPolicyを渡さず、profileを変えてもactive Concernを強制変更しない。
+
+
+
 ## 33. 現時点で残す論点
 
 ### Memory Retrieval方式

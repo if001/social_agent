@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: docs
 plan: []
 requirements: [追加]
@@ -45,17 +45,19 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-333-change.md](..
 
 ## Acceptance criteria
 
-- [ ] AC-1: PersonKnowingProfileの評価layerとscenarioが一次ドキュメントに定義されている。
-- [ ] AC-2: name-gap / basic-gap / person-depth / concernのrubricが要件・テスト方針に反映されている。
-- [ ] AC-3: Agent Coreへprofileを渡さない制約と評価方法が矛盾しない。
-- [ ] AC-4: spec-analyze changeでCRITICAL / HIGHがない。
+- [x] AC-1: PersonKnowingProfileの評価layerとscenarioが一次ドキュメントに定義されている。
+- [x] AC-2: name-gap / basic-gap / person-depth / concernのrubricが要件・テスト方針に反映されている。
+- [x] AC-3: Agent Coreへprofileを渡さない制約と評価方法が矛盾しない。
+- [x] AC-4: spec-analyze changeでCRITICAL / HIGHがない。
 
 ## Tests
 
 - NFR-12 / FR-90 / FR-94: profile評価シナリオとrubricがトレースできること。
 
 
-## 実装メモ（承認待ち）
+## 実装メモ
 
 - requirements / TEST_STRATEGY / 設計メモへContinuous Drive・Attention layerのprofile評価、3 pair、rubric、80%条件を追記した。
-- 一次ドキュメント`spec/personal-agent-implementation-design-v2.md`の評価シナリオ一覧はPersonKnowingProfileを含まないままであり、一次ドキュメント変更の承認待ち。承認後にIssueをdoneにする。
+- ユーザー承認を受けて一次ドキュメント`spec/personal-agent-implementation-design-v2.md`の評価シナリオ一覧へPersonKnowingProfile評価を追記した。
+- Agent Coreへprofile / coverage / askPolicyを渡さない制約と、active Concernを強制変更しないことを明記した。
+- レビュー: docs/work/reviews/2026-12-16-issue-338.md
