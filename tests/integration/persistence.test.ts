@@ -874,6 +874,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm') ON CONFLICT (agent_id) DO NOTHING", [agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,$2,0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`self:${agentId}`, agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,'user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`other:${agentId}:user-main`, agentId]);
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ($1,'character','   ','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary", [`other:${agentId}:user-main`]);
     for (const field of PersonBasicFieldSchema.options) {
       await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ($1,'user-main',$2,'known','value',ARRAY[]::text[],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known'", [agentId, field]);
     }

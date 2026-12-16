@@ -20,7 +20,13 @@ describe("person model unfilled aspects", () => {
   });
 
   it("FR-90: treats a missing person model as all aspects unfilled", () => {
-    expect(unfilledPersonModelAspects(undefined).map(({ aspect }) => aspect)).toEqual(["character", "values", "communicationStyle", "boundaries", "stance"]);
+    expect(unfilledPersonModelAspects(undefined)).toEqual([
+      { aspect: "character", label: "相手の考え方・行動の傾向", confidence: "missing" },
+      { aspect: "values", label: "相手の価値観・大切にしていること", confidence: "missing" },
+      { aspect: "communicationStyle", label: "相手の話し方・受け取り方", confidence: "missing" },
+      { aspect: "boundaries", label: "相手の避けたいこと・境界", confidence: "missing" },
+      { aspect: "stance", label: "相手との距離感・関係への態度", confidence: "missing" }
+    ]);
   });
 
   it("FR-90: treats an empty summary as unfilled even when confidence is confirmed", () => {

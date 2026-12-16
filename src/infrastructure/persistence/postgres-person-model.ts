@@ -57,7 +57,7 @@ export class PostgresPersonModelRepository implements PersonModelRepository {
       observerAgentId: row.observerAgentId,
       subjectId: row.subjectId,
       version: row.version,
-      aspects: aspects.map(({ aspect, summary, confidence, updatedAt }) => ({ aspect: aspect as PersonModelAspect, summary, confidence: confidence as "confirmed" | "inferred" | "uncertain", updatedAt: updatedAt.toISOString() }))
+      aspects: aspects.filter(({ summary }) => summary.trim() !== "").map(({ aspect, summary, confidence, updatedAt }) => ({ aspect: aspect as PersonModelAspect, summary, confidence: confidence as "confirmed" | "inferred" | "uncertain", updatedAt: updatedAt.toISOString() }))
     });
   }
 }
