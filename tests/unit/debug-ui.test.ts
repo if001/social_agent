@@ -223,6 +223,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("snapshot.personKnowingProfile===undefined?'なし'");
     expect(page).toContain("basic '+Number(snapshot.personKnowingProfile.basicCoverage).toFixed(3)");
     expect(page).toContain("Number(c.score).toFixed(3)");
+    expect(page).toContain("c.reason");
     expect(page.split("function inputHtml").length).toBe(2);
     expect(page).toContain("metrics-days");
     expect(page).toContain("/metrics?days=");
@@ -346,6 +347,7 @@ describe("Agent Debug UI", () => {
     const post = eventPostProcessView({ ...detail, run });
     expect(post.concernLifecycle).toEqual([]);
     expect(post.experienceIntegration).toMatchObject({ memory: { total: 2, byOperation: { create: 1, update: 1 } } });
+    expect(post.experienceIntegration).not.toHaveProperty("relationshipChanges");
     expect(post.delivery).toEqual([{ status: "sent", attempt: 0, destination: "discord" }]);
   });
 

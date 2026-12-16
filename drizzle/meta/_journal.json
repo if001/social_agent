@@ -645,6 +645,13 @@
       "when": 1797349337551,
       "tag": "0091_wide_shen",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797387749691,
+      "tag": "0092_young_magus",
+      "breakpoints": true
     }
   ]
 }
