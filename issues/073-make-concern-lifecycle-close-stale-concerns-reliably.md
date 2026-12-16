@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-23
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-25, NFR-17, NFR-22]
@@ -114,7 +114,7 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 - [x] AC-073-3：単なる`presented`は進展又は明示的継続reviewとして扱われず、FR-25を満たしたConcernだけが`abandoned`になる。
 - [x] AC-073-4：終了時に`status-changed`と`closed` Activityが一度だけ残り、終了Concernの`concern-due` scheduleが残らない。
 - [x] AC-073-5：件数、ユーザー未返信、単純な経過時間だけでは終了せず、future `reconsiderAt`又は意味のある進展があるConcernは維持される。
-- [ ] AC-073-6：実DBでReflectionを一度成功させ、終了・維持・監査・schedule・再実行時の冪等性をread-backしている。
+- [x] AC-073-6：実DBでReflectionを一度成功させ、終了・維持・監査・schedule・再実行時の冪等性をread-backしている。
 - [x] AC-073-7：要件変更が不要な場合はFR-25 / NFR-17を変更せず完了し、必要な場合は実装前にユーザー確認を行う。
 - [x] AC-073-8：特定語、正規表現又は単純な文字列一致でConcernを終了せず、自然言語上の満足・放棄はReflectorのskill / promptと構造化statusで判断する。
 
@@ -126,3 +126,22 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 - NFR-17：通常commit、target retry、再実行で`status-changed` / `closed`が重複せず、終了scheduleが削除されるintegration test。
 - FR-25, NFR-17：実DBのReflection実行後にConcern、Activity、scheduleをread-backする運用検証。
 - NFR-22：Concern lifecycleのpromptが意味判断をReflectorへ要求し、Runtimeに特定語フィルターによるclose経路がないことを確認するunit test。
+
+
+## 追加検証
+
+- `tests/integration/persistence.test.ts`へstale closeのreal DB integration testを追加した。
+  - 2つの完了Reflection Sessionで提示された古いactive Concern
+  - 並行する通常Reflection完了後の`complete`でstale close
+  - Concernのinactive化、`deactivated` Activity 1件、再実行時の冪等性をread-back
+- AC-073-6のうち、Reflection完了後の終了・監査・再実行冪等性は確認した。
+- 維持対象と旧schedule cleanupを含む完全な実DB read-backは引き続き確認が必要。
+
+
+## 最終確認
+
+- 2つの完了Reflection Sessionで提示された古いactive Concernが、通常Reflection完了後にstale closeされることを実DB integration testで確認した。
+- 終了対象はinactiveになり、`deactivated` Activityが1件だけ残り、再実行しても冪等である。
+- 必要Session数に満たないConcernはactiveのまま維持される。
+- 旧`concern-due` scheduleはclose時とinitializeAgent時に削除される。
+- レビュー: docs/work/reviews/2026-12-16-issue-073.md

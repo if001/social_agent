@@ -118,6 +118,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ subject_id: string; observer_agent_id: string }>("SELECT subject_id,observer_agent_id FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1", [config.agent.id])).rows).toEqual([{ subject_id: "user-main", observer_agent_id: config.agent.id }]);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
     expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "reflection", delay_ms: 3_000 }]);
+    await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ('legacy-concern-due',$1,'concern-due','legacy','2026-01-01T00:00:00Z')", [config.agent.id]);
     await pool.query("UPDATE person_model_aspects SET summary='経験で得た傾向' WHERE person_model_id='self:configured-agent' AND aspect='character'");
     await pool.query("UPDATE agent_states SET mood_vector=$2 WHERE agent_id=$1", [config.agent.id, { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }]);
     await setConcerns(config.agent.id, [{ id: "concern-existing", focus: "継続中の関心", motiveKinds: ["self-continuity"], status: "active" }]);
@@ -125,6 +126,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:configured-agent:peer-extra','configured-agent','peer-extra',0)");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('other:configured-agent:peer-extra','character','学習した相手','inferred')");
     await initializeAgent(pool, config, initialTimings);
+    expect((await pool.query("SELECT 1 FROM autonomous_schedules WHERE id='legacy-concern-due'")).rowCount).toBe(0);
     expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='user-main'", [config.agent.id])).rowCount).toBe(1);
     expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='peer-extra'", [config.agent.id])).rowCount).toBe(1);
     const loaded = await pool.query<{ character: string; commitments: string[]; mood: unknown }>("SELECT pa.summary AS character,s.commitments,s.mood_vector AS mood FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pa ON pa.person_model_id=pm.id AND pa.aspect='character' WHERE a.id=$1", [config.agent.id]);
@@ -1046,6 +1048,41 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ anchor_memory_id: string; tool: string }>("SELECT anchor_memory_id,tool FROM reflection_tool_executions WHERE reflection_id=$1", [reflectionId])).rows).toEqual([{ anchor_memory_id: anchor.id, tool: "memory_search" }]);
     await repository.completeTarget(selected, "reconciliation");
     expect((await pool.query<{ status: string }>("SELECT status FROM reflection_attempts WHERE reflection_id=$1 AND target='reconciliation'", [reflectionId])).rows[0]?.status).toBe("completed");
+  });
+
+  it("FR-25, NFR-17, AC-073-6: closes a stale active Concern after Reflection completion idempotently", async () => {
+    const agentId = "stale-close-agent";
+    const reflectionId = "stale-current";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at,updated_at) VALUES ('stale-concern',$1,'古い関心','[\"curiosity\"]','active','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')", [agentId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('stale-created','stale-concern','created','2026-01-01T00:00:00Z')");
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('stale-ref-1',$1,0,'completed','{}','2026-01-02T00:00:00Z'),('stale-ref-2',$1,0,'completed','{}','2026-01-03T00:00:00Z'),($2,$1,0,'pending','{}',NULL)", [agentId, reflectionId]);
+    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input) VALUES ('stale-current:concern',$1,'concern','completed','{}')", [reflectionId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reflection_id,occurred_at) VALUES ('stale-presented-1','stale-concern','presented','stale-ref-1','2026-01-31T00:00:00Z'),('stale-presented-2','stale-concern','presented','stale-ref-2','2026-01-31T00:00:00Z')");
+    await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ('stale-concern-due',$1,'concern-due','古いschedule','2026-01-02T00:00:00Z')", [agentId]);
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-01T00:00:00Z"), undefined, undefined, { staleAfterMs: 2 * 86_400_000, minReflectionSessions: 2 });
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
+    await repository.complete(input);
+    await repository.complete(input);
+    expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='stale-concern'")).rows[0]?.status).toBe("inactive");
+    expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM concern_activities WHERE concern_id='stale-concern' AND kind='deactivated'")).rows[0]?.count).toBe(1);
+    expect((await pool.query<{ status: string }>("SELECT status FROM reflection_runs WHERE id=$1", [reflectionId])).rows[0]?.status).toBe("completed");
+    expect((await pool.query("SELECT 1 FROM autonomous_schedules WHERE id='stale-concern-due'")).rowCount).toBe(0);
+  });
+
+  it("FR-25, NFR-17, AC-073-6: keeps a Concern that has fewer than the required Reflection presentations", async () => {
+    const agentId = "kept-concern-agent";
+    const reflectionId = "kept-current";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at,updated_at) VALUES ('kept-concern',$1,'維持する関心','[\"curiosity\"]','active','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')", [agentId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('kept-created','kept-concern','created','2026-01-01T00:00:00Z')");
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('kept-ref-1',$1,0,'completed','{}','2026-01-02T00:00:00Z'),($2,$1,0,'pending','{}',NULL)", [agentId, reflectionId]);
+    await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input) VALUES ('kept-current:concern',$1,'concern','completed','{}')", [reflectionId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reflection_id,occurred_at) VALUES ('kept-presented-current','kept-concern','presented','kept-current','2026-02-01T00:00:00Z')");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-01T00:00:00Z"), undefined, undefined, { staleAfterMs: 2 * 86_400_000, minReflectionSessions: 2 });
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
+    await repository.complete(input);
+    expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='kept-concern'")).rows[0]?.status).toBe("active");
   });
 
   it("C-10, C-55, FR-10, FR-57: commits only the Memory Reflector's selected evidence from a 32 Event Session", async () => {

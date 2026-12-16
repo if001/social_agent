@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../application/concern-deactivation.js";
 import { ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { concernActivities, concerns } from "./schema.js";
+import { autonomousSchedules, concernActivities, concerns } from "./schema.js";
 
 const DAY_MS = 86_400_000;
 
@@ -68,6 +68,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
 
   async update(input: { readonly agentId: string; readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly MotiveKind[]; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
       const updated = await transaction.update(concerns).set({ focus: input.focus, motiveKinds: [...input.motiveKinds], version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
         eq(concerns.id, input.concernId),
@@ -90,6 +91,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
 
   async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
       const updated = await transaction.update(concerns).set({ status: "inactive", version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
         eq(concerns.id, input.concernId),

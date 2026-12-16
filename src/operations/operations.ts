@@ -77,7 +77,7 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       await tx.update(agents).set({ familyId: family.id, updatedAt: now }).where(eq(agents.id, agent.id));
       await tx.update(agentStates).set({ commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
     }
-    await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review"])));
+    await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review", "concern-due"])));
     // Persist the same clock value as `updatedAt`; otherwise a slow transaction
     // shortens an interval before the scheduler has ever seen it.
     const scheduledAt = new Date();
