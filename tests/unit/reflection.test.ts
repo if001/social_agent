@@ -68,6 +68,34 @@ describe("Reflection", () => {
     expect(failures).toHaveLength(0);
   });
 
+  it("FR-90: runs only the requested person-review targets", async () => {
+    const reflected: string[] = [];
+    const committed: string[] = [];
+    const reflection = new TargetedReflection({
+      load: () => Promise.resolve({ ...input, reviewScope: "person-review" as const }),
+      refresh: (value) => Promise.resolve(value),
+      beginTarget: () => Promise.resolve("pending"),
+      memoryBatches: (value) => Promise.resolve([{ batchIndex: 0, events: value.events }]),
+      beginMemoryBatch: () => Promise.resolve("pending"),
+      commitMemoryBatch: () => Promise.resolve(),
+      failMemoryBatch: () => Promise.resolve(),
+      completeMemoryTarget: () => Promise.resolve(),
+      commitTarget: (_value, target) => { committed.push(target); return Promise.resolve(); },
+      failTarget: () => Promise.resolve(),
+      blockTarget: () => Promise.resolve(),
+      complete: () => Promise.resolve(),
+      fail: () => Promise.resolve()
+    }, {
+      reflect: (target) => {
+        reflected.push(target);
+        return Promise.resolve({ output: target === "person-basic" ? { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } } : { personModelChanges: [] }, toolExecutions: [] });
+      }
+    });
+    await reflection.process("person-review:scope-test", "agent-a", new AbortController().signal, ["person-basic", "relationship"]);
+    expect(reflected).toEqual(["person-basic", "relationship"]);
+    expect(committed).toEqual(["person-basic", "relationship"]);
+  });
+
   it("FR-71: processes a fixed 64 Event Session as four 16-Event Formation batches before one integration pass", async () => {
     const events = Array.from({ length: 64 }, (_, index) => ({ id: `event-${String(index + 1)}`, occurredAt: `2026-01-01T00:${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}Z`, summary: `Event ${String(index + 1)}` }));
     const calls: { target: string; eventIds: readonly string[] }[] = [];

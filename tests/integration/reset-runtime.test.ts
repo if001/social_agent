@@ -52,7 +52,7 @@ describeDatabase("reset runtime", () => {
     expect(resetState?.mood.updatedAt).toEqual(expect.any(String));
     expect(resetState?.mood.levels).toEqual(config.initialState.mood);
     expect((await pool.query<{ config: unknown }>("SELECT config FROM agents")).rows[0]?.config).toEqual({ persona: "keep" });
-    expect((await pool.query<{ count: string }>("SELECT count(*) FROM autonomous_schedules")).rows[0]?.count).toBe("3");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM autonomous_schedules")).rows[0]?.count).toBe("4");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM reflection_runs")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_basic_knowledge")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM background_experiences")).rows[0]?.count).toBe("0");

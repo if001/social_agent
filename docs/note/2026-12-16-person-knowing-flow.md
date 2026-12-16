@@ -344,3 +344,24 @@ person_modelとMemoryが蓄積する
 - 340: age / livingSituationをbasicCoverageへ含める
 - 341: person-depthを未充足aspectから作り、memory-gap候補を追加する
 - 342: 初期のother person_modelを「まだ知らない」にする
+
+## 会話の区切りでのperson-review
+
+日次のReflectionとは別に、会話が落ち着いたときに`person-basic`と`relationship`だけを実行する。Memory、Concern、SelfChangeはこの実行で更新しない。
+
+```text
+最後のEventから一定時間、新しいEventがない
+かつ
+前回のReflection完了後に未処理のEventまたはMemoryが一定数ある
+かつ
+未処理のMemoryが1件以上ある
+```
+
+この条件を満たすと、person-reviewのReflectionが作られる。Eventだけが新しく、Memoryが新しい場合は実行しない。待ち時間と必要件数は環境変数で設定する。
+
+```text
+PERSON_REVIEW_QUIET_MS=600000
+PERSON_REVIEW_MIN_PENDING=3
+```
+
+person-reviewは`person-review:`で始まるreflection IDで実行する。日次のReflectionは、この実行を前回のEvent windowとして使わない。person-reviewはEvent windowを進めず、次の日次Reflectionが作成するMemory、Concern、Selfの入力へ影響させない。

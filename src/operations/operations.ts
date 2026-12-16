@@ -29,9 +29,9 @@ export async function registerInitialAgents(pool: Pool, configs: readonly Initia
   });
 }
 
-type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs">>;
+type InitializationTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs" | "personReviewQuietMs">>;
 
-export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {
+export async function initializeAgent(pool: Pool, config: InitialSelfConfig, timings: InitializationTimings = { autonomyReviewIntervalMs: 86_400_000, concernFormationIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000, personReviewQuietMs: 600_000 }, options: { readonly overwriteConfiguredSelf?: boolean; readonly backgroundExperience?: BackgroundExperienceFile } = {}): Promise<void> {
   const { family, agent, initialState } = config;
   const initialSelf = initialSelfFromConfig(config);
   const database = createRuntimeDatabase(pool);
@@ -85,7 +85,8 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
     await tx.insert(autonomousSchedules).values([
       { id: `idle:${agent.id}`, agentId: agent.id, kind: "idle", reason: "一定期間の無活動を契機に、現在のSelf、State、Memoryから行動を検討する", nextDueAt: new Date(now + timings.autonomyReviewIntervalMs), updatedAt: scheduledAt },
       { id: `concern-formation:${agent.id}`, agentId: agent.id, kind: "concern-formation", reason: "Self、経験、関係、探索領域から今後も残る関心を形成する", nextDueAt: new Date(now + (timings.concernFormationIntervalMs ?? timings.autonomyReviewIntervalMs)), updatedAt: scheduledAt },
-      { id: `reflection:${agent.id}`, agentId: agent.id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs), updatedAt: scheduledAt }
+      { id: `reflection:${agent.id}`, agentId: agent.id, kind: "reflection", reason: "蓄積したEvent logをMemoryと長期状態へ統合する", nextDueAt: new Date(now + timings.stateReviewIntervalMs), updatedAt: scheduledAt },
+      { id: `person-review:${agent.id}`, agentId: agent.id, kind: "person-review", reason: "会話の区切りでPersonBasicKnowledgeとperson_modelを更新する", nextDueAt: new Date(now + (timings.personReviewQuietMs ?? 600_000)), updatedAt: scheduledAt }
     ]).onConflictDoNothing({ target: autonomousSchedules.id });
   });
   if (options.backgroundExperience !== undefined) {

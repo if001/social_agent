@@ -127,7 +127,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ kind: string }>("SELECT kind FROM autonomous_schedules WHERE agent_id=$1 AND kind='idle'", [config.agent.id])).rows).toEqual([{ kind: "idle" }]);
     expect((await pool.query<{ subject_id: string; observer_agent_id: string }>("SELECT subject_id,observer_agent_id FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1", [config.agent.id])).rows).toEqual([{ subject_id: "user-main", observer_agent_id: config.agent.id }]);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
-    expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "reflection", delay_ms: 3_000 }]);
+    expect((await pool.query<{ kind: string; delay_ms: number }>("SELECT kind,round(extract(epoch FROM (next_due_at-updated_at))*1000)::int AS delay_ms FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [config.agent.id])).rows).toEqual([{ kind: "concern-formation", delay_ms: 2_000 }, { kind: "idle", delay_ms: 2_000 }, { kind: "person-review", delay_ms: 600_000 }, { kind: "reflection", delay_ms: 3_000 }]);
     await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ('legacy-concern-due',$1,'concern-due','legacy','2026-01-01T00:00:00Z')", [config.agent.id]);
     await pool.query("UPDATE person_model_aspects SET summary='経験で得た傾向' WHERE person_model_id='self:configured-agent' AND aspect='character'");
     await pool.query("UPDATE agent_states SET mood_vector=$2 WHERE agent_id=$1", [config.agent.id, { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }]);
@@ -895,6 +895,25 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-90: lets daily Reflection use its own Event window after a person-review run", async () => {
+    const agentId = "person-review-window-agent";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('full-window-run',$1,0,'completed',$2,'2026-01-01T00:00:00Z'),('person-review:quick-window-run',$1,0,'completed',$3,'2026-01-01T01:00:00Z')", [agentId, JSON.stringify({ eventWindowEnd: "2026-01-01T00:00:00.000Z" }), JSON.stringify({ eventWindowEnd: "2026-01-01T01:00:00.000Z", reviewScope: "person-review" })]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ('window-event-1',$1,'internal','{}','test','completed','2026-01-01T00:30:00Z','2026-01-01T00:30:00Z'),('window-event-2',$1,'internal','{}','test','completed','2026-01-01T01:30:00Z','2026-01-01T01:30:00Z')", [agentId]);
+    await pool.query("INSERT INTO event_experiences(event_id,summary,facts) VALUES ('window-event-1','window1','[]'),('window-event-2','window2','[]')");
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["daily-window-run", "person-review:quick-window-run-2"]), () => new Date("2026-01-02T00:00:00Z"));
+    const daily = await repository.load("daily-window-run", agentId);
+    expect(daily?.events.map(({ id }) => id)).toEqual(["window-event-1", "window-event-2"]);
+    const quick = await repository.load("person-review:quick-window-run-2", agentId);
+    expect(quick?.events.map(({ id }) => id)).toEqual(["window-event-2"]);
+    await pool.query("DELETE FROM event_experiences WHERE event_id LIKE 'window-event-%'");
+    await pool.query("DELETE FROM reflection_runs WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM agent_states WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {
     await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known','京都',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
     const loader = new PostgresAgentContextLoader({
@@ -1403,6 +1422,39 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM events WHERE id IN ('fallback-in','fallback-out-event')");
   });
 
+  it("FR-90: claims person-review only after quiet time and pending Memories", async () => {
+    const agentId = "person-review-trigger-agent";
+    const now = new Date("2026-01-02T00:10:00Z");
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ($1,$2,'person-review','会話の区切り', $3)", [`person-review:${agentId}`, agentId, "2026-01-02T00:00:00Z"]);
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at,created_at) VALUES ('person-review:baseline',$1,0,'completed',$2,'2026-01-01T23:40:00Z','2026-01-01T23:30:00Z')", [agentId, JSON.stringify({ eventWindowEnd: "2026-01-01T23:40:00.000Z", reviewScope: "person-review" })]);
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at) VALUES ('person-review-during-memory',$1,'episodic','Reflection中のMemory','2026-01-01T23:35:00Z','2026-01-01T23:35:00Z')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ('person-review-event',$1,'internal','{}','test','completed','2026-01-01T23:55:00Z','2026-01-01T23:55:00Z')", [agentId]);
+    await pool.query("INSERT INTO event_experiences(event_id,summary,facts) VALUES ('person-review-event','pending event','[]')");
+    const repository = new PostgresScheduleRepository(createRuntimeDatabase(pool), 60_000, agentId, 1_000, 600_000, 2);
+    const first = await repository.claimDue(now, 10);
+    expect(first.some(({ kind }) => kind === "person-review")).toBe(false);
+    const deferred = (await pool.query<{ next_due_at: Date }>("SELECT next_due_at FROM autonomous_schedules WHERE id=$1", [`person-review:${agentId}`])).rows[0];
+    expect(deferred?.next_due_at.toISOString()).toBe("2026-01-02T00:20:00.000Z");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at) VALUES ('person-review-memory',$1,'episodic','新しいMemory','2026-01-01T23:56:00Z','2026-01-01T23:56:00Z')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ('person-review-recent-event',$1,'internal','{}','test','completed','2026-01-02T00:09:30Z','2026-01-02T00:09:30Z')", [agentId]);
+    await pool.query("INSERT INTO event_experiences(event_id,summary,facts) VALUES ('person-review-recent-event','recent event','[]')");
+    await pool.query("UPDATE autonomous_schedules SET next_due_at='2026-01-02T00:00:00Z' WHERE id=$1", [`person-review:${agentId}`]);
+    const recent = await repository.claimDue(now, 10);
+    expect(recent.some(({ kind }) => kind === "person-review")).toBe(false);
+    await pool.query("DELETE FROM events WHERE id='person-review-recent-event'");
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ('person-review-ignored-event',$1,'internal','{}','test','completed','2026-01-02T00:09:45Z','2026-01-02T00:09:45Z')", [agentId]);
+    await pool.query("UPDATE autonomous_schedules SET next_due_at='2026-01-02T00:00:00Z' WHERE id=$1", [`person-review:${agentId}`]);
+    const second = await repository.claimDue(now, 10);
+    expect(second.filter(({ kind }) => kind === "person-review").map(({ id }) => id)).toEqual([`person-review:${agentId}`]);
+    await pool.query("DELETE FROM memories WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM reflection_runs WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM event_experiences WHERE event_id LIKE 'person-review-%'");
+    await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("AC-195: restores missing idle and reflection schedules without moving existing due times", async () => {
     const agentId = "schedule-recovery-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
@@ -1411,7 +1463,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const timings = { autonomyReviewIntervalMs: 60_000, concernFormationIntervalMs: 120_000, stateReviewIntervalMs: 180_000 };
     await repository.ensureAutonomousSchedules(agentId, timings);
     const first = await pool.query<{ kind: string; next_due_at: Date }>("SELECT kind,next_due_at FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [agentId]);
-    expect(first.rows.map(({ kind }) => kind)).toEqual(["concern-formation", "idle", "reflection"]);
+    expect(first.rows.map(({ kind }) => kind)).toEqual(["concern-formation", "idle", "person-review", "reflection"]);
     await repository.ensureAutonomousSchedules(agentId, timings);
     const second = await pool.query<{ kind: string; next_due_at: Date }>("SELECT kind,next_due_at FROM autonomous_schedules WHERE agent_id=$1 ORDER BY kind", [agentId]);
     expect(second.rows.map(({ next_due_at }) => next_due_at.toISOString())).toEqual(first.rows.map(({ next_due_at }) => next_due_at.toISOString()));
