@@ -34,3 +34,18 @@ Issue 324〜338で、PersonBasicKnowledge、person_models、PersonKnowingProfile
 ## Tests
 
 - ドキュメントのため自動テストなし。
+
+
+## 実装メモ
+
+- `docs/note/2026-12-16-person-knowing-flow.md`を作成。
+- 保存先、全体フロー、不足から行動と収集までの循環、Continuous Drive、AttentionCandidate、各モジュールの入出力、更新経路を整理。
+- レビューで次の誤りと不足を修正した。
+  - MemoryはContextLoaderが読み、profile serviceは読まない
+  - profileは対象subjectがある場合だけ計算する
+  - basic-gapはcallNameを除く
+  - concern候補はstate.concerns[0]を渡す現行実装を明記
+  - Continuous DriveのpersonCoverageとcomputationのpersonCoverageを区別
+  - topicBalanceはサイズ1のclusterも含む
+  - ReflectionはMemoryとConcernも更新する
+  - Reflectionのfield再確認はlastConfirmedAtの期限で判定する

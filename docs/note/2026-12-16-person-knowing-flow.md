@@ -18,11 +18,11 @@ Issue 324〜338で追加した、相手の情報を集める仕組みを、実�
 
 | 名前 | 保存先 | 内容 |
 |---|---|---|
-| PersonBasicKnowledge | `person_basic_knowledge` | 相手の基本情報。subject × fieldごとにstatusとvalueを持つ |
+| PersonBasicKnowledge | `person_basic_knowledge` | 相手の基本情報。agentId × subjectId × fieldごとにstatusとvalueを持つ |
 | person_model | `person_models` / `person_model_aspects` | observerがsubjectについて持つ人物像。selfとotherを同じ構造で保存する |
 | Memory | `memories` / `memory_subjects` | Eventから作られた経験・知識。subjectとembeddingを持つ |
-| topic cluster | `person_topic_clusters` / `person_topic_assignments` | Memoryのembeddingをsubjectごとにまとめたクラスタ |
-| PersonKnowingProfile | tableなし | 上記の保存データからContextLoaderのたびに計算する |
+| topic cluster | `person_topic_clusters` / `person_topic_assignments` | MemoryのembeddingをobserverAgentId × subjectIdごとにまとめたクラスタ |
+| PersonKnowingProfile | tableなし | 対象subjectがある場合、上記の保存データからContextLoaderが計算する |
 | AttentionCandidate | tableなし | Continuous Driveが作る、Desire Selector向けの注意候補 |
 
 `Relationship`は`person_models`へ移した。`AgentState`にはRelationshipを保存しない。`user-main`は`agents`にrowを持たず、person_modelのsubjectとして扱う。
@@ -62,8 +62,10 @@ flowchart TB
 
   PBK --> PKS
   PM --> PKS
-  MEM --> PKS
   CLS --> PKS
+  PBK --> CL
+  PM --> CL
+  MEM --> CL
   PKS --> CL
   CL --> CD
   CD --> AT
@@ -86,7 +88,7 @@ flowchart TB
 
 ContextLoaderは、対象subjectのPersonBasicKnowledge、person_model、Memory、topic clusterを読み、Desire Selectorへ渡すContextを作る。ContextLoaderは対象subjectのprofileを計算し、Continuous DriveとAttentionCandidateの作成にも使う。
 
-Desire SelectorはAttentionCandidate、PersonKnowingProfile、PersonBasicKnowledge、other person_model、Concern、Memory、Eventを確認し、今回のfocusとintentionを決める。Agent CoreはそのDesireを前提にActionまたはResponseを作る。
+PersonKnowingProfileは、Eventに対象subjectがある場合に計算する。subjectがないEventやselfだけがsubjectのEventではprofileを作らず、name-gap / basic-gap / person-depth / memory-gapのためのperson候補も作らない。Desire SelectorはAttentionCandidate、PersonKnowingProfile、PersonBasicKnowledge、other person_model、Concern、Memory、Eventを確認し、今回のfocusとintentionを決める。Agent CoreはそのDesireを前提にActionまたはResponseを作る。
 
 ActionまたはResponseからEventが作られ、EventからMemoryが作られる。Memoryは更新後にtopic clusterへ割り当てられる。ReflectionはEventとMemoryからPersonBasicKnowledge、self aspect、other aspectを作る。これらの更新が終わると、次のContextLoaderが新しいprofileを計算できる。
 
@@ -98,14 +100,14 @@ flowchart LR
     G1["basicCoverage / nameDeficit"]
     G2["personModelCoverage / 未充足aspect"]
     G3["topicBreadth / topicDepth"]
-    G4["active Concern"]
+    G4["state.concerns[0]のfocus"]
   end
 
   subgraph Candidates["AttentionCandidate"]
     S1["name-gap / basic-gap"]
     S2["person-depth"]
     S3["memory-gap"]
-    S4["concern"]
+    S4["concern（focusがある場合）"]
   end
 
   subgraph Desire["Desire Selector"]
@@ -144,13 +146,13 @@ flowchart LR
   F --> G3
 ```
 
-この図では、AttentionCandidateがDesireを決めるのではなく、Desire SelectorがEventと照らして候補を選ぶことを示す。scoreが高くてもEventと関係しない候補は採用しない。
+この図では、AttentionCandidateがDesireを決めるのではなく、Desire SelectorがEventと照らして候補を選ぶことを示す。scoreが高くてもEventと関係しない候補は採用しない。Concernの作成と終了はConcernLifecycleが扱う。PersonKnowingProfileはactive Concernを強制終了せず、focusも書き換えない。
 
 ## 不足の計算
 
 ### basicCoverage
 
-`basicCoverage`は`PersonBasicKnowledge`の10 fieldを重み付きで計算する。nameは`callName`の状態から計算する。
+`basicCoverage`は`PersonBasicKnowledge`の10 fieldを重み付きで計算する。呼び名の不足は`callName`の状態から`nameDeficit`として別に計算する。
 
 - 10 fieldは`callName`、`pronouns`、`language`、`timezone`、`location`、`occupation`、`affiliation`、`workStudyStatus`、`livingSituation`、`age`
 - fieldの重みは合計1.10で正規化する
@@ -165,6 +167,7 @@ flowchart LR
 `personModelCoverage`は`person_models`のaspectから計算する。
 
 - aspectはcharacter、values、communicationStyle、boundaries、stance
+- aspectの重みはstanceを0.8、その他を1.0とする
 - confidenceはconfirmedを1、inferredを0.5、uncertainを0とする
 - self person_modelはprofileの対象から外す
 
@@ -180,9 +183,10 @@ flowchart LR
 
 `topicBreadth`と`topicDepth`はMemoryのtopic clusterから計算する。
 
-- クラスタサイズが2以上のものをtopicとして数える
+- `topicCount`はクラスタサイズが2以上のものを数える
 - `topicDepth`はtopicサイズの中央値から計算する
-- `topicBreadth`はtopic数とtopicの偏りから計算する
+- `topicBalance`はサイズ1を含む全クラスタのサイズ分布からエントロピーを計算する
+- `topicBreadth`はtopicCountとtopicBalanceから計算する
 - Memoryの保存後に、別のtransactionでcluster assignmentとmergeを行う
 
 `topicBreadth`と`topicDepth`の不足は`memory-gap`候補のsourceになる。Memoryの内容は、会話や出来事から作られる。
@@ -201,19 +205,19 @@ memoryScore       = wPerson * (1 - topicCoverage) * basicRamp
 concernScore      = wConcern * (0.3 + 0.7 * basicRamp) * (0.4 + 0.6 * personCoverage)
 ```
 
-`personCoverage`は`topicBreadth`、`topicDepth`、`personModelCoverage`から計算する。`topicCoverage`は`topicBreadth`と`topicDepth`を`wBreadth`と`wDepth`で重み付けした値である。
+Continuous Driveの`personCoverage`は、AttentionWeightsの`wBreadth`、`wDepth`、`wModel`で`topicBreadth`、`topicDepth`、`personModelCoverage`を重み付けし、0から1へ収めた値である。`PersonKnowingProfileComputation.personCoverage`は0.35、0.25、0.40の固定の重みを使う別の値である。`topicCoverage`は`topicBreadth`と`topicDepth`を`wBreadth`と`wDepth`で重み付けし、0から1へ収めた値である。`wBreadth`と`wDepth`が両方0の場合は1になる。
 
-`buildContinuousDriveCandidates`は、scoreが0より大きい候補を作り、score順に上位3件へ制限する。
+`buildContinuousDriveCandidates`は、`name-gap`、`basic-gap`、`person-depth`、`memory-gap`をscoreが0より大きい場合に作り、`concern`は`concernFocus`が空でない場合にscoreが0でも作る。候補はscore順に上位3件へ制限する。
 
 | kind | source | labelの例 | score |
 |---|---|---|---|
 | `name-gap` | `nameDeficit` | 相手の呼び名 | `nameScore` |
-| `basic-gap` | 未確認のPersonBasicKnowledge field | 相手の基本情報 | `basicScore` |
+| `basic-gap` | 呼び名以外の未確認PersonBasicKnowledge field | 相手の基本情報 | `basicScore` |
 | `person-depth` | 未充足person_model aspect | 相手の価値観・大切にしていること | `personModelScore` |
 | `memory-gap` | topicBreadth / topicDepthの不足 | 相手の新しい話題・経験 | `memoryScore` |
-| `concern` | active Concern | Concernのfocus | `concernScore` |
+| `concern` | ContextLoaderが渡すConcern focus | Concernのfocus | `concernScore`（focusがある場合はscore 0でも候補になる） |
 
-`basic-gap`のreasonには未確認fieldを列挙する。`person-depth`はaspectごとに候補を作る。`basicRamp`が小さい間は、person-depthとmemory-gapのscoreも小さくなる。
+`basic-gap`のreasonには呼び名以外の未確認fieldを列挙する。`basicGaps`には`callName`も含まれるが、名前は`name-gap`候補で扱う。`person-depth`はaspectごとに候補を作る。`basicRamp`が小さい間は、person-depthとmemory-gapのscoreも小さくなる。
 
 ## モジュールの入力と出力
 
@@ -224,10 +228,10 @@ concernScore      = wConcern * (0.3 + 0.7 * basicRamp) * (0.4 + 0.6 * personCove
 | `computeContinuousDrive` | PersonKnowingProfile、nameDeficit、AttentionWeights | 各score、basicRamp、各deficit | ContextLoader |
 | `buildContinuousDriveCandidates` | profile、nameDeficit、basicFields、person-depth labels、Concern、AttentionWeights | 上位3件のAttentionCandidate | Desire Selector |
 | `DesireSelector.select` | AgentCoreInput。Event、PersonKnowingProfile、PersonBasicKnowledge、otherPersonModels、AttentionCandidate、Concern、Memory、Mood | AgentDesire、desirePolicy、expressionPolicy | Agent Core |
-| `AgentCore` | AgentCorePromptView。Event、currentSelf、Desire、desirePolicy、personBasicValues、histories、constraints | ActionまたはResponse | Event、Outbox |
+| `AgentCore` | AgentCorePromptView。Event、currentSelf、Desire、desirePolicy、expressionPolicy、persona、personBasicValues、histories、constraints | ActionまたはResponse | Event、Outbox |
 | `MemoryWriteService.apply` | MemoryIntent、subject、Event evidence、embedding | MemoryWriteResult、Memory、memory_subject、memory_mutation | Memory保存 |
 | `PostgresMemoryTopicAssignmentService` | Memory IDまたはagentId | 割り当て件数 | Memory、person_topic_clusters、person_topic_assignments |
-| `PostgresReflectionRepository` | Event、Memory、self、person model target、Concern | Reflection結果。PersonBasicKnowledge、person_model、self_change、reflection記録 | PersonBasicKnowledge、person_models、self_changes |
+| `PostgresReflectionRepository` | Event、Memory、self、person model target、Concern | Reflection結果。PersonBasicKnowledge、Memory、person_model、Concern、self_change、reflection記録 | PersonBasicKnowledge、memories、person_models、concerns、self_changes |
 | `ConcernCreation` / `ConcernLifecycle` | ConcernFocusContext。basicGaps、profile、weights | Concernのfocus候補、active Concernの更新 | Concern |
 | Debug UI repository / page | agentId、期間 | profile指標、self/other表示、AttentionCandidate表示 | 表示のみ |
 | 評価runner | profile評価scenario | 評価結果とartifact | テストのみ |
@@ -236,7 +240,7 @@ concernScore      = wConcern * (0.3 + 0.7 * basicRamp) * (0.4 + 0.6 * personCove
 
 ### PersonBasicKnowledge
 
-1. `PersonBasicKnowledge`のfieldが`unknown`または`stale`なら、Reflectionが検索対象のfieldを選ぶ。
+1. Reflectionは、fieldが`unknown`の場合、または`known`でlastConfirmedAtがfieldごとの期限より古い場合に、検索対象のfieldを選ぶ。
 2. PersonBasic Reflectorが対象fieldについてMemoryから1件のclaimを返す。
 3. `#commitPersonBasicTarget`が`person_basic_knowledge`へ保存する。
 4. 次のContextLoaderが`basicCoverage`と`basicGaps`を計算する。
@@ -255,7 +259,7 @@ Agent Coreは既知の`personBasicValues`だけを使う。coverageとaskPolicy�
 ### Memoryとtopic cluster
 
 1. EventからMemoryの作成または更新が行われる。
-2. Memoryのembeddingは保存処理で使われる。
+2. Memoryのembeddingを保存時に準備し、Memoryの列へ保存する。Embedding providerが設定されていない場合は空になる。
 3. 保存後に、Memoryをsubjectのtopic clusterへ割り当てる。
 4. 割り当て時にclusterの作成、既存clusterへの追加、merge、空clusterの削除を行う。
 5. 割り当てに失敗したMemoryは未割り当てのまま残る。後続の未割り当てMemory処理で再試行できる。
@@ -277,7 +281,7 @@ AttentionCandidateは次の順で強い方向を示す。
 
 基本情報がある程度ある
   → person-depthとmemory-gapが強くなる
-  → 必要ならConcernやweb調査も候補になる
+  → 必要ならConcernやweb調査をDesireとして選べる
 
 person_modelとMemoryが蓄積する
   → personScoreが下がる
@@ -287,8 +291,10 @@ person_modelとMemoryが蓄積する
 ## 注意点
 
 - `AttentionCandidate`はDesireを決定しない。Desire SelectorがEventと照らして候補を選ぶ。
+- ContextLoaderは`state.concerns[0].focus`をconcern候補に渡す。`state.concerns`はactiveとinactiveの両方を含むため、現在の実装ではconcern候補がactive Concern由来とは限らない。
 - `Agent Core`はprofile、coverage、askPolicyをpromptで受け取らない。`personBasicValues`、currentSelf、Desireなどを使う。
-- `PersonKnowingProfile`は保存しない。ContextLoaderがContextを作るたびに計算する。
+- `PersonKnowingProfile`の利用は、active Concernの強制終了やfocusの書き換えを行わない。`ConcernLifecycle`は自身の判断でfocusを更新し、Concernを終了する。
+- `PersonKnowingProfile`は保存しない。対象subjectがあるContextで毎回計算する。
 - Memoryのcluster assignmentとReflectionは、Agent Coreの応答と同じtransactionでは終わらない。情報がprofileへ反映されるまで遅延する。
 - `memory-gap`はMemoryを増やす方向を示すだけで、Memoryの保存を直接実行しない。Memoryは応答後のReflectionまたはExperience Integrationが作る。
 - `person-depth`の候補は未充足aspectから作る。未充足aspectが4件以上ある場合、上位3件に入らないaspectはDesire Selectorへ渡らない。
