@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { AttentionWeightsSchema, DomainError, type Concern } from "../../src/domain/contracts.js";
+import { AttentionWeightsSchema, DomainError, PersonBasicFieldSchema, type Concern } from "../../src/domain/contracts.js";
 
 import { AgentStateRepository, PostgresUnitOfWork, withAgentLock } from "../../src/infrastructure/persistence/postgres.js";
 import { ConcernRepository } from "../../src/infrastructure/persistence/concern-repository.js";
@@ -866,6 +866,32 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(units[0]).toMatchObject({ subjectId: "user-main", subjectKind: "user", field: "callName", memories: [expect.objectContaining({ id: "rag-person-memory" })] });
     expect(units.map(({ field }) => field)).toEqual(["callName", "occupation", "location", "affiliation"]);
     expect(queries[0]).toContain("名前");
+  });
+
+  it("FR-90: builds person-depth candidates from unfilled person_model aspects through Agent Core context", async () => {
+    const agentId = "person-depth-context-agent";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family') ON CONFLICT (id) DO NOTHING", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm') ON CONFLICT (agent_id) DO NOTHING", [agentId]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,$2,0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`self:${agentId}`, agentId]);
+    await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,'user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`other:${agentId}:user-main`, agentId]);
+    for (const field of PersonBasicFieldSchema.options) {
+      await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ($1,'user-main',$2,'known','value',ARRAY[]::text[],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known'", [agentId, field]);
+    }
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-depth-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: "person-depth-context-event", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
+    const candidates = loaded.attentionCandidates ?? [];
+    expect(candidates).toHaveLength(3);
+    expect(candidates.every(({ kind }) => kind === "person-depth")).toBe(true);
+    const labels = candidates.map(({ label }) => label);
+    expect(labels).toEqual(expect.arrayContaining([expect.stringMatching(/^相手の/)]));
+    expect(labels).not.toContain("相手の最近の関心");
+    await pool.query("DELETE FROM person_basic_knowledge WHERE agent_id=$1", [agentId]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {

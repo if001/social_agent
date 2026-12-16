@@ -58,4 +58,5 @@ requires: agent
 - ContextLoaderは対象person_modelから未充足aspectラベルを取得。
 - Desire Selector promptにperson-depthとmemory-gapの区別を追加。
 - 設計メモ、REQUIREMENTS、spec、TEST_STRATEGY、profile評価fixtureを更新。
+- ContextLoaderで未充足aspectラベルがperson-depth候補になることをintegration testで確認。
 - unit / integration / system / evaluationを実行。unitの1件は未コミットconfigによる既知の失敗。
