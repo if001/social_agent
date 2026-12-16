@@ -68,6 +68,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
 
   async update(input: { readonly agentId: string; readonly concernId: string; readonly focus: string; readonly motiveKinds: readonly MotiveKind[]; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
       const updated = await transaction.update(concerns).set({ focus: input.focus, motiveKinds: [...input.motiveKinds], version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
         eq(concerns.id, input.concernId),
@@ -85,12 +86,12 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         occurredAt: new Date(input.now)
       }).onConflictDoNothing({ target: concernActivities.id });
-      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
     });
   }
 
   async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
       const updated = await transaction.update(concerns).set({ status: "inactive", version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
         eq(concerns.id, input.concernId),
@@ -113,7 +114,6 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         occurredAt: new Date(input.now)
       }).onConflictDoNothing({ target: concernActivities.id });
-      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
     });
   }
 }
