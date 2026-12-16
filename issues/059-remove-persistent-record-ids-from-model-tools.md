@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-20
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-77, NFR-8]
@@ -34,10 +34,10 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 
 ## Acceptance criteria
 
-- [ ] AC-059-1：Model Toolのschema・Tool結果・repair入力に、Runtime発行参照以外の永続Record ID又はtransport identityが含まれない。
-- [ ] AC-059-2：Runtime発行参照は後続Toolの対象指定に必要なものだけに限定され、Tool契約testで許可リストが守られる。
-- [ ] AC-059-3：`event_tool_results_get`が削除され、Event IDをモデル入力に要求するToolが存在しない。
-- [ ] AC-059-4：永続IDを再導入すると失敗するTool契約testがある。
+- [x] AC-059-1：Model Toolのschema・Tool結果・repair入力に、Runtime発行参照以外の永続Record ID又はtransport identityが含まれない。
+- [x] AC-059-2：Runtime発行参照は後続Toolの対象指定に必要なものだけに限定され、Tool契約testで許可リストが守られる。
+- [x] AC-059-3：`event_tool_results_get`が削除され、Event IDをモデル入力に要求するToolが存在しない。
+- [x] AC-059-4：永続IDを再導入すると失敗するTool契約testがある。
 
 ## Tests
 
@@ -74,3 +74,18 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 - 現行FR-77の「後続Toolに必要なRuntime発行参照は例外」に合わせた。
 - `event_tool_results_get`はモデル入力にEvent IDを要求し、そのIDを発行するToolが現行経路にないため削除した。
 - Scheduled TaskのtaskIdとWeb ArchiveのsnapshotIdはRuntime発行参照として維持する。
+
+
+## 上流への反映
+
+| 文書 | 反映内容 | 状態 |
+|---|---|---|
+| `spec/` | FR-77の既存のRuntime発行参照例外に合わせ、一次仕様変更なし | 不要 |
+| `docs/TEST_STRATEGY.md` | FR-77の検証対象に`tests/unit/model-tool-references.test.ts`を追加 | 反映済み |
+| `docs/ARCHITECTURE.md` | 既存のADR-20（Runtime発行参照の限定公開）で整合 | 不要 |
+
+## レビュー
+
+初回レビューで修復用`toolEvidence`がTool modelViewを通らず永続IDを露出する問題を指摘され、Registered ToolRegistryを使うprojectionへ修正した。
+再レビューで失敗時に成功用modelViewが適用される回帰を指摘され、失敗時はID除去だけを行う失敗viewへ修正した。
+最終レビューで残件なし。
