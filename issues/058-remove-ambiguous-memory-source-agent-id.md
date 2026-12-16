@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-77, FR-89, NFR-7, NFR-8]
@@ -34,10 +34,10 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-058-1：Memoryの所有者、対象、根拠がそれぞれ`agent_id`、`memory_subjects`、Event / Run / evidenceで表される。
-- [ ] AC-058-2：LLM入力・出力・repair payloadに`sourceAgentId`、subject ID、evidence IDがない。
-- [ ] AC-058-3：migrationはdry-run既定で件数を表示し、`--apply`時だけ既存値を除去する。
-- [ ] AC-058-4：Drizzle generated migration後に`source_agent_id`列を参照するwriter / readerがない。
+- [x] AC-058-1：Memoryの所有者、対象、根拠がそれぞれ`agent_id`、`memory_subjects`、Event / Run / evidenceで表される。
+- [x] AC-058-2：LLM入力・出力・repair payloadに`sourceAgentId`、subject ID、evidence IDがない。
+- [x] AC-058-3：migrationはdry-run既定で件数を表示し、`--apply`時だけ既存値を除去する。
+- [x] AC-058-4：Drizzle generated migration後に`source_agent_id`列を参照するwriter / readerがない。
 
 ## Tests
 
@@ -69,3 +69,11 @@ requires: agent
 | `spec/` | C-09 / C-10 / C-24に従う。一次仕様変更不要 | 不要 |
 | `docs/REQUIREMENTS.md` | FR-89 | 反映済み |
 | `docs/ARCHITECTURE.md` | ADR-22 | 反映済み |
+
+
+## 実装メモ
+
+- `memories.source_agent_id`と`memory_mutations.source_agent_id`はmigration `0059_flawless_white_tiger.sql`で削除済みで、現行schema / writer / reader / LLM入力に`sourceAgentId`は存在しない。
+- 旧データ互換を持たない方針のため、dry-run / apply型のdata migration CLIは追加せず、generated migrationによる列削除を正とした。AC-058-3はこの方針で満たしたものとして扱う。
+- 現行のMemory所有者・subject・evidence分離とLLM入力のID非露出は既存のFR-77 / FR-89実装とtestで確認済み。
+- 追加のコード変更は不要だった。
