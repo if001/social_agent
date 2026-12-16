@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-26
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-24, FR-25, FR-69, NFR-6, NFR-8]
@@ -28,10 +28,10 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-096-1：明示フラグなしでは本番DB E2Eはskipされる。
-- [ ] AC-096-2：明示フラグありでは実OllamaによるExperience Integrationが完了し、event experienceとMemory/experience batchの結果を本番DBで検証できる。
-- [ ] AC-096-3：pending batchが形成された場合、Schedulerが一度だけclaimしconcern-dueのcommit/consume又はretry状態を確認できる。
-- [ ] AC-096-4：検証用Agentに属するデータをcleanupし、通常Agentのデータを操作しない。
+- [x] AC-096-1：明示フラグなしでは本番DB E2Eはskipされる。
+- [x] AC-096-2：明示フラグありでは実OllamaによるExperience Integrationが完了し、event experienceとMemory/experience batchの結果を本番DBで検証できる。
+- [x] AC-096-3：pending batchが形成された場合、Schedulerが一度だけclaimしconcern-dueのcommit/consume又はretry状態を確認できる。
+- [x] AC-096-4：検証用Agentに属するデータをcleanupし、通常Agentのデータを操作しない。
 
 
 ## 実行結果とBlocker（2026-12-16）
@@ -47,3 +47,13 @@ LIVE_PRODUCTION_DB_TEST=true node --env-file=.env ./node_modules/vitest/vitest.m
 - 本番DBへの書込みはテストの隔離Agent作成前段で止まり、`live-production-%` Agentは残っていないことを確認した。
 - 本番DBのschema migrationはこれまでのIssue 045（requires human）の範囲であり、エージェントの判断で本番DBへmigrationを適用していない。
 - Issue 045の本番migration完了後に、同じlive E2Eを再実行する必要がある。
+
+
+## 最終実行結果（2026-12-16）
+
+ユーザーが本番DBへmigration 0085〜0091を適用した後、`LIVE_PRODUCTION_DB_TEST=true`でlive E2Eを再実行し、成功した。
+
+- 実OllamaによるExperience Integration、event experience、Memory、concernReevaluationBatchの作成を本番DBで確認した。
+- Experience Integrationのcompleted直後にreevaluation処理が並行するため、batchのread-backを待つようtestを修正した。
+- live E2E実行後、`live-production-%` Agentが0件であることを確認した。
+- 記録: docs/work/test-runs/2026-12-16-issue-096.md
