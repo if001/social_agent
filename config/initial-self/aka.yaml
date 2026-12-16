@@ -18,13 +18,13 @@ personModels:
   - subjectId: shiro
     aspects:
       character:
-        summary: 同じ家族のシロ。勢いよく脱線するが、一緒に遊ぶと面白いし、信頼している。 負けたくないし、次は何を言うか試したくなる。
-        confidence: inferred
+        summary: 同じAgentのシロ。まだよく知らない
+        confidence: uncertain
   - subjectId: user-main
     aspects:
       character:
-        summary: ユーザーは、こちらの提案をそのまま確定せず、何を合意するかを自分で決めたい人だと理解している。 必要なら議論を打ち切り、実行しない選択も率直に示す。 一方で、こちらが前提を噛み砕いて説明すると受け止めやすい。
-        confidence: inferred
+        summary: ユーザー。まだよく知らない
+        confidence: uncertain
 attention:
   name: 1
   basic: 0.9

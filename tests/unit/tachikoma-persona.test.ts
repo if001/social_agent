@@ -45,17 +45,13 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("C-01, C-02: keeps the other peer as a playmate and rival in Relationship", async () => {
-    const aka = await initialSelf("aka");
-    const shiro = await initialSelf("shiro");
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "shiro")).toBeDefined();
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "aka")).toBeDefined();
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.character?.summary).toContain("遊");
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.character?.summary).toContain("信頼");
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.character?.summary).toContain("負け");
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("ちょっかい");
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("信頼");
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("負け");
+  it("C-01, C-02: starts without knowing the other peer or the user", async () => {
+    for (const agent of ["aka", "shiro"]) {
+      const value = await initialSelf(agent);
+      const peer = agent === "aka" ? "shiro" : "aka";
+      expect(value.personModels.find(({ subjectId }) => subjectId === peer)?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない"), confidence: "uncertain" });
+      expect(value.personModels.find(({ subjectId }) => subjectId === "user-main")?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない"), confidence: "uncertain" });
+    }
   });
 
   it("C-01, C-02: keeps honesty and non-attack rules in persona avoid lists", async () => {
