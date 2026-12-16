@@ -58,7 +58,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - personBasicKnowledgeがない場合、stableを推測しない。Eventとhistoriesから相手を知らない状態かを判断する。
 - subjectKind=peerの場合、locationを基本情報質問にしない。callName・affiliation・language・occupationを優先する。
 - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
-- person-depthは未充足aspectから作られる候補、memory-gapはtopicBreadth / topicDepthの不足から作られる候補である。どちらもbasicCoverageが足りない間はbasicRampで弱くなり、候補がない場合はprofileの数値だけから作らない。これらは固定Stageではなく、候補の強さとして使う。
+- person-depthは未充足aspectから作られる候補、memory-gapはtopicBreadth / topicDepthの不足から作られる候補である。どちらもbasicCoverageが低い間は候補のscoreも小さくなり、候補がない場合はprofileの数値だけから作らない。これらは固定Stageではなく、候補の強さとして使う。
 - person-depthの候補は未充足aspectから作る。candidate labelとreasonを確認し、Eventに合うaspectを選ぶ。
 
 基本情報のfocus例:
