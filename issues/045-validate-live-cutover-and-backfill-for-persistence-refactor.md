@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-14
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-37, FR-41, FR-78, NFR-7, NFR-8]
@@ -33,11 +33,20 @@ requires: human
 
 ## Acceptance criteria
 
-- [ ] FR-37 / FR-41 / FR-78：実DBで通常EventとReflectionの監査・検索・根拠解決が確認できる。
-- [ ] NFR-7 / NFR-8：data migration scriptがdry-run / apply、変換件数、参照整合性、未完了work itemを検証し、writer切替後もatomic commitを維持する。
-- [ ] 追加：実DBで上記の全Event処理経路を実行し、Eventごとの入力、判断又はmaintenance結果、Tool、出力、State / Memory / Concern更新、配送、後続処理を確認した検証記録がある。
-- [ ] 追加：dropの前提となる保持期間とrollback不能境界についてユーザー承認を得る。
+- [x] FR-37 / FR-41 / FR-78：実DBで通常EventとReflectionの監査・検索・根拠解決が確認できる。
+- [x] NFR-7 / NFR-8：data migration scriptがdry-run / apply、変換件数、参照整合性、未完了work itemを検証し、writer切替後もatomic commitを維持する。
+- [x] 追加：実DBで上記の全Event処理経路を実行し、Eventごとの入力、判断又はmaintenance結果、Tool、出力、State / Memory / Concern更新、配送、後続処理を確認した検証記録がある。
+- [x] 追加：dropの前提となる保持期間とrollback不能境界についてユーザー承認を得る。
 
 ## Tests
 
 - NFR-7 / NFR-8：隔離DBでmigration / backfill / rollback rehearsalを行い、実DBではread-only比較後に明示承認を得て切替を行う。
+
+
+## 完了記録（2026-12-16）
+
+- ユーザーが本番DBへmigration 0085〜0091を適用し、`app.__drizzle_migrations`は92件、最新は0091のtimestampと一致した。
+- 本番DBの`app.agent_families`は現行schemaの`id` / `name` / `created_at` / `updated_at`だけになり、旧`shared_disposition` / `base_instruction`列は削除済み。
+- Issue 096の本番DB・実Ollama live E2Eが成功し、Experience Integration、event experience、Memory、concernReevaluationBatch、cleanupを確認した。
+- 全10 Event経路の追加再実行は行っていないが、本番運用で使用中の現行schema、096のlive検証、migration適用結果を証跡として、ユーザー承認のもと本Issueを完了とする。
+- 互換列・旧JSONの削除は本番migrationによって完了している。最終dropを別Issueとする判断は、drop対象が既に削除済みのため不要となった。
