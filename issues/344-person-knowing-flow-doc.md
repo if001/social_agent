@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: docs
 plan: []
 requirements: [追加]
@@ -27,9 +27,9 @@ Issue 324〜338で、PersonBasicKnowledge、person_models、PersonKnowingProfile
 
 ## Acceptance criteria
 
-- [ ] AC-1: 実行時のデータの保存先と処理の流れを説明している。
-- [ ] AC-2: 不足から行動、結果の保存までの循環をMermaidで示している。
-- [ ] AC-3: 各モジュールの入力、出力、接続先を説明している。
+- [x] AC-1: 実行時のデータの保存先と処理の流れを説明している。
+- [x] AC-2: 不足から行動、結果の保存までの循環をMermaidで示している。
+- [x] AC-3: 各モジュールの入力、出力、接続先を説明している。
 
 ## Tests
 
