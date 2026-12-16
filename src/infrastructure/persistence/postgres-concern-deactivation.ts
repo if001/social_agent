@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../application/concern-deactivation.js";
 import { ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { concernActivities, concerns } from "./schema.js";
+import { autonomousSchedules, concernActivities, concerns } from "./schema.js";
 
 const DAY_MS = 86_400_000;
 
@@ -85,6 +85,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         occurredAt: new Date(input.now)
       }).onConflictDoNothing({ target: concernActivities.id });
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
     });
   }
 
@@ -112,6 +113,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId }),
         occurredAt: new Date(input.now)
       }).onConflictDoNothing({ target: concernActivities.id });
+      await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
     });
   }
 }
