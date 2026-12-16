@@ -100,7 +100,7 @@ flowchart LR
     G1["basicCoverage / nameDeficit"]
     G2["personModelCoverage / 未充足aspect"]
     G3["topicBreadth / topicDepth"]
-    G4["state.concerns[0]のfocus"]
+    G4["active Concernのfocus"]
   end
 
   subgraph Candidates["AttentionCandidate"]
@@ -291,7 +291,7 @@ person_modelとMemoryが蓄積する
 ## 注意点
 
 - `AttentionCandidate`はDesireを決定しない。Desire SelectorがEventと照らして候補を選ぶ。
-- ContextLoaderは`state.concerns[0].focus`をconcern候補に渡す。`state.concerns`はactiveとinactiveの両方を含むため、現在の実装ではconcern候補がactive Concern由来とは限らない。
+- Desire SelectorとContextLoaderは、activeなConcernだけを`currentConcern`とconcern候補へ渡す。active Concernは1つだけである。
 - `Agent Core`はprofile、coverage、askPolicyをpromptで受け取らない。`personBasicValues`、currentSelf、Desireなどを使う。
 - `PersonKnowingProfile`の利用は、active Concernの強制終了やfocusの書き換えを行わない。`ConcernLifecycle`は自身の判断でfocusを更新し、Concernを終了する。
 - `PersonKnowingProfile`は保存しない。対象subjectがあるContextで毎回計算する。

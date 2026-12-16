@@ -209,6 +209,7 @@ export class PostgresAgentContextLoader {
       fields: personBasicFields
     });
     const personKnowing = personSubjectId === undefined ? undefined : await this.#personKnowing.compute(event.agentId, personSubjectId);
+    const activeConcern = state.concerns.find(({ status }) => status === "active");
     const relationshipModel = personKnowing === undefined || personSubjectId === undefined ? undefined : await this.#personModels.find(event.agentId, personSubjectId);
     const personDepthLabels = personKnowing === undefined ? [] : unfilledPersonModelAspects(relationshipModel).map(({ label }) => label);
     const attentionCandidates = buildContinuousDriveCandidates({
@@ -216,7 +217,7 @@ export class PostgresAgentContextLoader {
       nameDeficit: personKnowing?.nameDeficit ?? 0,
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
       personDepthLabels,
-      ...(state.concerns[0] === undefined ? {} : { concernFocus: state.concerns[0].focus }),
+      ...(activeConcern === undefined ? {} : { concernFocus: activeConcern.focus }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });
     const selfModel = await this.#personModels.find(event.agentId, event.agentId);

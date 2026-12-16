@@ -914,6 +914,23 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-90: uses the active Concern focus for the Attention concern candidate", async () => {
+    const agentId = "active-concern-context-agent";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at) VALUES ('old-concern',$1,'古い関心',$2,'inactive','2026-01-01T00:00:00Z'),('active-concern',$1,'現在の関心',$3,'active','2026-01-02T00:00:00Z')", [agentId, JSON.stringify(["curiosity"]), JSON.stringify(["verification"])]);
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["active-concern-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 },
+      attentionWeights: AttentionWeightsSchema.parse({ name: 0, basic: 0, person: 0, breadth: 0, depth: 0, model: 0 })
+    });
+    const loaded = await loader.load({ id: "active-concern-event", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
+    expect(loaded.attentionCandidates).toEqual([expect.objectContaining({ kind: "concern", label: "現在の関心" })]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("FR-90, FR-94: exposes PersonBasicKnowledge coverage to Agent Core context", async () => {
     await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ('a','user-main','location','known','京都',ARRAY['context-person-memory'],now()) ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['context-person-memory'],last_confirmed_at=now()");
     const loader = new PostgresAgentContextLoader({

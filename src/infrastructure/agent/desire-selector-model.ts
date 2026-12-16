@@ -34,7 +34,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
      名前や基本的な情報を知らない状態である。
      Eventが直接の依頼・質問・訂正を要求する場合を除き、
      Concern・論文・調査・webの深い話題をDesire.focusにしない。
-     name-gap / basic-gap候補のfieldを一つ選び、基本情報を知るDesireを優先する。
+     name-gap / basic-gap候補のfieldを一つ選び、基本情報を知るDesireを強く優先する。
    - focusは質問文や動作にせず、対象の名詞句にする。質問はAgent Coreが作る。
      fieldごとのfocus例:
        callName -> 相手の呼び名 / intention connect
@@ -128,7 +128,7 @@ intentionは以下の英語値のみです。
 方針:
 - intentionはDesireの向きを表す
 - commitmentsは長期に守りたい価値・役割・約束であり、protectやcommitmentの判断に関係する場合だけ使う。
-- 出力はfocusとintentionだけを返す。Action、Tool、配送先、ID、statusは返さない。
+- 出力はfocusとintentionだけを返す。
 
 `;
 
@@ -136,7 +136,7 @@ intentionは以下の英語値のみです。
 export function desireSelectorPayload(input: AgentCoreInput) {
   return {
     event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
-    currentConcern: input.state.concerns[0] === undefined ? undefined : { focus: input.state.concerns[0].focus, motiveKinds: input.state.concerns[0].motiveKinds },
+    currentConcern: (() => { const concern = input.state.concerns.find(({ status }) => status === "active"); return concern === undefined ? undefined : { focus: concern.focus, motiveKinds: concern.motiveKinds }; })(),
     histories: input.histories ?? [],
     self: { character: input.currentSelf.character, values: input.currentSelf.values, communicationStyle: input.currentSelf.communicationStyle, boundaries: input.currentSelf.boundaries, commitments: input.currentSelf.commitments },
     commitments: input.currentSelf.commitments.slice(0, 8).map((commitment) => commitment.slice(0, 400)),

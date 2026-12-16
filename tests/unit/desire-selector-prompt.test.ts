@@ -68,6 +68,17 @@ describe("Desire Selector prompt", () => {
     expect(desireIntentPolicy("rest")).toContain("休む");
   });
 
+  it("FR-90: passes only the active Concern to Desire Selector", () => {
+    const input = agentCoreInputFixture();
+    input.state = { ...input.state, concerns: [
+      { id: "inactive", focus: "古い関心", motiveKinds: ["curiosity"], status: "inactive" },
+      { id: "active", focus: "現在の関心", motiveKinds: ["verification"], status: "active" }
+    ] };
+    expect(desireSelectorPayload(input).currentConcern).toEqual({ focus: "現在の関心", motiveKinds: ["verification"] });
+    input.state = { ...input.state, concerns: [{ id: "inactive-only", focus: "古い関心", motiveKinds: ["curiosity"], status: "inactive" }] };
+    expect(desireSelectorPayload(input).currentConcern).toBeUndefined();
+  });
+
   it("FR-77: passes profile metrics without subject IDs", () => {
     const input = agentCoreInputFixture();
     input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 };

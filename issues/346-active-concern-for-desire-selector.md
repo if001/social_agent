@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-16
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94]
@@ -27,10 +27,18 @@ Desire SelectorとContextLoaderは`state.concerns[0]`をConcernとして扱っ�
 
 ## Acceptance criteria
 
-- [ ] AC-1: Desire Selectorへactive Concernだけが渡る。
-- [ ] AC-2: AttentionCandidateのconcern候補がactive Concernのfocusを使う。
-- [ ] AC-3: testが通る。
+- [x] AC-1: Desire Selectorへactive Concernだけが渡る。
+- [x] AC-2: AttentionCandidateのconcern候補がactive Concernのfocusを使う。
+- [x] AC-3: testが通る。
 
 ## Tests
 
 - FR-90 / FR-94: Desire Selector payload、ContextLoader integration test。
+
+
+## 実装メモ
+
+- Desire Selectorの`currentConcern`を`state.concerns`からactiveなConcernだけを選ぶように変更した。
+- ContextLoaderのAttentionCandidate生成でactiveなConcernのfocusを使うように変更した。
+- active/inactiveが混在するtestと、activeが存在しないtestを追加した。
+- 設計メモの`state.concerns[0]`に関する注意を更新した。
