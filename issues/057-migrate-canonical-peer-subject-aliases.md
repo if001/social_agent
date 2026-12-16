@@ -1,6 +1,6 @@
 ---
 created_at: 2026-11-20
-status: created
+status: stop
 type: change
 plan: []
 requirements: [FR-77, FR-82, NFR-9, NFR-10]
@@ -55,3 +55,11 @@ peer設定の表示名・Discord ID・Agent IDが変更されても、同じ対�
 | `scripts/` | subject alias migration CLI | 追加する |
 | `src/infrastructure/repositories/` | subject link / Relationship統合 | 更新する |
 | `tests/` | dry-run / apply / ownership | 更新する |
+
+
+## 停止理由
+
+- Issue 335で`agent_states.relationships`を削除し、Relationshipはperson_modelsへ移行した。このIssueのScopeにあるRelationshipのsubject統合は現行schemaに存在しない。
+- Issue 305でsubject_idの`agent:` prefixを廃止し、peer subjectはbare agent IDへ正規化した。`to-subject`に`agent:<agentId>`を受理する仕様は現行設計と矛盾する。
+- 旧subject_idの互換変換を行わない方針が確定しているため、このIssueのmigration CLIは実装しない。
+- subject_id変更が必要になった場合は、person_modelsも含む現行schemaに合わせた新しいIssueを作成する。
