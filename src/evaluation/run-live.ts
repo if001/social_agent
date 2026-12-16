@@ -25,7 +25,7 @@ await mkdir("artifacts/evaluation", { recursive: true });
 const tracePath = `artifacts/evaluation/agent-core-trace-${new Date().toISOString().replaceAll(/[:.]/gu, "-")}.jsonl`;
 const evaluationTools = new ToolRegistry([...createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") }), { name: "evaluation_lookup", description: "評価用の隔離された情報源から、指定topicの追加情報を調べる", schema: z.object({ topic: z.string().min(1) }), resultPolicy: { kind: "standard" }, execute: ({ topic }: { topic: string }) => Promise.resolve({ ok: true, value: { topic, finding: `${topic}について未解決点を一つ確認した` } }) }]);
 const baseInvoker = createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry: evaluationTools });
-const harness = new DeepAgentHarness({ invoker: {
+const harness = new DeepAgentHarness({ toolRegistry: evaluationTools, invoker: {
   invoke: async (input, options) => {
   const startedAt = new Date();
   await appendFile(tracePath, `${JSON.stringify({ stage: "agent-core", phase: "start", at: startedAt.toISOString(), runId: options.runId, eventId: options.eventId, inputCharacters: input.messages.reduce((total, message) => total + message.content.length, 0) })}\n`);

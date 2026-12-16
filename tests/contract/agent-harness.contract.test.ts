@@ -231,14 +231,14 @@ describe("AgentHarness contract", () => {
     const invoker: DeepAgentInvoker = { invoke: ({ messages }, options) => {
       toolCallLimits.push(options.maxToolCalls); prompts.push(messages[0]?.content ?? "");
       const first = calls++ === 0;
-      return Promise.resolve({ structuredResponse: first ? { invalid: true } : output, ...(first ? { toolExecutions: [{ callId: "tool-1", runId: options.runId, eventId: options.eventId, name: "lookup", input: { query: "dots" }, ok: true, result: { finding: "dotsは継続作業を行うエージェント" }, startedAt: fixtureInstant, finishedAt: fixtureInstant }] } : {}) });
+      return Promise.resolve({ structuredResponse: first ? { invalid: true } : output, ...(first ? { toolExecutions: [{ callId: "tool-1", runId: options.runId, eventId: options.eventId, name: "lookup", input: { query: "dots" }, ok: true, result: { id: "memory-secret-1", finding: "dotsは継続作業を行うエージェント" }, startedAt: fixtureInstant, finishedAt: fixtureInstant }] } : {}) });
     } };
     const harness = new DeepAgentHarness({ invoker, registeredToolNames: new Set(["lookup"]), maxRepairs: 1 });
     const input = agentCoreInputFixture(); input.observation.summary = "dotsね、何ができるの？"; input.observation.content = { text: "dotsね、何ができるの？" }; input.availableTools = [{ name: "lookup", description: "Lookup", inputSchema: {} }];
     const repaired = await harness.run(input, new AbortController().signal); expect(repaired.output).toEqual(output); expect(repaired.toolExecutions).toHaveLength(1); expect(calls).toBe(2);
     expect(toolCallLimits[0]).toBeGreaterThan(0); expect(toolCallLimits[1]).toBe(0);
     expect(prompts[1]).toContain("構造化出力専用Toolを1件だけ"); expect(prompts[1]).toContain("actionType");
-    expect(prompts[1]).toContain("dotsね、何ができるの？"); expect(prompts[1]).toContain("dotsは継続作業を行うエージェント");
+    expect(prompts[1]).toContain("dotsね、何ができるの？"); expect(prompts[1]).toContain("dotsは継続作業を行うエージェント"); expect(prompts[1]).not.toContain("memory-secret-1");
     const broken = new DeepAgentHarness({ invoker: { invoke: () => Promise.resolve({ structuredResponse: {} }) }, registeredToolNames: new Set(), maxRepairs: 1 });
     await expect(broken.run(agentCoreInputFixture(), new AbortController().signal)).rejects.toMatchObject({ code: "VALIDATION" });
   });

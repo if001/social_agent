@@ -162,7 +162,7 @@ export function createBotComposition(options: BotCompositionOptions) {
   const desireSelector = createOllamaDesireSelector(config.auxChat, logger);
   const conversationRepository = new PostgresConversationRepository(database);
   const harness = new DeepAgentHarness({
-    invoker: createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry, logger, now: () => clock.now() }), logger,
+    invoker: createOllamaDeepAgentInvoker({ ...config.agentChat, toolRegistry, logger, now: () => clock.now() }), logger, toolRegistry,
     registeredToolNames: new Set(toolRegistry.definitions().map(({ name }) => name)),
     maxRepairs: 2, graphRecursionLimit: config.agentGraphRecursionLimit
   });

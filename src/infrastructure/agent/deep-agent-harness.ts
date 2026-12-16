@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
-import { projectToolResult, type ToolRegistry } from "../../application/tool-registry.js";
+import type { ToolRegistry } from "../../application/tool-registry.js";
 import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, EventFeeling, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
@@ -123,6 +123,7 @@ export interface DeepAgentInvoker {
 export type DeepAgentHarnessOptions = {
   readonly invoker: DeepAgentInvoker;
   readonly registeredToolNames: ReadonlySet<string>;
+  readonly toolRegistry?: ToolRegistry;
   readonly maxRepairs?: number;
   readonly logger?: Logger;
   readonly graphRecursionLimit?: number;
@@ -174,13 +175,13 @@ function hasGraphRecursionError(value: unknown, seen = new Set<object>()): boole
   const record = value as Record<string, unknown>;
   return hasGraphRecursionError(record.cause, seen) || hasGraphRecursionError(record.providerError, seen);
 }
-function repairToolEvidence(executions: readonly ToolExecutionRecord[]): readonly unknown[] {
+function repairToolEvidence(executions: readonly ToolExecutionRecord[], registry: ToolRegistry | undefined): readonly unknown[] {
   return executions.slice(-8).map((execution) => ({
     tool: execution.name,
     ok: execution.ok,
     ...(execution.ok
-      ? { result: projectToolResult(undefined, execution.result ?? null, "recent-experience") }
-      : { error: execution.error ?? "Tool failed" })
+      ? { result: projectToolResultForModel(execution.name, execution.result ?? null, registry, "recent-experience") }
+      : { error: projectToolResultForModel(execution.name, { error: execution.error ?? "Tool failed" }, registry, "recent-experience") })
   }));
 }
 /** Removes Runtime-only record fields from fixed model input. Tool Result
@@ -247,7 +248,7 @@ export class DeepAgentHarness implements AgentHarness {
         logger.log("info", "agent_core.model_attempt_started", { attempt: attempt + 1, repair: attempt > 0 });
         const content = attempt === 0
           ? JSON.stringify({ promptVersion: "agent-core-v3-ja", input: promptInput })
-          : JSON.stringify({ instruction: "元の入力Contextと今回のTool結果を根拠に、直前の無効な出力をAgent Coreのフラット出力Schemaへ適合するよう修正してください。新しい調査や通常Tool呼び出しは行わず、構造化出力専用Toolを1件だけ呼び出してください。action objectは出力せず、actionTypeと、そのActionに必要なcontent、recipient、reasonだけをトップレベルへ出力してください。Contextを推測せず、与えられた内容だけを使ってください。", input: promptInput, toolEvidence: repairToolEvidence(observedToolExecutions), outputSchema: AgentCoreModelOutputJsonSchema, validationIssues, invalidOutput: agentCoreModelView(raw) });
+          : JSON.stringify({ instruction: "元の入力Contextと今回のTool結果を根拠に、直前の無効な出力をAgent Coreのフラット出力Schemaへ適合するよう修正してください。新しい調査や通常Tool呼び出しは行わず、構造化出力専用Toolを1件だけ呼び出してください。action objectは出力せず、actionTypeと、そのActionに必要なcontent、recipient、reasonだけをトップレベルへ出力してください。Contextを推測せず、与えられた内容だけを使ってください。", input: promptInput, toolEvidence: repairToolEvidence(observedToolExecutions, this.options.toolRegistry), outputSchema: AgentCoreModelOutputJsonSchema, validationIssues, invalidOutput: agentCoreModelView(raw) });
         const modelBudget = modelInputBudget(input, content);
         logger.log("info", "agent_core.model_input_budget", { estimatedTokens: modelBudget.total, budgetComponents: JSON.stringify(modelBudget.components) });
         if (modelBudget.total > MAX_MODEL_INPUT_TOKENS) logger.log("warn", "agent_core.model_input_budget_exceeded", { estimatedTokens: modelBudget.total, warningThreshold: MAX_MODEL_INPUT_TOKENS, budgetComponents: JSON.stringify(modelBudget.components) });
@@ -289,7 +290,7 @@ export class DeepAgentHarness implements AgentHarness {
           const recoveryContent = JSON.stringify({
             instruction: "通常の探索は上限で停止しました。以下の入力と、ここまでに得たTool結果だけを根拠に、追加の通常Toolを呼び出さず、構造化出力専用Toolを1回だけ呼んで最終Actionを返してください。情報が足りない場合は推測せず、respondでその旨を伝えるか、適切ならno-external-actionを選んでください。",
             input: promptInput,
-            toolEvidence: repairToolEvidence(observedToolExecutions),
+            toolEvidence: repairToolEvidence(observedToolExecutions, this.options.toolRegistry),
             outputSchema: AgentCoreModelOutputJsonSchema
           });
           try {

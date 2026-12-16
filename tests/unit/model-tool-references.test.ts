@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { ToolRegistry } from "../../src/application/tool-registry.js";
+import { projectToolResultForModel } from "../../src/infrastructure/agent/tool-result-model-view.js";
 import { createAgentContextTools, type AgentContextToolRepository } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createScheduledTaskTools, type ScheduledTaskToolRepository } from "../../src/infrastructure/tools/scheduled-task-tools.js";
 import { createWebTools } from "../../src/infrastructure/tools/web-tools.js";
@@ -23,11 +25,20 @@ describe("model tool references", () => {
     const registry = new ToolRegistry(tools);
     const definitions = registry.definitions();
     expect(definitions.map(({ name }) => name)).not.toContain("event_tool_results_get");
-    const forbidden = ["eventId", "memoryId", "concernId", "runId", "subjectId", "discordId", "actorId", "evidenceEventIds", "evidenceMemoryIds"];
+    const forbidden = ["id", "eventId", "event_id", "eventIds", "sourceEventId", "memoryId", "concernId", "runId", "subjectId", "discordId", "actorId", "evidenceEventIds", "evidenceMemoryIds", "cursor"];
     for (const definition of definitions) {
       const properties = propertyNames(definition.inputSchema);
       for (const name of forbidden) expect(properties.has(name), `${definition.name} exposes ${name}`).toBe(false);
     }
+  });
+
+  it("FR-77: strips nested persistent IDs from Tool result model views", () => {
+    const registry = new ToolRegistry([{ name: "lookup", description: "lookup", schema: z.object({}), resultPolicy: { kind: "standard", modelView: (value) => value }, execute: () => Promise.resolve({ ok: true }) }]);
+    const projected = projectToolResultForModel("lookup", { id: "memory-secret-1", nested: { memoryId: "memory-secret-2", cursor: "cursor-1", summary: "残す" } }, registry, "immediate");
+    expect(projected).toContain("残す");
+    expect(projected).not.toContain("memory-secret-1");
+    expect(projected).not.toContain("memory-secret-2");
+    expect(projected).not.toContain("cursor-1");
   });
 
   it("FR-77: retains the runtime-issued task and snapshot references required to continue a tool flow", () => {
