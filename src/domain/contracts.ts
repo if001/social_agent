@@ -364,7 +364,6 @@ export const PersonBasicAskPolicySchema = z.enum(["natural", "if-relevant", "do-
 export type PersonBasicAskPolicy = z.infer<typeof PersonBasicAskPolicySchema>;
 export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPolicy {
   if (field === "callName" || field === "location" || field === "occupation" || field === "affiliation") return "natural";
-  if (field === "age") return "do-not-ask";
   return "if-relevant";
 }
 

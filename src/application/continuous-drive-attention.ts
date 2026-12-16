@@ -16,7 +16,7 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   if (drive.nameScore > 0) {
     candidates.push(AttentionCandidateSchema.parse({ kind: "name-gap", label: "相手の呼び名", reason: input.nameDeficit >= 1 ? "名前をまだ知らない" : "名前の確認が必要", score: normalized(drive.nameScore) }));
   }
-  const missing = input.basicFields.filter(({ field, status }) => field !== "callName" && field !== "age" && field !== "livingSituation" && status !== "known").map(({ field }) => field);
+  const missing = input.basicFields.filter(({ field, status }) => field !== "callName" && status !== "known").map(({ field }) => field);
   if (drive.basicScore > 0 && missing.length > 0) {
     candidates.push(AttentionCandidateSchema.parse({ kind: "basic-gap", label: "相手の基本情報", reason: `${missing.join(" / ")}が未確認`, score: normalized(drive.basicScore) }));
   }

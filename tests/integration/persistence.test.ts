@@ -880,12 +880,12 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(loaded.personBasicKnowledge?.subjectKind).toBe("user");
     expect(loaded.personBasicKnowledge?.stable).toBe(false);
     expect(loaded.personKnowingProfile).toMatchObject({ subjectId: "user-main" });
-    expect(loaded.personKnowingProfile?.basicCoverage).toBeCloseTo(0.14, 6);
+    expect(loaded.personKnowingProfile?.basicCoverage).toBeCloseTo(0.14 / 1.1, 6);
     expect(loaded.attentionCandidates?.[0]?.kind).toBe("name-gap");
     const basicFields = loaded.personBasicKnowledge?.fields ?? [];
     expect(basicFields.find((field) => field.field === "location")).toMatchObject({ status: "known", askPolicy: "natural", value: "京都" });
     expect(basicFields.find((field) => field.field === "callName")).toMatchObject({ status: "unknown", askPolicy: "natural" });
-    expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "do-not-ask" });
+    expect(basicFields.find((field) => field.field === "age")).toMatchObject({ status: "unknown", askPolicy: "if-relevant" });
     await setConcerns("a", [{ id: "context-concern", focus: "論文の比較", motiveKinds: ["curiosity"], status: "active" }]);
     const weightedLoader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["person-context-weighted-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),

@@ -38,6 +38,7 @@ describe("Agent Core procedure", () => {
     expect(response).toContain("prediction-g3-result");
     expect(response).toContain("まず依頼・質問へ答える");
     expect(response).toContain("addressing");
+    expect(response).not.toContain("age / livingSituationを自分から質問しない");
     expect(skill("scheduled-task")).toContain("Tool trace");
   });
 });

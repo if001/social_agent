@@ -8,8 +8,12 @@ const basicFieldWeights: Readonly<Partial<Record<PersonBasicField, number>>> = {
   language: 0.08,
   timezone: 0.05,
   workStudyStatus: 0.10,
-  pronouns: 0.05
+  pronouns: 0.05,
+  livingSituation: 0.05,
+  age: 0.05
 };
+
+const basicFieldWeightTotal = Object.values(basicFieldWeights).reduce<number>((sum, weight) => sum + weight, 0);
 
 const personAspectWeights = {
   character: 1,
@@ -69,7 +73,7 @@ export function basicFieldCoverage(fields: readonly { readonly field: PersonBasi
     const status = fields.find((item) => item.field === field)?.status ?? "unknown";
     value += weight * (status === "known" ? 1 : status === "stale" ? 0.5 : 0);
   }
-  return value;
+  return value / basicFieldWeightTotal;
 }
 
 export function aspectCoverage(model: PersonModelView): number {

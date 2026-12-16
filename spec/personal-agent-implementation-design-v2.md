@@ -368,7 +368,7 @@ Self Reflectorは、確定Memoryに反復経験・強い経験・既存Selfと�
 
 Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、MoodからID-free候補を作る。RelationshipStabilityはPersonBasicKnowledgeのcore field（callNameとoccupation/location）を知識として持っているかで判定し、PersonFamiliarityはcoverageとして扱う。
 
-botごとに`concern / gap / followup / novelty / stability / social`の重みをinitial selfへ設定できる。anxiety / vigilanceはgap・stability・followupを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。AttentionはDesireを決定せず、上位3件をDesire Selectorへ渡す。age / livingSituationは候補にしない。
+botごとに`concern / gap / followup / novelty / stability / social`の重みをinitial selfへ設定できる。anxiety / vigilanceはgap・stability・followupを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。AttentionはDesireを決定せず、上位3件をDesire Selectorへ渡す。age / livingSituationも他のPersonBasic fieldと同じく候補にできる。
 
 ### 12.4 PersonBasicKnowledge
 
@@ -388,7 +388,7 @@ status:
 
 Reflectionではsubject × fieldごとに既存のハイブリッドRAGでMemoryを検索し、候補Memoryから1回1claimでvalueを作る。PersonBasicKnowledgeはvalue、status、confidence、lastConfirmedAt、evidenceMemoryIdsを保存する。旅行・論文・予定・興味・価値観・境界はMemoryまたはRelationshipに置き、PersonBasicKnowledgeへ保存しない。Memoryのschemaやkindは変更しない。
 
-Desire SelectorはPersonBasicKnowledgeのcoverage、askPolicy、value、Relationship、Memoryのhookから質問を決める。Agent Coreはknown valueだけをpersonBasicValuesとして受け取り、呼び名・仕事・所属・生活場所を自然な会話に使う。coverageとaskPolicyはAgent Coreへ渡さない。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationはこちらから質問しない。
+Desire SelectorはPersonBasicKnowledgeのcoverage、askPolicy、value、Relationship、Memoryのhookから質問を決める。Agent Coreはknown valueだけをpersonBasicValuesとして受け取り、呼び名・仕事・所属・生活場所を自然な会話に使う。coverageとaskPolicyはAgent Coreへ渡さない。基本情報がunknownの相手には深い話題を求めず、自然なhookがある場合だけ基本情報を聞く。age / livingSituationも他の基本情報と同じく、自然なhookがある場合だけ質問する。
 
 ### 12.3 substrateと行動境界
 

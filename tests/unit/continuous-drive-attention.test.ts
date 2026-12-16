@@ -12,11 +12,11 @@ describe("continuous drive attention", () => {
     expect(candidates).toHaveLength(3);
   });
 
-  it("FR-90: creates basic-gap excluding age and livingSituation", () => {
+  it("FR-90: creates basic-gap including age and livingSituation", () => {
     const candidates = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 0.3 }), nameDeficit: 0, basicFields: fields(["callName"]) });
     expect(candidates.find(({ kind }) => kind === "basic-gap")?.reason).toContain("occupation");
-    expect(candidates.find(({ kind }) => kind === "basic-gap")?.reason).not.toContain("age");
-    expect(candidates.find(({ kind }) => kind === "basic-gap")?.reason).not.toContain("livingSituation");
+    expect(candidates.find(({ kind }) => kind === "basic-gap")?.reason).toContain("age");
+    expect(candidates.find(({ kind }) => kind === "basic-gap")?.reason).toContain("livingSituation");
   });
 
   it("FR-90: includes person-depth and concern and limits to top 3", () => {
