@@ -62,7 +62,7 @@ export const concernPolicySystemPrompt = `あなたはAgentが次のConcernを�
 
 手順:
 1. trigger、observation、experience、parentを確認する。parentがなければindependent。
-2. previousCloseReasonがstagnant / bored / stale / abandonedなら、distantを優先する。親と性質を共有する候補があればbridge。
+2. previousCloseReasonがstagnant / bored / stale / abandoned、又はmoodのboredomが高いなら、同じplay・Concernを続ける候補を避け、distantを優先する。親と性質を共有する候補があればbridge。
 3. experienceが親の下位問い・失敗・詳細ならdeepen。
 4. explorationCandidatesが親と性質を共有するならbridge。
 5. それ以外はdeepen。

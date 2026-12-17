@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MotiveKind } from "../domain/contracts.js";
 
-import { type Concern, type ConcernCloseReason, type Observation } from "../domain/contracts.js";
+import { type Concern, type ConcernCloseReason, type Mood, type Observation } from "../domain/contracts.js";
 import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-create.js";
 
 /**
@@ -12,6 +12,8 @@ import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-creat
 export type ConcernReviewSignals = {
   /** Number of previous reviews that returned keep for this active Concern. */
   readonly keepReviewCount: number;
+  /** Current Mood loaded by the runtime. */
+  readonly mood: Mood;
 };
 
 
