@@ -21,8 +21,8 @@ export class AgentStatePatchService {
     return { state, changes: [], concernActivities: [] };
   }
 
-  applyFeeling(result: AgentStatePatchResult, feeling: Feeling | undefined, occurredAt: Date, dynamics: AffectDynamics, eventId: string): AgentStatePatchResult {
-    const mood = evolveMood(result.state.mood, occurredAt, feeling, dynamics);
+  applyFeeling(result: AgentStatePatchResult, feeling: Feeling | undefined, occurredAt: Date, dynamics: AffectDynamics, eventId: string, background: readonly { readonly emotion: Feeling[number]["emotion"]; readonly intensity: number }[] = []): AgentStatePatchResult {
+    const mood = evolveMood(result.state.mood, occurredAt, feeling, dynamics, background);
     if (JSON.stringify(mood) === JSON.stringify(result.state.mood)) return result;
     return { ...result, state: { ...result.state, mood }, changes: [...result.changes, { target: "mood", operation: "set", before: result.state.mood, after: mood, eventId }] };
   }

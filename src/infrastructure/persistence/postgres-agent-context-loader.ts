@@ -21,6 +21,7 @@ import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cl
 import { failureView } from "../agent/deep-agent-tools.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
+import { buildProcessState } from "../../application/process-state.js";
 
 type AgentRow = {
   id: string; family_id: string; active: boolean;
@@ -162,6 +163,10 @@ export class PostgresAgentContextLoader {
       )).limit(1);
       recentRows.push({ event_id: recentEvent.id, agent_id: recentEvent.agentId, event_kind: recentEvent.kind as DomainEvent["kind"], observation: recentEvent.observation, occurred_at: recentEvent.occurredAt, run_id: run?.id ?? null, result: run?.result ?? null, failure_reason: run?.failureReason ?? null, tools, progress_changed: progress.length > 0 });
     }
+    const processState = buildProcessState({
+      eventKind: event.kind,
+      recent: recentRows.map((row) => ({ eventKind: row.event_kind, result: row.result, tools: row.tools }))
+    });
     const histories: HistoryMessage[] = recentRows.flatMap((row) => {
       const observation = ObservationSchema.safeParse(row.observation);
       const messages: HistoryMessage[] = [];
@@ -229,7 +234,7 @@ export class PostgresAgentContextLoader {
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
-      observation, histories,
+      observation, histories, processState,
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
