@@ -15,6 +15,7 @@ import type { DesireSelector } from "./desire-selector.js";
 import type { ConversationRouteAudit, IdleConversationGate, ResumableConversation } from "./idle-conversation-gate.js";
 import type { ConcernLifecycle } from "./concern-deactivation.js";
 import type { ConversationMemoryContext } from "./conversation-memory-context.js";
+import { userMainSubjectId } from "./canonical-subject.js";
 
 const SocialAddresseeSchema = z.enum(["self", "user", "peer", "channel", "unknown"]);
 const ReplyToSchema = z.object({ speakerName: z.string().min(1).max(120), addressedTo: SocialAddresseeSchema }).strict();
@@ -199,7 +200,7 @@ export class AgentRuntime {
     Reflect.deleteProperty(coreInput, "persistentState");
     Reflect.deleteProperty(coreInput, "conversationId");
     let input: AgentCoreInput = coreInput;
-    const persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
+    let persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
     if (event.kind === "message-received" && this.options.persistence.conversationByExternalMessage !== undefined) {
       const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
@@ -259,6 +260,7 @@ export class AgentRuntime {
       input = { ...input, conversation: { status: "candidate" } };
     }
     let peerTarget: PeerCandidate | undefined;
+    let idleSubjectId: string | undefined;
     let idleRouteHandled = false;
     let conversationRouteAudit: ConversationRouteAudit | undefined;
     if (event.payload.targetKind === "idle" && input.conversation === undefined && this.options.idleConversationGate !== undefined && this.options.persistence.resumableConversations !== undefined) {
@@ -271,6 +273,7 @@ export class AgentRuntime {
           activeConversationId = original.conversationId;
           const peer = (this.options.peers ?? []).find(({ agentId }) => agentId === original.peerAgentId) ?? (this.options.peers ?? []).find(({ displayName }) => displayName === routed.candidate?.peerName);
           peerTarget = peer === undefined ? undefined : { ...peer, ...(original.replyTo === undefined ? {} : { replyTo: original.replyTo }) };
+          idleSubjectId = original.peerAgentId ?? peer?.agentId;
           idleRouteHandled = true;
           conversationRouteAudit = { decision: "resume", candidateIndex: routed.decision.decision === "resume" ? routed.decision.candidateIndex : 0, peerName: routed.candidate.peerName, reason: routed.decision.reason, modelCalls: 1, retrievalCount: 0 };
           eventLogger.log("info", "idle_conversation_gate.resumed", { peerName: routed.candidate.peerName });
@@ -278,6 +281,7 @@ export class AgentRuntime {
           const peer = routed.peer;
           input = { ...input, conversation: { status: "candidate", counterpart: peer.displayName } };
           peerTarget = peer;
+          idleSubjectId = peer.agentId;
           idleRouteHandled = true;
           conversationRouteAudit = { decision: "initiate", peerName: peer.displayName, reason: routed.decision.reason, modelCalls: 1, retrievalCount: 0 };
           eventLogger.log("info", "idle_conversation_gate.initiated", { peerName: peer.displayName });
@@ -304,11 +308,24 @@ export class AgentRuntime {
         try {
           input = { ...input, conversation: { status: "candidate", counterpart: peer.displayName } };
           peerTarget = peer;
+          idleSubjectId = peer.agentId;
           eventLogger.log("info", "peer_initiation_gate.initiated", { peerName: peer.displayName });
         } catch (error) {
           return this.#completeWithoutConversation(message, event, input, persistentState, observationGate, receiptPreclaimed, eventLogger, error instanceof Error ? error.message.slice(0, 1_000) : String(error).slice(0, 1_000));
         }
       }
+    }
+    if (event.payload.targetKind === "idle" && typeof event.payload.subjectId !== "string") {
+      const subjectId = idleSubjectId ?? peerTarget?.agentId ?? userMainSubjectId;
+      const subjectEvent: DomainEvent = { ...event, payload: { ...event.payload, subjectId } };
+      const reloaded = await this.options.persistence.loadInput(subjectEvent);
+      const previousConversation = input.conversation;
+      const reloadedCore = { ...reloaded };
+      Reflect.deleteProperty(reloadedCore, "persistentState");
+      Reflect.deleteProperty(reloadedCore, "conversationId");
+      input = { ...reloadedCore, ...(previousConversation === undefined ? {} : { conversation: previousConversation }) };
+      if ("persistentState" in reloaded) persistentState = reloaded.persistentState;
+      event = subjectEvent;
     }
     const logger = eventLogger.child({ runId: input.run.runId });
     logger.log("info", "context.loaded", { memoryCount: input.memories.length, otherPersonModelCount: input.otherPersonModels.length, availableToolCount: input.availableTools.length });
