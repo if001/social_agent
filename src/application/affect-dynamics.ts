@@ -9,9 +9,10 @@ function parameters(dynamics: AffectDynamics, emotion: typeof entries[number]) {
 }
 
 /** FR-9: The Runtime, not an LLM, carries short lived Feeling into Mood. */
-export function evolveMood(current: Mood, at: Date, feeling: Feeling | undefined, dynamics: AffectDynamics = DefaultAffectDynamics): Mood {
+export function evolveMood(current: Mood, at: Date, feeling: Feeling | undefined, dynamics: AffectDynamics = DefaultAffectDynamics, background: readonly { readonly emotion: Feeling[number]["emotion"]; readonly intensity: number }[] = []): Mood {
   const elapsedMs = Math.max(0, at.getTime() - new Date(current.updatedAt).getTime());
-  const additions = new Map(feeling?.map(({ emotion, intensity }) => [emotion, intensity]) ?? []);
+  const additions = new Map<Feeling[number]["emotion"], number>();
+  for (const item of [...(feeling ?? []), ...background]) additions.set(item.emotion, (additions.get(item.emotion) ?? 0) + item.intensity);
   const levels: Partial<Record<typeof entries[number], number>> = {};
   for (const emotion of entries) {
     const { halfLifeMs, gain, maxLevel } = parameters(dynamics, emotion);

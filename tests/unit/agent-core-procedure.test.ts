@@ -24,6 +24,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
     expect(agentCoreSystemPrompt).toContain("callName");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
+    expect(agentCoreSystemPrompt).toContain("processState");
+    expect(agentCoreSystemPrompt).toContain("activityStreakが2以上ならboredom");
     expect(agentCoreSystemPrompt).toContain("同じplay・同じConcern・同じ会話が、新しい問い・事実・変化なしに続く場合");
   });
 

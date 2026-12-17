@@ -945,6 +945,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const loaded = await loader.load({ id: "idle-subject-event", agentId, kind: "internal", occurredAt: fixtureInstant, payload: { targetKind: "idle", subjectId: "user-main" } });
     expect(loaded.personKnowingProfile).toMatchObject({ subjectId: "user-main" });
     expect(loaded.personBasicKnowledge?.fields.find((field) => field.field === "callName")).toMatchObject({ status: "known", value: "羊崎" });
+    expect(loaded.processState).toBeDefined();
     expect(loaded.attentionCandidates?.[0]?.kind).toBe("basic-gap");
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });

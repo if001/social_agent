@@ -16,6 +16,7 @@ import type { ConversationRouteAudit, IdleConversationGate, ResumableConversatio
 import type { ConcernLifecycle } from "./concern-deactivation.js";
 import type { ConversationMemoryContext } from "./conversation-memory-context.js";
 import { userMainSubjectId } from "./canonical-subject.js";
+import { processStateFeeling } from "./process-state.js";
 
 const SocialAddresseeSchema = z.enum(["self", "user", "peer", "channel", "unknown"]);
 const ReplyToSchema = z.object({ speakerName: z.string().min(1).max(120), addressedTo: SocialAddresseeSchema }).strict();
@@ -385,7 +386,8 @@ export class AgentRuntime {
     if (input.desire !== undefined) result = { ...result, output: { ...result.output, desire: input.desire } };
     logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length });
     const patched = this.#updates.initial(event.agentId, persistentState);
-    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id);
+    const background = processStateFeeling(input.processState, input.desire?.intention);
+    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id, background);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, undefined, undefined, conversationRouteAudit, activeConversationId);

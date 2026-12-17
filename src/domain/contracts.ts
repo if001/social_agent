@@ -606,6 +606,14 @@ export const DesireExpressionSchema = z.object({
   guidance: z.string().trim().min(1).max(1_000)
 }).strict();
 export type DesireExpression = z.infer<typeof DesireExpressionSchema>;
+export const ProcessStateSchema = z.object({
+  activityStreak: z.number().int().nonnegative().max(100),
+  lastIntention: z.string().trim().min(1).max(64).optional(),
+  continuousEngagement: z.number().int().nonnegative().max(100),
+  selfInitiatedRatio: z.number().min(0).max(1),
+  toolCallLoad: z.number().int().nonnegative().max(1_000)
+}).strict().describe("Agentの観測可能な連続処理状態。体の疲労や空腹ではなく、反復・接触・自発Event・Tool実行量を表す");
+export type ProcessState = z.infer<typeof ProcessStateSchema>;
 export const AgentCoreInputSchema = z.object({
   run: z.object({
     runId: Id,
@@ -621,6 +629,7 @@ export const AgentCoreInputSchema = z.object({
   selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
   substrate: SubstrateViewSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),
+  processState: ProcessStateSchema.optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,
