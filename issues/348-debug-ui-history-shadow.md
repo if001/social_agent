@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-17
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [NFR-12]
@@ -25,10 +25,17 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: historiesがあるsnapshotでもEvent詳細を描画できる。
-- [ ] AC-2: historiesの各role、content、occurredAtをescapeして表示する。
-- [ ] AC-3: testが通る。
+- [x] AC-1: historiesがあるsnapshotでもEvent詳細を描画できる。
+- [x] AC-2: historiesの各role、content、occurredAtをescapeして表示する。
+- [x] AC-3: testが通る。
 
 ## Tests
 
 - NFR-12: Debug UI page test。
+
+
+## 実装メモ
+
+- `histories.map(h=>...)`のcallback変数名を`history`へ変更した。
+- callback内のescape処理が関数`h`を参照できるようにした。
+- historiesのcallbackが`h`を隠さないことをunit testで確認した。
