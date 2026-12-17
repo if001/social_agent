@@ -50,7 +50,7 @@ describeDatabase("Concern deactivation persistence", () => {
     await database.admin.query("INSERT INTO memories(id,agent_id,kind,content,perspective,occurred_at) VALUES ('m2','a','episodic','菌糸ネットワークの比較を続けた','self','2026-01-20T00:00:00.000Z')");
     await database.admin.query("UPDATE agent_states SET mood_vector='{\"updatedAt\":\"2026-01-01T00:00:00.000Z\",\"levels\":{\"boredom\":75}}'::jsonb WHERE agent_id='a'");
     const signals = await repository.loadSignals("a", { id: "c2", focus: "菌糸ネットワークの比較", motiveKinds: ["curiosity"], status: "active" }, "2026-02-01T00:00:00.000Z");
-    expect(signals).toEqual({ keepReviewCount: 2 });
+    expect(signals).toEqual({ keepReviewCount: 2, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { boredom: 75 } } });
   });
   it("FR-123: close is idempotent for an already inactive Concern", async () => {
     await expect(repository.close({ agentId: "a", concernId: "c1", reason: "stagnant", now: "2026-02-10T00:00:01.000Z" })).resolves.toBeUndefined();

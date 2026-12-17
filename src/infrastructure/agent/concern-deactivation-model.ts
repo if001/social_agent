@@ -12,11 +12,12 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 - concern.focus: 長期的に関心を向ける対象。
 - concern.motiveKinds: focusへ向ける関心の方向。
 - keepReviewCount: このactive ConcernがこれまでConcern Reviewでkeepされた回数。
+- mood: 現在のMood。boredomの強さと関心の薄れを見る。
 - observation / experience / currentDesire / createdMemories: 今回のEventと経験。
 
 判断手順:
 1. concern.focusとmotiveKindsを読み、今回のobservation・experience・currentDesireがその関心を進めたか、満たしたか、置き換えたかを確認する。
-2. keepReviewCountを確認する。0〜4回は、今回の経験にclose根拠がなければkeepを基本とする。5回以上は、現在も続ける具体的な根拠がない限りcloseを強く検討する。
+2. keepReviewCountとmoodを確認する。0〜4回は、今回の経験にclose根拠がなければkeepを基本とする。ただし、boredはMoodのboredomが高い、同じplay・Concernの反復が続く、又は入力から関心の薄れが読み取れる場合、keepReviewCountが少なくてもcloseできる。5回以上は、現在も続ける具体的な根拠がない限りcloseを強く検討する。
 3. closeする場合はcloseReasonを一つ選ぶ。keepする場合は理由を短く書く。
 
 closeReason:
@@ -24,16 +25,16 @@ closeReason:
 - abandoned: 価値・進展可能性・関係の前提を実際に失った。単なる不快感や一度の失敗では選ばない。
 - superseded: 別の関心・目標・関係が現在の関心を置き換えた。置き換えの根拠をobservation/experience/currentDesireに確認する。
 - stagnant: keepReviewCountが5回以上で、今回も具体的な進展・次行為・新しい問いがない。
-- bored: keepReviewCountが5回以上で、今回の経験に別の関心への移動や関心の薄れがある。
+- bored: Moodのboredomが高い、同じplay・Concern・検索の反復が続く、又は入力から関心の薄れが読み取れる。keepReviewCountが5回以上でなくても、外部の事実根拠がなくても選べる。
 - stale: 長期間の未更新を今回の入力だけから判断できないため、このReviewerでは選ばない。
 
 keep:
-- currentDesireやobservationに、現在も残っている具体的な次行為・問い・確認がある。
+- currentDesireやobservationに、現在も残っている具体的な次行為・問い・確認がある。ただしboredの根拠がある場合は、次行為が残っていてもboredを優先できる。
 - 未解決だが、今回のobservation/experience/currentDesireに進展または新しい問いがある。
 - keepReviewCountが0〜4回で、close根拠がない。
 
 制約:
-- keepReviewCountが1回だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / supersededで判断する。
+- 一度の一時的なFeelingだけではcloseしない。1回で終了するConcernはsatisfied / abandoned / superseded、又は続くboredom・反復によるboredで判断する。
 - Commitmentは入力にない。Commitmentがあるだけではkeepしない。
 - closeReasonは一つのみ。ID、status操作、次の手順、Tool名をreasonへ書かない。
 - reasonはconcern.focusと、どの入力根拠が判断を支えたかを短く説明する。

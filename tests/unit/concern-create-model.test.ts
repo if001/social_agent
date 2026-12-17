@@ -51,6 +51,7 @@ describe("concern create model", () => {
   it("FR-122: prompts cover all four policies and concrete focus", () => {
     for (const policy of ["independent", "deepen", "bridge", "distant"]) expect(concernPolicySystemPrompt).toContain(policy);
     expect(concernPolicySystemPrompt).toContain("stagnant");
+    expect(concernPolicySystemPrompt).toContain("moodのboredomが高い");
     expect(concernGenerationSystemPrompt("deepen")).toContain("親の未解決の問い");
     expect(concernGenerationSystemPrompt("deepen")).toContain("parentDetails");
     expect(concernGenerationSystemPrompt("deepen")).toContain("substrate");

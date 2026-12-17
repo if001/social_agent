@@ -144,11 +144,11 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 ## R2.6 Concern close判定
 
-- Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
+- Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、Mood、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
 - satisfiedは、関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない場合に選ぶ。observation/experience/currentDesire/createdMemoriesに解決根拠を要求する。
-- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantはkeepReviewCountが5回以上で今回も進展・次行為・新しい問いがない場合、boredはkeepReviewCountが5回以上で別の関心への移動や関心の薄れがある場合に選ぶ。staleは現在の入力だけでは判定できないため、このReviewでは選ばない。
-- keepReviewCountが1回だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / supersededで判断する。
-- Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。
+- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantはkeepReviewCountが5回以上で今回も進展・次行為・新しい問いがない場合、boredはMoodのboredomが高い、同じplay・Concern・検索の反復が続く、又は関心の薄れがある場合に選ぶ。boredはkeepReviewCountが5回以上でなくても、外部の事実根拠がなくても選べる。staleは現在の入力だけでは判定できないため、このReviewでは選ばない。
+- 一度の一時的なFeelingだけではcloseしない。1回で終了するConcernはsatisfied / abandoned / superseded、又は続くboredom・反復によるboredで判断する。
+- Commitmentはkeep理由にしない。現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。boredの根拠がある場合は、次行為が残っていてもcloseを優先できる。
 - keepを返したReviewもConcern Activity（kind=reviewed、direction=keep）として保存し、Debug UIで確認できるようにする。
 - closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
 
@@ -213,8 +213,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-69：`concern-due`は、再検討が必要と判定されたexperience batchを契機に、Runtime束縛済みの一件の既存Concernを`ConcernLifecycle.deactivate`で再検討する。`closed`のときだけ`create`に`parentConcernId`、`previousCloseReason`、experienceを渡して次のConcernを作る。`derive + fork`や`concern_propose`は持たない。束縛は`focus`の関連性で先に確定し、`motiveKinds`は親選択の検索語にはしない。Event入力だけでdeactivate又はno-opを判断でき、`concern_due_focus`は任意の追加読取りとする。親Concern、根拠Experience、理由はConcern Activityとして保存する。`concern-due`自身は既存Concernの統合・満足・放棄を担わない。不進展・予測誤差は、起動済みEventでの再評価材料として使う。独立Concernの幅を作る責務は持たない。（C-06, C-14, C-17）
 - FR-95：Experience Integrationは初回Action / Outbox commit後、Event Experience、Memoryを保存した後、通常Eventでは`ConcernLifecycle.deactivate`のreviewを1回呼ぶ。reviewはRuntimeが束縛した唯一のactive Concernに対し、今回のobservation、experience、currentDesire、作成Memoryと、FR-123のsignalsを使って`keep | close`を決める。closeのときだけ`ConcernLifecycle.create`が次Concernを作る。focusConcernのような独立した事前判定は持たない。active Concernがない場合はreviewしない。`concern-due` / `concern-formation`はRuntimeの既存lifecycle経路を使い、Experience Integrationから二重reviewしない。review失敗は初回Action / Outboxを巻き戻さない。create / deactivate commit済みのConcernはno-opとする。（C-06, C-24, C-25）
 - FR-121：Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0を前提とし、deactivateはLLM reviewでkeep / closeを決める。active 0は一時的に許容し、one-activeはDB制約で守る。（C-06, C-24）
-- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。（C-06, C-24）
-- FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。1回のkeepだけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（C-06, C-25）
+- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。policyはpreviousCloseReasonがstagnant / bored / stale / abandoned、又はMoodのboredomが高い場合、同じplay・Concernを続ける候補を避け、distantを優先する。（C-06, C-24）
+- FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、Mood、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。`bored`はMoodのboredom、同じplay・Concernの反復、又は関心の薄れから、keepReviewCountが少なくても、外部の事実根拠がなくても閉じられる。一度の一時的なFeelingだけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（C-06, C-25）
 - FR-27：`bridge`と`distant`は`ConcernLifecycle.create`のpolicyとして、抽象語だけで完結させず、人物、作品、出来事、技術、場所など検証可能な具体的対象へ着地させる。（C-11, C-17）
 - FR-28：探索領域カタログは`config/exploration-domains.yaml`に重複のない100〜200件を保持する。全件をモデル入力へ入れず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を渡す。`concern-formation`はactive 0の緊急createに限る。永続cursorや固定順の巡回は持たない。（C-11, C-17、追加：カタログ件数と供給方法は実装判断）
 - FR-66：`idle`の自律発話は、Concern、Self、Memory、Mood、探索結果からAgent自身が扱いたい具体的対象を選ぶ。ユーザーの現在話題・好み・共有文脈は届き方を調整する任意の材料であり、話題選択の前提にしない。唐突な話題転換を許容するが、Desireには対象が現在の個体状態・経験と結び付く理由を含める。`concern-due`は発話を目的にせず、deactivate → createの結果に現在の具体的Desireが生じた場合だけ発話でき、それ以外は`no-external-action`で終える。（C-01, C-03, C-14, C-17）
@@ -347,7 +347,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-26：構造化LLM出力の全共通正規化経路は、未知fieldだけを含む余分なJSON keyを破棄して既知fieldをcommitできること、既知必須fieldの欠落・型・enum・範囲・相互制約の不正は引き続きrepair又は失敗になることをContract testで確認する。（FR-13, FR-65, NFR-23）
 - AC-27：Debug UIのConversation Treeは、返信先message IDを親としてrootとreplyを構成し、Goal、mode、lifecycle、Event traceへの導線を表示する。親が存在しない既存又は取得範囲外messageは親不明rootとして表示する。（NFR-12）
 - AC-28：`ConcernLifecycle.create` / `deactivate` が active 0 前提、active 0 の一時許容、one-active、`selectPolicy` → `generateWithPolicy` の2回呼び出しを Unit / Integration test で確認する。（FR-121, FR-122）
-- AC-29：`deactivate` の review が継続期間・今回の経験・boredom / avoid / rest の反復・Commitment を入力にし、`stagnant` / `bored` / `stale` で閉じられることを Unit test で確認する。（FR-123）
+- AC-29：`deactivate` の review が継続期間・Mood・今回の経験・boredom / avoid / rest の反復・Commitment を入力にし、`stagnant` / `bored` / `stale` で閉じられること、及びcreate policyが前回のbored又はMoodのboredomでdistantを選ぶことを Unit test で確認する。（FR-123）
 - AC-31：peer ConversationのAgentごとのturn 15・burst 5/30分・active 3・24時間TTL・terminal状態、human会話の対象外、既存counter backfillをIntegration testで確認する。（FR-125, FR-127）
 - AC-32：idleのIdleConversationGateが最大3件のID-free候補から`ignore | initiate | resume`を選び、resumeの条件・保存済みGoal / mode・`counterpart_subject_id`・Queue cooldown・通常選択肢の維持をUnit / Integration testで確認する。（FR-126）
 - AC-33：botAとbotBの交互発話で、各Agentの1発話目だけ出力前にGoalを設定し、2発話目以降はComposerを呼ばず保存済みGoal / modeを再利用すること、継続Eventに`source: reused`、`model_calls: 0`のGoal Compositionが保存されてDebug UIの返信位置に表示されること、既存Conversation rowが更新され同一peerのactive rowが増えないことをUnit / Integration testで確認する。（FR-90, FR-94, FR-125, NFR-21）
