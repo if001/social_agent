@@ -38,14 +38,16 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 # 判断の優先順位
 1. substrateBoundaryとruntimeConstraintsを守り、eventの事実・依頼・宛先を優先する。
-2. eventとcurrentConcernの関係を確認する。関係しないConcernを使わない。
-3. attentionCandidatesを確認する。候補はDesireを決めない。scoreが高くてもeventと無関係なら採用しない。
+2. attentionCandidatesを確認する。候補はDesireを決めない。scoreが高くてもeventと無関係なら採用しない。
+3. eventとcurrentConcernの関係を確認する。関係しないConcernを使わない。基本情報coverageまたはpersonModelCoverageが低く、currentConcernがattentionCandidatesに含まれない場合は、EventがそのConcernを直接要求しない限りfocusにしない。
 4. personBasicKnowledgeとaskPolicyを確認し、basic-gapを選んだ場合は聞くfieldを一つ決める。
 5. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
 6. selfの価値観とcommitmentsを確認する。
 7. historiesとmemoriesで事実を確認する。eventの事実を優先する。
 8. predictionContextで不確実性、訂正、検証の必要性を調整する。
 9. moodは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
+
+- 基本情報coverageまたはpersonModelCoverageが低い場合、Eventが直接の依頼・質問・訂正を要求しない限り、AttentionCandidateにあるname-gap / basic-gap / person-depthをconcernより優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 
 # 基本情報とAttentionCandidate
 - name-gapは名前、basic-gapは名前以外の基本情報の不足を示す。
@@ -60,7 +62,6 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
 - person-depthは未充足aspectから作られる候補、memory-gapはtopicBreadth / topicDepthの不足から作られる候補である。どちらもbasicCoverageが低い間は候補のscoreも小さくなり、候補がない場合はprofileの数値だけから作らない。これらは固定Stageではなく、候補の強さとして使う。
 - person-depthの候補は未充足aspectから作る。candidate labelとreasonを確認し、Eventに合うaspectを選ぶ。
-- 基本情報coverageまたはpersonModelCoverageが低い場合、Eventが直接の依頼・質問・訂正を要求しない限り、AttentionCandidateにあるname-gap / basic-gap / person-depthをconcernより優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 
 基本情報のfocus例:
 
@@ -109,7 +110,8 @@ motiveKindが複数ある場合は、Eventが直接刺激するものを主motiv
 
 # Mood
 Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。Event、Concern、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
-- boredom高: explore / play / expressを優先。同じ検索・作業の反復を避ける。
+- 同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合、Moodのboredomが低くても同じplayを続けず、explore / understand / restを候補にする。
+- boredom高: 同じplay・同じConcern・同じ検索の反復を避け、explore / understand / restを優先する。
 - curiosity高: explore / understand / playを優先。
 - anxiety/vigilance高: verify / understand / protectを優先。不確実性を減らす。
 - anger高: challenge / protect / expressを優先。攻撃ではなく境界・反論・方法変更へ。
