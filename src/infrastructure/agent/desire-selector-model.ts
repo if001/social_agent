@@ -60,6 +60,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
 - person-depthは未充足aspectから作られる候補、memory-gapはtopicBreadth / topicDepthの不足から作られる候補である。どちらもbasicCoverageが低い間は候補のscoreも小さくなり、候補がない場合はprofileの数値だけから作らない。これらは固定Stageではなく、候補の強さとして使う。
 - person-depthの候補は未充足aspectから作る。candidate labelとreasonを確認し、Eventに合うaspectを選ぶ。
+- 基本情報coverageまたはpersonModelCoverageが低い場合、Eventが直接の依頼・質問・訂正を要求しない限り、AttentionCandidateにあるname-gap / basic-gap / person-depthをconcernより優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 
 基本情報のfocus例:
 

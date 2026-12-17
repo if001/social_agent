@@ -39,6 +39,9 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("今回働きかけたい具体的な対象");
     expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
     expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
+    expect(desireSelectorSystemPrompt).toContain("基本情報coverageまたはpersonModelCoverageが低い場合");
+    expect(desireSelectorSystemPrompt).toContain("name-gap / basic-gap / person-depthをconcernより優先");
+    expect(desireSelectorSystemPrompt).toContain("Eventが直接の依頼・質問・訂正を要求しない限り");
     expect(desireSelectorSystemPrompt).toContain("person-depthは未充足aspectから作られる候補");
     expect(desireSelectorSystemPrompt).toContain("memory-gapはtopicBreadth / topicDepthの不足から作られる候補");
     expect(desireSelectorSystemPrompt).toContain("profileの数値だけから作らない");
