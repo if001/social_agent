@@ -27,9 +27,9 @@ personModels:
         confidence: uncertain
 attention:
   name: 1
-  basic: 0.4
-  person: 0.5
-  concern: 0.5
+  basic: 0.7
+  person: 0.8
+  concern: 0.35
   breadth: 0.35
   depth: 0.25
   model: 0.4
