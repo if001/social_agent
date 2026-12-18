@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     E[Event<br/>出来事・時刻・内部処理] --> I[必要最小限の入力を集める]
-    I --> A[MainAgent が appraisal<br/>Feeling / Desire / Action]
+    I --> D[Desire Selector<br/>Desire] --> A[MainAgent が appraisal<br/>感情評価 / Action]
     A --> C[初回 commit<br/>Action・監査・Outbox]
     C --> X[Experience Integration<br/>小さな経験保存判断]
     X --> S[短中期の更新候補<br/>Memory / Relationship / Concern review]
@@ -80,7 +80,7 @@ SC --> NEXT[Agent Core / Concern 作成]
 
 ### 社会的入力と配送
 
-`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作り、開始時mode（確かめる・共有する・遊ぶ・相手を知る）を固定する。peer/observedだけは、本文、addressedTo（今回の宛先）/ replyTo（親投稿の話者と宛先）、短いSelf view、現在Mood、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は永続化したGoalとmodeを復元してGate・Composerを迂回する。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。即時commit層のLifecycle Modelが継続・完了・放棄を判断し、無発話だけで終了しない。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
+`message-received`は、送信者がhumanかpeerか、直接話しかけられたか観測した投稿かを表す一つのEventである。directは同じAgent Core、Concern、Experience Integrationを通る。Conversation GoalはDesireではなく、開始するAgent自身が専用Composerで作り、開始時mode（確かめる・共有する・遊ぶ・相手を知る）を固定する。peer/observedだけは、本文、addressedTo（今回の宛先）/ replyTo（親投稿の話者と宛先）、短いSelf view、現在の感情Episode、現在の関係、少数の関連MemoryとConcern、直近自己発話を使う軽量なObservation Gateで`ignore | engage`と理由だけを決める。`engage`後だけComposerがGoalを作る。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は永続化したGoalとmodeを復元してGate・Composerを迂回する。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。即時commit層のLifecycle Modelが継続・完了・放棄を判断し、無発話だけで終了しない。`ignore`はEventと判断だけを監査し、Memory、Projection、Reflectionの候補にはしない。`engage`後の処理はdirectと同じであり、人間用／peer用のConcernや認知pipelineは作らない。なお、各Botは自分が送ったDiscord messageへのallowlist peer replyだけを短期Mapで因果的に接続し、correlationとhopを復元する。Map miss、通常投稿、再起動後は新規 ingressとして扱う。
 
 | interaction | 受理 | 通常の`respond.content` | source返信 | 応答義務 |
 |---|---|---|---|---|
@@ -105,8 +105,8 @@ flowchart LR
 
 - Session開始時に根拠となるEvent範囲を固定する。Memory Formationは最大16件のEvent Experienceから、今後も再利用すべき経験を形成する。
 - Reconciliationは形成結果・利用履歴・未再検討のMemoryなどから候補を取得し、関連するMemoryを補強・更新・分割・維持する。全Memoryを一括で書き換えない。
-- Memoryの整理後に、根拠Memoryを用いてConcern、Relationship、Selfを順に見直す。MoodはReflectionでは更新せず、各EventのFeelingをRuntimeが減衰・累積する。Selfは通常Eventでは変更せず、Reflectionだけが更新できる。
-- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、`ConcernLifecycle.create`がSelf、Mood、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じcreate経路で次の関心へ移る。
+- Memoryの整理後に、根拠Memoryを用いてConcern、Relationship、Selfを順に見直す。感情EpisodeはReflectionでは更新せず、各Eventの感情評価をRuntimeが減衰・累積する。Selfは通常Eventでは変更せず、Reflectionだけが更新できる。
+- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、`ConcernLifecycle.create`がSelf、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じcreate経路で次の関心へ移る。
 - 各対象は独立したstatusと監査を持つ。失敗した対象だけを次回Sessionで再試行し、完了済みのbatchや対象は重複実行しない。Memoryが失敗した場合は後続の長期状態更新を`blocked`にする。
 
 ## 通常会話のフロー
@@ -126,21 +126,21 @@ sequenceDiagram
     R->>M: Event + 最小 Context + previousAssessment
     M->>T: 必要な Self / Memory / Relationship 等だけ取得
     T-->>M: 根拠となる Context / Tool 結果
-    M-->>R: Feeling + Desire + Action
+    M-->>R: 感情評価 + Desire + Action
     R->>O: Action・監査・配送を初回 commit
     R->>X: commit 済み結果と同じ Context
     X-->>R: MemoryIntent と Concern review
 ```
 
-入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で Feeling / Desire / Action を一貫して決める。Runtimeは構造化Feelingを減衰・累積してMoodへ反映する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemoryを作り、通常EventではConcernLifecycleのreviewを1回呼ぶ。RelationshipはReflectionが複数 Memory から人物像として更新する。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
+入力はすべてを prompt に詰め込むのではなく、Event と直近の継続情報を起点に必要なものだけを取得する。MainAgent は Event の終了時点で 感情評価 / Action を決める。DesireはDesire Selectorが決め、入力として渡す。Runtimeは構造化対象付き感情評価を適用し、既存Episodeを減衰・解消・残響へ移行する。初回 commit 後の Experience Integration は次の Action を決めず、経験を残す価値があるときだけMemoryを作り、通常EventではConcernLifecycleのreviewを1回呼ぶ。RelationshipはReflectionが複数 Memory から人物像として更新する。Event Experienceは必須だが、他の候補は不要又は失敗時にno-opとなっても、既にcommit済みのActionを巻き戻さない。
 
 ### どの状態がいつ変わるか
 
 | 状態 | 通常 Event | Memory Update | Reflection |
 |---|---|---|---|
-| Feeling / Desire / Action | 今回だけ確定する | 変更しない | 直接の Action は決めない |
+| 感情評価 / Action | 今回だけ確定する | 変更しない | 直接の Action は決めない |
 | Conversation Memory | Experience Integration が候補を判断する | MemoryWriteService が適用する | Formation / Reconciliation で整理する |
-| Mood | Runtime が今回Feelingを減衰・累積して更新する | 変更しない | 変更しない |
+| 感情Episode | Runtime が今回感情評価を減衰・累積して更新する | 変更しない | 変更しない |
 | Relationship | 変更しない | 変更しない | 複数経験を根拠に人物像として長期的に更新できる |
 | Concern | Event種別のcreate / focus。Experience IntegrationはFocus 1件だけを即時更新できる | 変更しない | 既存Concernを横断的に統合・具体化・遅延closeする。createはしない |
 | Self（self person_model） | 直接変更しない | 変更しない | 複数経験と Memory 根拠に基づいて更新できる |
@@ -156,7 +156,7 @@ flowchart LR
     E --> CTX[次回の Prediction Context]
     CTX --> APP[MainAgent の appraisal]
     SELF[Self / Concern / Relationship<br/>Memory / 背景経験] --> APP
-    APP --> MF[Feeling]
+    APP --> MF[感情評価]
     APP --> D[Desire]
     D --> ACT[Action]
 ```
@@ -166,7 +166,7 @@ flowchart LR
 3. 評価結果は次の MainAgent の Context に渡される。
 4. MainAgent が Self、Concern、Relationship、Memory、背景経験と合わせて解釈し、感情・欲求・行動を決める。
 
-そのため「予測が外れた → 必ず不安になる」「誤差を減らす → 相手に迎合する」ではない。同じ誤差でも、確認する、検索する、記憶を疑う、信念を維持する、話題を変える、何もしない、といった異なる選択があり得る。G1/G2 が Feeling を確定することはない。
+そのため「予測が外れた → 必ず不安になる」「誤差を減らす → 相手に迎合する」ではない。同じ誤差でも、確認する、検索する、記憶を疑う、信念を維持する、話題を変える、何もしない、といった異なる選択があり得る。G1/G2 が 感情評価 を確定することはない。
 
 ## 経験が個体化につながる流れ
 
@@ -186,7 +186,7 @@ flowchart TD
     CM --> RF[Reflection]
     EV --> RF
     RF --> SELF[Self person_model]
-    RF --> STATE[Mood / Concern / other person_model]
+    RF --> STATE[EmotionEpisode / Concern / other person_model]
     SELF --> NEXT
     STATE --> NEXT
 ```
@@ -194,7 +194,7 @@ flowchart TD
 - **Recent Experiences** は直近の試行の要約であり、次の判断で同じ失敗を機械的に繰り返さないための短い入力である。永続的な本文の複製ではない。
 - **Conversation Memory** は会話・観測から得た、後の判断に効く具体的な経験の要点である。起動後に増減する。
 - **Background Experience** は Agent が事前に持つ AI としての対話・探索経験である。Conversation Memory とは別 Store で、起動後は更新しない。
-- **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship へ反映する。Moodは各Event後にRuntimeがFeelingから更新する。
+- **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship へ反映する。Runtimeが各Eventで感情評価を適用する。
 
 個体化とは、固定パラメータを増やすことではない。Agent ごとに異なる Conversation Memory、関心（Concern）、関係、自己認識と、そこからの解釈が次の予測・欲求・行動を変えていく循環である。背景経験は共通の出発点になり得る一方、会話から得た経験と Reflection が、その Agent 固有の現在地を作る。
 

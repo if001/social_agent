@@ -1,12 +1,12 @@
 # Agentの動機・感情・行動モデル
 
-> Runtimeは完全なEvent / Run / Experienceを監査用に保持してよいが、Agent Coreのpromptには直近Feeling、直近Desire、最大2 Eventの事実と結果からなる短い`recentView`だけを渡す。以下の`previousAssessment`、Recent ExperienceはRuntimeの由来を示す語であり、モデルへ別々の完全Recordを複写する意味ではない。
+> Runtimeは完全なEvent / Run / Experienceを監査用に保持してよいが、Agent Coreのpromptには直近感情評価、直近Desire、最大2 Eventの事実と結果からなる短い`recentView`だけを渡す。以下の`previousAssessment`、Recent ExperienceはRuntimeの由来を示す語であり、モデルへ別々の完全Recordを複写する意味ではない。
 
 この文書は、再設計後の正規モデルにおいて、AgentのSelf、持続状態、Event内の意味・感情・欲求・行動、経験の長期反映がどうつながるかを示す。あわせて、SchedulerがどのEventを生成し、何が各状態を変更できるかを明確にする。旧Motive、activeMotive、Social Context、Post-process、Long-term Candidateは使用しない。
 
 本書では、会話由来MemoryをConversation Memory、生成済みの背景経験をBackground Experience、`memory-update` EventをMemoryUpdate Event、G1/G2の評価をpredictionEvaluation、Reflectionの計画をreflection planと呼ぶ。
 
-予測・予測誤差・背景経験・MemoryUpdate Eventは[`spec/prediction-error-design.md`](../spec/prediction-error-design.md)に従う。G1/G2の`predictionEvaluation`はFeelingではなく、MainAgentの appraisal 入力である。Feelingを確定するのはMainAgentだけとする。
+予測・予測誤差・背景経験・MemoryUpdate Eventは[`spec/prediction-error-design.md`](../spec/prediction-error-design.md)に従う。G1/G2の`predictionEvaluation`は感情評価ではなく、MainAgentの appraisal 入力である。感情評価を確定するのはMainAgentだけとする。
 
 ## 正規モデル
 
@@ -17,7 +17,7 @@ flowchart LR
     PC[Prediction Context<br/>prior prediction / error / G3] --> C
     ID[Identity / Persona] --> C
     RX[Recent Experiences<br/>Action result / effect] --> C
-    C[Agent Core / MainAgent] --> MF[Final Feeling]
+    C[Agent Core / MainAgent] --> MF[Final 感情評価]
     S[Self] -. Retrieval .-> C
     ST[State] -. Concern / Relationship .-> C
     M[Conversation Memory] -. Common Retrieval .-> C
@@ -42,30 +42,30 @@ flowchart LR
     RF --> ST
 ```
 
-通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の`previousAssessment`と唯一のactive Concernを受け、Gate後にDesire Selectorが決めたDesireを入力として、必要なTool結果も見た後で最終`action`と構造化`feeling`を確定する。RuntimeがFeelingを減衰・累積してMoodへ反映する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、Mood、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
+通常Interactionは一つのAgent Loopで処理する。Agent Coreは直近の`previousAssessment`と唯一のactive Concernを受け、Gate後にDesire Selectorが決めたDesireを入力として、必要なTool結果も見た後で最終`action`と構造化`感情評価`を確定する。Runtimeが対象付き感情評価を適用し、既存Episodeを減衰・解消・残響へ移行する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
 
-予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、MoodはRuntimeがFeelingから更新する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
+予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、感情評価を出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、Runtimeが各Eventで感情評価を適用する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
 
 ## 要素と持続時間
 
 | 要素 | 持続時間 | 責務 |
 |---|---|---|
 | Self | 長期 | 自分に対するperson_model（character / values / communicationStyle / boundaries）を保持する |
-| State | 複数Event | Mood、Concernsを保持する。Relationshipは相手に対するperson_modelが表す |
+| State | 複数Event | Concernsを保持し、感情Episodeは別に保持する。Relationshipは相手に対するperson_modelが表す |
 | Conversation Memory | 長期・検索可能 | 会話とTool結果から形成するMemory。MemoryWriteServiceだけが書く |
 | Background Experience | 長期・不変 | 起動前に生成する、AIとしての対話・探索経験。会話由来Memoryと別Storeに保持し、起動後に更新しない |
-| Prediction Evaluation | 1 Event + 次Event | G1/G2の予測誤差評価。Feelingではない |
+| Prediction Evaluation | 1 Event + 次Event | G1/G2の予測誤差評価。感情評価ではない |
 | Prediction Context | 次Event | 前回予測、誤差評価、G3、RecentExperienceのeffect、memoryCandidates |
 | MemoryIntent | Event内 | Memoryのcreate / update意図。MemoryWriteServiceがRAG候補から決める |
 | MemoryUpdate Event | 非同期 | MemoryIntentを適用するEvent。LLMを呼ばない |
 | Reflection plan | 非同期 | 対象別statusを持つ整理計画 |
 | Recent Experiences | 直近2 Eventの意味投影 | 直前の試行、失敗、進展有無とToolの識別signalを示し、本文を再投入せず同じ手段の反復を避ける |
-| Previous Assessment | 直近Eventから一時的に継続 | 直近の成功Event終了時のFeelingと時刻を1件だけ渡し、感情の連続性を保つ |
-| Final Assessment | 今回のEvent | Agent CoreがEvent、再解釈、取得Context、Tool結果を踏まえ、終了時のFeelingを確定する |
+| Previous Assessment | 直近Eventから一時的に継続 | 直近の成功Event終了時の感情評価と時刻を1件だけ渡し、感情の連続性を保つ |
+| Final Assessment | 今回のEvent | Agent CoreがEvent、再解釈、取得Context、Tool結果を踏まえ、終了時の感情評価を確定する |
 | Desire | 今回のEvent | 今回の現在のコミットメントを自然言語で表す。Concernの言い換えではなく、対象と今回の行為を持つ |
 | Previous Desire | 直近Eventから一時的に継続 | 直前に成功したEventのDesireと時刻を1件だけ渡し、まだ現在の意図か判断する |
 | Action | 今回のEvent | 応答、または配送不要な完了を表す |
-| Experience Integration | 応答commit後 | Memory、Relationshipと、RuntimeがFocusした最大1件のConcernの即時候補を判断・適用する。MoodはRuntimeが確定Feelingから更新する。Concernは共通lifecycle commitを通し、失敗は応答へ伝播しない |
+| Experience Integration | 応答commit後 | Memory、Relationshipと、RuntimeがFocusした最大1件のConcernの即時候補を判断・適用する。Runtimeが確定した感情評価を適用してEpisodeを更新する。Concernは共通lifecycle commitを通し、失敗は応答へ伝播しない |
 | Concern lifecycle | 現在のConcernを非active化した後、又は`concern-formation` Event（active 0） | ConcernLifecycle.createがselectPolicy → generateWithPolicyの2回で次の一件を形成し、lifecycle commitで確定する。createは親を閉じない |
 | Reflection | Event駆動の保守処理 | 複数の経験を圧縮し、Conversation Memory、Self、Concern、Relationshipへ長期反映する。Conversation Memory、Self、Relationship、Concernごとに部分成功を持つ |
 | Scheduled Task | Runtime上の責務 | 指定時刻に新しいEventを発生させる。心理状態ではない |
@@ -77,16 +77,16 @@ Conversation Goalは実際のreply commitで開始する。各Agentは自分の�
 
 ## 予測誤差と感情・動機
 
-予測誤差は感情そのものでも、Desireそのものでもない。MainAgentがself person_model、Concern、other person_model、Background Experienceを用いて appraisal し、Feeling、今回のDesire、Actionを決める。予測誤差はDesireを変え得る入力の一つであり、常に誤差低減を目的化しない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。
+予測誤差は感情そのものでも、Desireそのものでもない。Desire Selectorがself person_model、Concern、other person_model、Background Experienceと感情Episodeから今回のDesireを決め、MainAgentがappraisalして感情評価とActionを決める。予測誤差はDesireを変え得る入力の一つであり、常に誤差低減を目的化しない。G1/G2は`predictionEvaluation`だけを返し、感情評価を出力しない。
 
-| 誤差の状況 | 生じ得るFeeling | 生じ得るDesire | Actionの例 |
+| 誤差の状況 | 生じ得る感情評価 | 生じ得るDesire | Actionの例 |
 |---|---|---|---|
 | 予測した会話行為が外れた | 驚き、戸惑い、好奇 | 理由を知りたい | 質問する、追加で検索する |
 | 相手の口調が急に変わった | 警戒、不安、気遣い | 相手の状態を確かめたい | 話題を変える、確認する、距離を取る |
 | 自分の記憶と相手の発言が食い違う | 疑念、混乱、苛立ち | 記憶を確かめたい、主張したい | 検索する、確認する、信念を維持する |
 | 予測が当たり、相手が期待通りに進んだ | 安堵、満足、退屈 | このまま続けたい、別の話題へ移りたい | 続ける、要約する、話題を変える |
 
-- 同じ誤差でも、self person_model、Concern、other person_model、Background Experienceが違えば、FeelingとDesireは変わる。
+- 同じ誤差でも、self person_model、Concern、other person_model、Background Experienceが違えば、感情評価とDesireは変わる。
 - 予測誤差に反応するDesireは、他のConcernやself person_modelと競合する。常に最優先ではない。
 - 誤差を減らす方法は、相手への迎合だけではない。自分の記憶を疑う、相手に確認する、信念を維持する、話題を変える、何もしないことも含む。
 - Actionの結果はRecentExperienceのAction結果へ記録する。Memory更新はMemoryIntentとしてMemoryWriteServiceへ渡し、RAG候補からcreate / update / no-opを決める。
@@ -126,14 +126,14 @@ flowchart TD
     CL -->|成功時だけcommit| STATE
 
     CORE -->|今回だけ| DESIRE[Desire]
-    CORE -->|Event終了時| ASSESS[Final Feeling]
+    CORE -->|Event終了時| ASSESS[Final 感情評価]
     CORE --> ACTION[Action / Tool]
     CORE --> RESULT[commit済みAssessment / Desire / Action / Tool trace]
     RESULT --> EI[Experience Integration]
     EI --> CL2[Concern lifecycle<br/>deactivate → create]
     CL2 -->|成功時だけcommit| STATE
     EI -->|MemoryIntent| MW[MemoryWriteService]
-    RESULT -->|Feelingの減衰・累積| STATE
+    RESULT -->|感情評価の減衰・累積| STATE
     EI -->|Relationship| STATE
 
     EVT --> PE[G1/G2 predictionEvaluation]
@@ -177,10 +177,10 @@ flowchart TD
 
 変更境界は次のとおりである。
 
-- MainAgent（Agent Core）は今回のFeeling、Desire、Actionを決める。Concernの形成・切替は`ConcernLifecycle.create` / `deactivate`とlifecycle commitが担い、通常CoreはConcernを提案・選択しない。
-- G1/G2の`predictionEvaluation`は予測シグナルであり、Feelingではない。Feelingを確定するのはMainAgentだけである。
+- MainAgent（Agent Core）は今回の感情評価とActionを決める。DesireはDesire Selectorが決める。Concernの形成・切替は`ConcernLifecycle.create` / `deactivate`とlifecycle commitが担い、通常CoreはConcernを提案・選択しない。
+- G1/G2の`predictionEvaluation`は予測シグナルであり、感情評価ではない。感情評価を確定するのはMainAgentだけである。
 - RuntimeはEvent、Action、Concern変更、Outboxを初回transactionで確定する。
-- Experience Integrationは初回commit後、同じ入力Contextと確定結果からMemoryIntent、Relationship、唯一のactive Concernの即時候補を判断する。MoodはRuntimeが今回の構造化Feelingを減衰・累積して更新する。MemoryIntentはMemoryWriteServiceが適用し、Relationshipは楽観ロックで更新する。ConcernはConcern lifecycle commitだけが更新し、即時更新は`progress`又は明確な価値喪失・満足・停滞・退屈による`deactivate`に限る。deactivateはLLM reviewで継続期間・進展なし・退屈・反復も扱う。deactivate後の次Concernは`ConcernLifecycle.create`が`previousCloseReason`とともに形成する。
+- Experience Integrationは初回commit後、同じ入力Contextと確定結果からMemoryIntent、Relationship、唯一のactive Concernの即時候補を判断する。Runtimeが今回の構造化感情評価を適用してEpisodeを更新する。MemoryIntentはMemoryWriteServiceが適用し、Relationshipは楽観ロックで更新する。ConcernはConcern lifecycle commitだけが更新し、即時更新は`progress`又は明確な価値喪失・満足・停滞・退屈による`deactivate`に限る。deactivateはLLM reviewで継続期間・進展なし・退屈・反復も扱う。deactivate後の次Concernは`ConcernLifecycle.create`が`previousCloseReason`とともに形成する。
 - MemoryWriteServiceは会話由来Memoryの唯一の書込み経路であり、RAG候補からcreate / update / no-opを決め、Memory versionを照合する。旧直接INSERTを残さない。
 - `memory-update` Eventは専用のMemoryUpdateHandlerが処理し、LLMを呼ばない。directな`message-received`を優先し、強制中断はしない。
 - G3はMainAgentとは別のDeepAgentであり、仮説評価とMemoryIntentをMainAgentへ渡す。
@@ -205,7 +205,7 @@ sequenceDiagram
     Loop->>Loop: 最小Context + previousAssessmentを構築
     Loop->>Core: Event + 最小Context
     Core->>Core: 必要な永続ContextをToolで取得
-    Core-->>Loop: Final Assessment + Desire + Action
+    Core-->>Loop: Assessment + Action
     Loop->>Store: Assessment・Action・Tool記録をcommit
     Store-->>Source: Outboxで配送
 ```
@@ -232,7 +232,7 @@ sequenceDiagram
 ```
 
 - G1/G2はdirect入力への応答後に追加のLLM callで同じ相手の次ターンを予測し、同一subjectからの次のdirect入力との誤差を1ターン遅れで評価する。
-- G1/G2は各層最大1件の予測と`match` / `surprise` / `interpretation`だけを返し、Feelingを出力しない。MainAgentがpredictionEvaluationをappraisalし、Feelingを確定する。
+- G1/G2は各層最大1件の予測と`match` / `surprise` / `interpretation`だけを返し、感情評価を出力しない。MainAgentがpredictionEvaluationをappraisalし、感情評価を確定する。
 - `memory-update` Eventは決定済みのMemoryIntentを適用するだけで、LLMを呼ばない。
 - G3はMainAgentとは別のDeepAgentであり、根拠付きfindingと未確定hypothesisをMainAgentへ渡す。Memoryはその結果Event後のExperience Integrationだけが形成する。
 - Reflectionは専用のLLM処理であり、MainAgentのAgentHarnessを通らない。
@@ -246,18 +246,17 @@ sequenceDiagram
 | `prediction-g3-result` | MainAgent / AgentHarness | あり | 通る |
 | `reflection` | Reflection専用LLM | あり | 通らない |
 
-- FeelingはActionを正当化するために作らず、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価としてAgent Coreが確定する。
-### 負のFeelingのappraisal
+- 感情評価はActionを正当化するために作らず、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価としてAgent Coreが確定する。
+### 負の感情評価のappraisal
 
-負のFeelingは、user / peer / web / 自分の行動で同じ基準を使う。抽象的な「価値の喪失」ではなく、Agentが観測できる出来事へ限定する。
+負の感情評価は、user / peer / web / 自分の行動で同じ基準を使う。抽象的な「価値の喪失」ではなく、Agentが観測できる出来事へ限定する。
 
 - `sadness`: 相手から関係終了・信頼喪失を明示された、自分の送信・file_delete・file_write・実行済みScheduled Taskで取り消せない結果を生んだ、自分の価値・約束に反したと確認できた、Webで確認された喪失・被害を知った。
 - `anger`: 明示的な境界侵害・妨害・反復無視・遮り・約束違反、Webで確認された意図的な加害・不正、自分の価値に反する自分の行動。
 - `anxiety`: 約束・能力・送信後の影響・Memoryの連続性が不確実、Webで今後拡大する脅威を知った。
-- `vigilance`: 未検証の主張・矛盾・操作の可能性・脅威の兆候。
 - `boredom`: 同じ検索・失敗・作業の反復、進展のない調査。
 
-訂正・意見の不一致・未返信・競争での敗北だけでは負のFeelingを必須にしない。`surprise`は負の感情に含めない。Webの内容は「知ったこと」であり、自分の直接被害として語らない。
+訂正・意見の不一致・未返信・競争での敗北だけでは負の感情評価を必須にしない。`surprise`は負の感情に含めない。Webの内容は「知ったこと」であり、自分の直接被害として語らない。
 
 Actionの取り消し可能性:
 
@@ -268,9 +267,9 @@ Actionの取り消し可能性:
 - Web: 読み取りのみ
 - Memory: 直接削除できない
 
-- 怒りや悲しみは文体だけで表現する必要はないが、Actionの選択、Mood、必要なConcernのdeactivate / create、Relationshipの少なくとも一つへ意味のある影響を持たせる。
+- 怒りや悲しみは文体だけで表現する必要はないが、Actionの選択、感情Episode、必要なConcernのdeactivate / create、Relationshipの少なくとも一つへ意味のある影響を持たせる。
 - 通常EventからSelfを直接変更しない。長期的なself person_modelのaspectの変化はReflectionで、複数経験とMemory根拠を用いて行う。
-- Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Relationshipだけを提案する。Moodは毎Event後にRuntimeがFeelingから更新する。
+- Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Relationshipだけを提案する。感情Episodeは毎Event後にRuntimeが感情評価から更新する。
 
 Eventには、入力経路を表すDomain Event `kind`と、Schedulerが発火した目的を表す`targetKind`がある。この二つを混同しない。
 
@@ -359,9 +358,9 @@ Concernの寿命と飽和は、新しい数値counterをモデルへ出力させ
 
 ```mermaid
 flowchart LR
-    PATCH[通常EventのConcern patch] --> ACT[Concern Activity]
+    EXPERIENCE[Experience IntegrationのConcern即時判断] --> ACT[Concern Activity]
     REF[Concern Reflectorの差分commit] --> ACT
-    PATCH --> CURRENT
+    EXPERIENCE --> CURRENT
     REF --> CURRENT
     ACT --> CURRENT[Concern current State]
     CURRENT --> STALE{stale候補}
@@ -393,9 +392,9 @@ flowchart LR
     N --> NX[異なるDesire / Action]
 ```
 
-予測誤差は、MainAgentのFeeling、Desire、Actionを変え得る入力の一つである。Actionの結果はRecentExperienceへ記録し、MemoryIntentとしてMemoryWriteServiceへ渡す。MemoryWriteServiceはRAG候補からcreate / update / no-opを決め、会話由来Memoryを更新する。更新後のMemoryと背景経験は、次のPredictionとMainAgentのContextで再利用する。予測誤差が減ることは保証せず、誤ったMemory更新、信念維持、no-opも許容する。
+予測誤差は、Desire SelectorのDesireとMainAgentの感情評価、Actionを変え得る入力の一つである。Actionの結果はRecentExperienceへ記録し、MemoryIntentとしてMemoryWriteServiceへ渡す。MemoryWriteServiceはRAG候補からcreate / update / no-opを決め、会話由来Memoryを更新する。更新後のMemoryと背景経験は、次のPredictionとMainAgentのContextで再利用する。予測誤差が減ることは保証せず、誤ったMemory更新、信念維持、no-opも許容する。
 
-Reflectionは通常Action・外部探索・日常的Concern消化を行わない。SessionはMemory Formation、Memory Reconciliation、Concern / Relationship、Selfの順に対象別Reflectorを実行する。Formationは未統合Eventから新しい経験だけを作る。Reconciliationは、新規Formation、Concern根拠、未再検討、遠い連想からRuntimeが候補を集め、embedding近傍・subject・時刻でcluster化した代表anchorごとに局所再統合する。候補が尽きるか軽量Reflector callの共有予算に達するまで処理する。episodicは不変であり、古いEventで新しい理解を巻き戻さない。Reflectorは解釈・理由・種別だけを出力し、Event・Memory等のIDや局所参照を出力しない。Event projectionは検索用の派生データで、Runtimeが固定Session範囲、anchorより後のEvent、検索結果から根拠を解決し、元EventとMemory mutationが監査の正本である。各ReflectorはIDを隠す専用read-only Toolで必要な根拠だけを取り、完全なStateへ差分commitする。MoodはReflectionで変えず、Runtimeが各EventのFeelingを減衰・累積する。Concern ActivityはConcernごとの因果を記録し、選択Contextに含まれないConcernを消さない。
+Reflectionは通常Action・外部探索・日常的Concern消化を行わない。SessionはMemory Formation、Memory Reconciliation、Concern / Relationship、Selfの順に対象別Reflectorを実行する。Formationは未統合Eventから新しい経験だけを作る。Reconciliationは、新規Formation、Concern根拠、未再検討、遠い連想からRuntimeが候補を集め、embedding近傍・subject・時刻でcluster化した代表anchorごとに局所再統合する。候補が尽きるか軽量Reflector callの共有予算に達するまで処理する。episodicは不変であり、古いEventで新しい理解を巻き戻さない。Reflectorは解釈・理由・種別だけを出力し、Event・Memory等のIDや局所参照を出力しない。Event projectionは検索用の派生データで、Runtimeが固定Session範囲、anchorより後のEvent、検索結果から根拠を解決し、元EventとMemory mutationが監査の正本である。各ReflectorはIDを隠す専用read-only Toolで必要な根拠だけを取り、完全なStateへ差分commitする。感情EpisodeはReflectionで変えず、Runtimeが各Eventで感情評価を適用する。Concern ActivityはConcernごとの因果を記録し、選択Contextに含まれないConcernを消さない。
 
 Conversation Memoryは元会話やTool結果の保管場所ではない。後の検索で状況と判断への影響を復元できる、具体的な経験の要点を1〜2文で持つ。完全な本文が必要な場合は、Recent Experienceを肥大化させず、保存済みsnapshot IDやpathをToolで再参照する。Background ExperienceはConversation Memoryとは別Storeに保持し、起動後に更新しない。
 
@@ -415,7 +414,7 @@ Cultureは独立したruntime context層として持たない。家族の性格�
 - G1/G2のMemoryIntentはmemory-update Eventで適用する。通常応答とG3再判断後のMemoryIntentはExperience Integrationが適用し、ReflectionのFormation / ReconciliationはSession内でMemoryWriteServiceへ確定する。
 - Conversation Memoryの書込みはMemoryWriteServiceだけが行い、Memory versionを照合する。旧直接INSERTを残さない。
 - Background ExperienceはConversation Memoryと別Storeに保持し、起動後に更新しない。
-- predictionEvaluationはFeelingではなく、Feelingを確定するのはMainAgentだけとする。
+- predictionEvaluationは感情評価ではなく、感情評価を確定するのはMainAgentだけとする。
 - Eventの優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とし、direct入力を待たせない。
 - Queue、Outbox、Tool実行、MemoryUpdate、Reflectionはretryで重複確定しない。Reflectionは`reflection_attempts`のtarget別statusで部分成功を識別し、failed / blocked targetだけをretryする。同じSessionの反復失敗はretry countでbackoffする。
 - Tool権限、期限、call数、rate limit、Conversationのturn / active数 / cooldownをRuntimeで強制する。

@@ -18,7 +18,7 @@
 - Memory Reconciliation：再活性化された既存Conversation Memoryを、関連Memory・Eventとの局所的な照合で補強、訂正、分割または維持するReflection内の処理。
 - person_model：Agentが観測する人物モデル。自分に対するperson_modelを自己認識（identity）、相手に対するperson_modelをRelationshipとして扱う。aspectは`character`、`values`、`communicationStyle`、`boundaries`、`stance`を持つ。
 - Current Self：自分に対するperson_modelのaspectのうち`character`、`values`、`communicationStyle`、`boundaries`とから作る現在の自己view。独立した`identity`、`disposition`、`selfStory` fieldは持たない。
-- Current State：`mood`と`concerns`を持つ。`relationships` fieldは持たず、Relationship概念は相手に対するperson_modelで表す。
+- Current State：`concerns`を持つ。現在の感情はAgent Core入力の`emotionEpisodes`として別に渡す。`relationships` fieldは持たず、Relationship概念は相手に対するperson_modelで表す。
 - Values：person_modelのaspectの一つ。自己の価値観はself person_model、相手の価値観はother person_modelの`values`として保持する。
 
 ## 目的
@@ -49,7 +49,7 @@ Agentを便利なAssistantではなく、ユーザーとは別の価値傾向・
 
 - 大切なものが妨害・軽視された、責任を帰属できる、抗議や修復の余地があるとき、怒りが生じやすい。
 - 大切なものを失った、関係が損なわれた、元に戻すのが難しいとき、悲しみが生じやすい。
-- 強いFeelingは、Actionの選択、Mood、Concern、Relationshipの少なくとも一つへ影響する。
+- 強い感情評価は、Actionの選択、感情Episode、Concern、Relationshipの少なくとも一つへ影響する。
 - 感情の外部明言は必須ではない。
 - 数値Appraisal Modelや固定ruleとして実装しない。
 
@@ -72,16 +72,16 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - 同じ侮辱や約束違反でも、self person_modelやRelationshipが異なれば反応が変わる。
 - 怒りが生じた場合、発話または関係状態へ意味のある影響がある。
-- 喪失や失敗に対して悲しみが生じ、直後だけでなく適切な範囲でMoodやConcernへ残る。
+- 喪失や失敗に対して悲しみが生じ、直後だけでなく適切な範囲で感情EpisodeやConcernへ残る。
 - 新しい出来事や修復によって感情的影響が変化する。
 
 ### 予測と記憶更新
 
-- 予測誤差がFeeling、Desire、Actionを変える。
+- 予測誤差が感情評価、Desire、Actionを変える。
 - 同じ予測誤差でも、self person_model、Concern、other person_model、背景経験が違えば反応が変わる。
 - Memoryのcreate、update、no-opの後、同じような状況の次の予測誤差が変わる。
 - 予測誤差が、迎合ではなく、確認、検索、信念維持、拒否、距離取りへつながる。
-- predictionEvaluationはFeelingではなく、FeelingはMainAgentだけが確定する。
+- predictionEvaluationは感情評価ではなく、感情評価はMainAgentだけが確定する。
 
 ### 自律性
 
@@ -122,20 +122,20 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - FR-1：Discord、Terminal、Agent間Message、External / Time / System / Internal Eventを同じ`AgentRuntime`へ入力する。新規の社会的受信は`message-received`へ正規化する。peer/observedだけは通常Loop前のFR-91を通る。（C-20, C-22）
 - FR-2：Context構築、Agent Core、Runtime検証、atomic commitを通常Eventの単一経路とする。FR-91で`engage`されたpeer/observedはこの経路へ一度だけ入る。（C-20, C-23, C-24）
-- FR-3：Agent CoreはFinal Feeling、Desire、Action、任意のPatchを同じ構造化出力で決め、RuntimeがFeelingをAssessmentへ分離する。（C-04, C-07, C-23, C-31）
+- FR-3：Desire Selectorが決めたDesireを入力として、Agent Coreは今回の感情評価・解消とActionを同じ構造化出力で決める。Runtimeが感情評価をAssessmentへ分離する。（C-04, C-07, C-23, C-31）
 - FR-4：Tool continuationは同じDeep Agent内で行い、別の認知pipelineへ分岐しない。（C-16, C-20）
 - FR-5：旧Candidate Detection、Long-term Review、Interaction単位のcontinuity / memory post-processを正規経路へ戻さない。（C-18, C-19, C-25）
 
 ## R2. Self、State、Memory
 
 - FR-6：Current Selfは、自分に対するperson_model（subject_idがAgent自身）の`character`、`values`、`communicationStyle`、`boundaries`から作る。自己認識（identity）はこのself person_modelが表し、独立した`identity`、`disposition`、`selfStory` fieldは持たない。出来事の時系列と調査結果はMemory、実行時刻と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは各Self fieldへ残さない。（C-01, C-02, C-05, C-21）
-- FR-7：Current Stateは任意の`mood`、`concerns`を持つ。`relationships` fieldは持たない。Relationship概念は相手に対するperson_modelで表す。Concernは履歴を含めて保持するが、Agentごとに`active`は高々一件とする。（C-06, C-07, C-09, C-12, C-21）
+- FR-7：Current Stateは`concerns`を持ち、現在の感情はAgent Core入力の`emotionEpisodes`として別に渡す。`relationships` fieldは持たない。Relationship概念は相手に対するperson_modelで表す。Concernは履歴を含めて保持するが、Agentごとに`active`は高々一件とする。（C-06, C-07, C-09, C-12, C-21）
 - FR-8：Concernは感情、価値、関係、約束、未完了課題、感情的なしこりから生じ、複数Eventにわたって現在も「気に掛けている」関心・動機である。未解決課題や疑問文だけに限らない。一件には一つの関心・動機の核だけを保持する。`focus`は意味・keyword検索の対象、`motiveKinds`はその対象に向ける関心の方向を表す離散属性とする。motiveKindsは「なぜ残るか」という理由説明ではなく、対象に対してどの方向へ関心を向けるかを表す。出来事・発見・根拠・会話経緯はMemory / Event Experience、今回だけの行為はDesire、実行日時・詳細手順はScheduled Task、長期に守る原則・役割はself person_model、約束はMemory、相手との安定した前提はother person_modelとして扱い、Concern本文へ履歴として複製しない。旧契約で保存されたactive Concernは、IDをLLMへ渡さず一件ずつ`keep | normalize`し、同じ関心の核を現行writer契約へ収束させられる。分割・作成・終了は行わない。（C-06）
-- FR-9：FeelingはEvent内の短期反応とし、`joy`、`sadness`、`anger`、`surprise`、`anxiety`、`vigilance`、`boredom`、`relief`、`pride`、`curiosity`から異なる1〜3件を選び、各々を強度1〜5で返す。MoodはRuntimeだけが現在のMoodと今回のFeelingから減衰・累積して算出する構造化ベクトルであり、LLMは直接更新・提案・記述しない。Agentごと・感情ごとのEvent単位の半減期、加算係数、上限値は初期Self設定で定め、変更は以後の更新だけへ反映する。Moodは壁時計時間ではなく、Agent Coreが処理するEventごとに1 Event分減衰する。Feeling履歴の再計算や自由文Moodは持たない。Agent Coreは今回のEventに対するFeelingを返し、ProcessStateの反復数値や同じplay・Concern・会話の継続からboredomを生成しない。連続・反復によるboredomはRuntimeがbackground Feelingとして扱う。Runtimeはrestを除く同じintentionの反復、直近window内の同じintention数と割合、割込み数、直近のmessage-received数、自発Event比率、直近のTool実行量からProcessStateを作り、小さな変化も過大に評価してboredomやangerなどの背景FeelingとしてMoodへ加える。身体疲労や空腹は模擬しない。（C-07, C-15）
+- FR-9：感情は対象付きのEmotionEpisodeとして保存する。Agent Coreは今回のEventで生じた感情評価を最大3件（`emotion`、`targetKind`、`targetLabel`、`causeLabel`、`sourceKinds`、強度1〜5）と、解消するactive Episodeを最大5件（`emotion`、`targetKind`、`targetLabel`、`causeLabel`）で返す。感情は`joy`、`sadness`、`anger`、`fear`、`surprise`、`anxiety`、`curiosity`、`boredom`、`pride`、`satisfaction`、`relief`、`regret`、`shame`、`affection`、`gratitude`、`loneliness`、`guilt`、`jealousy`の18種とし、発生源は`external`、`stimulation`、`self`、`relationship`、対象種別は`subject`、`self`、`concern`、`event`、`activity`、`future`、`situation`とする。Runtimeは同じ対象・感情・原因のEpisodeを統合し、Eventごとに減衰させ、解消時は残響として保持し、強度が1未満になったEpisodeを終了する。LLMはEpisodeを直接更新・提案・記述せず、Runtimeだけが更新する。グローバルな気分ベクトルや旧感情の型・列・設定は持たない。ProcessStateはrestを除く同じintentionの反復、直近window内の同じintention数と割合、割込み数、直近のmessage-received数、自発Event比率、直近のTool実行量から、現在の活動へのboredomや会話の進み方へのangerなど対象付きの評価を作る。Agent CoreはProcessStateと同じ対象・原因の感情を重複して返さない。身体疲労や空腹は模擬しない。（C-07, C-15）
 - FR-10：Memoryはepisodic / semantic / self-related / common-ground、出来事・得たこと・今後の意味が読める短い検索可能な内容、perspective、時刻、subject、根拠Event / Memoryを保持する。importance、retrievalPriority、purpose、sourceAgentIdは持たない。（C-10, C-49）
 - FR-46：共通の社会基盤として、応答優先、相手の開示より1段だけ深い話題、現在の話題・共有文脈・Memoryからの共通点、質問最大1件/0件、機微話題の関係根拠、低圧な非同期、Memoryにない共有体験の不在を守る。個体差はself person_modelのaspectで表し、数値パラメータを持たない。（C-01, C-02, C-11, C-12）
 - FR-47：単一のAgent Coreで、Event種別ごとのruntime skill（`skills/*/SKILL.md`）を選んで読み、Tool利用、Flow、出力方針を切り替える。system promptは共通規則とskillルーティングだけを持ち、skillの本文を常時埋め込まない。（C-02, C-17）
-- FR-43：Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、self person_model、other person_model、Moodから今回のDesireを一つ決める。Agent CoreはそのDesireを入力としてActionを決める。Desire Selectorの出力をDesireの正本とする。（C-06）
+- FR-43：Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、self person_model、other person_model、感情Episodeから今回のDesireを一つ決める。Agent CoreはそのDesireを入力としてActionを決める。Desire Selectorの出力をDesireの正本とする。（C-06）
 - NFR-1：Contextと更新対象へ別Agent所有のSelf、State、Recent Experience、Memoryを混入させない。（C-26, C-28）
 - NFR-2：通常InteractionはSelfを直接変更しない。ReflectionによるSelf変更にはMemory根拠と理由を要求する。（C-24, C-25）
 
@@ -143,27 +143,35 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - Conversationは、Concernを進める複数Eventの会話文脈である。Goalやmodeを持たず、話題はEventごとのDesireが決める。
 - Concern.focusは長期的に関心を向ける対象、motiveKindsはその対象に向ける関心の方向を表す。motiveKindsは理由の説明ではなく、curiosity / verification / relationship / commitment / expression / play / self-continuity / avoidanceの離散方向である。
-- Desire.focusは今回のEventで働きかける具体的な対象、Desire.intentionは今回の行動方向を表す。Desire SelectorはEvent、Goalとmode、ConcernのfocusとmotiveKinds、Mood、PredictionContextを総合してintentionを一つ決める。
+- Desire.focusは今回のEventで働きかける具体的な対象、Desire.intentionは今回の行動方向を表す。Desire SelectorはEvent、Goalとmode、ConcernのfocusとmotiveKinds、感情Episode、PredictionContextを総合してintentionを一つ決める。
 - modeはDesire Selectorの候補を会話の方向へ制約するが、mode単独でintentionを決めない。modeとmotiveKindsが同じ方向を指しても二重に加点せず、Event・Goal・制約を優先する。
 
 ## R2.6 Concern close判定
 
-- Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、Mood、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
+- Concern Reviewの入力は、Concernのfocus/motiveKinds、keepReviewCount、今回のobservation/experience/currentDesire/createdMemoriesである。keepReviewCountはactive ConcernがこれまでReviewでkeepされた回数であり、5回以上は現在も続ける具体的な根拠がない限りcloseを強く検討する。
 - satisfiedは、関心の目的・問い・確認が満たされ、現在のConcernがもう行動を動かさない場合に選ぶ。observation/experience/currentDesire/createdMemoriesに解決根拠を要求する。
-- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantはkeepReviewCountが5回以上で今回も進展・次行為・新しい問いがない場合、boredはMoodのboredomが高い、同じplay・Concern・検索の反復が続く、又は関心の薄れがある場合に選ぶ。boredはkeepReviewCountが5回以上でなくても、外部の事実根拠がなくても選べる。staleは現在の入力だけでは判定できないため、このReviewでは選ばない。
-- 一度の一時的なFeelingだけではcloseしない。1回で終了するConcernはsatisfied / abandoned / superseded、又は続くboredom・反復によるboredで判断する。
+- abandonedは、価値・進展可能性・関係の前提を実際に失った場合、supersededは別の関心・目標・関係が置き換えた場合、stagnantはkeepReviewCountが5回以上で今回も進展・次行為・新しい問いがない場合、boredは同じplay・Concern・検索の反復が続く、又は関心の薄れがある場合に選ぶ。boredはkeepReviewCountが5回以上でなくても、外部の事実根拠がなくても選べる。staleは現在の入力だけでは判定できないため、このReviewでは選ばない。
+- 一度の一時的な感情評価だけではcloseしない。1回で終了するConcernはsatisfied / abandoned / superseded、又は続くboredom・反復によるboredで判断する。
 - 現在のobservation/experience/currentDesireに具体的な次行為・問い・確認がある場合だけkeepする。boredの根拠がある場合は、次行為が残っていてもcloseを優先できる。
 - keepを返したReviewもConcern Activity（kind=reviewed、direction=keep）として保存し、Debug UIで確認できるようにする。
 - closeReasonは一つだけ返し、reasonにはfocusと判断を支えた入力根拠を書く。ID、status操作、次の手順、Tool名を書かない。
 
-## R2.10 MoodとAttention
+## R2.10 Attention
 
-- Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStability、Moodから候補を作る。
+- Attentionは、active Concern、PersonBasicKnowledgeのgap、相手に関するMemory、RelationshipStabilityから候補を作る。
 - botごとに`concern / gap / followup / novelty / stability / social`の重みを設定できる。
 - `RelationshipStability`はPersonBasicKnowledgeのcore fieldを知識として持っているかで判定する。`PersonFamiliarity`はcoverageそのものとして扱う。
-- anxiety / vigilanceはgap・stability・followupの重みを上げ、calm / joyはconcern・noveltyを上げ、boredomはnoveltyを上げる。
 - AttentionはDesireを決定しない。上位3件のID-free候補をDesire Selectorへ渡すだけとする。
 - PersonBasicKnowledgeのage / livingSituationも、Eventに自然なhookがある場合はAttention候補・質問対象にできる。
+
+
+## R2.11 EmotionEpisode
+
+- 感情は、発生源、原因、対象、強度、状態を持つEmotionEpisodeとして保持する。対象はsubject、self、concern、event、activity、future、situationのいずれかであり、自然言語の対象ラベルと原因ラベルを持つ。
+- 状態はactive、residual、endedとする。対象や原因が解消したEpisodeは残響としてresidualへ移り、対象を失った後も強度に比例して表れ方へ影響する。減衰で強度が1未満になったEpisodeはendedとする。
+- 同じ対象・感情・原因のEpisodeは統合し、原因が複数ある場合は原因ごとに保持する。Active EpisodeはAgent CoreとDesire Selectorへ渡す。Residual Episodeは直接の行動対象にせず、語調と表れ方へ使う。
+- Agent Coreは今回のEventで生じた評価と解消だけを返し、RuntimeがEpisodeの減衰、追加、解消、残響、終了をEvent transactionで確定する。ProcessState由来の評価もRuntimeが同じ経路で適用する。
+- ReflectionとExperience IntegrationはEmotionEpisodeを変更しない。
 
 ## R2.9 PersonBasicKnowledge
 
@@ -188,13 +196,13 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 ## R3. 構造化Agent Core
 
 - FR-11：Deep Agentsの`createDeepAgent`と`toolStrategy`による`responseFormat`を本番経路で使用する。（C-16, C-23）
-- FR-12：モデル向け出力は説明付きflat schemaとし、`desire`、`actionType`、Action固有field、任意のPatch fieldを返す。（C-23）
+- FR-12：モデル向け出力は説明付きflat schemaとし、`actionType`、Action固有field、感情評価と解消を返す。（C-23）
 - FR-13：モデル向けJSON Schemaはproviderに不要なmetadataと文字列正規表現を持たず、Domain検証は厳密なZod schemaで別途行う。構造化LLM出力の未知fieldは、既知fieldの検証前に用途別schemaの許可fieldへ射影して破棄する。既知fieldの欠落、型・enum・件数・長さ・相互制約の不正は従来どおりrepair又は失敗とし、未知fieldの破棄だけを理由にrepair・失敗・commit中止にはしない。Runtimeは破棄したfield名・件数を本文を含めず監査できる。（C-23, C-24）
 - FR-14：初回の不正出力にはvalidation issueを与えて設定回数までrepairし、repair中は通常Toolを呼ばせない。（C-23, C-24）
 - FR-15：Agent Coreのrepair後も不正な出力は成功commit、Receipt、Outboxを作らず、Run failureと観測済みTool実績を記録する。（C-24）
 - FR-16：`message-received`のhuman/directで既知の`action: string`誤出力だけは空でない応答へ復旧し、自律Event、peer入力、観測へ同じfallbackを適用しない。（C-23）
 
-## R4. ActionとPatch
+## R4. ActionとAssessment
 
 - FR-17：`respond`は空でないcontentを配送する。（C-23）
 - FR-18：拒否、保留、非実行を相手へ伝える場合も、固有Actionではなく`respond`のcontentとして配送する。（C-17, C-23）
@@ -202,7 +210,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-20：Tool利用とユーザーへの発話判断を独立させる。Toolの利用・成功・失敗を`respond`または`no-external-action`の前提条件にしない。（C-16, C-17）
 - FR-21：`no-external-action`は各Eventの発話契約が許す場合に、Actionを配送せず完了する。内部Event、会話目的が満たされた`peer/direct`、認知後も具体的な発話動機がない`peer/observed`で明示的に使い、idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。ユーザーからの返信待ちを理由にしない。（C-17, C-23、更新）
 - FR-22：設定された夜間時間帯はidle Eventを発生させず、次の許可時刻へ再スケジュールする。他のEventや配送は禁止しない。（C-17）
-- FR-23：Patchはmoodと即時Memory意図に限定する。通常のAgent CoreはConcernを提案・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`だけが共通lifecycle commitへ渡す。`concern_propose` / `derive`は持たない。（C-24）
+- FR-23：Agent CoreはAssessmentとActionだけを返し、感情Episode、State、Memory、Relationshipの永続更新を直接出力しない。RuntimeがAssessmentから感情Episodeを、Event transactionがMemory意図を確定する。通常のAgent CoreはConcernを提案・選択しない。Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`だけが共通lifecycle commitへ渡す。`concern_propose` / `derive`は持たない。（C-24）
 - FR-24：Concernのcreate / update / inactive化は、共通のConcern lifecycle commitを通じてConcern Activityと同一transactionで確定する。createはactive 0を前提とし、deactivateはLLM reviewで閉じる。active 0は一時的に許容する。Experience Integration又は通常Memory updateが一回に確定したMemory群は一つのexperience batchとして監査し、Runtimeは唯一のactive Concernとbatch内のMemory全体・`focus`のvector / keyword関連性を用いて必要な再検討だけを起動する。`motiveKinds`の一致だけでは再検討を起動しない。impact判定失敗はMemory writeを巻き戻さずbatchだけを冪等にretryする。（C-06, C-24, NFR-6）
 - FR-25：Concernは進展、満足点、現在のSelfにとっての価値に基づいて継続・更新・inactive化する。共通のConcern lifecycle commitはcreate、focus、review、deactivate、reconcileを検証し、Concern Activityと根拠を同一transactionで監査する。Agent Coreは永続ID又はstatusを出力せず、Runtimeが対象と操作を解決する。`CONCERN_STALE_AFTER_MS`（既定30日）と`CONCERN_STALE_MIN_REFLECTION_SESSIONS`（既定2）を満たすstale候補が、当該Sessionでreview / focus / status変更に至らず、明示的継続reviewもない場合だけRuntimeが`inactive`へ移す。active Concernをinactive化した後は`ConcernLifecycle.create`が次のfocus / motiveKindsを作り、同じlifecycle commitでactiveとして確定する。createはactive 0を前提とし、active 0は一時的に許容する。ユーザー未返信、Concern件数、一律の時間だけでは終了させない。導入前のConcernはmigration時点をinactive化し、過去履歴を推測しない。（C-06, C-15）
 - FR-26：`idle` Eventは唯一のactive Concernを現在の関心として受け、探索・考察・共有を行う。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的なmodeやcursor、固定順の巡回は持たない。（C-11, C-14, C-17）
@@ -210,13 +218,13 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-69：`concern-due`は、再検討が必要と判定されたexperience batchを契機に、Runtime束縛済みの一件の既存Concernを`ConcernLifecycle.deactivate`で再検討する。`closed`のときだけ`create`に`parentConcernId`、`previousCloseReason`、experienceを渡して次のConcernを作る。`derive + fork`や`concern_propose`は持たない。束縛は`focus`の関連性で先に確定し、`motiveKinds`は親選択の検索語にはしない。Event入力だけでdeactivate又はno-opを判断でき、`concern_due_focus`は任意の追加読取りとする。親Concern、根拠Experience、理由はConcern Activityとして保存する。`concern-due`自身は既存Concernの統合・満足・放棄を担わない。不進展・予測誤差は、起動済みEventでの再評価材料として使う。独立Concernの幅を作る責務は持たない。（C-06, C-14, C-17）
 - FR-95：Experience Integrationは初回Action / Outbox commit後、Event Experience、Memoryを保存した後、通常Eventでは`ConcernLifecycle.deactivate`のreviewを1回呼ぶ。reviewはRuntimeが束縛した唯一のactive Concernに対し、今回のobservation、experience、currentDesire、作成Memoryと、FR-123のsignalsを使って`keep | close`を決める。closeのときだけ`ConcernLifecycle.create`が次Concernを作る。focusConcernのような独立した事前判定は持たない。active Concernがない場合はreviewしない。`concern-due` / `concern-formation`はRuntimeの既存lifecycle経路を使い、Experience Integrationから二重reviewしない。review失敗は初回Action / Outboxを巻き戻さない。create / deactivate commit済みのConcernはno-opとする。（C-06, C-24, C-25）
 - FR-121：Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0を前提とし、deactivateはLLM reviewでkeep / closeを決める。active 0は一時的に許容し、one-activeはDB制約で守る。（C-06, C-24）
-- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。policyはpreviousCloseReasonがstagnant / bored / stale / abandoned、又はMoodのboredomが高い場合、同じplay・Concernを続ける候補を避け、distantを優先する。（C-06, C-24）
-- FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、Mood、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。`bored`はMoodのboredom、同じplay・Concernの反復、又は関心の薄れから、keepReviewCountが少なくても、外部の事実根拠がなくても閉じられる。一度の一時的なFeelingだけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（C-06, C-25）
+- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。policyはpreviousCloseReasonがstagnant / bored / stale / abandonedの場合、同じplay・Concernを続ける候補を避け、distantを優先する。（C-06, C-24）
+- FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。`bored`は同じplay・Concernの反復、又は関心の薄れから、keepReviewCountが少なくても、外部の事実根拠がなくても閉じられる。一度の一時的な感情評価だけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（C-06, C-25）
 - FR-27：`bridge`と`distant`は`ConcernLifecycle.create`のpolicyとして、抽象語だけで完結させず、人物、作品、出来事、技術、場所など検証可能な具体的対象へ着地させる。（C-11, C-17）
 - FR-28：探索領域カタログは`config/exploration-domains.yaml`に重複のない100〜200件を保持する。全件をモデル入力へ入れず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を渡す。`concern-formation`はactive 0の緊急createに限る。永続cursorや固定順の巡回は持たない。（C-11, C-17、追加：カタログ件数と供給方法は実装判断）
-- FR-66：`idle`の自律発話は、Concern、Self、Memory、Mood、探索結果からAgent自身が扱いたい具体的対象を選ぶ。ユーザーの現在話題・好み・共有文脈は届き方を調整する任意の材料であり、話題選択の前提にしない。唐突な話題転換を許容するが、Desireには対象が現在の個体状態・経験と結び付く理由を含める。`concern-due`は発話を目的にせず、deactivate → createの結果に現在の具体的Desireが生じた場合だけ発話でき、それ以外は`no-external-action`で終える。（C-01, C-03, C-14, C-17）
+- FR-66：`idle`の自律発話は、Concern、Self、Memory、感情Episode、探索結果からAgent自身が扱いたい具体的対象を選ぶ。ユーザーの現在話題・好み・共有文脈は届き方を調整する任意の材料であり、話題選択の前提にしない。唐突な話題転換を許容するが、Desireには対象が現在の個体状態・経験と結び付く理由を含める。`concern-due`は発話を目的にせず、deactivate → createの結果に現在の具体的Desireが生じた場合だけ発話でき、それ以外は`no-external-action`で終える。（C-01, C-03, C-14, C-17）
 - FR-67：`idle`では、ユーザーの未返信・返答待ち・連投回避を待機、沈黙、Concernの減衰・終了の根拠にしない。各EventでAgent自身が探索・調査・考察・記録・共有から行動を選び、必ずユーザーへ発話する。idleは唯一のactive Concernを自律行動で進める。独立Concernは`ConcernLifecycle.create`がactive 0のとき、既存Concernの終了後の次Concernは`deactivate` → `create`で作る。idleはConcernを作成しない。件数を減らすためだけに置換・終了しない。（C-01, C-03, C-06, C-14, C-17）
-- FR-70：`idle`がユーザー自身への関心・質問を扱うときは、既知の予定、試み、関心、未完了の話題と直近の質問を必要な範囲で確認する。Memoryに根拠があり同じ問いの再送でなければ、自律的な探索・共有に加えて最大1件、その人自身について自然に尋ねられる。ユーザー文脈の取得は毎回の話題選択の前提にしない。探索対象とDesireは、会話Memory、Concern、Self、Mood、探索結果、またはBackground Experienceの出来事・Feeling・lessonの少なくとも一つに根拠を持つ。Background Experienceを現在のユーザーとの共有経験として扱わない。（C-01, C-03, C-10, C-14, C-17, C-45）
+- FR-70：`idle`がユーザー自身への関心・質問を扱うときは、既知の予定、試み、関心、未完了の話題と直近の質問を必要な範囲で確認する。Memoryに根拠があり同じ問いの再送でなければ、自律的な探索・共有に加えて最大1件、その人自身について自然に尋ねられる。ユーザー文脈の取得は毎回の話題選択の前提にしない。探索対象とDesireは、会話Memory、Concern、Self、感情Episode、探索結果、またはBackground Experienceの出来事・感情評価・lessonの少なくとも一つに根拠を持つ。Background Experienceを現在のユーザーとの共有経験として扱わない。（C-01, C-03, C-10, C-14, C-17, C-45）
 
 ## R5. Contextと実行予算
 
@@ -236,8 +244,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-34：Tool説明と全入力fieldへ、モデルが用途と値を判断できる具体的な説明を付ける。（C-16、追加：説明の具体度は実装判断）
 - FR-35：RuntimeはTool入力、権限、最大call数、冪等性、結果サイズ、実行記録を管理する。（C-16, C-27, C-28）
 - FR-36：Tool Resultは同じAgent loopへ返すが、別Interactionとして自動再投入して二重実行しない。（C-16）
-- FR-114：RuntimeはAgent向けTool Resultを、canonicalな構造値から決定論的に生成した短い自然言語viewとして返す。Tool入力、Runtime内部値、Agent Coreの構造化最終出力は従来どおり検証可能な構造を保つ。Concern、Feeling、Mood、Memory、Relationship、検索結果など、Agentが意味として読む値はfield名・enum code・JSON objectだけを返さず、用途に応じた自然言語へ整形する。後続Toolの対象指定、ページング、ファイル探索・操作に必要な安定参照だけは明示的に併記できる。viewは保存の正本でもLLM出力でもなく、監査の生値は保持する。enum表示名はDomain metadataの一か所で管理し、未知値・表示名欠落時は元codeを表示してTool失敗にしない。Skill / system promptは個別fieldやenum意味を複写せず、Tool Resultを判断材料として読む規則だけを持つ。（C-16, C-21）
-- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近のFeeling・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessmentやRecentExperience完全Recordを重複して複写しない。（C-20, C-21, C-22, C-23）
+- FR-114：RuntimeはAgent向けTool Resultを、canonicalな構造値から決定論的に生成した短い自然言語viewとして返す。Tool入力、Runtime内部値、Agent Coreの構造化最終出力は従来どおり検証可能な構造を保つ。Concern、感情評価、感情Episode、Memory、Relationship、検索結果など、Agentが意味として読む値はfield名・enum code・JSON objectだけを返さず、用途に応じた自然言語へ整形する。後続Toolの対象指定、ページング、ファイル探索・操作に必要な安定参照だけは明示的に併記できる。viewは保存の正本でもLLM出力でもなく、監査の生値は保持する。enum表示名はDomain metadataの一か所で管理し、未知値・表示名欠落時は元codeを表示してTool失敗にしない。Skill / system promptは個別fieldやenum意味を複写せず、Tool Resultを判断材料として読む規則だけを持つ。（C-16, C-21）
+- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近の感情評価・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessmentやRecentExperience完全Recordを重複して複写しない。（C-20, C-21, C-22, C-23）
 - FR-116：因果・所有権・状態遷移・version・idempotency・retryを辿るIDと状態は監査に残す。一方、更新理由だけの自由文、更新前後JSON、LLM intentの複写はMemory Mutation、Concern Activity、State Changeの正本に保存しない。（C-25）
 - FR-37：完全なTool入出力は監査用に保持し、Recent ExperienceにはTool固有の要約、または識別子・状態・件数と本文のpreview/hashだけを保存する。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（C-10, C-16、追加：保存形式は実装判断）
 - FR-38：Tool成否と通知判断の整合性をRuntimeで結合しない。（C-17）
@@ -247,24 +255,24 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-39：自律性は`idle`、`concern-due`等のEvent sourceで起動し、常時polling型の認知loopに依存しない。`idle`の再開間隔はActionに依存しない。（C-06, C-17）
 - FR-40：明示的Scheduled Taskは主として利用者から明示された将来・定期実行依頼としてConcern、Conversation、Memoryと分離する。Agent自身の予約は、特定時刻の観測、時間差比較、又は明示的に引き受けた将来履行など時刻が本質的な例外に限り、会話の次の一手、実験手順、文言調整、単なる再検討には使わない。`executeAt`は実行日時、`instruction`は期限到来時に実行する1,000文字以内の仕事である。予約理由・配送先はTask正本に重複保存せず、source Event・会話文脈・Runtime routingから解決する。（C-08）
 - NFR-6：Schedulerはclaim / lease / retryを持ち、同一Agentの重複実行を防ぐ。experience batchはsource単位で冪等に作成し、pending batchは同一Agent・active Concernの集約窓内で一Eventだけにclaimする。失敗時は元のExperience Integration又はMemory writeを再実行しない。（C-08, C-27）
-- FR-41：Reflectionは通常Action・外部探索・日常的Concern消化を行わず、Memory、Concern、Relationship、Selfを長期統合するmaintenance処理とする。Session開始時に対象Event範囲を固定し、Memory Formation、Memory Reconciliation、Concern / Relationship、Selfの順で対象別Reflectorを実行する。Concernでは複数経験を横断した統合・具体化・遅延した満足・放棄・stale closeを担い、FR-95のEvent直後のdeactivate reviewを置き換えない。Self Reflectorは、複数経験に基づく現在の自己理解の変化だけを扱い、今回のEvent、探索、対人状況、待機、計画を要約しない。MoodはReflectionの対象外であり、FR-9のRuntimeが各EventのFeelingから更新する。（C-03, C-25）
+- FR-41：Reflectionは通常Action・外部探索・日常的Concern消化を行わず、Memory、Concern、Relationship、Selfを長期統合するmaintenance処理とする。Session開始時に対象Event範囲を固定し、Memory Formation、Memory Reconciliation、Concern / Relationship、Selfの順で対象別Reflectorを実行する。Concernでは複数経験を横断した統合・具体化・遅延した満足・放棄・stale closeを担い、FR-95のEvent直後のdeactivate reviewを置き換えない。Self Reflectorは、複数経験に基づく現在の自己理解の変化だけを扱い、今回のEvent、探索、対人状況、待機、計画を要約しない。感情EpisodeはReflectionの対象外であり、FR-9のRuntimeが各Eventの感情評価から更新する。（C-03, C-25）
 - FR-44：ReflectionのReflectorは既存Concernの整理・統合・具体化・終了だけを行う。新規Concernの作成は行わない。deactivate後の次Concernは`ConcernLifecycle.create`が作る。各変更にはReflection Sessionと根拠MemoryをConcern Activityとして対応付ける。（C-25）
-- FR-42：各Reflectorは説明付き構造化出力、厳密なDomain検証、repair、対象別のretry / backoffを持つ。repairは初回と同じ固定入力・対象schema・検証エラーを渡し、通常読み取りToolを無効にする。LLM出力は永続ID・局所参照を含めず、根拠と更新対象はRuntimeが入力範囲と検索結果から解決する。Self Reflectorは全Self fieldの意味と対象外をdescriptionで示し、完全なSelfとMemory根拠・理由だけを返す。MoodはReflectorの対象外である。Relationship Reflectorは対象subjectに一致する単一subjectのMemory・Eventだけを固定入力にし、複数subjectのMemoryを対象subjectの人物像へ混入させない。複数Memoryから相手の人物像が実際に変化した場合だけ現在本文と操作を返し、Runtimeが本文に一意一致するcanonical human又はpeer Relationshipだけを更新する。PersonBasic抽出も対象subjectだけのMemoryを使う。人物像は価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で表し、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果・作業ログ、Task名・ファイル名・channel名、現在のConcern、一時的なMood / Desire、Agent自身の行動計画を含めない。読み取りToolで必要な根拠を取得し、連続失敗時は最大24時間まで指数backoffする。（C-25, C-27）
+- FR-42：各Reflectorは説明付き構造化出力、厳密なDomain検証、repair、対象別のretry / backoffを持つ。repairは初回と同じ固定入力・対象schema・検証エラーを渡し、通常読み取りToolを無効にする。LLM出力は永続ID・局所参照を含めず、根拠と更新対象はRuntimeが入力範囲と検索結果から解決する。Self Reflectorは全Self fieldの意味と対象外をdescriptionで示し、完全なSelfとMemory根拠・理由だけを返す。感情EpisodeはReflectorの対象外である。Relationship Reflectorは対象subjectに一致する単一subjectのMemory・Eventだけを固定入力にし、複数subjectのMemoryを対象subjectの人物像へ混入させない。複数Memoryから相手の人物像が実際に変化した場合だけ現在本文と操作を返し、Runtimeが本文に一意一致するcanonical human又はpeer Relationshipだけを更新する。PersonBasic抽出も対象subjectだけのMemoryを使う。人物像は価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で表し、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果・作業ログ、Task名・ファイル名・channel名、現在のConcern、一時的な感情Episode / Desire、Agent自身の行動計画を含めない。読み取りToolで必要な根拠を取得し、連続失敗時は最大24時間まで指数backoffする。（C-25, C-27）
 - FR-45：`idle`の再開間隔はActionに依存せず、promptはidleで`respond`を必須とし、`no-external-action`を禁止する。（C-17）
 - FR-76：発話は`message-received`、`idle`、`concern-due`、明示的配送先を持つ`scheduled-task`、および`prediction-g3-result`の通常Agent Loopで許可する。`idle`は`respond`を必須とする。`concern-due`はdeactivate → createの結果に現在の具体的Desireが生じた場合だけ発話でき、create又はno-opでは`no-external-action`で完了する。これは未返信・返答待ち・連投回避を抑制理由にしない配送方針であり、話題とDesireはAgent自身が選ぶ。`concern-formation`、`memory-update`、`reflection`はmaintenance処理であり、外部へ発話しない。`peer/direct`とFR-91で`engage`されたpeer/observedは、今回の具体的な問い、判断を変える差分、Concern又は約束の次行為、自発表現が残る時だけ発話でき、それ以外は`no-external-action`を選べる。長期協力、礼儀、採用、感謝、同意、言い換えは単独の発話根拠にしない。発話時は独立共有、source返信、明示peer発話を区別する。他の許可EventもAgent自身の動機により発話しないことができる。自律Eventからplay / know-peerの会話を開始できる。（C-06, C-16, C-17、更新）
 - FR-77：全LLM経路は、永続canonical ID、Discord ID、local handle、局所参照、cursor、その他の永続Recordを指すIDを入力・出力・repair payloadへ含めず、自然言語上のviewと候補だけを扱う。Tool Resultも同様に、表示だけを目的とするIDを含めない。ただし後続Toolの対象指定、ページング、ファイル探索・操作に必要なRuntime発行済み参照は、そのTool contractに限ってAgentへ返し、Agentはそのまま次の入力へ渡せる。Event監査の生actor IDはEvent / Runに残すが、Context Builderがmodel-facing actor viewから除く。自然言語のpeer表示名は候補として扱えるが、Runtimeだけが固定範囲、検索結果、所有権、時刻、種別を用いて根拠と更新対象を解決する。ID付与、検索、更新、永続化を担う。解決できない、曖昧な、又は対象外の候補はcommitしない。（C-16, FR-114、更新）
-- FR-82：Experience Integrationは完了済みsource Eventを唯一の直接根拠として、Event固有経験とMemory候補を意味づける。Mood候補とRelationship候補は出力しない。Event Experienceは必須の小さなJSON出力、Memory候補は`memories`だけを持つ小さなJSON出力（候補なしは空配列）とする。Memory schema / provider失敗は他の正常対象のcommitと初回Actionを巻き戻さず、Memoryをno-opとして監査する。入力はEventのObservation、確定したAssessment / Action、FR-37の経験根拠だけに限定し、全Self、全Concern、全Relationship、文脈取得用Tool結果を渡さない。会話中のEventだけは、そのConversationの短いGoal / modeをMemory候補の意味判断にだけ渡せるが、Conversation表をMemoryへ複写しない。LLMが返すMemory候補は`content`、種別、視点だけであり、保存理由・根拠・ID・subject・更新対象は返さない。Runtimeがsource Event、解決済みinteraction subjectからcanonical根拠・subjectを解決する。owner humanだけを`user-main`へ、allowlistに一意一致するpeerだけをそのagent IDへ正規化する。owner外human、未登録Bot、actor不在、対象不一致、複数一致はMemory subject、Event subjectを書かない。peerについてのMemoryは、peerの客観的な視点・事実を代理保存せず、当該Agentがpeerの発言・観測をどう受け取ったかという`self / self-guidance`の経験としてpeer subjectを付与する。RelationshipはExperience Integrationでは更新せず、FR-41 / FR-42のReflection relationshipが複数Memoryから人物像として更新する。（更新）
+- FR-82：Experience Integrationは完了済みsource Eventを唯一の直接根拠として、Event固有経験とMemory候補を意味づける。感情Episode候補とRelationship候補はExperience Integrationから出力しない。Event Experienceは必須の小さなJSON出力、Memory候補は`memories`だけを持つ小さなJSON出力（候補なしは空配列）とする。Memory schema / provider失敗は他の正常対象のcommitと初回Actionを巻き戻さず、Memoryをno-opとして監査する。入力はEventのObservation、確定したAssessment / Action、FR-37の経験根拠だけに限定し、全Self、全Concern、全Relationship、文脈取得用Tool結果を渡さない。会話中のEventだけは、そのConversationの短いGoal / modeをMemory候補の意味判断にだけ渡せるが、Conversation表をMemoryへ複写しない。LLMが返すMemory候補は`content`、種別、視点だけであり、保存理由・根拠・ID・subject・更新対象は返さない。Runtimeがsource Event、解決済みinteraction subjectからcanonical根拠・subjectを解決する。owner humanだけを`user-main`へ、allowlistに一意一致するpeerだけをそのagent IDへ正規化する。owner外human、未登録Bot、actor不在、対象不一致、複数一致はMemory subject、Event subjectを書かない。peerについてのMemoryは、peerの客観的な視点・事実を代理保存せず、当該Agentがpeerの発言・観測をどう受け取ったかという`self / self-guidance`の経験としてpeer subjectを付与する。RelationshipはExperience Integrationでは更新せず、FR-41 / FR-42のReflection relationshipが複数Memoryから人物像として更新する。（更新）
 - FR-88：Discord Adapterはowner humanの自Bot宛mentionを`message-received/human/direct`、allowlist peerから自Bot発話へのreplyを`message-received/peer/direct`、allowlist peerの同一観測channelへの非reply通常投稿を`message-received/peer/observed`として受理する。移行互換として受信したpeer mentionもdirectに正規化できるが、本システムのBotはBot宛mentionを生成しない。self、owner外human、allowlist外BotはEventを作らず、direct投稿をobservationとして二重作成しない。peer/observedはFR-91で`ignore`又は`engage`される。モデルには本文、`senderKind`、`addressing`、自然言語のpeer表示名だけを渡し、actor ID、Discord ID、channel、reply metadataはRuntime監査に留める。配送はFR-92の単一Action・単一宛先に従い、Adapterがallowlistとchannelを再検証する。各Botは配送に成功したDiscord message IDと外部correlationの対応をAgent所有relationへ永続化し、owner human又はallowlist peerがその自Bot発話へreplyした時は再起動後も同じ因果系列を復元する。process内短期Mapはcausationの即時復元を補助するだけで、Conversation継続の正本にしない。対応のないreplyと通常投稿は新規ingressとし、allowlist外Botは対応の有無にかかわらずEventを作らない。未登録・曖昧・自己参照・channel未設定・配送metadata不正・interaction不一致では配送しない。`agent_send`のような任意Agent IDを受ける内部配送ToolはAgent Coreへ公開しない。（C-09, C-16, C-17, C-20, C-27、更新）
-- FR-90：`message-received`は`senderKind: human | peer`と`addressing: direct | observed`を持つ単一の社会的Eventである。Agent Core入力は観測可能なProcessStateを含む。human/directとpeer/directは同じAgent Core、Assessment、Feeling、Desire、Action、Experience Integration、Concern lifecycleを通る。ConversationはGoalやmodeを持たず、ConcernとEventからDesireを決める。peer/observedもFR-91が`engage`した場合だけ同じ経路を通るが、`engage`は認知価値であり発話義務ではない。`ignore`は受信監査だけを残し、Run、Assessment、Action、Experience Integration、Concern lifecycle、Projection、Reflection・Retrieval対象を作らない。Concern、Memory、Relationshipを人間用／peer用の別モデル又は別認知pipelineへ分割しない。`user-message`は既存監査Recordの読取り互換だけに残し、新規Eventのwriterは使用しない。（C-09, C-16, C-17、更新）
-- FR-91：Runtimeはpeer/observedだけに、本文、自然言語のpeer表示名、addressedTo、replyTo、短いSelf view、現在Mood、当該peerとのRelationship、最大3件の関連Memory、唯一のactive Concern、同一peerへの直近自己発話を上限付きID-free viewとして渡すObservation Gateを実行する。addressedToは今回の投稿の宛先（self / user / peer / channel / unknown）、replyToは親投稿の話者と宛先を表す。自分宛判定はaddressedTo=self、addressedTo=user/peerなら非自分宛、addressedTo=channel/unknownならreplyTo.addressedTo=selfのときだけ自分宛とし、不明を本文から推測しない。Gateは返信義務・有用性でなく、自分宛の具体的な未解決の問い・依頼、外部世界の新しい事実又は現在の仮説を反証する訂正、約束・関係・境界の実質的変更、既存話の詳細化ではない新しい遊び・関心対象・相手への興味のいずれかがAgent自身を動かしたかで`ignore | engage`と短い理由だけを返す。進捗報告、状態確認、手順の詳細化、既に合意した内容の確認、同意・感謝・言い換え、同じ結論の細分化、別のuser / peer宛の継続発話は、外部事実の反証・約束・関係・境界の変更がない限りignoreする。本文、配送先は返さない。`engage`後は通常Loopへ渡す。長期協力、礼儀、採用、感謝、同意、言い換え、予定確認だけを`engage`根拠にしない。`ignore`はEventとGate判断を原子的に監査保存し、通常Agent Loop、Tool、Outbox、Experience Integration、Event Projection、Reflection・Event Retrievalの候補を作らない。`engage`は同じEventを通常Loopへ一度だけ渡す。GateのLLM・RAG入力、出力、call数、失敗は監査し、provider又はschema失敗は`ignore`としてfail-closedする。（C-16, C-17、更新）
+- FR-90：`message-received`は`senderKind: human | peer`と`addressing: direct | observed`を持つ単一の社会的Eventである。Agent Core入力は観測可能なProcessStateを含む。human/directとpeer/directは同じAgent Core、Assessment、感情評価、Desire、Action、Experience Integration、Concern lifecycleを通る。ConversationはGoalやmodeを持たず、ConcernとEventからDesireを決める。peer/observedもFR-91が`engage`した場合だけ同じ経路を通るが、`engage`は認知価値であり発話義務ではない。`ignore`は受信監査だけを残し、Run、Assessment、Action、Experience Integration、Concern lifecycle、Projection、Reflection・Retrieval対象を作らない。Concern、Memory、Relationshipを人間用／peer用の別モデル又は別認知pipelineへ分割しない。`user-message`は既存監査Recordの読取り互換だけに残し、新規Eventのwriterは使用しない。（C-09, C-16, C-17、更新）
+- FR-91：Runtimeはpeer/observedだけに、本文、自然言語のpeer表示名、addressedTo、replyTo、短いSelf view、現在の感情Episode、当該peerとのRelationship、最大3件の関連Memory、唯一のactive Concern、同一peerへの直近自己発話を上限付きID-free viewとして渡すObservation Gateを実行する。addressedToは今回の投稿の宛先（self / user / peer / channel / unknown）、replyToは親投稿の話者と宛先を表す。自分宛判定はaddressedTo=self、addressedTo=user/peerなら非自分宛、addressedTo=channel/unknownならreplyTo.addressedTo=selfのときだけ自分宛とし、不明を本文から推測しない。Gateは返信義務・有用性でなく、自分宛の具体的な未解決の問い・依頼、外部世界の新しい事実又は現在の仮説を反証する訂正、約束・関係・境界の実質的変更、既存話の詳細化ではない新しい遊び・関心対象・相手への興味のいずれかがAgent自身を動かしたかで`ignore | engage`と短い理由だけを返す。進捗報告、状態確認、手順の詳細化、既に合意した内容の確認、同意・感謝・言い換え、同じ結論の細分化、別のuser / peer宛の継続発話は、外部事実の反証・約束・関係・境界の変更がない限りignoreする。本文、配送先は返さない。`engage`後は通常Loopへ渡す。長期協力、礼儀、採用、感謝、同意、言い換え、予定確認だけを`engage`根拠にしない。`ignore`はEventとGate判断を原子的に監査保存し、通常Agent Loop、Tool、Outbox、Experience Integration、Event Projection、Reflection・Event Retrievalの候補を作らない。`engage`は同じEventを通常Loopへ一度だけ渡す。GateのLLM・RAG入力、出力、call数、失敗は監査し、provider又はschema失敗は`ignore`としてfail-closedする。（C-16, C-17、更新）
 - FR-92：`respond`は唯一の`content`と任意の`recipient`だけを持ち、一Actionから一つのOutbox配送だけを作る。recipient省略時は現在のhuman又はpeer発話元のDiscord投稿へreplyし、`user`はowner userへのmention、`channel`は非mention通常投稿、`peer`はRuntime束縛済みpeerへの配送とする。`peer`にreply対象があればreplyし、自律的な会話開始でのみPeerInitiationGateが自然言語の候補と理由を返してRuntimeがallowlist peerへmentionする。idleで既存Conversationを再開する場合は、Agent Core前のIdleConversationGateが`ignore | initiate | resume`を決め、`resume`では保存済みGoal / modeを使う。Agent CoreはConversation ID / peer ID / Discord IDを出力しない。Agent CoreはBot名、Agent ID、Discord IDを出力しない。recipientは配送先だけであり、`user`又は`channel`を選んでも既存Conversationをclose・置換しない。複数本文・複数宛先・同時配送を出力schemaとRuntimeの両方で許可しない。（C-09, C-16, C-17, C-27、更新）
 - FR-93：Concernの現在状態はAgentごとの`concerns` relationを正本とし、`concern_activities`の履歴とは分離する。明示的なremoveは履歴を失う物理削除ではなく`deleted_at`による論理削除とし、通常の判断入力、Tool、Reflectionは論理削除済みConcernを取得しない。Activityの所有AgentはConcernから導出し、重複したAgent IDや旧State JSONを正本として保持しない。（FR-6, FR-8, FR-25, NFR-7, NFR-8）
 - FR-89：Memoryの所有者は`agent_id`、対象はRuntime解決済みの`memory_subjects.subject_id`、因果根拠はEvent / Run / Memory evidenceで表す。Agent IDと任意情報源を兼ねる`sourceAgentId`は持たず、伝聞の説明が必要な場合は自然言語のMemory本文又は監査Eventに残す。既存値はmigrationで除去する。（C-09, C-10, C-24）
 - FR-83：G1/G2は予測候補、予測誤差の解釈、G3起動判断だけを出力し、Memory候補、観測候補、subject又は根拠Recordを出力しない。長期経験の保存はExperience Integration又はG3後の通常Agent Loopが担う。（追加）
 - FR-84：G3は取得根拠に基づくfindingと未確定hypothesisを自然言語で返す。RuntimeはG3実行中のTool evidenceを監査専用poolに保持し、G3結果は通常Agent Loopとその後のExperience Integrationだけが扱う。G3のfinding又はhypothesisだけでMemory、Relationship、Concernを直接確定しない。（追加）
-- FR-97：Concernのfocus選択はPersonKnowingProfile（basicCoverage / topicBreadth / topicDepth / personModelCoverage、basicGaps、profile不足から計算したweights）を用いる。profileのsubjectIdと不足項目はモデル向け入力からsubjectIdを除いて渡し、profileはactive Concernの強制close・focus書き換えには使わない。focus作成時のsubjectは、Eventに非selfのsubjectがあればsubject_idをJavaScript文字列昇順（UTF-16 code unit）で並べた先頭、Eventにsubjectがなければ`user-main`、Eventのsubjectがselfだけならprofileを付けない。Eventがない作成（concern-formation / concern-due / reflection）は`user-main`を使う。focus更新時はrelationship subjectに`user-main`があれば`user-main`、なければsubjectをJavaScript文字列昇順（UTF-16 code unit）で選び、なければ`user-main`を使う。Continuous Drive / Attention layerのPersonKnowingProfile評価はname-gap / basic-gap / person-depth / memory-gap / concernの候補比較をbaseline-stateful pair（profile-name-gap / profile-basic-person / profile-person-concern）で行い、semantic rubric（prioritizes-name-gap-over-deep-topic / compares-basic-gap-and-person-depth / compares-person-depth-and-concern / allows-concern-focus-with-accumulated-person-model）とhard assertion、80% pass条件を満たす。Agent Coreへprofile / coverage / askPolicyを渡さず、profileを変えてもactive Concernを強制変更しない。Desire Selectorは、Eventの事実・依頼・宛先をDesireの優先順位に使わず、currentConcern、Mood、AttentionCandidate、Self、other person_modelからDesireを決める。basicCoverage又はpersonModelCoverageが低く、AttentionCandidateのname-gap / basic-gap / person-depthが上位なら、play・rest・currentConcern・Eventの依頼・提案よりそれを優先し、currentConcernがAttentionCandidateにない場合はfocusにしない。Eventの依頼・提案に従うかは、Selfのvalues / boundariesとotherPersonModelsのstanceから決める。同じplay・Concern・会話が新しい問い・事実・変化なしに続く場合は、boredomが低くても同じplayを続けない。boredomが加算された場合は、joy、curiosity、pride、reliefをその強度だけ下げる。（追加）
-- FR-96：Main Agentは`predictionContext`を補助信号として扱う。同subjectの前回Prediction、前回Action、予測誤差、G3要約は、現在のObservation・Self・Memory・Tool結果と照らして意味がある時だけFeeling、Desire、Action又は保存判断に用いる。G3の`finding`は取得済み根拠に基づく情報、`hypothesis`は未確定の解釈として区別し、いずれもFeeling、発話、保存を強制しない。（C-48, C-51, C-62）
-- FR-85：Agent Coreは構造化Feeling、Desire、Actionだけを確定し、Memory、Relationship、Mood又は永続Record更新を直接出力しない。repairは初回と同一のID-free view、ID-free Tool evidence、検証エラー、ID-free invalid outputだけを用い、通常Toolを無効にする。Concernは`ConcernLifecycle.create` / `deactivate`だけが作成・終了する。Agent CoreはToolで提案しない。（更新）
+- FR-97：Concernのfocus選択はPersonKnowingProfile（basicCoverage / topicBreadth / topicDepth / personModelCoverage、basicGaps、profile不足から計算したweights）を用いる。profileのsubjectIdと不足項目はモデル向け入力からsubjectIdを除いて渡し、profileはactive Concernの強制close・focus書き換えには使わない。focus作成時のsubjectは、Eventに非selfのsubjectがあればsubject_idをJavaScript文字列昇順（UTF-16 code unit）で並べた先頭、Eventにsubjectがなければ`user-main`、Eventのsubjectがselfだけならprofileを付けない。Eventがない作成（concern-formation / concern-due / reflection）は`user-main`を使う。focus更新時はrelationship subjectに`user-main`があれば`user-main`、なければsubjectをJavaScript文字列昇順（UTF-16 code unit）で選び、なければ`user-main`を使う。Continuous Drive / Attention layerのPersonKnowingProfile評価はname-gap / basic-gap / person-depth / memory-gap / concernの候補比較をbaseline-stateful pair（profile-name-gap / profile-basic-person / profile-person-concern）で行い、semantic rubric（prioritizes-name-gap-over-deep-topic / compares-basic-gap-and-person-depth / compares-person-depth-and-concern / allows-concern-focus-with-accumulated-person-model）とhard assertion、80% pass条件を満たす。Agent Coreへprofile / coverage / askPolicyを渡さず、profileを変えてもactive Concernを強制変更しない。Desire Selectorは、Eventの事実・依頼・宛先をDesireの優先順位に使わず、currentConcern、感情Episode、AttentionCandidate、Self、other person_modelからDesireを決める。basicCoverage又はpersonModelCoverageが低く、AttentionCandidateのname-gap / basic-gap / person-depthが上位なら、play・rest・currentConcern・Eventの依頼・提案よりそれを優先し、currentConcernがAttentionCandidateにない場合はfocusにしない。Eventの依頼・提案に従うかは、Selfのvalues / boundariesとotherPersonModelsのstanceから決める。同じplay・Concern・会話が新しい問い・事実・変化なしに続く場合は、boredomが低くても同じplayを続けない。boredomは刺激の反復として対象付きEpisodeで扱い、他の感情の強度を直接下げない。（追加）
+- FR-96：Main Agentは`predictionContext`を補助信号として扱う。同subjectの前回Prediction、前回Action、予測誤差、G3要約は、現在のObservation・Self・Memory・Tool結果と照らして意味がある時だけ感情評価、Desire、Action又は保存判断に用いる。G3の`finding`は取得済み根拠に基づく情報、`hypothesis`は未確定の解釈として区別し、いずれも感情評価、発話、保存を強制しない。（C-48, C-51, C-62）
+- FR-85：Agent Coreは構造化感情評価、Desire、Actionだけを確定し、Memory、Relationship、感情Episode又は永続Record更新を直接出力しない。repairは初回と同一のID-free view、ID-free Tool evidence、検証エラー、ID-free invalid outputだけを用い、通常Toolを無効にする。Concernは`ConcernLifecycle.create` / `deactivate`だけが作成・終了する。Agent CoreはToolで提案しない。（更新）
 - FR-78：Memory Formationは固定batch内のEvent Experienceを入力として、LLMが`content`、`reason`、`kind`、`perspective`だけを持つ最大4件のMemory候補を出力する。Runtimeは候補の自然言語をqueryに固定batch内だけをHybrid Retrievalし、所有権、subject、種別規則、versioned score閾値を満たすEventを根拠として付与する。Memoryのsubjectsは解決済み根拠EventからRuntimeが導出する。根拠なし・候補不支持は正常なno-opとしてbatchを完了し、検索基盤障害・transaction競合だけをbatch再試行にする。（C-10, C-25、追加：意味づけと根拠選択を分離するため）
 - FR-79：Memory ReconciliationはRuntimeが再活性化理由ごとにHybrid Retrievalとcluster化で候補を集約し、選んだanchor Memoryごとに小さなReflectorを起動する。Reflectorは暗黙に束縛されたanchorだけについて`keep`、`update`、`split`と本文・理由・種別を出力し、他のMemoryを直接指定しない。Runtimeはanchorの`occurredAt`と既存根拠Eventの最大`occurredAt`の後に発生した関連Eventだけを検索して根拠と時系列を検証し、同時刻または過去のEventでは更新しない。episodicはkeepのみ、semantic / common-groundは後続Eventによる確認・訂正だけ、self-relatedは少なくとも2件の独立した根拠Eventを満たす場合だけ更新・統合・分割できる。`self-change` Memory kindはlegacyであり、新規生成・検索・Reconciliationの対象にしない。（C-03, C-10, C-15、追加：LLMの対象指定をなくしつつ局所的な再統合を行うため）
 - FR-80：ReflectionでLLMへ公開するread-only ToolはReflection専用とし、検索query、時間範囲、種別等の自然言語入力を基本とする。固定Reflection入力、repair payload、構造化出力からcanonical ID、局所参照、cursorその他の永続Record識別子を除き、Runtimeだけがanchor・監査Recordを対応付ける。Tool ResultはFR-77 / FR-114に従い、対象の詳細・履歴・ページングを続けるために必要なRuntime発行済み参照だけを自然言語viewへ併記できる。Reflectorはその参照を最終構造化出力へ書かない。（C-16, C-25、更新）
@@ -279,7 +287,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 ## R8. 永続化、配送、運用
 
 - NFR-7：Event、Run、Assessment、Tool execution、State change、Memory、Receipt、Outbox、Concern Activity、experience batch、Reflection Session / Reflector attempt / Memory batchを監査可能にする。`events`は不変の論理Event、`agent_runs`はretryを含む実行attemptとし、同じEventからEvent Experienceを重複形成しない。Event Experienceは意味表現の正、Event Projectionはembeddingと検索状態だけを持つ再生成可能な派生index、Tool ResultはRun監査であって通常のEvent projection・Reflection検索対象ではない。experience batchは本文を複写せず起点Event / RunとMemory参照、impact、claim / consume / discard / retryだけを保持する。（C-24, C-27、更新）
-- NFR-8：Action、State Patch、Outboxを一つのDB transactionで確定する。G1/G2/ReflectionのMemoryIntentはmemory-update Eventのtransactionで確定する。G3結果に由来する長期経験は通常Agent Loop後のExperience Integration transactionで確定し、G3又はMainAgentの出力だけでは確定しない。Experience Integrationでは必須Event Experienceの失敗だけをIntegration失敗とし、独立したMemoryの失敗は他の正常対象を巻き戻さない。ConcernLifecycle reviewの失敗もcommit済みAction / Outboxを巻き戻さない。MoodはExperience Integrationの対象でなく、初回commit後にRuntimeが確定Feelingから更新する。検索対象のG3 EventもExperience Integration後にだけProjectionを形成する。schema変更はexpand → data migration → reader切替 → writer切替 → contract → dropで進め、data migrationはdry-runを既定、明示`--apply`時だけ書込み、未完了work item又は参照不整合があれば切替を中止する。既存Concern正規化もdry-runを既定とし、一件でもmodel / schema失敗があれば書き込まず、`--apply`時はState version、全変更、Concern Activityを一つのtransactionで確定する。（C-24, C-59, C-63、更新）
+- NFR-8：Action、State、EmotionEpisodeの差分、Outboxを一つのDB transactionで確定する。G1/G2/ReflectionのMemoryIntentはmemory-update Eventのtransactionで確定する。G3結果に由来する長期経験は通常Agent Loop後のExperience Integration transactionで確定し、G3又はMainAgentの出力だけでは確定しない。Experience Integrationでは必須Event Experienceの失敗だけをIntegration失敗とし、独立したMemoryの失敗は他の正常対象を巻き戻さない。ConcernLifecycle reviewの失敗もcommit済みAction / Outboxを巻き戻さない。感情EpisodeはExperience Integrationの対象でなく、RuntimeがEventの確定時に感情評価を適用する。検索対象のG3 EventもExperience Integration後にだけProjectionを形成する。schema変更はexpand → data migration → reader切替 → writer切替 → contract → dropで進め、data migrationはdry-runを既定、明示`--apply`時だけ書込み、未完了work item又は参照不整合があれば切替を中止する。既存Concern正規化もdry-runを既定とし、一件でもmodel / schema失敗があれば書き込まず、`--apply`時はState version、全変更、Concern Activityを一つのtransactionで確定する。（C-24, C-59, C-63、更新）
 - NFR-9：Queue、Outbox、Tool実行はretryと重複実行に耐える。（C-20, C-27）
 - NFR-10：Agent単位advisory lock、state version、Tool権限、TTL、rate limit、Conversationのturn上限、active数、cooldownを通常コードで保証する。peer directのcooldownはAgent Core前のQueueで`availableAt`を未来にして遅延し、他のdue Eventは処理する。TTLはcooldown中も進む。Conversationの継続・再開は永続message対応と`counterpart_subject_id`から解決し、Bot process内の短期Mapだけを正本にしない。（C-27, C-28、更新）
 - NFR-11：PostgreSQL schemaは現行Domain契約だけを保持し、削除した旧互換tableや列を戻さない。通常CRUD、transaction、schema DDLはDrizzle ORMを標準とし、pgvector / hybrid ranking、lease claim、advisory lock、rate-window原子更新だけをrepository内に閉じたPostgreSQL固有SQLとして許容する。Drizzle管理下のschema objectはproduction DB、test DBを問わず直接DDLでcreate / alter / dropせず、`db:generate`で生成し`db:migrate`又は`db:migrate:test`だけで適用する。test DBのfixture・不要recordのDMLは許可する。新規test DBの作成、Drizzle外部のDB基盤である`ext` schema / pgvector extensionの準備、runtime roleへのDCL権限付与は、対象を`*_test`へ限定したprovisioningとして許可する。migration途中失敗・ledger不整合は対象DBを限定した復旧手順をIssue化して扱う。生成済みmigrationは通常変更しないが、空DBへのclean replayが不可能なことを再現・検証した場合に限り、最小の冪等修正を明示承認とIssue記録のもとで行い、fresh test DBで全migrationを再検証する。application service、Tool adapter、Debug UIは`Pool` / `PoolClient`を直接操作しない。（C-18、更新）
@@ -290,22 +298,22 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - FR-48：G1/G2はdirectな`message-received`への応答後に、同じ相手からの次ターンの発話を予測し、同じ解決済みsubjectからの次のdirect入力で誤差を1ターン遅れで評価する。G1/G2入力は今回のdirect入力、同subjectの前回Prediction、そのPredictionを作ったsource Runの前回Action、限定された関連Memoryに限る。peer/observedと自律Eventは予測対象にしない。（C-30, C-32, C-33, C-48）
 - FR-49：G1/G2は1回のLLM callで、各G1/G2につき最大1件の予測候補、各層につき最大1件の`match` / `surprise` / `interpretation`評価、任意の`investigation.reason`だけを返す。`investigation`がある時だけG3を起動する。観測候補とrememberは返さず、長期経験の統合を担わない。（C-34, C-35, C-36, C-37, C-38、更新）
-- FR-50：G1/G2はFeelingを出力せず、FeelingはMainAgentだけが確定する。（C-65）
+- FR-50：G1/G2は感情評価を出力せず、感情評価はMainAgentだけが確定する。（C-65）
 - FR-51：G3はMainAgentとは別のDeepAgentとして遅延実行し、取得根拠に基づくfindingと未確定hypothesisを通常Agent Loopへ渡す。G3自身はMemoryIntent、根拠Record ID又は永続Recordを直接指定しない。（C-39, C-40, C-42、更新）
 - FR-52：G3結果のMainAgent再判断は通常Loopに通し、`prediction-g3-result` EventはAgent自身に共有する動機がある場合だけ発話する。`no-external-action`を成功として扱う。`prediction-g3`はActionを生成しない。（C-41、更新）
 - FR-53：背景経験はConversation Memoryと別Storeに保持し、起動前の初期化時だけYAMLで置換し、プロセス起動中は変更しない。（C-43, C-45）
 - FR-54：背景経験は、AIである自身と作成者if001のプロフィール、曖昧な段階、状況、複数ユーザーやif001との対話・探索、感じたこと、結果、学びを持ち、今回のユーザーとの共有経験を含めない。年齢、出身地、家族構成を持たない。（C-44, C-47）
 - FR-55：Conversation Memoryと背景経験は、単一RetrievalServiceでvector、keyword、subject、recencyを共通順位付けにして検索する。（C-46, C-56）
-- FR-56：MemoryIntentのtargetはMemory kindに限定し、RelationshipとConcernは既存PatchまたはConcern lifecycleへ渡す。（C-66）
+- FR-56：MemoryIntentのtargetはMemory kindに限定し、RelationshipはReflection、ConcernはConcern lifecycleへ渡す。（C-66）
 - FR-57：Conversation Memoryの書込みはMemoryWriteServiceだけが行い、RAG候補と種別規則からcreate、update、no-op、splitを決め、Memory versionを照合する。splitは元Memoryを狭い内容へ更新し、分離した内容を元Memoryへの根拠を持つ新規Memoryとして同一transactionで作る複合操作である。（C-55, C-57, C-58, C-63, C-67、追加：Reconciliationで意味を失わず分離するため）
 - FR-58：G1/G2/ReflectionのMemoryIntentはmemory-update Eventで専用MemoryUpdateHandlerが適用し、LLMを呼ばない。Reflection Memory Reflectorは経験の解釈、理由、種別、視点、検索主体だけを出力する。根拠Event、関連Memory、更新対象はcommit層が固定Session範囲とHybrid Retrievalから解決し、confidenceとpurposeも導出する。G3結果は通常Agent Loop後のExperience Integrationがsource EventとRuntime evidenceから長期経験を統合し、G3又はMainAgentがMemoryIntentを直接指定しない。（C-59, C-60, C-63, C-66, C-69、更新）
 - FR-59：Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とし、direct入力を待たせず、実行中の下位処理を強制中断しない。（C-61, C-69）
-- FR-60：ReflectionはMemory、Self、Relationship、Concernごとのstatusを持ち、Memory確定後にConcern / Relationship、最後にSelfを更新する。Moodは更新しない。Memory batchと失敗対象だけを再試行し、完了batchを重複確定しない。選択Contextと完全commit基準Stateは分離する。（C-64, C-68）
+- FR-60：ReflectionはMemory、Self、Relationship、Concernごとのstatusを持ち、Memory確定後にConcern / Relationship、最後にSelfを更新する。感情Episodeは更新しない。Memory batchと失敗対象だけを再試行し、完了batchを重複確定しない。選択Contextと完全commit基準Stateは分離する。（C-64, C-68）
 - FR-71：Memory Formationは、固定Reflection Session内の未統合Eventを古い順に最大16件ずつ扱い、各Eventから直接支持できる新しいConversation Memoryだけを形成する。初期入力へ既存Memory集合を含めず、保存不要なら空出力にする。Formationが既存Memoryとの重複を疑う場合だけ、限定された読み取りで確認する。古いEventを根拠に、内容一致だけで後から形成されたMemoryを更新または時系列的に巻き戻してはならない。（C-03, C-10, C-15、追加）
 - FR-72：Memory Reconciliationは、全Memoryの定期全件走査をせず、新規Formationによる影響、利用・Concernの根拠、未再検討、遠い連想のいずれかを理由として選ばれたアンカーMemoryまたは局所クラスターだけを扱う。Runtimeはembedding近傍・subject・時刻で候補をcluster化し、理由間をround-robinして最新順だけに偏らない代表anchorを選ぶ。各anchorは関連Memory最大6件と関連Event最大16件までを取得できる。候補が尽きるかSession共有の軽量Reflector call予算に達するまで処理し、Reflectorは再活性化理由、参照した根拠、結果を監査する。（C-03, C-10, C-15、追加：全件走査を避けつつ再活性化の選択を検証可能にするため）
 - FR-73：Reconciliationでは、episodic Memoryを内容更新しない。semantic / common-groundは後続経験による確認・訂正がある場合だけ更新し、矛盾は新旧の根拠と時刻を保持して整理する。self-relatedは複数経験の反復を根拠に統合、弱化、更新または分割できる。単なる内容一致、古い根拠、または根拠なしで既存Memoryを上書きしない。（C-03, C-10, C-15、追加）
 - FR-74：Conversation MemoryとBackground Experienceの既存Hybrid Retrievalは共通RetrievalServiceで継続する。Reconciliation用の関連Event検索は、Event IDによる直接参照とは別に、agent所有権、時刻、Event種別、subject、keyword、vectorを持つEvent projectionを検索対象とし、同じhybrid rankingの契約へ追加する。元Eventは監査の正本として保持し、projectionは検索専用の派生データとする。（C-10, C-20, C-27、追加）
-- FR-75：Tool Resultは監査記録として保持するが、通常のEvent projection・embedding・Reflection検索の対象にしない。Experience Integrationはcommit済みのEvent、Action、Tool結果、State変更からEvent固有のsummaryとfactsを形成し、Memory FormationとEvent検索はこのEvent Experienceだけを根拠にする。固定trigger reason、Feeling、未確認の推測だけからExperienceやMemoryを形成しない。Experience形成の失敗は親Eventのcommitを巻き戻さず、そのEventをMemory Formation対象から除外する。（C-10, C-16, C-22、追加）
+- FR-75：Tool Resultは監査記録として保持するが、通常のEvent projection・embedding・Reflection検索の対象にしない。Experience Integrationはcommit済みのEvent、Action、Tool結果、State変更からEvent固有のsummaryとfactsを形成し、Memory FormationとEvent検索はこのEvent Experienceだけを根拠にする。固定trigger reason、感情評価、未確認の推測だけからExperienceやMemoryを形成しない。Experience形成の失敗は親Eventのcommitを巻き戻さず、そのEventをMemory Formation対象から除外する。（C-10, C-16, C-22、追加）
 - FR-61：memory-update EventはsourceEventIdとintentIndexで冪等にし、部分的なintentだけをcommitしない。（C-50, C-52）
 - FR-62：predictionContextはAgentとsubjectに所有され、同subjectの前回Prediction、前回Action、誤差評価、G3要約、限定memoryCandidatesを持つ。G1/G2 model inputは今回のdirect入力、前回Prediction、前回Action、限定Memoryだけに縮小する。subjectを解決できないEventはPrediction Contextを持たない。（C-51, C-62, C-66）
 - FR-63：G1/G2の追加LLM callはNFRの例外とし、deadlineとcall予算を持つ。（C-70）
@@ -318,7 +326,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - NFR-18：directな`message-received`が待っている間はmemory-update、G3、reflectionを開始しない。（C-61, C-69）
 - NFR-19：背景経験のYAMLはSchema、段階と日時の順序、AI・作成者if001・経験範囲のプロフィール矛盾、現在のユーザーとの共有経験の不在、実在人物の特定可能性、タグ・感情・テーマ・段階の分布を検証する。起動前の初期化時だけ置換し、会話Memoryを上書きしない。（C-45, C-47）
 - FR-86：Background Experience YAMLは`background:load <path>`で対象AgentのBackground Experience Storeへ単独で置換投入できる。YAMLのagentIdと対象を一致させ、会話Memory、Self、Stateを変更しない。Embedding設定が有効なら投入後にBackground ExperienceのEmbeddingを作成する。（C-45, C-46）
-- FR-87：予測誤差に加え、自律EventのTool成功・失敗、探索で得た事実、進展のなさを、self person_model、Concern、other person_model、Background Experienceに照らしてappraisalする。喜びだけでなく、驚き、失望、苛立ち、怒り、警戒などを正当なFeelingとして扱い、相手へ共有しやすい前向きな結論へ丸めない。持続する影響はMood、Concern、Relationship、次のActionへ反映する。（C-03, C-07, C-09, C-14, C-17, C-48）
+- FR-87：予測誤差に加え、自律EventのTool成功・失敗、探索で得た事実、進展のなさを、self person_model、Concern、other person_model、Background Experienceに照らしてappraisalする。喜びだけでなく、驚き、失望、苛立ち、怒り、不安などを正当な感情評価として扱い、相手へ共有しやすい前向きな結論へ丸めない。持続する影響は感情Episode、Concern、Relationship、次のActionへ反映する。（C-03, C-07, C-09, C-14, C-17, C-48）
 - NFR-20：G1/G2、G3、MainAgentの構造化出力Schemaは主要fieldのdescriptionを保持し、通常OllamaとDeepAgentの両経路でdescription付きJSON Schemaをモデルへ渡す。descriptionの有無をtestで検証する。（C-71）
 - NFR-23：LLMがobject又はarrayの構造を返す全経路は、function tool argumentsを唯一の構造化候補として受理する。YAML、`key: value`形式、自由文、本文JSON、独自の構造復元を構造化出力として解釈しない。tool argumentsは共通の用途別field射影で未知fieldを破棄してからschema検証する。必須fieldの欠落、既知fieldの型・enum・範囲・相互制約の不正は破棄で補完せずrepair又は失敗とする。通常Ollamaは`withStructuredOutput`のfunction calling、DeepAgentはstructured output ToolのJSON argumentsを同じ契約として扱う。単なる外部発話、Web本文、要約本文など、構造を要求しないテキスト出力には適用しない。（更新：構造化出力の形式をfunction callingに一本化するため）
 
@@ -344,7 +352,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-26：構造化LLM出力の全共通正規化経路は、未知fieldだけを含む余分なJSON keyを破棄して既知fieldをcommitできること、既知必須fieldの欠落・型・enum・範囲・相互制約の不正は引き続きrepair又は失敗になることをContract testで確認する。（FR-13, FR-65, NFR-23）
 - AC-27：Debug UIのConversation Treeは、返信先message IDを親としてrootとreplyを構成し、Goal、mode、lifecycle、Event traceへの導線を表示する。親が存在しない既存又は取得範囲外messageは親不明rootとして表示する。（NFR-12）
 - AC-28：`ConcernLifecycle.create` / `deactivate` が active 0 前提、active 0 の一時許容、one-active、`selectPolicy` → `generateWithPolicy` の2回呼び出しを Unit / Integration test で確認する。（FR-121, FR-122）
-- AC-29：`deactivate` の review が継続期間・Mood・今回の経験・boredom / avoid / rest の反復を入力にし、`stagnant` / `bored` / `stale` で閉じられること、及びcreate policyが前回のbored又はMoodのboredomでdistantを選ぶことを Unit test で確認する。（FR-123）
+- AC-29：`deactivate` の review が継続期間・今回の経験・boredom / avoid / rest の反復を入力にし、`stagnant` / `bored` / `stale` で閉じられること、及びcreate policyが前回のboredでdistantを選ぶことを Unit test で確認する。（FR-123）
 - AC-31：peer ConversationのAgentごとのturn 15・burst 5/30分・active 3・24時間TTL・terminal状態、human会話の対象外、既存counter backfillをIntegration testで確認する。（FR-125, FR-127）
 - AC-32：idleのIdleConversationGateが最大3件のID-free候補から`ignore | initiate | resume`を選び、resumeの条件・保存済みGoal / mode・`counterpart_subject_id`・Queue cooldown・通常選択肢の維持をUnit / Integration testで確認する。（FR-126）
 - AC-33：botAとbotBの交互発話で、各Agentの1発話目だけ出力前にGoalを設定し、2発話目以降はComposerを呼ばず保存済みGoal / modeを再利用すること、継続Eventに`source: reused`、`model_calls: 0`のGoal Compositionが保存されてDebug UIの返信位置に表示されること、既存Conversation rowが更新され同一peerのactive rowが増えないことをUnit / Integration testで確認する。（FR-90, FR-94, FR-125, NFR-21）
@@ -353,7 +361,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-36：substrateがAgent Core / Reflection / Concern作成のContextに含まれ、structured profileと自然言語viewが一致することをUnit / Integration testで確認する。（FR-130）
 - AC-37：Concern作成とfocus更新でprofile subject / basicGaps / weightsが選択され、self-only Eventではprofileを付けず、profileが変わってもactive Concernが変更されないことをUnit / Integration / Evaluation testで確認する。（FR-97, FR-90, FR-94）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
-- AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、Mood、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
+- AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、感情Episode、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）
 - AC-6：Desire Selectorが現在Event・Concern・HistoriesからDesireを決め、Agent CoreがそのDesireを入力にActionを決めることを自動testで確認する。（FR-43, FR-44）
 - AC-7：idleのno-external-action拒否、再開間隔、夜間時間帯のidle Event抑制をUnit/Contract testで確認する。（FR-22, FR-45）
@@ -363,25 +371,25 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-21：idleのpromptとConcern適用が、未返信を抑制根拠にせず、毎回の発話と独立Concernの並行保持を指示・実現すること、concern-dueがdeactivate → create又は無発話完了だけを行うことをUnit testで確認する。（FR-67, FR-69）
 - AC-22：idleが、ユーザー自身への関心を扱う場合にだけ必要なユーザー文脈を確認し、根拠付きの最大1件の問いを選べること、およびBackground Experienceを現在のユーザーとの共有経験として扱わないことをUnit testで確認する。（FR-70）
 - AC-23：Background Experienceの単独投入がYAMLを検証し、対象Storeだけを置換して会話Memoryを保持することをIntegration testで確認する。（FR-86）
-- AC-20：Agent Coreと自律skillが、予測誤差・Tool結果・探索結果からネガティブなFeelingと持続状態への反映を許可し、前向きな結論への丸めを禁止することをUnit testで確認する。（FR-87）
-- AC-11：G1/G2の予測、1ターン遅れの誤差評価、Feelingを出力しないことをContract/System testで確認する。（FR-48, FR-49, FR-50）
+- AC-20：Agent Coreと自律skillが、予測誤差・Tool結果・探索結果からネガティブな感情評価と持続状態への反映を許可し、前向きな結論への丸めを禁止することをUnit testで確認する。（FR-87）
+- AC-11：G1/G2の予測、1ターン遅れの誤差評価、感情評価を出力しないことをContract/System testで確認する。（FR-48, FR-49, FR-50）
 - AC-12：MemoryIntentからcreate、update、no-opが決まり、Memory versionの競合と直接INSERTの不在をIntegration testで確認する。（FR-57, NFR-15）
 - AC-13：memory-update EventがLLMを呼ばず、専用Handler、冪等性、部分commit禁止、directな`message-received`優先で動くことをSystem testで確認する。（FR-58, FR-59, FR-61, NFR-17, NFR-18）
 - AC-14：背景経験が別Storeで不変であり、AI・作成者if001・段階のプロフィールを持ち、現在のユーザーとの共有経験を含まず、実在人物・分布の検証を通り、共通Retrievalで取得できることをIntegration testで確認する。（FR-53, FR-54, FR-55, NFR-19）
 - AC-15：ReflectionがMemory、Self、Relationship、Concernごとのstatusを持ち、失敗対象だけを再試行することをSystem testで確認する。（FR-60, NFR-17）
 - AC-16：G3が別DeepAgentとして遅延実行され、MainAgentの再判断が通常Loopを通り、G3 Eventが通知必須の例外になることをSystem testで確認する。（FR-51, FR-52）
-- AC-17：MemoryIntentのtargetにRelationshipとConcernが含まれず、既存PatchまたはConcern lifecycleへ渡ることをContract testで確認する。（FR-56）
+- AC-17：MemoryIntentのtargetにRelationshipとConcernが含まれず、RelationshipはReflection、ConcernはConcern lifecycleへ渡ることをContract testで確認する。（FR-56）
 - AC-18：predictionContextの所有権とContext budget、予測Loopが旧後処理ではないこと、G1/G2のcall予算をContract/System testで確認する。（FR-62, FR-63, FR-64, NFR-14, NFR-16）
 - AC-19：通常OllamaとDeepAgentの構造化出力がdescription付きJSON Schemaを渡し、G1/G2、G3、MainAgentの主要fieldにdescriptionがあることをContract testで確認する。（FR-65, NFR-20）
 - AC-24：全ての構造化LLM出力経路について、通常Ollamaの初回・repairが共通のfunction calling経路でschemaをTool定義として渡し、function argumentsだけを構造候補として扱うこと、未知fieldを共通normalizerで破棄し、YAML、`key: value`、自由文本文を構造出力として受理しないこと、DeepAgentが構造化出力Toolのargumentsだけを最終出力として扱うことをContract testで確認する。（FR-65, NFR-23）
-- AC-25：Concern、Feeling、Moodを返すAgent向けTool Resultが自然言語viewを返すこと、必要な安定参照以外の表示用IDを含めないこと、未知enumが元codeへフォールバックしてToolを失敗させないことをUnit / System testで確認する。（FR-77, FR-114）
+- AC-25：Concern、Memory、Relationship、SelfなどAgent向けTool Resultが自然言語viewを返すこと、必要な安定参照以外の表示用IDを含めないこと、未知enumが元codeへフォールバックしてToolを失敗させないことをUnit / System testで確認する。（FR-77, FR-114）
 
 ### 方針の完了条件との対応
 
 | 完了条件 | 対応ID |
 |---|---|
 | 通常Interactionを一つのAgent Loopで説明できる。 | FR-1, FR-2, FR-3 |
-| Feelingを確定し、その結果からDesireとActionを決める。 | FR-3 |
+| 感情評価を確定し、その結果からDesireとActionを決める。 | FR-3 |
 | 怒り・悲しみがActionまたは持続状態へ影響する。 | FR-9, FR-25, AC-4 |
 | self person_modelとConcernsを保持する。 | FR-6, FR-8 |
 | 自律性がEvent駆動で、常時思考loopに依存しない。 | FR-39 |

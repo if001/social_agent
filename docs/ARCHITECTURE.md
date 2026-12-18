@@ -4,7 +4,7 @@
 
 ## 設計判断の背景
 
-現行実装はSubjective Meaning、Emotion、Motive、Mood、Memory、Candidate、Long-term Reviewを厳密に扱うため、Event Assessment、Decision / Tool Loop、Experience Integration、Candidate Detection、Long-term Reviewの多段処理になりやすい。この構造は監査性を高める一方で、次の問題を招く。
+現行実装はSubjective Meaning、Emotion、Motive、感情Episode、Memory、Candidate、Long-term Reviewを厳密に扱うため、Event Assessment、Decision / Tool Loop、Experience Integration、Candidate Detection、Long-term Reviewの多段処理になりやすい。この構造は監査性を高める一方で、次の問題を招く。
 
 - Event Assessmentの結果を行動決定へ渡す配線が複雑で、失敗時に因果関係を保ちにくい。
 - Schema整合性とEvidence ID管理が推論能力を消費する。
@@ -39,16 +39,16 @@
 | ADR-9 | Debug UIは読取り専用とし、secretは実行時だけ読み込む。 | NFR-12, NFR-13 |
 | ADR-10 | 概念語彙をSelf、State、Conversation Memory、Background Experience、Prediction、Reflectionの境界へ簡略化し、予測LoopとMemoryUpdateに必要な最小のtableとmoduleだけを追加する。それ以外の個別tableや認知moduleを増やさない。 | FR-5, FR-6, FR-7, NFR-11 |
 | ADR-11 | モジュールはAgent Loop、Prediction、MemoryUpdate、Retrieval、Autonomy、Reflection、Model、Persistence、Tools、Eventsの境界に留める。 | FR-1, FR-2, NFR-10 |
-| ADR-12 | 予測LoopをMainAgentの外側に置き、G1/G2はdirectな`message-received`への応答後に1回のLLM callで同じ相手の次ターンを予測する。predictionEvaluationはFeelingではなく、FeelingはMainAgentだけが確定する。peer/observedと自律Eventは予測対象にしない。 | FR-48, FR-49, FR-50, NFR-16 |
+| ADR-12 | 予測LoopをMainAgentの外側に置き、G1/G2はdirectな`message-received`への応答後に1回のLLM callで同じ相手の次ターンを予測する。predictionEvaluationは感情評価ではなく、感情評価はMainAgentだけが確定する。peer/observedと自律Eventは予測対象にしない。 | FR-48, FR-49, FR-50, NFR-16 |
 | ADR-13 | G3はMainAgentとは別のDeepAgentとして遅延実行し、仮説評価、発見、自然言語のMemory候補を通常Agent Loopへ渡す。`prediction-g3-result` Eventは通常Loopで再判断し、Agent自身に共有する動機がある場合だけ発話する。`prediction-g3`はActionを生成しない。 | FR-51, FR-52, FR-84 |
 | ADR-14 | Conversation MemoryとBackground Experienceを別Storeに保持し、単一RetrievalServiceでvector、keyword、subject、recencyを共通順位付けにして検索する。Reflectionの関連Event検索は、元Eventから作る検索専用Event projectionを同じ契約へ追加する。 | FR-53, FR-54, FR-55, FR-74, NFR-19 |
 | ADR-15 | MemoryIntentのtargetはMemory kindに限定し、MemoryWriteServiceを唯一の書込み経路としてversion楽観ロックを行う。G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用し、G3結果は通常Agent Loop後のExperience Integrationで統合する。 | FR-56, FR-57, FR-58, NFR-15 |
 | ADR-16 | Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とし、協調的スケジューリングでdirect入力を待たせない。peer/observedは通常Loop前に軽量Gateで選別する。 | FR-59, FR-91, NFR-18 |
-| ADR-17 | Reflectionは開始時にEvent範囲を固定し、最大16 EventのMemory Formation、有限予算のMemory Reconciliation、Concern / Relationship / Selfの順で統合する。MoodはReflectionで更新せず、Runtimeが各EventのFeelingを減衰・累積する。対象別statusとSession / Reflector attemptを保存し、完了batchを重複せず失敗対象だけ再試行する。 | FR-25, FR-41, FR-60, FR-71, FR-72, NFR-7, NFR-17 |
+| ADR-17 | Reflectionは開始時にEvent範囲を固定し、最大16 EventのMemory Formation、有限予算のMemory Reconciliation、Concern / Relationship / Selfの順で統合する。感情EpisodeはReflectionで更新せず、Runtimeが各Eventで感情評価を適用する。対象別statusとSession / Reflector attemptを保存し、完了batchを重複せず失敗対象だけ再試行する。 | FR-25, FR-41, FR-60, FR-71, FR-72, NFR-7, NFR-17 |
 | ADR-18 | 予測Loopは旧continuity / memory分割後処理ではない。G1/G2の追加callはNFRの例外とし、deadlineとcall予算を持つ。 | FR-63, FR-64, NFR-16 |
 | ADR-19 | 予測、G3 Task、Memory mutationは監査・集計のため専用tableに保存し、Conversation MemoryとBackground Experienceは別Storeにする。既存Run/Event/StateChangeは意味判断と行動の監査に限定する。 | FR-50, FR-57, FR-60, FR-61, NFR-17 |
 | ADR-20 | 構造化出力はdescription付きJSON Schemaをモデルへ渡す。通常Ollamaは`withStructuredOutput(..., { method: "functionCalling" })`、DeepAgentは`toolStrategy`のstructured output toolを使い、function argumentsだけを構造候補として受け取る。descriptionはRuntime検証を置き換えない。Context Builderは監査用の生actor IDをmodel-facing actor viewから除き、LLM向けschemaは永続canonical ID・Discord ID・local handle・局所参照を含めない。Tool ResultはRuntimeがcanonical値から生成する自然言語viewを基本とし、後続Toolに必要なRuntime発行済み参照だけを例外として併記する。enum表示名とview rendererはDomain metadataを共有し、監査の生値は別に保持する。`message-received`には自然言語の相手表示名、`senderKind`、`addressing`だけを公開し、Runtimeが検索・範囲制約から根拠と対象を解決する。`interaction_context_get`は解決済みの現在相手だけに束縛する。human ownerは`user-main`へ、allowlistに一意一致するpeer actorは`agent:<agentId>`へ解決する。subjectを含むMemoryとRelationshipはAgent所有であり、別Agentのユーザー像・peer像を共有しない。 | FR-33, FR-65, FR-77, FR-82, FR-90, FR-114, NFR-20 |
-| ADR-21 | Discord peer設定は`config/agent-peers/<botId>.yaml`をBotごとのruntime configuration正本とし、DB registryを持たない。受信Adapterはowner human mentionをhuman/direct、allowlist peerから自Bot発話へのreplyをpeer/direct、allowlist peerのnonreply通常投稿をpeer/observedの`message-received`へ正規化し、directを二重観測しない。受信peer mentionは移行互換としてdirectにできるが、本システムはBot宛mentionを生成しない。peer/observedだけはaddressedTo / replyTo、短いSelf view、現在Mood、Relationship、少数のConcern・Memory、直近自己発話を含む小さいID-free viewのObservation Gateで`ignore | engage`を決める。Gate失敗は任意観測を通常Loopへ昇格させず`ignore`として監査する。engageは認知価値であり発話義務ではなく、具体的な問い、判断を変える差分、次行為、自発表現だけが発話根拠になる。peer/directは通常Agent Coreへ入り、Conversation Goalは保存済みGoalの再利用又は新規開始時だけComposerが定める。reply自体は返答義務でなく、目的が満たされ新しい問い・対象・動機がなければ`no-external-action`で監査完了する。ignoreはEventとGate判断だけを監査し、engageとpeer/directだけが同じAgent Core、Concern、Experience Integrationへ入る。配送Adapterは同じallowlistを再検証する。各Bot Adapterは送信したDiscord message IDに対応するcorrelation、causationを短期Mapへ保持し、ADR-26の永続message対応を再起動後のreply解決の正本とする。短期Map missでも永続対応があれば同じ因果系列を継続し、どちらにもない通常投稿だけを新規ingressとする。 | FR-76, FR-88, FR-90, FR-91, FR-94, NFR-8, NFR-9, NFR-10, NFR-21 |
+| ADR-21 | Discord peer設定は`config/agent-peers/<botId>.yaml`をBotごとのruntime configuration正本とし、DB registryを持たない。受信Adapterはowner human mentionをhuman/direct、allowlist peerから自Bot発話へのreplyをpeer/direct、allowlist peerのnonreply通常投稿をpeer/observedの`message-received`へ正規化し、directを二重観測しない。受信peer mentionは移行互換としてdirectにできるが、本システムはBot宛mentionを生成しない。peer/observedだけはaddressedTo / replyTo、短いSelf view、現在の感情Episode、Relationship、少数のConcern・Memory、直近自己発話を含む小さいID-free viewのObservation Gateで`ignore | engage`を決める。Gate失敗は任意観測を通常Loopへ昇格させず`ignore`として監査する。engageは認知価値であり発話義務ではなく、具体的な問い、判断を変える差分、次行為、自発表現だけが発話根拠になる。peer/directは通常Agent Coreへ入り、Conversation Goalは保存済みGoalの再利用又は新規開始時だけComposerが定める。reply自体は返答義務でなく、目的が満たされ新しい問い・対象・動機がなければ`no-external-action`で監査完了する。ignoreはEventとGate判断だけを監査し、engageとpeer/directだけが同じAgent Core、Concern、Experience Integrationへ入る。配送Adapterは同じallowlistを再検証する。各Bot Adapterは送信したDiscord message IDに対応するcorrelation、causationを短期Mapへ保持し、ADR-26の永続message対応を再起動後のreply解決の正本とする。短期Map missでも永続対応があれば同じ因果系列を継続し、どちらにもない通常投稿だけを新規ingressとする。 | FR-76, FR-88, FR-90, FR-91, FR-94, NFR-8, NFR-9, NFR-10, NFR-21 |
 | ADR-22 | MemoryのAgent所有、対象subject、因果根拠を別々に保持する。`agent_id`は所有者、`memory_subjects`は対象、Event / Run / evidenceは根拠であり、任意情報源をAgent IDとして保存する列は持たない。 | FR-89, NFR-7, NFR-8 |
 | ADR-23 | Concernの永続readerは旧レコードを読める互換形とし、model-facing writerは`focus`（最大240文字）と1〜3件の`motiveKinds`だけを持つ共通契約へ分離する。持続する関心の意味境界はLLMへ明示し、Runtimeは自然言語の単語一致を行わず構造と長さだけを検証する。旧長文を正規化する場合だけ、IDを隠した一件単位の軽量model判断で`focus` / `motiveKinds`へ収束させ、全判断成功後だけversion付きの単一transactionで本文と`reviewed` Activityを確定する。旧本文は移行入力であり、通常のmodel-facing Skill・prompt・writer schemaへは出さない。 | FR-8, NFR-7, NFR-8, NFR-20 |
 | ADR-24 | ADR-21の発話配送部分を置き換え、Agent Coreの外部発話は`respond { content, recipient? }`の単一本文・単一宛先とする。recipient省略時は現在のEvent発話元のDiscord投稿へreplyし、`user`はowner、`channel`は非mention投稿とする。Bot表示名をrecipientとして受理せず、RuntimeとAdapterはBot宛mentionを生成しない。自律Eventからpeerに観測してほしい発話はchannel通常投稿とし、peerが自身のObservation Gateでreplyするかを決める。reply対象がなければBot mentionへフォールバックしない。本文をrouteごとに複製せず、複数宛先への同時配送を許可しない。 | FR-88, FR-92, NFR-8 |
@@ -64,7 +64,7 @@ flowchart TD
   U[Discord / Terminal / Agent / Scheduler] --> Q[Addressed Queue]
   Q --> R[Agent Runtime]
   R --> C[Context Builder]
-  C --> A[MainAgent<br/>Final Feeling / Desire / Action / optional Patch]
+  C --> D[Desire Selector<br/>Desire] --> A[MainAgent<br/>感情評価 / Action]
   A <--> T[Registered Tools]
   A <--> RS[Common Retrieval]
   RS <--> M[Conversation Memory]
@@ -91,10 +91,10 @@ UI層はEventの送受信だけを担い、認知・状態更新・永続化を�
 ## 正規Agent Loop
 
 1. Runtimeが受信EnvelopeをEventへ正規化し、重複受信、TTL、rate limit、Agent単位lockを検査する。
-2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、Recent Experience、関連するConversation Memory、Background Experience、`histories`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
-3. MainAgentがContextからFinal Feeling、`desire`、最終`action`、任意の`patch`、任意の`remember`（MemoryIntent）を一つの構造化出力で決める。Toolを使う場合も同じDeep Agent内でTool resultを受けて続行する。
-4. RuntimeがFeelingをAssessmentへ分離し、出力、参照、ActionとTool実績の整合性、Patchの更新範囲、rememberのevidenceとtargetを検証する。
-5. Event、Run、Tool execution、State change、Receipt、Outboxを一つのtransactionで確定する。長期経験はこの後のExperience IntegrationがMemoryWriteServiceを通して統合する。Runtimeが同じEventでFocusしたConcernがある場合だけ、Experience Integrationは共通Concern lifecycle commitを通してその1件の即時進展・満足・明確な放棄を確定できる。Integration失敗は初回commitを巻き戻さない。
+2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、現在のactive/residual EmotionEpisode、Recent Experience、関連するConversation Memory、Background Experience、`histories`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
+3. MainAgentがContextとDesire Selectorが決めた`desire`から、今回の感情評価と解消、最終`action`を一つの構造化出力で決める。Toolを使う場合も同じDeep Agent内でTool resultを受けて続行する。
+4. Runtimeが感情評価をAssessmentへ分離し、出力、参照、ActionとTool実績の整合性を検証する。
+5. Event、Run、Tool execution、State change、EmotionEpisodeの差分、Receipt、Outboxを一つのtransactionで確定する。長期経験はこの後のExperience IntegrationがMemoryWriteServiceを通して統合する。Runtimeが同じEventでFocusしたConcernがある場合だけ、Experience Integrationは共通Concern lifecycle commitを通してその1件の即時進展・満足・明確な放棄を確定できる。Integration失敗は初回commitを巻き戻さない。
 6. Outbox dispatcherがUIへ配送し、失敗時は未送信recordを保持して再試行する。
 7. directな`message-received`への応答commit後、G1/G2が追加の1 callで同じ相手の次ターンを予測し、次の同一subjectのdirect入力で誤差を`predictionEvaluation`として評価する。予測は1ターン遅れでMainAgentへ渡る。peer/observedと自律Eventはこの対象にしない。
 8. G1/G2/ReflectionのMemoryIntentはmemory-update EventとしてMemoryUpdateHandlerが適用する。memory-updateはLLMを呼ばず、MemoryWriteServiceがcreate / update / no-opを決める。G3結果の長期経験は通常Agent Loop後のExperience Integrationがsource EventとRuntime根拠から統合する。
@@ -107,7 +107,8 @@ UI層はEventの送受信だけを担い、認知・状態更新・永続化を�
 ContextへAgentState全体を無制限に渡さず、現在の判断に必要な情報を選ぶ。
 
 - Current Self: 自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`
-- Current State: 任意の`mood`、`concerns`。Relationship概念は相手に対するperson_modelで表す
+- Current State: `concerns`。Relationship概念は相手に対するperson_modelで表す
+- EmotionEpisode: active / residualの対象付き感情。Agent CoreとDesire Selectorへ渡し、Actionの後の評価で更新する
 - Concern: 内容、重要な理由、状態、任意の再検討時刻
 - Previous Desire: 直前の成功runのDesireと発生時刻。現在のEventにふさわしい場合だけ現在の意図として使う
 - Conversation Memory: episodic / semantic / self-related / common-ground、重要度、subject、EventまたはConversation Memoryの根拠、version
@@ -117,7 +118,7 @@ ContextへAgentState全体を無制限に渡さず、現在の判断に必要な
 
 所有Agentをすべての境界で検証する。文字列長、件数、Context tokenを制限し、Recent Experienceと重複する通常優先度のepisodic Memoryは除外する。Conversation MemoryとBackground Experienceは単一RetrievalServiceで検索し、Prediction ContextとBackground Experienceも4,500推定tokenのContext上限の対象にする。system promptとTool schemaを含む8,000推定tokenは観測用警告閾値であり、provider呼び出しは中断しない。
 
-Feelingは現在Eventへの短期反応であり、それ自体は永続状態にしない。予測誤差はFeelingではなく、MainAgentがappraisalしてFeelingを確定する。RuntimeがFeelingを減衰・累積してMoodへ反映し、Experience IntegrationはConcern、Relationship、MemoryIntentだけを扱う。Selfは通常Interactionから直接変更できず、ReflectionだけがConversation Memory根拠と理由を伴って更新できる。
+感情評価は現在Eventへの短期反応であり、それ自体は永続状態にしない。予測誤差は感情評価ではなく、MainAgentがappraisalして感情評価を確定する。Runtimeが対象付き感情評価を適用し、既存Episodeを減衰・解消・残響へ移行し、Experience IntegrationはConcern、Relationship、MemoryIntentだけを扱う。Selfは通常Interactionから直接変更できず、ReflectionだけがConversation Memory根拠と理由を伴って更新できる。
 
 Concernのライフサイクルは新しい数値counterを増やさず、Agentごとに一件の`active`と履歴の`inactive`、Concern Activity、Recent Experienceの`progressChanged`で扱う。create / focus / progress / deactivate / reconcileは共通Concern lifecycle commitに集約する。Event後のExperience Integrationは現在の一件だけを即時に扱い、進展のない同一試行を繰り返すConcernは、問い・対象・方法を変えるかinactive化する。inactive化後は`ConcernLifecycle.create`が次Concernを形成する。一律の経過時間だけではinactive化しない。
 
@@ -125,13 +126,13 @@ Concernのライフサイクルは新しい数値counterを増やさず、Agent�
 
 本番Agent Coreは`createDeepAgent`へ登録Tool群、system prompt、context schema、middlewareを一度設定し、`toolStrategy(...)`を`responseFormat`として渡す。通常Toolの呼び出しと最終構造化出力ToolはDeep Agentsの標準loopに任せる。system promptは共通規則とEvent skillのルーティングだけを持ち、`skills/`の`SKILL.md`をEvent種別に応じてRegistry Tool `skill_read`で読む。`createDeepAgent`には`skills`と`FilesystemBackend`を渡し、Toolの公開範囲はmiddlewareで強制する。`skill_read`はcontent-read policyで結果と上限を管理し、Deep Agents組み込みの`read_file`は公開しない。
 
-モデル向け最終出力は、nested unionを直接生成させず、説明付きのflat schemaを使う。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。descriptionは生成を補助するが、RuntimeのZod検証を省略しない。必須なのは`desire`と`actionType`で、ActionやPatchに必要なfieldだけを追加する。providerへ渡すJSON Schemaから`$schema`と文字列の正規表現制約を除き、日時や参照整合性を含む厳密なZod Domain schemaはRuntime側で再検証する。これによりモデル負荷を抑えてもDomain保証は緩めない。
+モデル向け最終出力は、nested unionを直接生成させず、説明付きのflat schemaを使う。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。descriptionは生成を補助するが、RuntimeのZod検証を省略しない。必須なのは`actionType`で、Actionと感情評価に必要なfieldだけを追加する。providerへ渡すJSON Schemaから`$schema`と文字列の正規表現制約を除き、日時や参照整合性を含む厳密なZod Domain schemaはRuntime側で再検証する。これによりモデル負荷を抑えてもDomain保証は緩めない。
 
 初回出力が不正な場合、初回と同じ固定入力、不正出力、flat schemaを含むrepair入力で再試行する。LLM向けschemaとrepair入力は永続canonical ID・局所参照を含めない。Runtimeだけが入力範囲と検索結果から根拠・更新対象を解決し、解決不能な候補はcommitしない。repair中は通常Toolを無効にする。全試行後も不正ならcommitせずfailureだけを記録する。ただし`message-received/human/direct`で既知の`action: string`誤出力だけは、空でない応答または定型の再試行依頼へ限定的に復旧する。自律Event、peer入力、観測の不正出力にはこのfallbackを使わない。
 
 ## 予測Loop、G3、MemoryUpdate
 
-G1/G2は応答commit後に追加の1回のLLM callで実行する。Context BuilderがConversation MemoryとBackground Experienceから予測材料を取得し、G1/G2は予測候補、predictionEvaluation、G3起動判断だけを返す。G1/G2は長期Memoryを作らず、Feelingも返さない。予測誤差は1ターン遅れでMainAgentのappraisal入力として渡し、長期経験の統合はExperience Integration又はG3結果を受けた通常Agent Loopに委譲する。
+G1/G2は応答commit後に追加の1回のLLM callで実行する。Context BuilderがConversation MemoryとBackground Experienceから予測材料を取得し、G1/G2は予測候補、predictionEvaluation、G3起動判断だけを返す。G1/G2は長期Memoryを作らず、感情評価も返さない。予測誤差は1ターン遅れでMainAgentのappraisal入力として渡し、長期経験の統合はExperience Integration又はG3結果を受けた通常Agent Loopに委譲する。
 
 G3はMainAgentとは別の`createDeepAgent`で構成する。G3は`retrieval_search`、`memory_search`、`event_search`、`self_get`を使い、RuntimeがIDなしで渡す現在Concernを補助に、前回仮説の支持・反証・判断不能、新しい仮説、調査結果を返す。LLMへ返すTool結果にはIDを含めず、Runtimeがsource Eventと実行中の非公開evidence poolから根拠を解決する。G3はConversation Memoryを直接書き換えず、結果を`prediction-g3-result` EventでMainAgentへ渡す。`prediction-g3-result` Eventは通常Loopで再判断し、Agent自身に共有する動機がある場合だけ発話する。`no-external-action`を正常系として許容する。`prediction-g3`はActionを生成しない。
 
@@ -139,7 +140,7 @@ G1/G2/ReflectionのMemoryIntentは`memory-update` Eventで適用する。MemoryU
 
 Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とする。direct入力が待っている間は下位Eventを開始せず、実行中でも強制中断せず短いtransaction単位で完了させる。Reflectionはbatchに分割し、次のbatchを開始しない。
 
-## ActionとPatch
+## ActionとAssessment
 
 Domain上の最終Actionは次の2種類である。
 
@@ -149,7 +150,7 @@ Domain上の最終Actionは次の2種類である。
 
 Tool利用とユーザーへの発話判断は独立する。自律探索はAgent自身のDesireを満たすために行い、発話は独り言、仮説、感情、反論、途中経過、またはAgentが知りたい具体的な事実への問いとして`respond`できる。Toolを使わなくても発話でき、退屈・面倒・期待外れ・別の関心を理由に探索を先送り、中断、脱線、方法変更してよい。ただし完了・予約・根拠を偽らない。Scheduled Taskは自由な探索ではなく、役割・約束として処理する。反対に、Actionを生成しない内部Eventは`no-external-action`で完了できる。ただしidleでは選択できず、情報が不十分なら`respond`でその旨を伝える。ユーザーからの返信待ちは発話を控える理由にしない。夜間は設定された時間帯にidle Eventを発生させず、次の許可時刻へ再スケジュールする。
 
-Patchは任意のmood、Relationship 1件、`remember`（MemoryIntent）に限定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / deactivate / progressは、`ConcernLifecycle`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。MainAgentの`remember`はそのEventのtransactionでMemoryWriteServiceが適用し、G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。
+Agent CoreはAssessmentとActionだけを返す。RuntimeがAssessmentからEmotionEpisodeを、Event transactionがMemory意図を確定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / deactivate / progressは、`ConcernLifecycle`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。
 
 G3結果のMainAgent再判断は通常のAgent Loopに通す。`prediction-g3-result` Eventは、Agent自身に共有する動機がある場合だけ発話し、`no-external-action`を正常系として許容する。`prediction-g3`と`memory-update` EventはActionを生成しない。
 
@@ -169,7 +170,7 @@ G3とMainAgentのConversation Memory・Background Experienceの検索は`retriev
 
 Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とする。direct入力が待っている間は下位Eventを開始せず、実行中でも強制中断せず短いtransaction単位で完了させる。`memory-update`は専用MemoryUpdateHandlerが処理し、LLMを呼ばない。G3は別DeepAgent、Reflectionは専用LLM処理であり、MainAgentのAgentHarnessを通らない。
 
-Reflectionは通常Action・外部探索・日常的Concern消化を行わないmaintenance Sessionである。開始時に前回成功範囲の末尾から現在までのEvent範囲を固定し、Memory Formation、Memory Reconciliation、Concern / Relationship、Selfの順で長期状態を扱う。MoodはReflectionで更新せず、Runtimeが各EventのFeelingを減衰・累積する。各Reflectorは必要な小さな読み取りToolを反復利用できるが、Session外の探索、外部Tool、発話は公開しない。選択Contextは完全なcommit基準Stateと分離する。
+Reflectionは通常Action・外部探索・日常的Concern消化を行わないmaintenance Sessionである。開始時に前回成功範囲の末尾から現在までのEvent範囲を固定し、Memory Formation、Memory Reconciliation、Concern / Relationship、Selfの順で長期状態を扱う。感情EpisodeはReflectionで更新せず、Runtimeが各Eventで感情評価を適用する。各Reflectorは必要な小さな読み取りToolを反復利用できるが、Session外の探索、外部Tool、発話は公開しない。選択Contextは完全なcommit基準Stateと分離する。
 
 Memory Formationは、未統合Eventを古い順に最大16件ずつ扱い、直接根拠を持つ新しいMemoryだけを形成する。既存Memory集合を初期入力へ複写せず、重複が疑われるときだけ限定した検索を使う。Reflectorは解釈・理由・種別・視点を出力し、Event IDやMemory IDを出力しない。Runtimeが固定batchの範囲と検索結果から根拠Eventを解決する。Formationは古いEventによって、後から形成された既存Memoryを内容一致だけで更新しない。commit層はReflection用のconfidenceとpurposeを導出するが、既存Memoryを更新する権限はReconciliationに限る。
 
@@ -185,22 +186,27 @@ Session、Reflector、Memory batchはpending / completed / failed / blocked、�
 
 Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の警告閾値とする。超過時も呼び出しを継続し、実際の受付可否はproviderへ委ねる。ToolのJSON SchemaはDeep AgentのTool定義だけに保持し、Agent Coreのuser messageへTool名・説明・Schemaを重複して埋め込まない。
 
+
+### EmotionEpisode
+
+感情はEventから生じる対象付きEpisodeとして保持する。発生源、原因、対象、強度、状態、時間プロファイルを持ち、同じ対象・感情・原因を統合する。Agent Coreの入力にはactiveとresidualを渡し、出力の評価と解消をRuntimeが適用する。解消時は残響として保持し、Eventごとの減衰で終了する。ProcessStateは現在の活動や会話の状況への評価を作る。Desire SelectorとActionの表れ方はEpisodeを判断材料にし、EpisodeだけでActionを決定しない。
+
 ## Domain Modelと変更権限
 
-> 現行の正本：以下の旧説明例に `importance`、`priority`、`purpose`、`sourceAgentId` が残っていても、Conversation Memory の正本ではない。Memoryは`kind`、短い検索可能な`content`、`perspective`、時刻、subject、Event / Memory evidence、versionだけを保持する。Agent Coreの完全Runtime入力もモデルpromptへ複写せず、直近Feeling・Desire・最大2 Eventの事実と結果からなる`recentView`だけを渡す。
+> 現行の正本：以下の旧説明例に `importance`、`priority`、`purpose`、`sourceAgentId` が残っていても、Conversation Memory の正本ではない。Memoryは`kind`、短い検索可能な`content`、`perspective`、時刻、subject、Event / Memory evidence、versionだけを保持する。Agent Coreの完全Runtime入力もモデルpromptへ複写せず、直近感情評価・Desire・最大2 Eventの事実と結果からなる`recentView`だけを渡す。
 
-Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`を持つ。Stateは任意の`mood`、`concerns`を持つ。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
+Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`を持つ。Stateは`concerns`を持つ。現在の感情はAgent Core入力の`emotionEpisodes`として別に渡す。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
 
 変更権限は次の通り。
 
 | 対象 | 通常Interaction | Reflection | Runtime |
 |---|---|---|---|
 | Self | 直接変更しない | Conversation Memory根拠と理由を伴って変更する | 初期化、version、所有権を検証する |
-| Mood | Patchで提案する | 変更してよい | 所有権とversionを検証してcommitする |
-| Relationship | Patchで1件提案する | 整理・変更してよい | 所有権とversionを検証してcommitする |
+| 感情Episode | Agent CoreはAssessmentで評価と解消だけを返す | 変更しない | 所有権とversionを検証し、減衰・評価・解消・残響を適用してcommitする |
+| Relationship | Agent Coreは直接変更しない | 整理・変更してよい | 所有権とversionを検証してcommitする |
 | Concern | 通常Agent Coreは提案しない。`ConcernLifecycle.create`が現在の経験と関連Memoryから一件だけ形成する | 唯一のactive Concernを維持・進展・inactive化する。inactive化後の次Concernは`create`が形成する | lifecycle commitが一件のactive制約、Activity、ID、versionを同一transactionで確定する |
 | Prediction | G1/G2/G3が生成する | 変更しない | Event / Runへ保存し、predictionEvaluationをMainAgentへ渡す |
-| Conversation Memory | `remember`またはMemoryIntentで提案する | Formationで新規形成し、Reconciliationで種別規則に従って既存Memoryを再統合する | MemoryWriteServiceがcreate / update / no-op / split、ID、時刻、根拠、所有権、versionを付与する |
+| Conversation Memory | Agent Coreは直接変更しない | Formationで新規形成し、Reconciliationで種別規則に従って既存Memoryを再統合する | MemoryWriteServiceがcreate / update / no-op / split、ID、時刻、根拠、所有権、versionを付与する |
 | Background Experience | 変更しない | 変更しない | 初期化時にYAMLから置換し、会話で更新しない |
 | Scheduled Task | Toolで登録・参照・取消する | 変更しない | 期限到来時にSystem Eventを生成する |
 | Scheduler | 状態を変更しない | 状態を変更しない | Event生成、claim、lease、retryを行う |
