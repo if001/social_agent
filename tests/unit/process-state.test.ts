@@ -36,6 +36,7 @@ describe("process state affect", () => {
     const state = buildProcessState({ eventKind: "message-received", recent });
     expect(state).toMatchObject({ activityStreak: 5, recentActivityCount: 10, interruptionCount: 1 });
     expect(state.recentActivityShare).toBeCloseTo(10 / 11, 6);
+    expect(processStateFeeling(state, "play")).toEqual(expect.arrayContaining([{ emotion: "boredom", intensity: 5 }]));
   });
 
   it("amplifies repeated activity and low initiative into background feelings", () => {
