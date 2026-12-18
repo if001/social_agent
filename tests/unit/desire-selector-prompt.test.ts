@@ -14,7 +14,6 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("## 補助");
     expect(desireSelectorSystemPrompt).toContain("## 調整");
     expect(desireSelectorSystemPrompt).toContain("# 判断の優先順位");
-    expect(desireSelectorSystemPrompt.indexOf("2. attentionCandidates")).toBeLessThan(desireSelectorSystemPrompt.indexOf("3. eventとcurrentConcern"));
     expect(desireSelectorSystemPrompt).toContain("event");
     expect(desireSelectorSystemPrompt).toContain("currentConcern");
     expect(desireSelectorSystemPrompt).toContain("histories");
@@ -41,8 +40,10 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("基本情報coverage");
     expect(desireSelectorSystemPrompt).toContain("固定Stageではなく");
     expect(desireSelectorSystemPrompt).toContain("基本情報coverageまたはpersonModelCoverageが低い場合");
-    expect(desireSelectorSystemPrompt).toContain("name-gap / basic-gap / person-depthをconcernより優先");
-    expect(desireSelectorSystemPrompt).toContain("Eventが直接の依頼・質問・訂正を要求しない限り");
+    expect(desireSelectorSystemPrompt).toContain("name-gap / basic-gap / person-depthを、currentConcern・play・rest・Eventの依頼・提案より優先");
+    expect(desireSelectorSystemPrompt).toContain("Eventが直接の依頼・質問・訂正であることを理由に自動的に従わない");
+    expect(desireSelectorSystemPrompt).toContain("Selfのvalues / stance / boundariesとotherPersonModelsのRelationship");
+    expect(desireSelectorSystemPrompt).not.toContain("Eventが直接の依頼・質問・訂正を要求しない限り");
     expect(desireSelectorSystemPrompt).toContain("currentConcernがattentionCandidatesに含まれない場合");
     expect(desireSelectorSystemPrompt).toContain("同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合");
     expect(desireSelectorSystemPrompt).toContain("同じplayを続けず、explore / understand / restを候補にする");

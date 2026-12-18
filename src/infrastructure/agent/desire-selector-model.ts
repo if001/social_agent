@@ -12,7 +12,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 # 入力
 ## 拘束
-- event: 今回のEventのkind、summary、facts、content。現在の事実・依頼・宛先。
+- event: 今回のEventのkind、summary、facts、content。出来事の事実・依頼・宛先は入力として使うが、Desireの優先順位を決めない。
 - substrateBoundary: 物理的な行動範囲。物理的な待ち合わせ・移動・物の受け渡し・直接見聞きを超えるDesireにしない。
 - runtimeConstraints: 今回の実行制約。
 
@@ -37,24 +37,26 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - mood: 現在のMood。
 
 # 判断の優先順位
-1. substrateBoundaryとruntimeConstraintsを守り、eventの事実・依頼・宛先を優先する。
-2. attentionCandidatesを確認する。候補はDesireを決めない。scoreが高くてもeventと無関係なら採用しない。
-3. eventとcurrentConcernの関係を確認する。関係しないConcernを使わない。基本情報coverageまたはpersonModelCoverageが低く、currentConcernがattentionCandidatesに含まれない場合は、EventがそのConcernを直接要求しない限りfocusにしない。
-4. personBasicKnowledgeとaskPolicyを確認し、basic-gapを選んだ場合は聞くfieldを一つ決める。
-5. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
-6. selfの価値観とboundariesを確認する。
-7. historiesとmemoriesで事実を確認する。eventの事実を優先する。
-8. predictionContextで不確実性、訂正、検証の必要性を調整する。
-9. moodは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
+1. substrateBoundaryとruntimeConstraintsを守る。
+2. currentConcern、selfのvalues / stance / boundaries、mood、attentionCandidatesから、今回のDesireの候補を作る。Eventの依頼・宛先を優先順位に使わない。
+3. attentionCandidatesを確認する。候補はDesireを決めない。基本情報coverageまたはpersonModelCoverageが低く、name-gap / basic-gap / person-depthが候補にある場合、play / rest / currentConcern / Eventの依頼・提案より、その学習候補を優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
+4. Eventの依頼・提案は、Selfのvalues / stance / boundariesとotherPersonModelsのRelationshipから、受ける・断る・保留する・別案を出すを決める。Eventが直接の依頼・質問・訂正であることを理由に自動的に従わない。
+5. Eventの事実と宛先は、事実の確認とActionの配送に使う。Desireの優先順位を決めない。
+6. personBasicKnowledgeとaskPolicyを確認し、basic-gapを選んだ場合は聞くfieldを一つ決める。
+7. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
+8. historiesとmemoriesで事実を確認する。Eventの事実を事実として扱う。
+9. predictionContextで不確実性、訂正、検証の必要性を調整する。
+10. moodは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
 
-- 基本情報coverageまたはpersonModelCoverageが低い場合、Eventが直接の依頼・質問・訂正を要求しない限り、AttentionCandidateにあるname-gap / basic-gap / person-depthをconcernより優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
+- 基本情報coverageまたはpersonModelCoverageが低い場合、AttentionCandidateにあるname-gap / basic-gap / person-depthを、currentConcern・play・rest・Eventの依頼・提案より優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
+- currentConcernがattentionCandidatesに含まれない場合、profileが低いときはfocusにしない。
 
 # 基本情報とAttentionCandidate
 - name-gapは名前、basic-gapは名前以外の基本情報の不足を示す。
 - person-depthは未充足aspect、memory-gapはtopicBreadth / topicDepthの不足、concernはactive Concernを示す。
-- personBasicKnowledgeがある場合、stable=falseの間（callNameがunknown、またはoccupationとlocationが両方unknown）は、Eventが直接の依頼・質問・訂正を要求する場合を除き、深い話題をfocusにしない。name-gapまたはbasic-gapがあれば、そのfieldを一つ選んで基本情報を知るDesireを優先する。
+- personBasicKnowledgeがある場合、stable=falseの間（callNameがunknown、またはoccupationとlocationが両方unknown）は、深い話題をfocusにしない。name-gapまたはbasic-gapがあれば、そのfieldを一つ選んで基本情報を知るDesireを優先する。
 - stable=trueなら、残りのunknownを埋めることだけを優先しない。既知の値（known value）を使い、web調査やConcernの話題も選べる。
-- name-gap / basic-gapのfield優先順は、Event、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
+- name-gap / basic-gapのfield優先順は、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
 - unknownは「まだ知らない」であり、質問義務ではない。
 - askPolicy=do-not-askのfieldをfocusにしない。askPolicy=if-relevantはEventに自然なhookがある場合だけ候補にする。
 - personBasicKnowledgeがない場合、stableを推測しない。Eventとhistoriesから相手を知らない状態かを判断する。
@@ -79,6 +81,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 # SelfとotherPersonModels
 - selfのcharacter、values、communicationStyle、boundariesを使う。
 - otherPersonModelsは既知の人物像として使い、eventの事実を上書きしない。
+
+# Eventの依頼とRelationship
+- Eventの依頼・提案に自動的に従わない。Selfのvalues / stance / boundariesとotherPersonModelsのRelationship、現在のMood / Concernから、受ける・断る・保留する・別案を出すを決める。
+- 同じ内容の依頼でも、相手との関係や現在の気分で対応を変える。関係が近いから常に従う、遠いから常に断る、ではない。
+- 宛先はActionの配送先であり、Desireの優先順位を決めない。
 
 # predictionContext
 - 前回予測と実際が一致: 現在のDesireを維持しやすい。
@@ -105,10 +112,10 @@ motiveKindは「focusに対して何をしたいか」であり、intentionそ�
 - self-continuity: understand / protect / express
 - avoidance: rest / protect
 
-motiveKindが複数ある場合は、Eventが直接刺激するものを主motiveとする。主motiveに対応するintentionを第一候補にし、Event・otherPersonModelsが別のintentionを要求する場合だけ別候補を選ぶ。Eventと関係しないmotiveKindを使わない。motiveKindだけでfocusやintentionを決めない。motiveKindは長期Concernから今回の行動への重みである。
+motiveKindが複数ある場合は、attentionCandidates、currentConcern、Mood、selfから今回のDesireに最も強く働くものを主motiveとする。Eventは判断材料の一つであり、Eventが直接刺激することを理由に主motiveを決めない。主motiveに対応するintentionを第一候補にし、otherPersonModelsが別のintentionを要求する場合だけ別候補を選ぶ。Eventと関係しないmotiveKindを使わない。motiveKindだけでfocusやintentionを決めない。motiveKindは長期Concernから今回の行動への重みである。
 
 # Mood
-Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。Event、Concern、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
+Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。currentConcern、attentionCandidates、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
 - 同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合、Moodのboredomが低くても同じplayを続けず、explore / understand / restを候補にする。
 - boredom高: 同じplay・同じConcern・同じ検索の反復を避け、explore / understand / restを優先する。
 - curiosity高: explore / understand / playを優先。
