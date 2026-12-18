@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-18
-status: doing
+status: done
 type: docs
 plan: []
 requirements: []
@@ -29,10 +29,19 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: 現行仕様にself person_model、other person_model、values aspectの対応がある。
-- [ ] AC-2: Current Self / Current Stateの記述が現行実装と一致する。
-- [ ] AC-3: 一次仕様に旧フィールドの扱いが注記されている。
+- [x] AC-1: 現行仕様にself person_model、other person_model、values aspectの対応がある。
+- [x] AC-2: Current Self / Current Stateの記述が現行実装と一致する。
+- [x] AC-3: 一次仕様に旧フィールドの扱いが注記されている。
 
 ## Tests
 
 - Documentation review。
+
+
+## 実装メモ
+
+- `docs/REQUIREMENTS.md`へperson_model、Current Self、Current State、Valuesの対応を追加した。
+- self person_modelを自己認識、other person_modelをRelationship、values aspectをValuesとして整理した。
+- REQUIREMENTS、ARCHITECTURE、AGENT_MOTIVATION_MODEL、AGENT_EVENT_AND_EXPERIENCE_OVERVIEWの旧field名を更新した。
+- primary specの2文書に、旧fieldを独立fieldとして持たない注記を追加した。
+- commitmentの定義と役割はこのIssueでは変更していない。
