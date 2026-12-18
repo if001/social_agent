@@ -21,6 +21,16 @@ export function evolveMood(current: Mood, at: Date, feeling: Feeling | undefined
     const next = Math.min(maxLevel, Math.max(0, decayed + (additions.get(emotion) ?? 0) * gain));
     if (next > 0.001) levels[emotion] = next;
   }
+  const boredomAddition = additions.get("boredom") ?? 0;
+  if (boredomAddition > 0) {
+    for (const emotion of ["joy", "curiosity", "pride", "relief"] as const) {
+      const current = levels[emotion];
+      if (current === undefined) continue;
+      const next = Math.max(0, current - boredomAddition);
+      if (next > 0.001) levels[emotion] = next;
+      else delete levels[emotion];
+    }
+  }
   return MoodSchema.parse({ updatedAt: at.toISOString(), levels });
 }
 
