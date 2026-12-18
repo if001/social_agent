@@ -101,6 +101,11 @@ describeDatabase("Background Experience persistence and retrieval", () => {
     const subjectRanked = await service.retrieve({ agentId: "a", query: "", scope: "conversation", subjectIds: ["owner"], subjectFilter: true, limit: 5 });
     expect(subjectRanked.map(({ id }) => id)).toEqual(expect.arrayContaining(["vec", "subject"]));
     expect(subjectRanked.find(({ id }) => id === "subject")?.matchedBy).toContain("subject");
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('mixed','a','semantic','mixed fact','2023-01-01')");
+    await pool.query("INSERT INTO memory_subjects(memory_id,subject_id) VALUES ('mixed','owner'),('mixed','other')");
+    const exact = await service.retrieve({ agentId: "a", query: "", scope: "conversation", subjectIds: ["owner"], subjectFilter: true, exactSubject: true, limit: 5 });
+    expect(exact.map(({ id }) => id)).not.toContain("mixed");
+    expect(exact.map(({ id }) => id)).toEqual(expect.arrayContaining(["vec", "subject"]));
     const recent = await service.retrieve({ agentId: "a", query: "", scope: "conversation", limit: 5 });
     expect(recent.findIndex(({ id }) => id === "vec")).toBeLessThan(recent.findIndex(({ id }) => id === "subject"));
     expect(recent.findIndex(({ id }) => id === "subject")).toBeLessThan(recent.findIndex(({ id }) => id === "old"));

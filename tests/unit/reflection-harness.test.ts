@@ -12,6 +12,7 @@ import {
   reflectionConcernContext,
   reflectionToolResultView,
   reflectionToolResultForModel,
+  relationshipReflectionContext,
   reflectionToolRunScope,
   targetedReflectionSystemPrompt,
   targetedReflectorRepairInput,
@@ -69,6 +70,25 @@ describe("structured Reflection model", () => {
     expect(text).toContain("Desire");
     expect(text).toContain("## Selfを出す条件");
     expect(targetedReflectionSystemPrompt("self-mood")).not.toContain("Commitment");
+  });
+
+  it("FR-42: scopes Relationship evidence to the bound subject", () => {
+    const scoped = relationshipReflectionContext({
+      ...input,
+      relationshipTargets: [{ subjectId: "user-main", aspects: {} }],
+      events: [
+        { id: "user-event", occurredAt: "2026-01-01T00:00:00Z", summary: "ユーザーの発言", subjects: ["user-main"] },
+        { id: "other-event", occurredAt: "2026-01-01T00:00:01Z", summary: "別の人物の発言", subjects: ["aka"] },
+        { id: "mixed-event", occurredAt: "2026-01-01T00:00:02Z", summary: "複数人物の発言", subjects: ["user-main", "aka"] }
+      ],
+      memories: [
+        { id: "user-memory", summary: "ユーザーについて", subjects: ["user-main"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" },
+        { id: "other-memory", summary: "別の人物について", subjects: ["aka"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" },
+        { id: "mixed-memory", summary: "複数人物について", subjects: ["user-main", "aka"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" }
+      ]
+    });
+    expect(scoped.events.map(({ id }) => id)).toEqual(["user-event"]);
+    expect(scoped.memories.map(({ id }) => id)).toEqual(["user-memory"]);
   });
 
   it("FR-42: keeps the Relationship skill to durable current state only", () => {

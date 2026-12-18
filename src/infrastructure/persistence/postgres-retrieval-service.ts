@@ -45,12 +45,13 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
     const vectorValue = embedding.length > 0 ? `[${embedding.join(",")}]` : null;
     const subjectIds = input.subjectIds ?? [];
     const subjectFilter = input.subjectFilter ?? false;
+    const exactSubject = input.exactSubject ?? false;
     const occurredAfter = input.occurredAfter ?? null;
     const result = await this.pool.query<Row>(`WITH base AS (
       SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.occurred_at,m.embedding,CASE WHEN m.embedding IS NULL THEN NULL ELSE 'ready' END AS embedding_status,
         (SELECT count(*)::int FROM memory_subjects ms WHERE ms.memory_id=m.id AND ms.subject_id=ANY($4::text[])) AS subject_hits
       FROM memories m
-      WHERE m.agent_id=$1 AND $6::boolean AND m.kind=ANY($5::text[]) AND ($10::timestamptz IS NULL OR m.occurred_at >= $10)
+      WHERE m.agent_id=$1 AND $6::boolean AND m.kind=ANY($5::text[]) AND ($10::timestamptz IS NULL OR m.occurred_at >= $10) AND (NOT $11::boolean OR (SELECT count(*) FROM memory_subjects msz WHERE msz.memory_id=m.id)=1)
       UNION ALL
       SELECT 'background'::text,b.id,'background'::text,concat_ws(' ',b.place,b.action,b.feeling,b.outcome,b.lesson),b.occurred_at,b.embedding,b.embedding_status,0
       FROM background_experiences b
@@ -69,7 +70,7 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
       FROM scored
     ) SELECT ranked.* FROM ranked WHERE (NOT $9::boolean OR subject_hits>0) ORDER BY
       COALESCE(1.0/(60+vector_rank),0)+COALESCE(1.0/(60+keyword_rank),0)+COALESCE(1.0/(60+subject_rank),0)+0.25/(60+recency_rank) DESC,
-      occurred_at DESC,id ASC LIMIT $8`, [input.agentId, vectorValue, keywords, subjectIds, conversationKinds, includeConversation, includeBackground, limit, subjectFilter, occurredAfter]);
+      occurred_at DESC,id ASC LIMIT $8`, [input.agentId, vectorValue, keywords, subjectIds, conversationKinds, includeConversation, includeBackground, limit, subjectFilter, occurredAfter, exactSubject]);
     return result.rows.map((row, index) => {
       const matchedBy: RetrievalSignal[] = [];
       if (rank(row.vector_rank) !== undefined) matchedBy.push("vector");
