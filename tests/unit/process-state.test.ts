@@ -8,6 +8,7 @@ describe("process state affect", () => {
       eventKind: "message-received",
       recent: [
         { eventKind: "internal", result: { output: { desire: { intention: "play" } } }, tools: [{}] },
+        { eventKind: "message-received", result: { output: { desire: { intention: "rest" } } }, tools: [] },
         { eventKind: "message-received", result: { output: { desire: { intention: "play" } } }, tools: [{}, {}] },
         { eventKind: "message-received", result: { output: { desire: { intention: "play" } } }, tools: [] }
       ]
@@ -15,8 +16,8 @@ describe("process state affect", () => {
     expect(state).toEqual({
       activityStreak: 3,
       lastIntention: "play",
-      continuousEngagement: 3,
-      selfInitiatedRatio: 0.25,
+      continuousEngagement: 4,
+      selfInitiatedRatio: 0.2,
       toolCallLoad: 3
     });
     expect(state).not.toHaveProperty("counterpartCount");
