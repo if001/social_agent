@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-18
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-90]
@@ -27,10 +27,18 @@ ProcessStateのactivityStreakは直近のRunのdesire.intentionをすべて数�
 
 ## Acceptance criteria
 
-- [ ] AC-1: restのRunを挟んでも同じ非rest intentionのactivityStreakが続く。
-- [ ] AC-2: continuousEngagementが直近の相手メッセージ数を表す。
-- [ ] AC-3: testが通る。
+- [x] AC-1: restのRunを挟んでも同じ非rest intentionのactivityStreakが続く。
+- [x] AC-2: continuousEngagementが直近の相手メッセージ数を表す。
+- [x] AC-3: testが通る。
 
 ## Tests
 
 - FR-9: ProcessStateの計算test。
+
+
+## 実装メモ
+
+- activityStreakでdesire.intentionがrestのRunを飛ばすようにした。
+- continuousEngagementを直近のmessage-received Event数へ変更した。
+- Agent Core promptとRequirementの説明を更新した。
+- unit全体403件、system全体81件が成功した。
