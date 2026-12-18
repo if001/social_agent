@@ -15,6 +15,9 @@ describe("process state affect", () => {
     });
     expect(state).toEqual({
       activityStreak: 3,
+      recentActivityCount: 3,
+      recentActivityShare: 1,
+      interruptionCount: 0,
       lastIntention: "play",
       continuousEngagement: 4,
       selfInitiatedRatio: 0.2,
@@ -23,8 +26,21 @@ describe("process state affect", () => {
     expect(state).not.toHaveProperty("counterpartCount");
   });
 
+  it("detects play around a correction with window counts", () => {
+    const result = (intention: string) => ({ output: { desire: { intention } } });
+    const recent = [
+      ...Array.from({ length: 5 }, () => ({ eventKind: "message-received", result: result("play"), tools: [] })),
+      { eventKind: "message-received", result: result("challenge"), tools: [] },
+      ...Array.from({ length: 5 }, () => ({ eventKind: "message-received", result: result("play"), tools: [] }))
+    ];
+    const state = buildProcessState({ eventKind: "message-received", recent });
+    expect(state).toMatchObject({ activityStreak: 5, recentActivityCount: 10, interruptionCount: 1 });
+    expect(state.recentActivityShare).toBeCloseTo(10 / 11, 6);
+    expect(processStateFeeling(state, "play")).toEqual(expect.arrayContaining([{ emotion: "boredom", intensity: 5 }]));
+  });
+
   it("amplifies repeated activity and low initiative into background feelings", () => {
-    const base = { activityStreak: 2, lastIntention: "play", continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 8 };
+    const base = { activityStreak: 2, recentActivityCount: 2, recentActivityShare: 1, interruptionCount: 0, lastIntention: "play", continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 8 };
     expect(processStateFeeling(base, "play")).toEqual(expect.arrayContaining([
       { emotion: "boredom", intensity: 2 },
       { emotion: "anger", intensity: 1 }

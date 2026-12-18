@@ -21,24 +21,32 @@ function toolCount(tools: unknown): number {
 
 /** Builds the observable process state used for saturation and affect. */
 export function buildProcessState(input: ProcessStateInput): ProcessState {
-  let activityStreak = 0;
-  let lastIntention: string | undefined;
+  const window: string[] = [];
   for (let index = input.recent.length - 1; index >= 0; index -= 1) {
     const intention = readIntention(input.recent[index]?.result);
     if (intention === undefined || intention === "rest") continue;
-    if (lastIntention === undefined) {
-      lastIntention = intention;
-      activityStreak = 1;
-    } else if (intention === lastIntention) {
-      activityStreak += 1;
-    } else break;
+    window.push(intention);
   }
+  const lastIntention = window[0];
+  let activityStreak = 0;
+  if (lastIntention !== undefined) {
+    for (const intention of window) {
+      if (intention !== lastIntention) break;
+      activityStreak += 1;
+    }
+  }
+  const recentActivityCount = lastIntention === undefined ? 0 : window.filter((intention) => intention === lastIntention).length;
+  const recentActivityShare = window.length === 0 ? 0 : recentActivityCount / window.length;
+  const interruptionCount = window.length - recentActivityCount;
   const recentMessages = input.recent.filter((row) => row.eventKind === "message-received").length;
   const continuousEngagement = (input.eventKind === "message-received" ? 1 : 0) + recentMessages;
   const total = input.recent.length + 1;
   const selfInitiated = input.recent.filter((row) => row.eventKind === "internal").length + (input.eventKind === "internal" ? 1 : 0);
   return {
     activityStreak,
+    recentActivityCount,
+    recentActivityShare,
+    interruptionCount,
     ...(lastIntention === undefined ? {} : { lastIntention }),
     continuousEngagement,
     selfInitiatedRatio: total === 0 ? 0 : selfInitiated / total,
@@ -54,7 +62,13 @@ export function processStateFeeling(state: ProcessState | undefined, currentInte
   const feelings: BackgroundFeeling[] = [];
   if (currentIntention !== undefined && state.lastIntention === currentIntention) {
     const streak = state.activityStreak + 1;
-    if (streak >= 2) feelings.push({ emotion: "boredom", intensity: Math.min(5, streak - 1) });
+    const activityCount = state.recentActivityCount + 1;
+    const activityTotal = state.recentActivityCount + state.interruptionCount + 1;
+    const activityShare = activityTotal === 0 ? 0 : activityCount / activityTotal;
+    const byStreak = streak >= 2 ? Math.min(5, streak - 1) : 0;
+    const byWindow = activityCount >= 4 && activityShare >= 0.6 ? Math.min(5, activityCount - 2) : 0;
+    const intensity = Math.max(byStreak, byWindow);
+    if (intensity > 0) feelings.push({ emotion: "boredom", intensity });
   }
   if (state.continuousEngagement >= 3 && state.selfInitiatedRatio <= 0.25) {
     feelings.push({ emotion: "anger", intensity: state.continuousEngagement >= 5 ? 2 : 1 });

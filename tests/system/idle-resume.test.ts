@@ -45,7 +45,7 @@ describe("idle conversation resume", () => {
       const input = agentCoreInputFixture();
       input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
       input.observation = { ...input.observation, eventId: event.id, content: event.payload };
-      input.processState = { activityStreak: 1, lastIntention: "play", continuousEngagement: 1, selfInitiatedRatio: 1, toolCallLoad: 0 };
+      input.processState = { activityStreak: 1, recentActivityCount: 1, recentActivityShare: 1, interruptionCount: 0, lastIntention: "play", continuousEngagement: 1, selfInitiatedRatio: 1, toolCallLoad: 0 };
       input.desire = { focus: "続き", intention: "play" };
       return input;
     });

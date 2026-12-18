@@ -145,7 +145,7 @@ export class PostgresAgentContextLoader {
     const recentEvents = await this.options.database.db.select({ event: events }).from(events)
       .leftJoin(observationGateDecisions, eq(observationGateDecisions.eventId, events.id)).where(and(
         eq(events.agentId, event.agentId), ne(events.id, event.id), ne(events.kind, "tool-result"), sql`coalesce(${observationGateDecisions.decision}, 'engage') <> 'ignore'`, socialConversationScope
-      )).orderBy(desc(events.occurredAt), desc(events.id)).limit(8);
+      )).orderBy(desc(events.occurredAt), desc(events.id)).limit(12);
     const recentRows: RecentExperienceRow[] = [];
     for (const { event: recentEvent } of recentEvents.reverse()) {
       const run = (await this.options.database.db.select().from(agentRuns).where(and(

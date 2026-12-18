@@ -608,6 +608,9 @@ export const DesireExpressionSchema = z.object({
 export type DesireExpression = z.infer<typeof DesireExpressionSchema>;
 export const ProcessStateSchema = z.object({
   activityStreak: z.number().int().nonnegative().max(100),
+  recentActivityCount: z.number().int().nonnegative().max(100),
+  recentActivityShare: z.number().min(0).max(1),
+  interruptionCount: z.number().int().nonnegative().max(100),
   lastIntention: z.string().trim().min(1).max(64).optional(),
   continuousEngagement: z.number().int().nonnegative().max(100),
   selfInitiatedRatio: z.number().min(0).max(1),
