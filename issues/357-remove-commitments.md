@@ -46,7 +46,8 @@ Commitmentはperson_modelのvalues / stance、Memory、Concern、Scheduled Task�
 
 - `CurrentSelf`、`Self`、`PersistedSelf`、`AgentCoreInput`の`commitments`を削除した。
 - `agent_states.commitments`列を削除し、`self_change_records`のfield checkからも削除するmigration 0093を作成した。
-- 既存の`agent_states.commitments`データと`self_change_records.field='commitments'`は移行せず削除する。
+- 既存の`agent_states.commitments`データは列削除で消える。`self_change_records.field='commitments'`はdata migration scriptで削除する。
+- migration前に`scripts/remove-commitment-change-records.ts --apply`を実行する。
 - skills、prompts、Reflection、Concern／Desire入力、self_get、Debug UI、初期Self設定からCommitmentsを削除した。
 - motiveKind `commitment`は残した。
 - test DBへmigrationを適用し、unit 404件、integration 133件、system 81件、evaluation 10件が成功した。

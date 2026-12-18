@@ -1,4 +1,3 @@
 ALTER TABLE "app"."self_change_records" DROP CONSTRAINT "self_change_records_self_field_check";--> statement-breakpoint
-DELETE FROM "app"."self_change_records" WHERE "field" = 'commitments';--> statement-breakpoint
 ALTER TABLE "app"."agent_states" DROP COLUMN "commitments";--> statement-breakpoint
 ALTER TABLE "app"."self_change_records" ADD CONSTRAINT "self_change_records_self_field_check" CHECK (("app"."self_change_records"."target" <> 'self' AND "app"."self_change_records"."field" IS NULL) OR ("app"."self_change_records"."target" = 'self' AND "app"."self_change_records"."field" IN ('character', 'values', 'communicationStyle', 'boundaries')));
