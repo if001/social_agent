@@ -25,7 +25,7 @@ export function buildProcessState(input: ProcessStateInput): ProcessState {
   let lastIntention: string | undefined;
   for (let index = input.recent.length - 1; index >= 0; index -= 1) {
     const intention = readIntention(input.recent[index]?.result);
-    if (intention === undefined) break;
+    if (intention === undefined || intention === "rest") continue;
     if (lastIntention === undefined) {
       lastIntention = intention;
       activityStreak = 1;
@@ -33,13 +33,8 @@ export function buildProcessState(input: ProcessStateInput): ProcessState {
       activityStreak += 1;
     } else break;
   }
-  let continuousEngagement = input.eventKind === "message-received" ? 1 : 0;
-  if (continuousEngagement > 0) {
-    for (let index = input.recent.length - 1; index >= 0; index -= 1) {
-      if (input.recent[index]?.eventKind !== "message-received") break;
-      continuousEngagement += 1;
-    }
-  }
+  const recentMessages = input.recent.filter((row) => row.eventKind === "message-received").length;
+  const continuousEngagement = (input.eventKind === "message-received" ? 1 : 0) + recentMessages;
   const total = input.recent.length + 1;
   const selfInitiated = input.recent.filter((row) => row.eventKind === "internal").length + (input.eventKind === "internal" ? 1 : 0);
   return {
