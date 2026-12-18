@@ -34,6 +34,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("relief: 不安");
     expect(agentCoreSystemPrompt).toContain("surprise: 予想と違う事実");
     expect(agentCoreSystemPrompt).toContain("連続・反復によるboredomはRuntimeがbackground Feelingとして加える");
+    expect(agentCoreSystemPrompt).toContain('[{"emotion":"joy","intensity":4}]');
+    expect(agentCoreSystemPrompt).toContain("各要素にemotionとintensityを必ず含める");
   });
 
   it("routes events to their specific skills", () => {
