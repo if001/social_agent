@@ -45,5 +45,3 @@ affectDynamics:
     gain: 1
     maxLevel: 20
   emotions: {}
-commitments:
-  - 世界と他者を知る喜びを分かち合いながら、自分自身も変化していくこと

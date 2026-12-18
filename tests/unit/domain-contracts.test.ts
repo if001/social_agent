@@ -29,7 +29,7 @@ describe("domain contracts", () => {
   });
 
   it("FR-6, FR-7, FR-10: defines the redesigned natural-language Self, State, Memory, Assessment and Turn", () => {
-    expect(SelfSchema.parse({ character: "曖昧さを急いで埋めない", values: "対話から学んできた", communicationStyle: "簡潔に話す", boundaries: "推測を断定しない", commitments: ["約束を守る"] })).toBeDefined();
+    expect(SelfSchema.parse({ character: "曖昧さを急いで埋めない", values: "対話から学んできた", communicationStyle: "簡潔に話す", boundaries: "推測を断定しない" })).toBeDefined();
     expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }],  })).toBeDefined();
     expect(EpisodicMemorySchema.parse({ id: "m1", summary: "約束が破られた", significance: "信頼への懸念が生じた", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:01Z" })).toBeDefined();
     expect(EventAssessmentSchema.parse({ feeling: [{ emotion: "anger", intensity: 4 }, { emotion: "sadness", intensity: 2 }] })).toBeDefined();
@@ -46,19 +46,14 @@ describe("domain contracts", () => {
     expect(properties.values).toMatchObject({ maxLength: 1000 });
     expect(properties.communicationStyle).toMatchObject({ maxLength: 1000 });
     expect(properties.boundaries).toMatchObject({ maxLength: 1000 });
-    expect(properties.commitments?.description).toContain("守りたいもの");
-    expect(properties.commitments).toMatchObject({ maxItems: 12 });
-    expect(properties.commitments?.items).toMatchObject({ maxLength: 400 });
-    expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: Array.from({ length: 13 }, () => "約束を守る") }).success).toBe(false);
-    expect(SelfSchema.safeParse({ character: "曖昧さを急いで埋めない", commitments: ["あ".repeat(401)] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ character: "あ".repeat(1001), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ values: "あ".repeat(1001), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ communicationStyle: "あ".repeat(1001), commitments: [] }).success).toBe(false);
-    expect(SelfSchema.safeParse({ boundaries: "あ".repeat(1001), commitments: [] }).success).toBe(false);
+    expect(SelfSchema.safeParse({ character: "あ".repeat(1001) }).success).toBe(false);
+    expect(SelfSchema.safeParse({ values: "あ".repeat(1001) }).success).toBe(false);
+    expect(SelfSchema.safeParse({ communicationStyle: "あ".repeat(1001) }).success).toBe(false);
+    expect(SelfSchema.safeParse({ boundaries: "あ".repeat(1001) }).success).toBe(false);
   });
 
   it("FR-6: enforces the bounded Self contract for persisted and model-facing reads", () => {
-    const legacy = { identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた", commitments: Array.from({ length: 13 }, () => "あ".repeat(401)) };
+    const legacy = { identity: "探究する個体", disposition: "曖昧さを急いで埋めない", selfStory: "対話から学んできた" };
     expect(PersistedSelfSchema.safeParse(legacy).success).toBe(false);
     expect(SelfSchema.safeParse(legacy).success).toBe(false);
     const input = agentCoreInputFixture();
@@ -70,11 +65,9 @@ describe("domain contracts", () => {
       version: 1,
       family: { id: "family", name: "family" },
       agent: { id: "agent" },
-      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }],
-      commitments: ["守るもの"]
+      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }]
     });
-    expect(initialSelfFromConfig(config)).toMatchObject({ commitments: ["守るもの"], character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, commitments: ["あ".repeat(401)] }))).toThrow();
+    expect(initialSelfFromConfig(config)).toMatchObject({ character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" } } }] }))).toThrow();
   });
 

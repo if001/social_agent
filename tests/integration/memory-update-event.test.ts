@@ -36,7 +36,7 @@ describeDatabase("memory-update Event", () => {
     await database.prepare();
     await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family')");
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[]','Calm')");
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ('a','Calm')");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('event-1','a','user-message','{}','test','completed','2026-10-31T00:00:00Z')");
   });
   afterAll(async () => {

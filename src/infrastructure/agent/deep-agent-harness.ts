@@ -37,7 +37,6 @@ export const AgentCorePromptViewSchema = z.object({
     values: z.string().optional(),
     communicationStyle: z.string().optional(),
     boundaries: z.string().optional(),
-    commitments: z.array(z.string())
   }).strict(),
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().optional(),
@@ -61,7 +60,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
       })();
   return AgentCorePromptViewSchema.parse(toModelRecordView({
     event: { kind: input.observation.kind ?? "unknown", occurredAt: input.run.occurredAt, observation: observationForModel(input) },
-    self: { ...(input.currentSelf.character === undefined ? {} : { character: input.currentSelf.character }), ...(input.currentSelf.values === undefined ? {} : { values: input.currentSelf.values }), ...(input.currentSelf.communicationStyle === undefined ? {} : { communicationStyle: input.currentSelf.communicationStyle }), ...(input.currentSelf.boundaries === undefined ? {} : { boundaries: input.currentSelf.boundaries }), commitments: input.currentSelf.commitments },
+    self: { ...(input.currentSelf.character === undefined ? {} : { character: input.currentSelf.character }), ...(input.currentSelf.values === undefined ? {} : { values: input.currentSelf.values }), ...(input.currentSelf.communicationStyle === undefined ? {} : { communicationStyle: input.currentSelf.communicationStyle }), ...(input.currentSelf.boundaries === undefined ? {} : { boundaries: input.currentSelf.boundaries }) },
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),

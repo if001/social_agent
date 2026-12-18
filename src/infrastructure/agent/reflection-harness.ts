@@ -6,7 +6,7 @@ import { estimateTokens } from "../../application/context-builder.js";
 import { reflectionConcernContext } from "../../application/reflection-concern-context.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput, type ReflectionTarget, type TargetedReflectionModel, type ReflectorResult } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema } from "../../application/self-change.js";
-import { ConcernMotiveKindsSchema, CurrentCommitmentsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { ConcernMotiveKindsSchema, CurrentConcernFocusSchema, CurrentDispositionSchema, DomainError, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { modelJsonSchema, modelOutputJsonSchema } from "./model-json-schema.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
@@ -151,7 +151,7 @@ export function targetedReflectionSystemPrompt(target: ReflectionTarget): string
   if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。" : "";
   const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
-  const selfMoodBoundary = target === "self-mood" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。Commitmentは長期的に守る原則・役割・約束、続けたい関係、譲らないことだけを表し、今回のDesire、Mood、Scheduled Task、Concern、Relationship、単発の出来事を混ぜない。Commitmentの作成・更新・削除はreflection-self-mood skillの条件に従う。Moodは出力しない。" : "";
+  const selfMoodBoundary = target === "self-mood" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。Moodは出力しない。" : "";
   return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}${personBasicBoundary}${selfMoodBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
 }
 

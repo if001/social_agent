@@ -10,7 +10,7 @@ import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js"
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
 
 const concernInputGuide = `入力:
-- self: 現在のcharacter、values、communicationStyle、boundaries、commitments。
+- self: 現在のcharacter、values、communicationStyle、boundaries。
 - otherPersonModels: 現在の相手理解。IDは含まない。
 - concernFocusContext: 対象subjectの basicGaps / basicCoverage / topicBreadth / topicDepth / personModelCoverage / weights。
 - mood: 現在のMood。
@@ -36,7 +36,7 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 - curiosity: focusの対象関係・判定条件・仮説がまだ定まっておらず、まず知る・広げる必要がある。既存の予測・合意・記録の成否を確かめる場合は選ばない。
 - verification: 既存の予測・仮説・合意・記録・主張の成否を確かめたい。EventやMemoryに確認対象がある場合だけ選ぶ。
 - relationship: 特定の相手との関係を続ける・深める・相手を知りたい。相手が特定でき、Relationshipや会話に根拠がある場合だけ選ぶ。
-- commitment: 約束・役割・価値を守りたい。self.commitmentsや入力中の約束・役割に根拠がある場合だけ選ぶ。
+- commitment: 約束・役割・価値を守りたい。入力中の約束・役割やMemoryに根拠がある場合だけ選ぶ。
 - expression: 自分の発見・感情・考えを伝えたい。伝える内容がMemory・経験・Desireにある場合だけ選ぶ。
 - play: 遊びそのものを楽しみたい。対象・ルール・相手のいずれかが入力にある場合だけ選ぶ。
 - self-continuity: 自分の連続性・一貫性を保ちたい。values・character・selfChange・過去の判断との関係がある場合だけ選ぶ。
@@ -47,7 +47,7 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 2. 複数候補がある場合、focusに対して最も強く働くものを主motiveとして先頭にする。
 3. 2件目以降は、主motiveとは別の行為方向が独立した根拠を持つ場合だけ追加する。近い意味のmotiveを並べない。
 4. Mood・currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
-5. reasonには、どの入力（Memory・経験・Relationship・commitment・selfChangeなど）がmotiveKindの根拠かを書く。`;
+5. reasonには、どの入力（Memory・経験・Relationship・約束・selfChangeなど）がmotiveKindの根拠かを書く。`;
 
 const personKnowingGuidance = `concernFocusContextの使い方:
 - weights.basic / breadth / depth / personModelはprofileの不足を正規化した重み。大きい軸ほどfocus候補で優先する。

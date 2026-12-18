@@ -1,4 +1,4 @@
-> 2026-12-18 注記: 現行実装では`identity`、`disposition`、`selfStory`、`relationships`を独立フィールドとして持たない。自己認識は自分に対する`person_model`、Relationshipは相手に対する`person_model`、Valuesはperson_modelの`values` aspectとして扱う。本仕様の該当記述は設計経緯として残す。
+> 2026-12-18 注記: 現行実装では`identity`、`disposition`、`selfStory`、`relationships`を独立フィールドとして持たない。自己認識は自分に対する`person_model`、Relationshipは相手に対する`person_model`、Valuesはperson_modelの`values` aspectとして扱う。本仕様の該当記述は設計経緯として残す。`commitments`も独立fieldとして持たず、明示的な約束はMemory、進行中の義務はConcern、期限付き義務はScheduled Taskで扱う。
 
 # 自律パーソナルエージェント — 実装に向けた設計
 

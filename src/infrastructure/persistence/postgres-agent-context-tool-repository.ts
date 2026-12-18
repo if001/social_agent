@@ -75,13 +75,13 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
 
   async loadSelf(agentId: string): Promise<AgentSelfState | undefined> {
     const row = (await this.database.db.select({
-      commitments: agentStates.commitments, mood: agentStates.moodVector
+      mood: agentStates.moodVector
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
       .where(eq(agents.id, agentId)).limit(1))[0];
     if (row === undefined) return undefined;
     const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
     const aspects = model === undefined ? [] : await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
-    return { ...Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])), commitments: row.commitments, mood: row.mood };
+    return { ...Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])), mood: row.mood };
   }
 
   async searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]> {

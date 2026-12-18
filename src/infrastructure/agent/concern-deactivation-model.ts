@@ -35,7 +35,6 @@ keep:
 
 制約:
 - 一度の一時的なFeelingだけではcloseしない。1回で終了するConcernはsatisfied / abandoned / superseded、又は続くboredom・反復によるboredで判断する。
-- Commitmentは入力にない。Commitmentがあるだけではkeepしない。
 - closeReasonは一つのみ。ID、status操作、次の手順、Tool名をreasonへ書かない。
 - reasonはconcern.focusと、どの入力根拠が判断を支えたかを短く説明する。
 - 入力にない事実・理由を作らない。`;

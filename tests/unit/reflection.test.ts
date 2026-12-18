@@ -2,7 +2,7 @@ import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryR
 
 const input: ReflectionInput = {
   reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2,
-  self: { character: "丁寧に確かめる", values: "対話から学んでいる", commitments: ["約束を守る"] },
+  self: { character: "丁寧に確かめる", values: "対話から学んでいる" },
   state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [],  },
   relationshipTargets: [{ subjectId: "user-main", aspects: {} }],
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],

@@ -106,7 +106,7 @@ UI層はEventの送受信だけを担い、認知・状態更新・永続化を�
 
 ContextへAgentState全体を無制限に渡さず、現在の判断に必要な情報を選ぶ。
 
-- Current Self: 自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`と`commitments`
+- Current Self: 自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`
 - Current State: 任意の`mood`、`concerns`。Relationship概念は相手に対するperson_modelで表す
 - Concern: 内容、重要な理由、状態、任意の再検討時刻
 - Previous Desire: 直前の成功runのDesireと発生時刻。現在のEventにふさわしい場合だけ現在の意図として使う
@@ -189,7 +189,7 @@ Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の
 
 > 現行の正本：以下の旧説明例に `importance`、`priority`、`purpose`、`sourceAgentId` が残っていても、Conversation Memory の正本ではない。Memoryは`kind`、短い検索可能な`content`、`perspective`、時刻、subject、Event / Memory evidence、versionだけを保持する。Agent Coreの完全Runtime入力もモデルpromptへ複写せず、直近Feeling・Desire・最大2 Eventの事実と結果からなる`recentView`だけを渡す。
 
-Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`と`commitments`を持つ。Stateは任意の`mood`、`concerns`を持つ。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
+Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`を持つ。Stateは任意の`mood`、`concerns`を持つ。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
 
 変更権限は次の通り。
 

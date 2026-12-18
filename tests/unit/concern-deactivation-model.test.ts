@@ -21,7 +21,6 @@ describe("concern deactivation model", () => {
     expect(concernDeactivationSystemPrompt).toContain("keepReviewCountが5回以上");
     expect(concernDeactivationSystemPrompt).toContain("boredはMoodのboredomが高い");
     expect(concernDeactivationSystemPrompt).toContain("keepReviewCountが5回以上でなくても");
-    expect(concernDeactivationSystemPrompt).toContain("Commitment");
     expect(concernDeactivationSystemPrompt).toContain("satisfied:");
     expect(concernDeactivationSystemPrompt).toContain("abandoned:");
     expect(concernDeactivationSystemPrompt).toContain("superseded:");

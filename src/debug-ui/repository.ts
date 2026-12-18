@@ -175,7 +175,7 @@ export class DebugUiRepository {
 
   async getOverview(agentId: string): Promise<AgentOverview | undefined> {
     const agents = await this.query<QueryResultRow>(`SELECT a.id,a.family_id AS "familyId",a.active,
-      f.name AS "familyName",s.commitments
+      f.name AS "familyName"
       FROM agents a JOIN agent_families f ON f.id=a.family_id LEFT JOIN agent_states s ON s.agent_id=a.id WHERE a.id=$1`, [agentId]);
     const agent = agents[0];
     if (agent === undefined) return undefined;
@@ -244,7 +244,7 @@ export class DebugUiRepository {
       return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }) }];
     });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
-    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries, commitments: Array.isArray(agent.commitments) ? agent.commitments : [] };
+    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
     const personKnowingProfiles = profileSubjects.filter((subjectId) => subjectId !== agentId).map((subjectId) => {
       const modelRows = personModelRows.filter((row) => String(row.subjectId) === subjectId);
       const aspects = modelRows.flatMap((row) => {
