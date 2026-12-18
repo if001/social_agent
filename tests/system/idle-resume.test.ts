@@ -40,7 +40,7 @@ describe("idle conversation resume", () => {
     expect(persistence.events[0]?.payload.subjectId).toBe("user-main");
   });
 
-  it("FR-9: adds process-state boredom to Mood when the same intention repeats", async () => {
+  it("FR-9: adds process-state boredom Episode when the same intention repeats", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => {
       const input = agentCoreInputFixture();
       input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
@@ -49,9 +49,9 @@ describe("idle conversation resume", () => {
       input.desire = { focus: "続き", intention: "play" };
       return input;
     });
-    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, persistence, harness: new ScriptedAgentHarness([{ desire: { focus: "続き", intention: "play" }, action: { type: "respond", content: "続ける" } }]), ids: new SequenceIdGenerator(["out-process"]), now: () => new Date("2026-01-01T00:00:00Z") });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, persistence, harness: new ScriptedAgentHarness([{ desire: { focus: "続き", intention: "play" }, action: { type: "respond", content: "続ける" } }]), ids: new SequenceIdGenerator(["out-process", "emotion-1"]), now: () => new Date("2026-01-01T00:00:00Z") });
     await runtime.process({ id: "process-event", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", destination: "terminal" } }, new AbortController().signal);
-    expect(persistence.updates[0]?.state.mood.levels.boredom).toBeGreaterThan(0);
+    expect(persistence.updates[0]?.changed.some(({ emotion, status }) => emotion === "boredom" && status === "active")).toBe(true);
   });
 
   it("FR-126: gives an idle initiate the selected peer subject", async () => {

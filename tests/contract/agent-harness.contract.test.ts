@@ -144,16 +144,16 @@ describe("AgentHarness contract", () => {
     const invoker: DeepAgentInvoker = { invoke: () => Promise.resolve({ structuredResponse: output, modelCalls: 2 }) };
     await expect(new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal)).rejects.toMatchObject({ code: "EXTERNAL", cause: { modelCalls: 2 } });
   });
-  it("FR-3, FR-9: returns the final Assessment without passing previous Feeling", async () => {
+  it("FR-3, FR-9: returns targeted emotion appraisals and resolutions", async () => {
     let decisionInput = "";
+    const appraisals = [{ emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "アカ", causeLabel: "約束を破られた", sourceKinds: ["external" as const], intensity: 2 }, { emotion: "relief" as const, targetKind: "event" as const, targetLabel: "誤解の解消", sourceKinds: ["external" as const], intensity: 1 }];
     const invoker: DeepAgentInvoker = {
-      invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: { ...output, feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] }, modelCalls: 1 }); }
+      invoke: (input) => { decisionInput = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: { ...output, emotions: appraisals }, modelCalls: 1 }); }
     };
     const input = agentCoreInputFixture();
     const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
     expect(decisionInput).not.toContain("recentView");
-    expect(decisionInput).not.toContain('"emotion":"anger"');
-    expect(result.assessment).toEqual({ feeling: [{ emotion: "anger", intensity: 2 }, { emotion: "relief", intensity: 1 }] });
+    expect(result.assessment).toEqual({ emotions: appraisals });
     expect(result.budget?.consumed.modelCalls).toBe(1);
   });
 
@@ -178,7 +178,7 @@ describe("AgentHarness contract", () => {
     let prompt = ""; const invoker: DeepAgentInvoker = { invoke: (input) => { prompt = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output }); } };
     const input = agentCoreInputFixture(); input.persona = { version: 1, identity: { displayName: "アオ" }, communication: { language: "ja", firstPerson: "僕", tone: ["明るい"], responseStyle: [], avoid: [] } };
     await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
-    expect(prompt).toContain('"firstPerson":"僕"'); expect(agentCoreSystemPrompt).toContain("発話表現にだけ適用"); expect(agentCoreSystemPrompt).toContain("personaだけを事実、Feeling、Desireの根拠にしません");
+    expect(prompt).toContain('"firstPerson":"僕"'); expect(agentCoreSystemPrompt).toContain("発話表現にだけ適用"); expect(agentCoreSystemPrompt).toContain("personaだけを事実、感情、Desireの根拠にしません");
   });
 
   it("NFR-5: reserves graph recursion steps for final structured output after bounded Tool use", async () => {
@@ -260,20 +260,20 @@ describe("AgentHarness contract", () => {
 
   it("FR-11, FR-12, FR-33, FR-34: registers operational Tools and the structured response format with one Deep Agent", async () => {
     const registry = new ToolRegistry([{ name: "lookup", description: "Lookup", schema: z.object({ query: z.string().min(1) }), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true, value: {} }) }]);
-    const assessmentModel = { bindTools: () => ({ invoke: () => Promise.resolve({ tool_calls: [{ id: "assessment", name: "submit_event_assessment", args: { feeling: [{ emotion: "curiosity", intensity: 2 }] } }] }) }) };
+    const assessmentModel = { bindTools: () => ({ invoke: () => Promise.resolve({ tool_calls: [{ id: "assessment", name: "submit_event_assessment", args: { emotions: [{ emotion: "curiosity", targetKind: "event", targetLabel: "会話", sourceKinds: ["external"], intensity: 2 }] } }] }) }) };
     let created = 0;
     const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", toolRegistry: registry, modelFactory: () => assessmentModel as unknown as ReturnType<NonNullable<Parameters<typeof createOllamaDeepAgentInvoker>[0]["modelFactory"]>>, agentFactory: (options) => {
       created += 1; expect(options.tools).toHaveLength(1); expect(options.responseFormat).toBeDefined();
-      return { invoke: (input) => Promise.resolve({ structuredResponse: { feeling: [{ emotion: "joy", intensity: 2 }], actionType: "respond", content: "Hello" }, messages: input.messages }) };
+      return { invoke: (input) => Promise.resolve({ structuredResponse: { emotions: [{ emotion: "joy", targetKind: "event", targetLabel: "挨拶", sourceKinds: ["external"], intensity: 2 }], actionType: "respond", content: "Hello" }, messages: input.messages }) };
     } });
     const input = agentCoreInputFixture(); input.availableTools = [...registry.definitions()];
-    await expect(new DeepAgentHarness({ invoker, registeredToolNames: new Set(["lookup"]), maxRepairs: 1 }).run(input, new AbortController().signal)).resolves.toMatchObject({ assessment: { feeling: [{ emotion: "joy", intensity: 2 }] }, output, toolExecutions: [] });
+    await expect(new DeepAgentHarness({ invoker, registeredToolNames: new Set(["lookup"]), maxRepairs: 1 }).run(input, new AbortController().signal)).resolves.toMatchObject({ assessment: { emotions: [{ emotion: "joy", targetLabel: "挨拶", intensity: 2 }] }, output, toolExecutions: [] });
     expect(created).toBe(1);
     expect(JSON.stringify(AgentCoreModelOutputJsonSchema)).not.toContain('"pattern"');
     const modelProperties = AgentCoreModelOutputJsonSchema.properties as Record<string, Record<string, unknown>>;
-    expect(Object.keys(modelProperties)).toHaveLength(5);
+    expect(Object.keys(modelProperties)).toHaveLength(6);
     expect(Object.values(modelProperties).every(({ description }) => typeof description === "string" && description.length > 0)).toBe(true);
-    expect(modelProperties).toMatchObject({ feeling: { minItems: 1, maxItems: 3 }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
+    expect(modelProperties).toMatchObject({ emotions: { maxItems: 3 }, emotionResolutions: { maxItems: 5 }, content: { maxLength: 6_000 }, recipient: { enum: ["user", "channel", "peer"] }, reason: { maxLength: 800 } });
     expect(modelProperties).not.toHaveProperty("mood"); expect(modelProperties).not.toHaveProperty("rememberContent");
     expect(modelProperties).not.toHaveProperty("concernOperation");
   });

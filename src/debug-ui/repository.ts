@@ -87,11 +87,6 @@ export type MetricsData = {
     readonly closeReasons: readonly { readonly label: string; readonly value: number }[];
     readonly motiveKinds: readonly { readonly label: string; readonly value: number }[];
   };
-  readonly mood: {
-    readonly current: Record<string, number>;
-    readonly changes: number;
-    readonly feelings: readonly { readonly emotion: string; readonly count: number; readonly averageIntensity: number }[];
-  };
   readonly conversation: {
     readonly total: number;
     readonly active: number;
@@ -180,7 +175,7 @@ export class DebugUiRepository {
     const agent = agents[0];
     if (agent === undefined) return undefined;
     const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversationRouteDecisions, conversations, conversationMessages, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
-      this.query<QueryResultRow>(`SELECT mood_vector AS mood,version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
+      this.query<QueryResultRow>(`SELECT version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,focus,motive_kinds AS "motiveKinds",status,version,created_at AS "createdAt",updated_at AS "updatedAt" FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,execute_at AS "executeAt",instruction,status,attempt,source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",execution_event_id AS "executionEventId",failure_reason AS "failureReason",updated_at AS "updatedAt" FROM scheduled_tasks WHERE agent_id=$1 ORDER BY execute_at DESC,id LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,kind,reason,next_due_at AS "nextDueAt",lease_until AS "leaseUntil",updated_at AS "updatedAt" FROM autonomous_schedules WHERE agent_id=$1 ORDER BY next_due_at,id LIMIT 100`, [agentId]),
@@ -391,7 +386,7 @@ export class DebugUiRepository {
     const agent = (await this.query<QueryResultRow>(`SELECT id FROM agents WHERE id=$1`, [agentId]))[0];
     if (agent === undefined) return undefined;
     const values = [agentId, windowDays];
-    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, moodState, moodChanges, feelings, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, duplicateThreads, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
+    const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, duplicateThreads, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
       this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE status='active')::int AS active,COUNT(*)::int AS total,
         COALESCE(AVG(length(focus)),0)::float8 AS "averageFocusLength",COALESCE(MAX(length(focus)),0)::int AS "maxFocusLength"
         FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL`, [agentId]),
@@ -410,11 +405,6 @@ export class DebugUiRepository {
         WHERE c.agent_id=$1 AND ca.kind='deactivated' AND ca.occurred_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT motive AS label,COUNT(*)::int AS value FROM concerns c CROSS JOIN LATERAL jsonb_array_elements_text(c.motive_kinds) AS motive
         WHERE c.agent_id=$1 AND c.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC,1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT mood_vector AS "moodVector" FROM agent_states WHERE agent_id=$1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM state_changes sc JOIN agent_runs r ON r.id=sc.run_id WHERE r.agent_id=$1 AND sc.target='mood' AND r.started_at>=now()-($2::int*interval '1 day')`, values),
-      this.query<QueryResultRow>(`SELECT f->>'emotion' AS emotion,COUNT(*)::int AS count,COALESCE(AVG((f->>'intensity')::float8),0)::float8 AS "averageIntensity"
-        FROM agent_runs r CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.result#>'{assessment,feeling}')='array' THEN r.result#>'{assessment,feeling}' ELSE '[]'::jsonb END) f
-        WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE status='completed')::int AS completed,COUNT(*) FILTER (WHERE status='failed')::int AS failed
         FROM reflection_runs WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day')`, values),
       this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_changes WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day')`, values),
@@ -458,7 +448,6 @@ export class DebugUiRepository {
     const concernEvents = (await this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
       FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day')`, values))[0];
     const row = <T extends Record<string, unknown>>(value: QueryResultRow | undefined): T => (value ?? {}) as T;
-    const current = row<{ moodVector?: { levels?: Record<string, number> } }>(moodState[0]).moodVector?.levels ?? {};
     const metricRows = (items: readonly QueryResultRow[]): readonly { label: string; value: number }[] => items.map((item) => ({ label: String(item.label ?? "—"), value: Number(item.value ?? 0) }));
     const cs = row<{ active: number; total: number; averageFocusLength: number; maxFocusLength: number }>(concernSummary[0]);
     const cl = row<{ medianLifetimeHours: number; averageLifetimeHours: number }>(concernLifetime[0]);
@@ -466,7 +455,6 @@ export class DebugUiRepository {
     return {
       windowDays, generatedAt: new Date(),
       concern: { active: Number(cs.active ?? 0), total: Number(cs.total ?? 0), switches: Number(concernSwitches[0]?.switches ?? 0), created: Number(concernEvents?.created ?? 0), deactivated: Number(concernEvents?.deactivated ?? 0), medianLifetimeHours: Number(cl.medianLifetimeHours ?? 0), averageLifetimeHours: Number(cl.averageLifetimeHours ?? 0), averageFocusLength: Number(cs.averageFocusLength ?? 0), maxFocusLength: Number(cs.maxFocusLength ?? 0), closeReasons: metricRows(closeReasons), motiveKinds: metricRows(motiveKinds) },
-      mood: { current, changes: Number(moodChanges[0]?.value ?? 0), feelings: feelings.map((item) => ({ emotion: String(item.emotion ?? "—"), count: Number(item.count ?? 0), averageIntensity: Number(item.averageIntensity ?? 0) })) },
       conversation: { total: Number(conv.total ?? 0), active: Number(conv.active ?? 0), inactive: Number(conv.inactive ?? 0), peer: Number(conv.peer ?? 0), user: Number(conv.user ?? 0), other: Number(conv.other ?? 0), activePeer: Number(conv.activePeer ?? 0), activeUser: Number(conv.activeUser ?? 0), averageMessages: Number(conv.averageMessages ?? 0), averageTurns: Number(conv.averageTurns ?? 0), averageDurationMinutes: Number(conv.averageDurationMinutes ?? 0), duplicateActiveThreads: Number(duplicateThreads[0]?.value ?? 0), noExternalActions: Number(noExternalActions[0]?.value ?? 0) },
       self: { reflections: Number(reflections[0]?.total ?? 0), completedReflections: Number(reflections[0]?.completed ?? 0), failedReflections: Number(reflections[0]?.failed ?? 0), selfChanges: Number(selfChanges[0]?.value ?? 0), selfChangeTargets: metricRows(selfChangeTargets), stateChanges: metricRows(stateChanges) },
       memory: { total: Number(memorySummary[0]?.total ?? 0), recent: Number(memorySummary[0]?.recent ?? 0), kinds: metricRows(memoryKinds), perspectives: metricRows(memoryPerspectives) },

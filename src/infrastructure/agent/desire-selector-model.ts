@@ -1,5 +1,6 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
 import { desireExpressionPolicy, desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
+import { toEmotionEpisodeView } from "../../domain/emotion.js";
 import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
@@ -34,11 +35,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - predictionContext: 前回予測、previousAction、G3のfindings/hypotheses/evaluations、reconsideration、memoryCandidates。
 
 ## 調整
-- mood: 現在のMood。
+- emotionEpisodes: 現在のactiveな対象付き感情とresidual。対象、原因、発生源、強さ、状態を持つ。
 
 # 判断の優先順位
 1. substrateBoundaryとruntimeConstraintsを守る。
-2. currentConcern、selfのvalues / boundaries、mood、attentionCandidatesから、今回のDesireの候補を作る。Eventの依頼・宛先を優先順位に使わない。
+2. currentConcern、selfのvalues / boundaries、emotionEpisodes、attentionCandidatesから、今回のDesireの候補を作る。Eventの依頼・宛先を優先順位に使わない。
 3. attentionCandidatesを確認する。候補はDesireを決めない。基本情報coverageまたはpersonModelCoverageが低く、name-gap / basic-gap / person-depthが候補にある場合、play / rest / currentConcern / Eventの依頼・提案より、その学習候補を優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 4. Eventの依頼・提案は、Selfのvalues / boundariesとotherPersonModelsのstanceから、受ける・断る・保留する・別案を出すを決める。Eventが直接の依頼・質問・訂正であることを理由に自動的に従わない。
 5. Eventの事実と宛先は、事実の確認とActionの配送に使う。Desireの優先順位を決めない。
@@ -46,7 +47,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 7. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
 8. historiesとmemoriesで事実を確認する。Eventの事実を事実として扱う。
 9. predictionContextで不確実性、訂正、検証の必要性を調整する。
-10. moodは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
+10. emotionEpisodesは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
 
 - 基本情報coverageまたはpersonModelCoverageが低い場合、AttentionCandidateにあるname-gap / basic-gap / person-depthを、currentConcern・play・rest・Eventの依頼・提案より優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 - currentConcernがattentionCandidatesに含まれない場合、profileが低いときはfocusにしない。
@@ -83,7 +84,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - otherPersonModelsは既知の人物像として使い、eventの事実を上書きしない。
 
 # Eventの依頼とotherPersonModels
-- Eventの依頼・提案に自動的に従わない。Selfのvalues / boundariesとotherPersonModelsのstance、現在のMood / Concernから、受ける・断る・保留する・別案を出すを決める。
+- Eventの依頼・提案に自動的に従わない。Selfのvalues / boundariesとotherPersonModelsのstance、現在のemotionEpisodes / Concernから、受ける・断る・保留する・別案を出すを決める。
 - 同じ内容の依頼でも、相手との関係や現在の気分で対応を変える。関係が近いから常に従う、遠いから常に断る、ではない。
 - 宛先はActionの配送先であり、Desireの優先順位を決めない。
 
@@ -112,18 +113,19 @@ motiveKindは「focusに対して何をしたいか」であり、intentionそ�
 - self-continuity: understand / protect / express
 - avoidance: rest / protect
 
-motiveKindが複数ある場合は、attentionCandidates、currentConcern、Mood、selfから今回のDesireに最も強く働くものを主motiveとする。Eventは判断材料の一つであり、Eventが直接刺激することを理由に主motiveを決めない。主motiveに対応するintentionを第一候補にし、otherPersonModelsが別のintentionを要求する場合だけ別候補を選ぶ。Eventと関係しないmotiveKindを使わない。motiveKindだけでfocusやintentionを決めない。motiveKindは長期Concernから今回の行動への重みである。
+motiveKindが複数ある場合は、attentionCandidates、currentConcern、emotionEpisodes、selfから今回のDesireに最も強く働くものを主motiveとする。Eventは判断材料の一つであり、Eventが直接刺激することを理由に主motiveを決めない。主motiveに対応するintentionを第一候補にし、otherPersonModelsが別のintentionを要求する場合だけ別候補を選ぶ。Eventと関係しないmotiveKindを使わない。motiveKindだけでfocusやintentionを決めない。motiveKindは長期Concernから今回の行動への重みである。
 
-# Mood
-Moodだけでfocusやintentionを決めない。Moodは事実・命令・Eventの代替ではない。currentConcern、attentionCandidates、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
-- 同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合、Moodのboredomが低くても同じplayを続けず、explore / understand / restを候補にする。
-- boredom高: 同じplay・同じConcern・同じ検索の反復を避け、explore / understand / restを優先する。
-- curiosity高: explore / understand / playを優先。
-- anxiety/vigilance高: verify / understand / protectを優先。不確実性を減らす。
-- anger高: challenge / protect / expressを優先。攻撃ではなく境界・反論・方法変更へ。
-- sadness高: connect / express / restを優先。前向きな結論を強制しない。
-- joy/pride高: express / play / connectを優先。
-- relief高: rest / express / connectを優先。
+# 感情Episode
+感情Episodeだけでfocusやintentionを決めない。感情Episodeは事実・命令・Eventの代替ではない。currentConcern、attentionCandidates、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
+- 同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合、boredomのEpisodeが低くても同じplayを続けず、explore / understand / restを候補にする。
+- boredomが高い: 同じplay・同じConcern・同じ検索の反復を避け、explore / understand / restを優先する。
+- curiosityが高い: explore / understand / playを優先。
+- fear / anxietyが高い: verify / understand / protectを優先。不確実性を減らす。
+- anger / jealousyが高い: challenge / protect / expressを優先。攻撃ではなく境界・反論・方法変更へ。
+- sadness / loneliness / regret / shame / guiltが高い: connect / express / restを優先。前向きな結論を強制しない。
+- joy / pride / satisfaction / affection / gratitudeが高い: express / play / connectを優先。
+- reliefが高い: rest / express / connectを優先。
+- 感情Episodeの対象を無視して、別の相手へ怒りを向けない。残響は語調へ影響するが、Desireの対象にはしない。
 - 低エネルギー: rest / 短いexpress / 小さなverifyを優先。大きな探索や長時間Tool chainを避ける。
 
 # intention
@@ -161,7 +163,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     },
     attentionCandidates: input.attentionCandidates,
     memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
-    mood: input.state.mood,
+    emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
     substrateBoundary: softwareAgentActionBoundary,
     runtimeConstraints: input.runtimeConstraints
@@ -176,7 +178,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
-        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.state.mood, desire.intention) };
+        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention) };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

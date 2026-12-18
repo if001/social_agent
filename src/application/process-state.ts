@@ -1,4 +1,5 @@
-import type { Feeling, ProcessState } from "../domain/contracts.js";
+import type { ProcessState } from "../domain/contracts.js";
+import type { EmotionAppraisal } from "../domain/emotion.js";
 
 export type ProcessStateInput = {
   readonly eventKind: string;
@@ -54,12 +55,14 @@ export function buildProcessState(input: ProcessStateInput): ProcessState {
   };
 }
 
-export type BackgroundFeeling = { readonly emotion: Feeling[number]["emotion"]; readonly intensity: number };
-
-/** Small process changes are deliberately amplified into background affect. */
-export function processStateFeeling(state: ProcessState | undefined, currentIntention: string | undefined): readonly BackgroundFeeling[] {
+/**
+ * ProcessState turns repeated behavior into target-directed appraisals.
+ * It never emits a global mood vector or free-floating affect.
+ */
+export function processStateEmotionAppraisals(state: ProcessState | undefined, currentIntention: string | undefined, currentFocus?: string): readonly EmotionAppraisal[] {
   if (state === undefined) return [];
-  const feelings: BackgroundFeeling[] = [];
+  const appraisals: EmotionAppraisal[] = [];
+  const activityLabel = currentFocus?.trim() || currentIntention || "現在の活動";
   if (currentIntention !== undefined && state.lastIntention === currentIntention) {
     const streak = state.activityStreak + 1;
     const activityCount = state.recentActivityCount + 1;
@@ -68,11 +71,11 @@ export function processStateFeeling(state: ProcessState | undefined, currentInte
     const byStreak = streak >= 2 ? Math.min(5, streak - 1) : 0;
     const byWindow = activityCount >= 4 && activityShare >= 0.6 ? Math.min(5, activityCount - 2) : 0;
     const intensity = Math.max(byStreak, byWindow);
-    if (intensity > 0) feelings.push({ emotion: "boredom", intensity });
+    if (intensity > 0) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "同じ意図の反復", sourceKinds: ["stimulation"], intensity });
   }
   if (state.continuousEngagement >= 3 && state.selfInitiatedRatio <= 0.25) {
-    feelings.push({ emotion: "anger", intensity: state.continuousEngagement >= 5 ? 2 : 1 });
+    appraisals.push({ emotion: "anger", targetKind: "situation", targetLabel: "現在の会話の進み方", causeLabel: "受け身のやり取りが続いている", sourceKinds: ["relationship"], intensity: state.continuousEngagement >= 5 ? 2 : 1 });
   }
-  if (state.toolCallLoad >= 8) feelings.push({ emotion: "boredom", intensity: 1 });
-  return feelings;
+  if (state.toolCallLoad >= 8) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "Tool実行の多さ", sourceKinds: ["stimulation"], intensity: 1 });
+  return appraisals;
 }

@@ -11,4 +11,4 @@ description: 少数の再活性化Memoryを、関連MemoryとEventを読んで�
 - `self-related`と`self-change`は、anchorの`occurredAt`より後に発生したEventから反復または明確な矛盾を読めた場合にだけ統合・弱化・更新・分割する。単発の感想はkeepする。
 - `split`は一つのMemoryに独立した二つの持続的事実が混在している場合だけ使う。二つの新規Memory本文を出す。根拠が足りなければkeepする。
 - `reason`は何を根拠にした判断かを短く書く。anchor ID、Event ID、Memory ID、局所参照は出力しない。Runtimeがanchorより後のEventだけを検索・採否判定するため、変更根拠を本文で辿れるように書く。確認できなければ`keep`にする。
-- ユーザー向け応答、Concern、Relationship、Self、Moodは変更しない。最終構造化出力Toolを一度だけ呼ぶ。
+- ユーザー向け応答、Concern、Relationship、Self、感情状態は変更しない。最終構造化出力Toolを一度だけ呼ぶ。

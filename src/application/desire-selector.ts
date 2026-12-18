@@ -1,4 +1,5 @@
-import type { AgentCoreInput, AgentDesire, DesireExpression, Mood } from "../domain/contracts.js";
+import type { AgentCoreInput, AgentDesire, DesireExpression } from "../domain/contracts.js";
+import type { EmotionCode, EmotionEpisode } from "../domain/emotion.js";
 
 export type DesireSelection = { readonly desire: AgentDesire; readonly policy: string; readonly expressionPolicy: DesireExpression };
 
@@ -18,16 +19,33 @@ export function desireIntentPolicy(intention: AgentDesire["intention"]): string 
   return policies[intention];
 }
 
-const toneByEmotion: Readonly<Record<string, DesireExpression["tone"]>> = {
-  anger: "angry", sadness: "sad", boredom: "bored", anxiety: "anxious", vigilance: "anxious",
-  joy: "joyful", pride: "joyful", relief: "calm", surprise: "neutral", curiosity: "neutral"
+type Tone = DesireExpression["tone"];
+const toneByEmotion: Readonly<Partial<Record<EmotionCode, Tone>>> = {
+  joy: "joyful",
+  pride: "joyful",
+  satisfaction: "joyful",
+  affection: "joyful",
+  gratitude: "joyful",
+  relief: "calm",
+  sadness: "sad",
+  regret: "sad",
+  loneliness: "sad",
+  shame: "sad",
+  guilt: "sad",
+  anger: "angry",
+  jealousy: "angry",
+  fear: "anxious",
+  anxiety: "anxious",
+  boredom: "bored",
+  surprise: "neutral",
+  curiosity: "neutral"
 };
 
-export function desireExpressionPolicy(mood: Mood, intention: AgentDesire["intention"]): DesireExpression {
-  const top = Object.entries(mood.levels).filter(([, level]) => typeof level === "number").sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0];
-  if (top === undefined || (top[1] ?? 0) < 2) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
-  const tone = toneByEmotion[top[0]] ?? "neutral";
-  const intensity: DesireExpression["intensity"] = (top[1] ?? 0) >= 6 ? "high" : "medium";
+export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], intention: AgentDesire["intention"]): DesireExpression {
+  const top = [...episodes].filter(({ status }) => status === "active" || status === "residual").sort((a, b) => b.intensity - a.intensity || b.updatedAt.localeCompare(a.updatedAt))[0];
+  if (top === undefined || top.intensity < 20) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  const tone = toneByEmotion[top.emotion] ?? "neutral";
+  const intensity: DesireExpression["intensity"] = top.intensity >= 70 ? "high" : "medium";
   const strong = intensity === "high";
   const guidance = tone === "angry"
     ? intention === "challenge" || intention === "protect" || intention === "express"

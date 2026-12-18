@@ -1,3 +1,4 @@
+import type { ConcernActivityIntent } from "../domain/contracts.js";
 import {
   EmotionAppraisalSchema,
   EmotionEpisodeSchema,
@@ -27,6 +28,8 @@ export type EmotionEventResult = {
   /** Current rows including ended rows; callers persist changed rows only. */
   readonly episodes: readonly EmotionEpisode[];
   readonly changed: readonly EmotionEpisode[];
+  /** Optional concern activities produced by the same Runtime update. */
+  readonly concernActivities?: readonly ConcernActivityIntent[];
 };
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));

@@ -30,9 +30,9 @@ describe("domain contracts", () => {
 
   it("FR-6, FR-7, FR-10: defines the redesigned natural-language Self, State, Memory, Assessment and Turn", () => {
     expect(SelfSchema.parse({ character: "曖昧さを急いで埋めない", values: "対話から学んできた", communicationStyle: "簡潔に話す", boundaries: "推測を断定しない" })).toBeDefined();
-    expect(AgentStateSchema.parse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }],  })).toBeDefined();
+    expect(AgentStateSchema.parse({ concerns: [{ id: "c1", focus: "関係", motiveKinds: ["relationship"], status: "active" }],  })).toBeDefined();
     expect(EpisodicMemorySchema.parse({ id: "m1", summary: "約束が破られた", significance: "信頼への懸念が生じた", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:01Z" })).toBeDefined();
-    expect(EventAssessmentSchema.parse({ feeling: [{ emotion: "anger", intensity: 4 }, { emotion: "sadness", intensity: 2 }] })).toBeDefined();
+    expect(EventAssessmentSchema.parse({ emotions: [{ emotion: "anger", targetKind: "subject", targetLabel: "アカ", sourceKinds: ["external"], intensity: 4 }, { emotion: "sadness", targetKind: "event", targetLabel: "喪失", sourceKinds: ["external"], intensity: 2 }] })).toBeDefined();
     expect(AgentDesireSchema.safeParse({ focus: "境界", intention: "express" }).success).toBe(true);
     expect(AgentDesireSchema.safeParse({ focus: "境界", intention: "返答する" }).success).toBe(false);
     expect(AgentTurnSchema.safeParse({ desire: { focus: "境界", intention: "express" }, action: { type: "respond", content: "今回は待つ" } }).success).toBe(true);
@@ -97,19 +97,23 @@ describe("domain contracts", () => {
     expect(AgentTurnSchema.safeParse({ ...base, patch: { remember: { content: "m".repeat(801), perspective: "user" } } }).success).toBe(false);
   });
 
-  it("FR-3, FR-9: bounds Event Feeling to named affects with intensity", () => {
-    expect(EventAssessmentSchema.safeParse({ meaning: "会話を再開する呼び掛け", feeling: [{ emotion: "joy", intensity: 2 }] }).success).toBe(false);
-    expect(EventAssessmentSchema.safeParse({ feeling: [{ emotion: "joy", intensity: 2 }] }).success).toBe(true);
-    expect(EventAssessmentSchema.safeParse({ feeling: [{ emotion: "joy", intensity: 6 }] }).success).toBe(false);
-    expect(EventAssessmentSchema.safeParse({ feeling: [{ emotion: "joy", intensity: 2 }, { emotion: "joy", intensity: 3 }] }).success).toBe(false);
+  it("FR-3, FR-9: bounds targeted event emotions and resolutions", () => {
+    const appraisal = { emotion: "joy", targetKind: "event", targetLabel: "問題の解決", sourceKinds: ["external"], intensity: 2 };
+    expect(EventAssessmentSchema.safeParse({ meaning: "会話を再開する呼び掛け", emotions: [appraisal] }).success).toBe(false);
+    expect(EventAssessmentSchema.safeParse({ emotions: [appraisal] }).success).toBe(true);
+    expect(EventAssessmentSchema.safeParse({ emotions: [{ ...appraisal, intensity: 6 }] }).success).toBe(false);
+    expect(EventAssessmentSchema.safeParse({ emotions: [appraisal, { ...appraisal, causeLabel: "別の原因" }] }).success).toBe(true);
     const properties = z.toJSONSchema(EventAssessmentSchema).properties as Record<string, Record<string, unknown>>;
     expect(properties).not.toHaveProperty("meaning");
-    expect(properties.feeling).toMatchObject({ minItems: 1, maxItems: 3, type: "array" });
-    expect(properties.feeling?.description).toContain("感情カテゴリ");
+    expect(properties).not.toHaveProperty("feeling");
+    expect(properties.emotions).toMatchObject({ maxItems: 3, type: "array" });
+    expect(properties.emotionResolutions).toMatchObject({ maxItems: 5, type: "array" });
   });
 
-  it("FR-9: gives new Agents an empty affect vector", () => {
-    expect(InitialSelfConfigSchema.shape.initialState.parse({}).mood).toEqual({});
+  it("FR-9: does not give new Agents a global Mood vector", () => {
+    const config = InitialSelfConfigSchema.parse({ version: 1, family: { id: "family", name: "family" }, agent: { id: "agent" }, personModels: [{ subjectId: "agent", aspects: { character: { summary: "考える", confidence: "confirmed" } } }] });
+    expect(config.initialState).toEqual({ concerns: [] });
+    expect(config).not.toHaveProperty("affectDynamics");
   });
 
   it("FR-1, FR-3: maps every Event kind to an objective, provenance-aware Observation", () => {

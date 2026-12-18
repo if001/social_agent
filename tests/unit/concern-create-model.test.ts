@@ -8,7 +8,6 @@ const input: ConcernPolicyInput = {
   trigger: "concern-due",
   self: { character: "根拠を確かめる", values: "静かに育ててきた" },
   otherPersonModels: [{ description: "アカとは記録を照合する" }],
-  mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
   recentExperiences: [],
   memories: [{ content: "菌糸の比較" }],
   explorationCandidates: ["古代の都市"],
@@ -35,7 +34,7 @@ describe("concern create model", () => {
     expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
     expect(concernGenerationSystemPrompt("independent")).toContain("関心対象(focus)とは");
     expect(concernGenerationSystemPrompt("independent")).toContain("先頭を主motive");
-    expect(concernGenerationSystemPrompt("independent")).toContain("Mood・currentDesire・話題の分類だけからmotiveKindを選ばない");
+    expect(concernGenerationSystemPrompt("independent")).toContain("currentDesire・話題の分類だけからmotiveKindを選ばない");
     expect(concernGenerationSystemPrompt("independent")).toContain("verification: 既存の予測");
     expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
     expect(concernGenerationSystemPrompt("independent")).toContain("explorationCandidateDetails");
@@ -51,8 +50,7 @@ describe("concern create model", () => {
   it("FR-122: prompts cover all four policies and concrete focus", () => {
     for (const policy of ["independent", "deepen", "bridge", "distant"]) expect(concernPolicySystemPrompt).toContain(policy);
     expect(concernPolicySystemPrompt).toContain("stagnant");
-    expect(concernPolicySystemPrompt).toContain("moodのboredomが高い");
-    expect(concernGenerationSystemPrompt("deepen")).toContain("親の未解決の問い");
+        expect(concernGenerationSystemPrompt("deepen")).toContain("親の未解決の問い");
     expect(concernGenerationSystemPrompt("deepen")).toContain("parentDetails");
     expect(concernGenerationSystemPrompt("deepen")).toContain("substrate");
     expect(concernGenerationSystemPrompt("deepen")).toContain("略語・造語");

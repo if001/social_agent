@@ -11,7 +11,6 @@ import {
   type AgentDesire,
   type Concern,
   type ConcernCloseReason,
-  type Mood,
   type PersonKnowingProfile,
   type PersistedSelf
 } from "../domain/contracts.js";
@@ -38,7 +37,6 @@ export type ConcernCreationContext = {
   readonly self: PersistedSelf;
   readonly otherPersonModels: readonly { readonly description: string }[];
   readonly concernFocusContext?: ConcernFocusContext;
-  readonly mood: Mood;
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
   readonly memories: readonly { readonly content: string }[];

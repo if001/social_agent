@@ -1,6 +1,5 @@
 import type { CurrentAgentState, Memory, Observation, PersonModelView } from "../domain/contracts.js";
 import { describePersonModel } from "./other-person-model.js";
-import { describeMood } from "./affect-dynamics.js";
 
 export type RelevantMemoryQuery = {
   readonly text: string;
@@ -37,7 +36,6 @@ export function buildRelevantMemoryQuery(input: RelevantMemoryQueryInput): Relev
   const parts = [
     bounded(input.observation.summary),
     ...input.observation.facts.slice(0, 8).map((value) => bounded(value, 240)),
-    bounded(describeMood(input.state.mood), 240),
     ...input.state.concerns.map(({ focus, motiveKinds }) => `${bounded(focus, 240)} ${motiveKinds.join(" ")}`),
     ...personModels.map((model) => bounded(describePersonModel(model), 240))
   ].filter((value) => value.length > 0);

@@ -31,10 +31,10 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
   retrieveEvents(input: EventRetrievalInput): Promise<readonly RetrievedEvent[]> { return this.eventRetrieval.retrieveEvents(input); }
 
   async loadState(agentId: string): Promise<AgentContextState | undefined> {
-    const state = (await this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const state = (await this.database.db.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     if (state === undefined) return undefined;
     const models = await new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()).list(agentId);
-    return { ...state, relationships: models.filter(({ subjectId }) => subjectId !== agentId).map((model) => ({ subjectId: model.subjectId, description: describePersonModel(model) })), concerns: await new ConcernRepository(this.database.db).list(agentId) };
+    return { relationships: models.filter(({ subjectId }) => subjectId !== agentId).map((model) => ({ subjectId: model.subjectId, description: describePersonModel(model) })), concerns: await new ConcernRepository(this.database.db).list(agentId) };
   }
 
   async findEventActor(agentId: string, eventId: string): Promise<Observation["actor"] | undefined> {
@@ -74,14 +74,11 @@ export class PostgresAgentContextToolRepository implements AgentContextToolRepos
   }
 
   async loadSelf(agentId: string): Promise<AgentSelfState | undefined> {
-    const row = (await this.database.db.select({
-      mood: agentStates.moodVector
-    }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
-      .where(eq(agents.id, agentId)).limit(1))[0];
+    const row = (await this.database.db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1))[0];
     if (row === undefined) return undefined;
     const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
     const aspects = model === undefined ? [] : await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
-    return { ...Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])), mood: row.mood };
+    return Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary]));
   }
 
   async searchSelfChanges(agentId: string, query: string, limit: number): Promise<readonly { readonly changed: string; readonly preserved: string; readonly reason: string; readonly uncertainty: string; readonly occurredAt: string }[]> {

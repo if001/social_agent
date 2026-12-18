@@ -185,7 +185,7 @@ export function toEmotionEpisodeView(episode: EmotionEpisode): EmotionEpisodeVie
 
 export function describeEmotionEpisodeView(view: EmotionEpisodeView): string {
   if (view.status === "residual") {
-    return `${emotionLabels[view.emotion]}の残響（強さ ${String(view.intensity)}）`;
+    return `${emotionLabels[view.emotion] ?? view.emotion}の残響（強さ ${String(view.intensity)}）`;
   }
-  return `${emotionLabels[view.emotion]}（対象: ${view.targetLabel ?? "不明"}、強さ ${String(view.intensity)}）`;
+  return `${emotionLabels[view.emotion] ?? view.emotion}（対象: ${view.targetLabel ?? "不明"}、強さ ${String(view.intensity)}）`;
 }

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { ToolRegistry } from "../../src/application/tool-registry.js";
-import { describeConcern, describeFeeling, describeMood } from "../../src/domain/agent-state-view.js";
+import { describeConcern, describeEmotionEpisodes } from "../../src/domain/agent-state-view.js";
+import { describeEmotionEpisodeView } from "../../src/domain/emotion.js";
 import { createAgentContextTools, type AgentContextToolRepository } from "../../src/infrastructure/tools/agent-context-tools.js";
 import { createFileTools } from "../../src/infrastructure/tools/file-tools.js";
 import { createWebTools, WEB_ARCHIVE_RESULT_MAX_CHARACTERS } from "../../src/infrastructure/tools/web-tools.js";
@@ -14,12 +15,11 @@ import { ResourceScope, temporaryDirectory } from "../../src/testing/resource-sc
 describe("tools", () => {
   it("FR-114: renders canonical Concern and affect values as an Agent-readable view", () => {
     expect(describeConcern("記憶が連鎖伝達で変質する条件", ["curiosity", "verification"])).toBe("関心: 記憶が連鎖伝達で変質する条件\n動機: 知りたい、確かめたい");
-    expect(describeFeeling([{ emotion: "anger", intensity: 3 }])).toBe("怒り（強さ 3）");
-    expect(describeMood({ levels: { anger: 8, curiosity: 4 } })).toBe("怒り（強さ 2）、好奇心（強さ 1）");
+    expect(describeEmotionEpisodes([{ emotion: "anger", targetKind: "subject", targetLabel: "アカ", sourceKinds: ["external"], intensity: 3, status: "active" }])).toBe("怒り（対象: アカ、強さ 3）");
   });
 
   it("FR-114, AC-25: preserves an unknown enum code in the readable view instead of failing the Tool", () => {
-    expect(describeFeeling([{ emotion: "future-emotion", intensity: 2 }])).toBe("future-emotion（強さ 2）");
+    expect(describeEmotionEpisodeView({ emotion: "future-emotion" as never, sourceKinds: ["external"], intensity: 2, status: "residual" })).toBe("future-emotionの残響（強さ 2）");
     expect(describeConcern("未知の対象", ["future-motive"])).toBe("関心: 未知の対象\n動機: future-motive");
   });
 

@@ -37,7 +37,7 @@ investigationの判断:
   interpretation: 今回の発話解釈
 
 制約:
-- Feeling、感情の最終判断、Meaningは出力しない。それらはMainAgentが決める
+- 感情評価、感情の最終判断、Meaningは出力しない。それらはMainAgentが決める
 - expectationはvery_high / high / medium / low / very_lowのいずれか。文章を入れない
 - 各layerの候補は最大1件。前回の予測と前回Actionを入力から参照して評価する
 - 現在のユーザーをBackground Experienceの登場人物にしない

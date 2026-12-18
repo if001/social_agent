@@ -34,7 +34,7 @@ describeDatabase("Background Experience persistence and retrieval", () => {
     await database.prepare();
     await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family'),('aka','family'),('shiro','family')");
-    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
+    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
   });
   afterAll(async () => {
     await database.close();
@@ -78,7 +78,7 @@ describeDatabase("Background Experience persistence and retrieval", () => {
       family: { id: "family", name: "Family" },
       agent: { id: "a" },
       personModels: [{ subjectId: "a", aspects: { character: { summary: "Curious\nCalm", confidence: "confirmed" as const }, values: { summary: "Growing\nContinuous", confidence: "inferred" as const } } }],
-      initialState: { mood: {}, concerns: [],  }
+      initialState: { concerns: [] }
     };
     const timings = { autonomyReviewIntervalMs: 86_400_000, stateReviewIntervalMs: 86_400_000 };
     const before = (await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM memories WHERE agent_id='a'")).rows[0];

@@ -36,13 +36,11 @@ describe("Tachikoma-like initial configuration", () => {
     expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.values?.summary).toContain("私は心が動く");
   });
 
-  it("C-07, C-15: starts with positive affect and bounds shiro's positive mood ceiling", async () => {
+  it("C-07, C-15: has no legacy Mood configuration", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
-      expect(value.initialState.mood.joy).toBeGreaterThan(0);
-      expect(value.initialState.mood.curiosity).toBeGreaterThan(0);
-      if (agent === "shiro") expect(value.affectDynamics?.emotions).toMatchObject({ joy: { maxLevel: 10 }, curiosity: { maxLevel: 10 } });
-      else expect(Object.keys(value.affectDynamics?.emotions ?? {})).toHaveLength(0);
+      expect(value).not.toHaveProperty("affectDynamics");
+      expect(value.initialState).not.toHaveProperty("mood");
     }
   });
 

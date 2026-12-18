@@ -18,6 +18,7 @@ import { PostgresConversationRepository } from "./postgres-conversation-reposito
 import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
 import { PostgresPersonModelRepository } from "./postgres-person-model.js";
 import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
+import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { failureView } from "../agent/deep-agent-tools.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
@@ -25,7 +26,7 @@ import { buildProcessState } from "../../application/process-state.js";
 
 type AgentRow = {
   id: string; family_id: string; active: boolean;
-  mood: unknown; version: number; state_updated_at: Date;
+  version: number; state_updated_at: Date;
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
 
@@ -130,12 +131,12 @@ export class PostgresAgentContextLoader {
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({
       id: agents.id, family_id: agents.familyId, active: agents.active,
-      mood: agentStates.moodVector,
       version: agentStates.version, state_updated_at: agentStates.updatedAt
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
       .where(eq(agents.id, event.agentId)).limit(1))[0] as AgentRow | undefined;
     if (agent === undefined || !agent.active) throw new DomainError("NOT_FOUND", `Active Agent not found: ${event.agentId}`);
     const currentConcerns = await new ConcernRepository(this.options.database.db).list(event.agentId);
+    const emotionEpisodes = await new PostgresEmotionEpisodeRepository({ db: this.options.database.db }).list(event.agentId, ["active", "residual"], 12);
     const conversationCorrelationId = event.correlationId;
     const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ id: conversations.id, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
 
@@ -178,7 +179,7 @@ export class PostgresAgentContextLoader {
       if (action.success && action.data.type === "respond") messages.push({ role: "assistant", content: action.data.content.slice(0, 1_000), occurredAt: row.occurred_at.toISOString() });
       return messages;
     }).slice(-8);
-    const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ mood: agent.mood, concerns: currentConcerns }) };
+    const state = { agentId: agent.id, updatedAt: agent.state_updated_at.toISOString(), ...AgentStateSchema.parse({ concerns: currentConcerns }) };
     const availableTools = this.options.tools.definitions();
     const formationMemories = event.payload.targetKind !== "concern-formation" || this.options.retrievalService === undefined
       ? []
@@ -238,6 +239,7 @@ export class PostgresAgentContextLoader {
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }) },
       state,
+      emotionEpisodes: [...emotionEpisodes],
       otherPersonModels: (await this.#personModels.list(event.agentId)).filter(({ subjectId }) => subjectId !== event.agentId),
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),

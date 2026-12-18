@@ -16,7 +16,7 @@ export const ExperienceIntegrationMemoryOutputSchema = z.object({
   memories: z.array(ExperienceIntegrationMemoryCandidateSchema).max(3).default([])
 }).strict();
 
-export const eventExperienceSystemPrompt = "完了済みEventから、今回確定した出来事・選択・結果だけを指定されたfunction toolで返す。許可fieldはsummaryとfactsだけ。factsは具体的事実を最大4件にする。起動理由、時刻、kind、ID、Feeling、Desire、未確認推測、Tool失敗、Memory、Mood、Relationship、Concernは書かない。";
+export const eventExperienceSystemPrompt = "完了済みEventから、今回確定した出来事・選択・結果だけを指定されたfunction toolで返す。許可fieldはsummaryとfactsだけ。factsは具体的事実を最大4件にする。起動理由、時刻、kind、ID、感情評価、Desire、未確認推測、Tool失敗、Memory、Relationship、Concernは書かない。";
 export const memoryIntegrationSystemPrompt = "完了済みEventから、将来の判断に再利用する経験候補だけを指定されたfunction toolで返す。rootはmemoriesだけ。候補がなければ必ず {\"memories\":[]} を返す。今回の会話で何を受け取り、何が進んだ又は未解決かが後で必要になる場合だけ自然な経験として本文へ残す。各候補はcontent、target、perspectiveだけで、targetはepisodic|semantic|self-related|common-ground、perspectiveはself|userだけ。理由、ID、根拠一覧、subject、Tool本文、応答文、未確認推測、実行手順は書かない。";
 
 /** Compatibility export for existing callers and structured-output checks. */
@@ -40,7 +40,6 @@ export const experienceIntegrationModelInput = (input: ExperienceIntegrationInpu
   return {
     eventExperience: event,
     memory: toModelRecordView({ event }),
-    mood: toModelRecordView({ event, currentMood: input.input.state.mood })
   };
 };
 
