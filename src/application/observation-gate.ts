@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { DomainEvent, Mood } from "../domain/contracts.js";
+import type { DomainEvent } from "../domain/contracts.js";
 
 export type RecentInteraction = {
   /** `counterpart` is a received social message; `self` is a committed reply. */
@@ -27,8 +27,8 @@ export type ObservationGateInput = {
   readonly peerName: string;
   /** Compact current self-view; it is not a biography or a persistent identifier. */
   readonly self: { readonly character: string; readonly values: string; readonly communicationStyle: string; readonly boundaries: string };
-  /** Current durable affective stance, not a requested response or plan. */
-  readonly mood: Mood;
+  /** Current compact emotion episodes, not a requested response or plan. */
+  readonly emotions: readonly string[];
   readonly peerPersonModel?: string;
   readonly concerns: readonly string[];
   readonly addressedTo?: SocialAddressee;

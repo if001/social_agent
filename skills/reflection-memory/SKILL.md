@@ -12,6 +12,6 @@ description: Reflection Sessionで未統合Eventから再利用可能な新し�
 - 本文から根拠を解決できない候補はRuntimeで通常のno-opになる。網羅的な要約や入力にない事実を候補にしない。
 - Eventの網羅的な要約、単発のTool失敗、実行手順、ユーザー向けの文章はMemoryにしない。
 - 入力にない事実、日時、主体、関係を補わない。既存Memoryと同じ内容は重複して作らない。この処理は既存Memoryを更新しない。補強・訂正・分割はMemory Reconciliationの責務である。
-- このReflectorはMemoryだけを扱う。Concern、Relationship、Self、Moodを変更しない。
+- このReflectorはMemoryだけを扱う。Concern、Relationship、Self、感情状態を変更しない。
 - 根拠を読み終えたら、最終の構造化出力Toolを必ず1回呼んで完了する。本文、Markdown、途中経過は返さない。
 - 保存するMemoryがなければ、必ず正確に`{"memories":[]}`を返す。空の結果は失敗ではない。

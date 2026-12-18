@@ -1,9 +1,9 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../application/concern-deactivation.js";
-import { ConcernSchema, DomainError, MoodSchema, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
+import { ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentStates, autonomousSchedules, concernActivities, concerns } from "./schema.js";
+import { autonomousSchedules, concernActivities, concerns } from "./schema.js";
 
 const DAY_MS = 86_400_000;
 
@@ -33,18 +33,12 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
   }
 
   async loadSignals(agentId: string, concern: Concern, _now: string): Promise<ConcernReviewSignals> {
-    const [row, state] = await Promise.all([
-      this.database.db.select({ count: sql<number>`count(*)::int` }).from(concernActivities).where(and(
-        eq(concernActivities.concernId, concern.id),
-        eq(concernActivities.kind, "reviewed"),
-        eq(concernActivities.direction, "keep")
-      )).then((rows) => rows[0]),
-      this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1).then((rows) => rows[0])
-    ]);
-    return {
-      keepReviewCount: row?.count ?? 0,
-      mood: MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} })
-    };
+    const row = await this.database.db.select({ count: sql<number>`count(*)::int` }).from(concernActivities).where(and(
+      eq(concernActivities.concernId, concern.id),
+      eq(concernActivities.kind, "reviewed"),
+      eq(concernActivities.direction, "keep")
+    )).then((rows) => rows[0]);
+    return { keepReviewCount: row?.count ?? 0 };
   }
 
   async recordReview(input: {

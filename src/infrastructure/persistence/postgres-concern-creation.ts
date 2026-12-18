@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 
 import { buildConcernFocusContext, type ConcernCreationContext, type ConcernCreationRepository, type ConcernCandidate, type CreationPolicy, type CreateConcernInput } from "../../application/concern-create.js";
-import { AgentDesireSchema, ConcernSchema, MoodSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
+import { AgentDesireSchema, ConcernSchema, PersistedSelfSchema, type Concern, type ConcernCloseReason } from "../../domain/contracts.js";
 import { describePersonModel } from "../../application/other-person-model.js";
 import { firstConcernFocusSubject } from "../../application/concern-create.js";
 import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
@@ -14,7 +14,7 @@ import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type
 import { selfChangeText } from "../../application/self-change.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
+import { agentRuns, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -58,7 +58,6 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
   }
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
-    const state = (await this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     const otherModelRows = await this.database.db.select({ subjectId: personModels.subjectId, aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModels).leftJoin(personModelAspects, eq(personModelAspects.personModelId, personModels.id)).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
     const otherModelsBySubject = new Map<string, { aspect: string; summary: string }[]>();
     for (const row of otherModelRows) {
@@ -74,7 +73,6 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const otherPersonModels = [...otherModelsBySubject.entries()].filter(([subjectId]) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(([, aspects]) => ({ description: describePersonModel({ aspects }).slice(0, 400) }));
     const profileSubjectId = input.eventId === undefined ? userMainSubjectId : firstConcernFocusSubject(effectiveSubjects, agentId);
     const profile = profileSubjectId === undefined ? undefined : await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
-    const mood = MoodSchema.parse(state?.mood ?? { updatedAt: "1970-01-01T00:00:00.000Z", levels: {} });
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
     const latestDesire = input.currentDesire ?? this.desireFromResult((await this.database.db.select({ result: agentRuns.result }).from(agentRuns).where(eq(agentRuns.agentId, agentId)).orderBy(desc(agentRuns.startedAt)).limit(1))[0]?.result);
@@ -104,7 +102,6 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       self,
       otherPersonModels,
       ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
-      mood,
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,

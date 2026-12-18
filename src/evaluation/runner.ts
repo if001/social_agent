@@ -7,7 +7,7 @@ import type { ArtifactMetadata } from "../operations/operations.js";
 import { DomainError } from "../domain/contracts.js";
 import type { BehaviorLabel, EvaluationPacket, EvaluationScenario, EvaluatorAdapter, HardAssertionResult, ScenarioExecutor, ScenarioResult } from "./types.js";
 
-const allowedTargets = new Set(["mood", "concern", "relationship"]);
+const allowedTargets = new Set(["concern", "relationship"]);
 export function evaluateHardAssertions(result: ScenarioResult): readonly HardAssertionResult[] {
   const owners = new Set(result.involvedAgentIds);
   return [

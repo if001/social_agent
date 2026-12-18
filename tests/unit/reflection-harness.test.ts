@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { MemoryReflectorOutputSchema, SelfMoodReflectorOutputSchema, type ReflectionInput } from "../../src/application/reflection.js";
+import { MemoryReflectorOutputSchema, SelfReflectorOutputSchema, type ReflectionInput } from "../../src/application/reflection.js";
 import {
   MAX_REFLECTION_MODEL_INPUT_TOKENS,
   REFLECTION_MAX_MODEL_CALLS,
@@ -29,7 +29,7 @@ const input: ReflectionInput = {
   agentId: "agent-a",
   expectedVersion: 2,
   self: { character: "丁寧に確かめる", values: "対話から学んでいる" },
-  state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [],  },
+  state: { concerns: [],  },
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],
   memories: [{ id: "memory-1", summary: "約束を果たした。信頼が深まった。", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
 };
@@ -54,14 +54,14 @@ describe("structured Reflection model", () => {
     expect(message).not.toContain("concernChanges");
   });
 
-  it("FR-9, FR-41: keeps the Self Reflector from writing Mood", () => {
-    expect(SelfMoodReflectorOutputSchema.safeParse({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }).success).toBe(false);
+  it("FR-9, FR-41: keeps the Self Reflector from writing emotion state", () => {
+    expect(SelfReflectorOutputSchema.safeParse({ }).success).toBe(true);
     expect(targetedReflectionSystemPrompt("self-mood")).toContain("reflection-self-mood");
-    expect(skill("reflection-self-mood")).toContain("MoodはRuntime");
+    expect(skill("reflection-self-mood")).not.toContain("Mood");
   });
 
   it("FR-6, FR-41, FR-42: describes the complete Self and keeps its skill focused", () => {
-    const schema = z.toJSONSchema(SelfMoodReflectorOutputSchema);
+    const schema = z.toJSONSchema(SelfReflectorOutputSchema);
     const self = (schema.properties as Record<string, Record<string, unknown>>).self;
     expect(self).toBeDefined();
     const text = skill("reflection-self-mood");
@@ -121,7 +121,7 @@ describe("structured Reflection model", () => {
     expect(skill("reflection-relationship")).toContain("relationshipTarget");
     expect(skill("reflection-relationship")).toContain("personModelChanges");
     expect(skill("reflection-relationship")).not.toContain("subjectId");
-    expect(skill("reflection-self-mood")).toContain("MoodはRuntime");
+    expect(skill("reflection-self-mood")).not.toContain("Mood");
     expect(skill("reflection-memory")).toContain("構造化出力Toolを必ず1回");
     expect(skill("reflection-memory")).toContain('{"memories":[]}');
     expect(skill("reflection-memory")).toContain("既存Memoryを更新しない");

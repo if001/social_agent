@@ -141,14 +141,14 @@ export const PersonBasicClaimOutputSchema = z.object({
   confidence: z.enum(["confirmed", "inferred", "uncertain"]).describe("Memoryからの確度")
 }).strict();
 export const PersonBasicReflectorOutputSchema = z.object({ claim: PersonBasicClaimOutputSchema.optional() }).strict();
-export const SelfMoodReflectorOutputSchema = z.object({
+export const SelfReflectorOutputSchema = z.object({
   self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf")
 }).strict();
 export function hasSelfChangeInput(input: Pick<ReflectionInput, "stateChanges">): boolean {
   return (input.stateChanges ?? []).some(({ target }) => target === "self" || target === "concerns");
 }
 
-export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfMoodReflectorOutputSchema, SelfChangeReflectorOutputSchema]);
+export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfReflectorOutputSchema, SelfChangeReflectorOutputSchema]);
 
 export interface TargetedReflectionModel {
   reflect(target: ReflectionTarget, input: ReflectionInput, signal: AbortSignal): Promise<ReflectorResult>;
@@ -306,7 +306,7 @@ export class TargetedReflection {
     } else if (target === "person-basic") {
       parseNormalizedModelOutput(PersonBasicReflectorOutputSchema, raw);
     } else if (target === "self-mood") {
-      parseNormalizedModelOutput(SelfMoodReflectorOutputSchema, raw);
+      parseNormalizedModelOutput(SelfReflectorOutputSchema, raw);
     } else if (target === "self-change") {
       parseNormalizedModelOutput(SelfChangeReflectorOutputSchema, raw);
     } else if (target === "memory") {

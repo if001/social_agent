@@ -28,14 +28,13 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).not.toContain("activityStreakが2以上");
     expect(agentCoreSystemPrompt).not.toContain("processStateの小さな変化も過大に評価する");
     expect(agentCoreSystemPrompt).not.toContain("同じplay・同じConcern・同じ会話が、新しい問い・事実・変化なしに続く場合");
-    expect(agentCoreSystemPrompt).toContain("joy: 望ましい出来事");
-    expect(agentCoreSystemPrompt).toContain("curiosity: 新しい事実");
-    expect(agentCoreSystemPrompt).toContain("pride: 自分の判断");
-    expect(agentCoreSystemPrompt).toContain("relief: 不安");
-    expect(agentCoreSystemPrompt).toContain("surprise: 予想と違う事実");
-    expect(agentCoreSystemPrompt).toContain("連続・反復によるboredomはRuntimeがbackground Feelingとして加える");
-    expect(agentCoreSystemPrompt).toContain('[{"emotion":"joy","intensity":4}]');
-    expect(agentCoreSystemPrompt).toContain("各要素にemotionとintensityを必ず含める");
+    expect(agentCoreSystemPrompt).toContain("emotions");
+    expect(agentCoreSystemPrompt).toContain("emotionResolutions");
+    expect(agentCoreSystemPrompt).toContain("targetKind");
+    expect(agentCoreSystemPrompt).toContain("sourceKinds");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateの反復や刺激の不足から作るboredomはRuntimeがEpisodeを作る");
+    expect(agentCoreSystemPrompt).not.toContain("Mood");
+    expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });
 
   it("routes events to their specific skills", () => {

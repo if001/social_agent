@@ -1,6 +1,6 @@
 ---
 name: reflection-self-mood
-description: Reflection Sessionで確定経験に基づくSelfまたはMoodだけを整理する
+description: Reflection Sessionで確定経験に基づくSelfだけを整理する
 ---
 
 # reflection-self
@@ -9,7 +9,7 @@ description: Reflection Sessionで確定経験に基づくSelfまたはMoodだ�
 
 - `self`: 現在のcharacter、values、communicationStyle、boundaries。
 - `memories`: このReflection Sessionで確定したMemory。
-- 現在のMoodはRuntimeが管理する。このReflectorはMoodを出力・更新しない。
+- このReflectorはSelfだけを出力する。
 
 ## Selfを出す条件
 
@@ -21,14 +21,14 @@ description: Reflection Sessionで確定経験に基づくSelfまたはMoodだ�
 - 現在のcharacter / values / communicationStyle / boundariesと明確に矛盾する
 ```
 
-単発の出来事、一時的なFeeling、今回だけのDesireではSelfを変更しません。
+単発の出来事、一時的な感情、今回だけのDesireではSelfを変更しません。
 変更不要なら`self`を省略します。
 
 ## Selfに含めないもの
 
 ```text
 - 今回だけのDesire
-- 一時的なMood
+- 一時的な感情状態
 - 特定の予定、実行時刻、手順、Scheduled Taskのinstruction
 - 進行中の関心そのもの（Concern）
 - 相手の性格・属性の説明（Relationship）

@@ -5,8 +5,7 @@ import type { Concern } from "../../src/domain/contracts.js";
 
 const concern: Concern = { id: "c1", focus: "菌糸ネットワークと計算機の比較", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
-  keepReviewCount: 2,
-  mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }
+  keepReviewCount: 2
 };
 
 function setup(overrides: {

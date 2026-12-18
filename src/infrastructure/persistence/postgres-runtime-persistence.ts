@@ -3,7 +3,7 @@ import { errorLogContext, noopLogger, type Logger } from "../../observability/lo
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
 import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
-import type { AgentStatePatchResult } from "../../application/agent-state-patch.js";
+import type { EmotionEventResult } from "../../application/emotion-runtime.js";
 import { DomainError, type AgentCoreInput, type AgentRunResult, type DomainEvent, type MessageEnvelope, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { PostgresEventTransaction } from "./event-transaction.js";
 import { PostgresUnitOfWork } from "./postgres.js";
@@ -148,7 +148,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { correlations: correlations.length, rateWindows: rateWindows.length };
     });
   }
-  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: AgentStatePatchResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: unknown, conversationTransition?: unknown, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
+  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: unknown, conversationTransition?: unknown, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
     const validatedTools = this.#validTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;
@@ -201,9 +201,10 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       receiptPreclaimed,
       ...(observationGate === undefined ? {} : { observationGate }),
       run: { id: input.run.runId, inputStateVersion: input.currentSelf.version, inputSnapshot: decisionInputSnapshot(input), ...(activeConcernId === undefined ? {} : { activeConcernId }), startedAt: new Date(input.run.occurredAt), result: { ...result, memoryRetrievalTrace: input.memoryRetrievalTrace } },
-      stateValues: { mood: update.state.mood },
-      changes: update.changes.map((change) => ({ ...change, id: this.ids.next(), reason: "AgentTurn patch", evidenceIds: [change.eventId] })),
-      concernActivities: [...update.concernActivities, ...focusedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),
+      stateValues: {},
+      changes: [],
+      emotionChanges: update.changed,
+      concernActivities: [...(update.concernActivities ?? []), ...focusedConcerns].map((activity, index) => ({ ...activity, id: `runtime:${input.run.runId}:${String(index)}:${activity.kind}:${activity.concernId}` })),
       toolExecutions: validatedTools,
       outbox: outgoing,
       ...(conversation === undefined ? {} : { conversation }),

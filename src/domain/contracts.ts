@@ -1,14 +1,15 @@
 import { z } from "zod";
 
 import { StaticSubstrateProfileSchema, SubstrateViewSchema } from "../application/substrate.js";
-import { EmotionCodes, MotiveKindCodes, motiveKindLabels } from "./agent-state-metadata.js";
+import { MotiveKindCodes, motiveKindLabels } from "./agent-state-metadata.js";
+import { EmotionAppraisalSchema, EmotionEpisodeSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema } from "./emotion.js";
 
 const Id = z.string().min(1);
 const Instant = z.iso.datetime({ offset: true });
 const NaturalLanguage = z.string().trim().min(1).max(16_000);
 export const CurrentSelfIdentitySchema = z.string().trim().min(1).max(600).describe("Agentが自分が誰であるかを表す現在の自己認識。出来事の履歴、現在のTask、今回のDesireは書かない");
 export const CurrentDispositionSchema = z.string().trim().min(1).max(800).describe("価値を感じやすい対象と意味づけの持続的な傾向。今回の出来事の結論や実行計画は書かない");
-export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe("現在の自己理解・継続する役割・現在の変化を、2〜4文の現在形で表す。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desireは書かない。履歴はMemoryへ残す");
+export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe("現在の自己理解・継続する役割・現在の変化を、2〜4文の現在形で表す。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的な感情状態 / Desireは書かない。履歴はMemoryへ残す");
 /**
  * Stored Self is deliberately more permissive than the model-facing writer.
  * A deployment can contain Self written before the current output bounds were
@@ -16,7 +17,7 @@ export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe
  * writer still uses SelfSchema below, so newly persisted values converge on
  * the bounded shape without silently rewriting old state during a read.
  */
-export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("このAgentから見た相手の人物像と現在の関係理解を2〜4文で表す。価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感だけを書き、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果、Task名・ファイル名・channel名、現在のConcern、一時的なMood / Desire、Agent自身の行動計画は書かない。未確認は断定せず「〜と理解している」と書く");
+export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("このAgentから見た相手の人物像と現在の関係理解を2〜4文で表す。価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感だけを書き、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果、Task名・ファイル名・channel名、現在のConcern、一時的な感情状態 / Desire、Agent自身の行動計画は書かない。未確認は断定せず「〜と理解している」と書く");
 export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("複数Eventにわたり残る一つの関心対象。初見で意味が分かる具体的な対象を1文で書く。会話内の略語・造語・引用語は説明なしに使わない。検証・調査・理解などの行動は含めない。また、手順、日時、採点方法、結果、根拠、会話ログ、配送先は含めない。");
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
 export type MotiveKind = z.infer<typeof MotiveKindSchema>;
@@ -35,33 +36,6 @@ export type AgentDesire = z.infer<typeof AgentDesireSchema>;
 const AgentContent = z.string().trim().min(1).max(6_000).describe("外部へ届ける唯一の本文。既定は2文以内・120文字以内。明示的な説明・比較・手順・レポート要求がある場合だけ長くし、その場合も最初の2文で結論を言う");
 const AgentReason = z.string().trim().min(1).max(800);
 const AgentStateDescription = z.string().trim().min(1).max(800);
-export const EmotionSchema = z.enum(EmotionCodes);
-export type Emotion = z.infer<typeof EmotionSchema>;
-export const AffectSchema = z.object({
-  emotion: EmotionSchema.describe("今回の経験で生じた感情カテゴリ"),
-  intensity: z.number().int().min(1).max(5).describe("今回の短期Feelingの強さ。1は弱く、5は非常に強い")
-}).strict();
-export type Affect = z.infer<typeof AffectSchema>;
-export const EventFeeling = z.array(AffectSchema).min(1).max(3).superRefine((affects, context) => {
-  if (new Set(affects.map(({ emotion }) => emotion)).size !== affects.length) context.addIssue({ code: "custom", message: "Feeling must not repeat an emotion" });
-}).describe("今回のEventで今生じた短期Feeling。1〜3件の感情カテゴリと強度だけを返す。出来事、理由、願望、計画、Action、Moodは含めない");
-export type Feeling = z.infer<typeof EventFeeling>;
-
-export const AffectLevelSchema = z.number().min(0).max(100);
-export const MoodSchema = z.object({
-  updatedAt: Instant.describe("Moodを最後に減衰・加算した時刻"),
-  levels: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}).describe("感情カテゴリごとの減衰累積値。LLMは更新しない")
-}).strict().describe("RuntimeがFeelingの減衰累積から決定論的に保つ持続的Mood");
-export type Mood = z.infer<typeof MoodSchema>;
-export const AffectDynamicsEntrySchema = z.object({ halfLifeEvents: z.number().positive(), gain: z.number().nonnegative(), maxLevel: z.number().positive().max(100) }).strict();
-export type AffectDynamicsEntry = z.infer<typeof AffectDynamicsEntrySchema>;
-export const AffectDynamicsSchema = z.object({
-  default: AffectDynamicsEntrySchema,
-  emotions: z.partialRecord(EmotionSchema, AffectDynamicsEntrySchema.partial()).default({})
-}).strict();
-export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
-export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeEvents: 4, gain: 1, maxLevel: 20 }, emotions: {} };
-
 const SelfAspectSchema = z.object({
   character: z.string().trim().min(1).max(1000).optional(),
   values: z.string().trim().min(1).max(1000).optional(),
@@ -116,7 +90,6 @@ export type ConcernActivityIntent = z.infer<typeof ConcernActivityIntentSchema>;
 
 
 export const AgentStateSchema = z.object({
-  mood: MoodSchema,
   concerns: z.array(ConcernSchema)
 });
 export type AgentState = z.infer<typeof AgentStateSchema>;
@@ -146,8 +119,9 @@ export const EpisodicMemorySchema = z.object({
 export type EpisodicMemory = z.infer<typeof EpisodicMemorySchema>;
 
 export const EventAssessmentSchema = z.object({
-  feeling: EventFeeling.optional()
-}).strict().describe("今回のEvent処理終了時に残る短期的なFeeling。持続するMoodはRuntimeが算出する");
+  emotions: z.array(EmotionAppraisalSchema).max(3).optional(),
+  emotionResolutions: z.array(EmotionResolutionSchema).max(5).optional()
+}).strict().describe("今回のEventで生じた対象付き感情評価と、対象が解消した感情の指定");
 export type EventAssessment = z.infer<typeof EventAssessmentSchema>;
 
 
@@ -218,10 +192,8 @@ export const InitialSelfConfigSchema = z.object({
   }).strict(),
   personModels: z.array(InitialPersonModelConfigSchema).min(1),
   initialState: z.object({
-    mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
     concerns: z.array(ConcernSchema).default([])
-  }).default({ mood: {}, concerns: [] }),
-  affectDynamics: AffectDynamicsSchema.optional(),
+  }).default({ concerns: [] }),
   attention: AttentionWeightsSchema.optional(),
   substrate: StaticSubstrateProfileSchema.optional()
 }).strict().superRefine((value, context) => {
@@ -522,7 +494,7 @@ export const PredictionEvaluationSchema = z.object({
   match: z.enum(["primary", "alternative", "unexpected", "undecidable"]).describe("観測が予測候補に一致したか。候補外はunexpected、判断不能はundecidable"),
   surprise: z.enum(["none", "low", "medium", "high", "unknown"]).describe("予測と観測のずれの大きさ。離散値"),
   interpretation: NaturalLanguage.describe("予測と今回の発話のずれを、Agentがどう受け取ったか。観測事実と混ぜない")
-}).strict().describe("候補ごとの予測誤差評価。MeaningやFeelingは含めない");
+}).strict().describe("候補ごとの予測誤差評価。Meaningや感情評価は含めない");
 export type PredictionEvaluation = z.infer<typeof PredictionEvaluationSchema>;
 export const PredictionOutputSchema = z.object({
   predictions: z.object({
@@ -544,7 +516,7 @@ export const PredictionContextSchema = z.object({
   agentId: Id,
   previousPrediction: z.object({ id: Id, createdAt: Instant, output: PredictionOutputSchema }).optional(),
   previousAction: FinalActionSchema.optional().describe("前回Predictionを作ったsource Runで確定したAction。今回の発話が前回応答にどう反応したかを読む補助信号であり、現在のActionを拘束しない"),
-  g3Summary: NaturalLanguage.optional().describe("G3のfindingとhypothesisを区別して並べた短い要約。findingは取得済み根拠に基づく情報、hypothesisは未確定の解釈であり、どちらも発話・Feeling・保存を強制しない"),
+  g3Summary: NaturalLanguage.optional().describe("G3のfindingとhypothesisを区別して並べた短い要約。findingは取得済み根拠に基づく情報、hypothesisは未確定の解釈であり、どちらも発話・感情・保存を強制しない"),
   reconsideration: z.object({
     target: z.enum(["previous-response", "interpretation", "next-user-turn"]),
     previousAction: FinalActionSchema.optional(),
@@ -629,6 +601,7 @@ export const AgentCoreInputSchema = z.object({
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,
+  emotionEpisodes: z.array(EmotionEpisodeSchema).default([]),
   otherPersonModels: z.array(PersonModelViewSchema).default([]),
   memories: z.array(MemorySchema),
   memoryRetrievalTrace: z.array(MemoryRetrievalTraceSchema).default([]),
@@ -649,6 +622,7 @@ export const AgentCoreInputSchema = z.object({
   if (value.predictionContext !== undefined && value.predictionContext.agentId !== value.run.agentId) context.addIssue({ code: "custom", message: "prediction context belongs to another agent" });
   if (value.otherPersonModels.some(({ observerAgentId }) => observerAgentId !== value.run.agentId)) context.addIssue({ code: "custom", message: "other person model belongs to another observer" });
   if (value.otherPersonModels.some(({ subjectId }) => subjectId === value.run.agentId)) context.addIssue({ code: "custom", message: "self person model cannot be an other person model" });
+  if (value.emotionEpisodes.some(({ agentId }) => agentId !== value.run.agentId)) context.addIssue({ code: "custom", message: "emotion episode belongs to another agent" });
 });
 export type AgentCoreInput = z.infer<typeof AgentCoreInputSchema>;
 

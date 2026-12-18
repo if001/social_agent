@@ -19,27 +19,12 @@ export function eventDecisionView(detail: Detail, snapshot: Row | undefined): Ro
   const output = result?.output as Row | undefined;
   return {
     selectedConcern: selectedConcernView(detail, snapshot) ?? "なし",
-    feeling: (result?.assessment as Row | undefined)?.feeling ?? [],
+    emotions: (result?.assessment as Row | undefined)?.emotions ?? [],
+    emotionResolutions: (result?.assessment as Row | undefined)?.emotionResolutions ?? [],
     desire: output?.desire ?? "なし",
     action: output?.action ?? "なし",
     failureReason: run?.failureReason
   };
-}
-
-export function moodChanges(detail: Detail): readonly Row[] {
-  const changes: Row[] = [];
-  for (const change of rows(detail.stateChanges).filter((item) => item.target === "mood")) {
-    const before = (change.before as Row | undefined)?.levels as Row | undefined;
-    const after = (change.after as Row | undefined)?.levels as Row | undefined;
-    const emotions = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
-    for (const emotion of emotions) {
-      const beforeValue = count(before?.[emotion]);
-      const afterValue = count(after?.[emotion]);
-      if (beforeValue === afterValue) continue;
-      changes.push({ emotion, before: beforeValue, after: afterValue, delta: Number((afterValue - beforeValue).toFixed(3)) });
-    }
-  }
-  return changes;
 }
 
 export function eventSpeakerView(event: Row): Row {
@@ -56,7 +41,7 @@ export function eventSpeakerView(event: Row): Row {
 
 export function eventCommitView(detail: Detail): Row {
   const focused = rows(detail.concernActivities).filter((activity) => activity.kind === "focused").map((activity) => ({ id: text(activity.concernId), focus: text(activity.focus), at: activity.occurredAt }));
-  return { mood: moodChanges(detail), focusedConcerns: focused, outboxCreated: rows(detail.outbox).length };
+  return { focusedConcerns: focused, outboxCreated: rows(detail.outbox).length };
 }
 
 export function eventPostProcessView(detail: Detail): Row {
@@ -75,4 +60,4 @@ export function eventPostProcessView(detail: Detail): Row {
   };
 }
 
-export const eventViewScript = [rows, text, count, eventSpeakerView, moodChanges, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");
+export const eventViewScript = [rows, text, count, eventSpeakerView, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");

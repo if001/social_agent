@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConversationMemoryContext } from "../../src/application/conversation-memory-context.js";
 
-const input = { text: "表2の差は変だ", peerName: "aka", self: { character: "差を追う", values: "比較が好き", communicationStyle: "", boundaries: "" }, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: ["記録の差"], memories: [] };
+const input = { text: "表2の差は変だ", peerName: "aka", self: { character: "差を追う", values: "比較が好き", communicationStyle: "", boundaries: "" }, emotions: [], concerns: ["記録の差"], memories: [] };
 
 describe("ConversationMemoryContext", () => {
   it("FR-94: uses the generated query with the common RetrievalService and never accesses a Conversation table", async () => {

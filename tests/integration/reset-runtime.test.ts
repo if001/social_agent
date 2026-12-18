@@ -31,7 +31,7 @@ describeDatabase("reset runtime", () => {
     await pool.query("INSERT INTO web_resources(id,canonical_url,first_seen_at,last_seen_at) VALUES ('reset-web-resource','https://example.com/reset',now(),now())");
     await pool.query("INSERT INTO web_snapshots(id,resource_id,agent_id,fetched_url,title,raw_file_path,content_hash,fetched_at,source_run_id,source_tool_call_id) VALUES ('reset-web-snapshot','reset-web-resource',$1,'https://example.com/reset','reset title','var/web-archive/reset.html','reset-hash',now(),'reset-run','reset-tool')", [config.agent.id]);
     await pool.query("UPDATE agents SET config='{\"persona\":\"keep\"}'");
-    await pool.query("UPDATE agent_states SET mood='changed',version=99");
+    await pool.query("UPDATE agent_states SET version=99");
     await pool.query("INSERT INTO agent_lock_keys(agent_id,lock_key) VALUES ($1,765432109)", [config.agent.id]);
     await writeFile(`${root}/message.json`, "test");
     await lock.query("SELECT pg_advisory_lock(765432109::bigint)");
@@ -47,10 +47,8 @@ describeDatabase("reset runtime", () => {
     expect(resetSelf.rows).toMatchObject([{ aspect: "character", confidence: "confirmed" }, { aspect: "values", confidence: "inferred" }]);
     expect(resetSelf.rows).toHaveLength(2);
     expect(resetSelf.rows[0]?.summary).not.toBe("changed");
-    const resetState = (await pool.query<{ version: number; mood: { updatedAt: string; levels: unknown } }>("SELECT version,mood_vector AS mood FROM agent_states")).rows[0];
+    const resetState = (await pool.query<{ version: number }>("SELECT version FROM agent_states")).rows[0];
     expect(resetState?.version).toBe(0);
-    expect(resetState?.mood.updatedAt).toEqual(expect.any(String));
-    expect(resetState?.mood.levels).toEqual(config.initialState.mood);
     expect((await pool.query<{ config: unknown }>("SELECT config FROM agents")).rows[0]?.config).toEqual({ persona: "keep" });
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM autonomous_schedules")).rows[0]?.count).toBe("4");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM reflection_runs")).rows[0]?.count).toBe("0");

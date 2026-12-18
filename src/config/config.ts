@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { parse } from "dotenv";
 import { z } from "zod";
 
-import { DefaultAffectDynamics, type AffectDynamics, type AttentionWeights, type BotPersona } from "../domain/contracts.js";
+import type { AttentionWeights, BotPersona } from "../domain/contracts.js";
 import type { StaticSubstrateProfile } from "../application/substrate.js";
 import { loadPersonaFile } from "./persona.js";
 import { loadExplorationDomainCatalog } from "./exploration-domains.js";
@@ -111,7 +111,6 @@ const ConfigSchema = z.object({
 export type AppConfig = {
   readonly botId: string;
   readonly persona?: BotPersona;
-  readonly affectDynamics: AffectDynamics;
   readonly substrate?: StaticSubstrateProfile;
   readonly attentionWeights?: AttentionWeights;
   readonly explorationDomains: readonly string[];
@@ -173,12 +172,10 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   let peers: AgentPeers = { version: 1, agentId: value.BOT_ID, peers: [] };
   try { peers = await loadAgentPeersFile(resolve(cwd, "config", "agent-peers", `${value.BOT_ID}.yaml`), value.BOT_ID); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-  let affectDynamics: AffectDynamics = DefaultAffectDynamics;
   let substrate: StaticSubstrateProfile | undefined;
   let attentionWeights: AttentionWeights | undefined;
   try {
     const initialSelf = await loadInitialSelfFile(resolve(cwd, "config", "initial-self", `${value.BOT_ID}.yaml`));
-    affectDynamics = initialSelf.affectDynamics ?? DefaultAffectDynamics;
     substrate = initialSelf.substrate;
     attentionWeights = initialSelf.attention;
   }
@@ -188,7 +185,6 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   return {
     botId: value.BOT_ID,
     ...(persona === undefined ? {} : { persona }),
-    affectDynamics,
     ...(substrate === undefined ? {} : { substrate }),
     ...(attentionWeights === undefined ? {} : { attentionWeights }),
     explorationDomains,

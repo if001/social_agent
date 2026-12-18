@@ -1,4 +1,6 @@
 import type { MemoryIntent, MessageEnvelope, ToolExecutionRecord } from "../../domain/contracts.js";
+import type { EmotionEpisode } from "../../domain/emotion.js";
+import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import type { IdGenerator, MemoryEmbedding } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { AgentStateRepository } from "./postgres.js";
@@ -16,6 +18,7 @@ export type CommitEventInput = {
   readonly observationGate?: { readonly decision: "ignore" | "engage"; readonly reason: string; readonly input?: unknown; readonly modelCalls: number; readonly retrievalCount: number; readonly failureReason?: string };
   readonly run: { readonly id: string; readonly inputStateVersion: number; readonly inputSnapshot?: unknown; readonly activeConcernId?: string; readonly startedAt: Date; readonly result: unknown };
   readonly stateValues: Readonly<Record<string, unknown>>;
+  readonly emotionChanges?: readonly EmotionEpisode[];
   readonly changes: readonly { readonly id: string; readonly target: string; readonly operation: string; readonly before: unknown; readonly after: unknown; readonly evidenceIds: readonly string[] }[];
   readonly concernActivities?: readonly { readonly id: string; readonly concernId: string; readonly kind: string; readonly eventId: string; readonly sourceConcernId?: string | undefined; readonly evidenceMemoryIds?: readonly string[] | undefined }[];
   readonly memoryIntents?: readonly MemoryIntent[];
@@ -64,6 +67,7 @@ export class PostgresEventTransaction {
       }
       const repository = new AgentStateRepository(client);
       await repository.update(input.event.agentId, input.run.inputStateVersion, input.stateValues);
+      if ((input.emotionChanges?.length ?? 0) > 0) await new PostgresEmotionEpisodeRepository({ db: client }).saveChanges(input.emotionChanges ?? []);
       if (input.changes.length > 0) await client.insert(stateChanges).values(input.changes.map((change) => ({ id: change.id, runId: input.run.id, target: change.target, operation: change.operation, before: change.before, after: change.after, evidenceIds: change.evidenceIds })));
       if ((input.concernActivities?.length ?? 0) > 0) await client.insert(concernActivities).values((input.concernActivities ?? []).map((activity) => ({ id: activity.id, concernId: activity.concernId, kind: activity.kind, sourceConcernId: activity.sourceConcernId ?? null, eventId: activity.eventId, runId: input.run.id, evidenceMemoryIds: activity.evidenceMemoryIds ?? [], occurredAt: input.event.occurredAt }))).onConflictDoNothing();
       for (const [index, intent] of (input.memoryIntents ?? []).entries()) {

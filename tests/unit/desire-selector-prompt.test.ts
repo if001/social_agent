@@ -21,7 +21,8 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("otherPersonModels");
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("memories");
-    expect(desireSelectorSystemPrompt).toContain("mood");
+    expect(desireSelectorSystemPrompt).toContain("emotionEpisodes");
+    expect(desireSelectorSystemPrompt).not.toContain("Mood");
     expect(desireSelectorSystemPrompt).toContain("predictionContext");
     expect(desireSelectorSystemPrompt).toContain("attentionCandidates");
     expect(desireSelectorSystemPrompt).toContain("substrateBoundary");
@@ -62,10 +63,10 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("未充足aspect");
   });
 
-  it("uses Mood only as a weight after Event/Concern/constraints", () => {
-    expect(desireSelectorSystemPrompt).toContain("Moodだけでfocusやintentionを決めない");
-    expect(desireSelectorSystemPrompt).toContain("boredom高");
-    expect(desireSelectorSystemPrompt).toContain("anxiety/vigilance高");
+  it("uses emotion episodes only as a weight after Event/Concern/constraints", () => {
+    expect(desireSelectorSystemPrompt).toContain("感情Episodeだけでfocusやintentionを決めない");
+    expect(desireSelectorSystemPrompt).toContain("boredomが高い");
+    expect(desireSelectorSystemPrompt).toContain("fear / anxietyが高い");
     expect(desireSelectorSystemPrompt).toContain("低エネルギー");
     expect(desireSelectorSystemPrompt).toContain("motiveKindは「focusに対して何をしたいか」");
     expect(desireSelectorSystemPrompt).toContain("curiosity: understand / explore");
@@ -77,14 +78,14 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("予測候補だけでfocusやintentionを決めない");
   });
 
-  it("turns accumulated Mood into a visible next-turn expression policy", () => {
-    const mood = (levels: Record<string, number>) => ({ updatedAt: "2026-12-10T00:00:00.000Z", levels }) as never;
-    expect(desireExpressionPolicy(mood({ anger: 8 }), "challenge")).toMatchObject({ tone: "angry", intensity: "high" });
-    expect(desireExpressionPolicy(mood({ anger: 8 }), "challenge").guidance).toContain("反発");
-    expect(desireExpressionPolicy(mood({ sadness: 5 }), "rest")).toMatchObject({ tone: "sad", intensity: "medium" });
-    expect(desireExpressionPolicy(mood({ sadness: 5 }), "rest").guidance).toContain("落胆");
-    expect(desireExpressionPolicy(mood({ boredom: 5 }), "explore").guidance).toContain("飽き");
-    expect(desireExpressionPolicy(mood({}), "understand")).toMatchObject({ tone: "neutral", intensity: "low" });
+  it("turns target-directed emotion episodes into a visible next-turn expression policy", () => {
+    const episode = (emotion: string, intensity: number, status: "active" | "residual" = "active") => ({ id: "e", agentId: "a", emotion, targetKind: "subject", targetLabel: "アカ", sourceKinds: ["external"], intensity, status, origin: "agent", createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" }) as never;
+    expect(desireExpressionPolicy([episode("anger", 80)], "challenge")).toMatchObject({ tone: "angry", intensity: "high" });
+    expect(desireExpressionPolicy([episode("anger", 80)], "challenge").guidance).toContain("反発");
+    expect(desireExpressionPolicy([episode("sadness", 40)], "rest")).toMatchObject({ tone: "sad", intensity: "medium" });
+    expect(desireExpressionPolicy([episode("sadness", 40)], "rest").guidance).toContain("落胆");
+    expect(desireExpressionPolicy([episode("boredom", 40)], "explore").guidance).toContain("飽き");
+    expect(desireExpressionPolicy([], "understand")).toMatchObject({ tone: "neutral", intensity: "low" });
   });
 
   it("derives the execution policy from the selected intention", () => {

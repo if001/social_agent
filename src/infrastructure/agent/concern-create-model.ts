@@ -13,7 +13,6 @@ const concernInputGuide = `入力:
 - self: 現在のcharacter、values、communicationStyle、boundaries。
 - otherPersonModels: 現在の相手理解。IDは含まない。
 - concernFocusContext: 対象subjectの basicGaps / basicCoverage / topicBreadth / topicDepth / personModelCoverage / weights。
-- mood: 現在のMood。
 - recentExperiences: 最近の経験。summaryとfacts。
 - experience: 今回のEventで確定した経験。summaryとfacts。
 - observation: 今回のEventの観測。summaryとfacts。
@@ -46,7 +45,7 @@ focusを決めた後、focusに対して自分が何をしたいかの方向性�
 1. focusと入力根拠を照合し、上の条件に実際に当てはまるmotiveKindだけを候補にする。
 2. 複数候補がある場合、focusに対して最も強く働くものを主motiveとして先頭にする。
 3. 2件目以降は、主motiveとは別の行為方向が独立した根拠を持つ場合だけ追加する。近い意味のmotiveを並べない。
-4. Mood・currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
+4. currentDesire・話題の分類だけからmotiveKindを選ばない。これらは根拠の補助であり、主motiveの根拠にはしない。
 5. reasonには、どの入力（Memory・経験・Relationship・約束・selfChangeなど）がmotiveKindの根拠かを書く。`;
 
 const personKnowingGuidance = `concernFocusContextの使い方:
@@ -62,7 +61,7 @@ export const concernPolicySystemPrompt = `あなたはAgentが次のConcernを�
 
 手順:
 1. trigger、observation、experience、parentを確認する。parentがなければindependent。
-2. previousCloseReasonがstagnant / bored / stale / abandoned、又はmoodのboredomが高いなら、同じplay・Concernを続ける候補を避け、distantを優先する。親と性質を共有する候補があればbridge。
+2. previousCloseReasonがstagnant / bored / stale / abandonedなら、同じplay・Concernを続ける候補を避け、distantを優先する。親と性質を共有する候補があればbridge。
 3. experienceが親の下位問い・失敗・詳細ならdeepen。
 4. explorationCandidatesが親と性質を共有するならbridge。
 5. それ以外はdeepen。
@@ -77,7 +76,7 @@ export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["po
       ? "親の性質を一つ抽象化し、その性質を共有する別の対象へ関心を移す。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。otherPersonModelsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
       : policy === "distant"
         ? "親から離れた対象へ関心を移す。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。otherPersonModelsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事のある対象を抽出し関心対象とする。記事の要約はしない。"
-        : "親のない独立した関心を、Self・otherPersonModels・Mood・Desire・Memoryから作る。otherPersonModelsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
+        : "親のない独立した関心を、Self・otherPersonModels・Desire・Memoryから作る。otherPersonModelsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
   return `次の持続的Concernを一つ、指定されたfunction toolで返す。${concernInputGuide}
 
 
@@ -129,7 +128,6 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     self: input.self,
     otherPersonModels: input.otherPersonModels.slice(0, 8),
     ...concernFocusModelView(input.concernFocusContext),
-    mood: input.mood,
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
     memories: input.memories.slice(0, 8),

@@ -103,7 +103,7 @@ describe("Agent Debug UI", () => {
     const query: SqlQuery = <T>(sql: string, values: readonly unknown[] = []) => {
       calls.push({ sql, values });
       if (sql.includes("FROM agents a JOIN")) return Promise.resolve([{ id: "ao" }] as T[]);
-      if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }] as T[]);
+      if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ }] as T[]);
       if (sql.includes("FROM conversation_route_decisions")) return Promise.resolve([{ decision: "ignore", reason: "route" }] as T[]);
       if (sql.includes("FROM conversations c")) return Promise.resolve([{ goal: "goal", status: "active", counterpart: "aka" }] as T[]);
       if (sql.includes("WITH RECURSIVE")) return Promise.resolve([{ messageId: "message-1" }] as T[]);
@@ -146,9 +146,9 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM autonomous_schedules"))?.sql).not.toContain("exploration_cursor");
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.values).toEqual(["ao", 100]);
     expect(calls.find(({ sql, values }) => sql.includes("FROM agent_runs") && values.length === 2)?.sql).toContain("e.observation#>>'{content,targetKind}'");
-    expect(overview?.state).toEqual({ mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [], relationships: [] });
-    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).toContain("mood_vector AS mood");
-    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).not.toContain("SELECT mood,");
+    expect(overview?.state).toEqual({ concerns: [], relationships: [] });
+    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).not.toContain("mood_vector");
+    expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).toContain("version");
     expect(overview?.conversations).toEqual([expect.objectContaining({ goal: "goal", status: "active" })]);
     expect(overview?.conversationMessages).toEqual([expect.objectContaining({ messageId: "message-1" })]);
     expect(overview?.conversationRouteDecisions).toEqual([expect.objectContaining({ decision: "ignore" })]);
@@ -294,7 +294,7 @@ describe("Agent Debug UI", () => {
   });
 
   it("NFR-12: serves SQL metrics for the selected Agent", async () => {
-    const metrics = { windowDays: 7, generatedAt: new Date("2026-01-01T00:00:00.000Z"), concern: { active: 1, total: 2 }, mood: { current: { curiosity: 3 } }, conversation: { total: 1 }, self: {}, memory: {}, relationship: {}, autonomy: {} };
+    const metrics = { windowDays: 7, generatedAt: new Date("2026-01-01T00:00:00.000Z"), concern: { active: 1, total: 2 }, conversation: { total: 1 }, self: {}, memory: {}, relationship: {}, autonomy: {} };
     const repository = { getMetrics: (agentId: string, days: number) => { expect(agentId).toBe("ao"); expect(days).toBe(7); return Promise.resolve(metrics); } } as unknown as DebugUiRepository;
     const server = createDebugUiServer(repository);
     const response = await request(server, "/api/agents/ao/metrics?days=7");
@@ -330,7 +330,6 @@ describe("Agent Debug UI", () => {
         { concernId: "concern-1", kind: "focused", focus: "穴の二層モデルを確かめたい", status: "active", occurredAt: "2026-12-02T08:57:43.000Z" },
       ],
       stateChanges: [
-        { target: "mood", operation: "set", before: { levels: { joy: 2, relief: 4 } }, after: { levels: { joy: 5, relief: 4 } }, evidenceIds: [] },
         { target: "concerns", operation: "progress", before: { id: "concern-1", focus: "同じ" }, after: { id: "concern-1", focus: "同じ" }, evidenceIds: [] }
       ],
       memoryMutations: [{ operation: "create" }, { operation: "update" }],
@@ -339,10 +338,9 @@ describe("Agent Debug UI", () => {
       derivedEvents: [], predictions: [], predictionEvaluations: [], g3Tasks: [], scheduledTasks: []
     };
     const snapshot = { state: { concerns: [{ id: "concern-1", focus: "穴の二層モデルを確かめたい", status: "active" }] } };
-    const run = { result: { assessment: { feeling: [{ emotion: "relief", intensity: 3 }] }, output: { desire: { focus: "確認", intention: "verify" }, action: { type: "respond", content: "了解" } } }, failureReason: undefined };
-    expect(eventDecisionView({ ...detail, run }, snapshot)).toMatchObject({ selectedConcern: { id: "concern-1" }, feeling: [{ emotion: "relief", intensity: 3 }], action: { type: "respond" } });
+    const run = { result: { assessment: { emotions: [{ emotion: "relief", targetKind: "event", targetLabel: "確認", sourceKinds: ["external"], intensity: 3 }] }, output: { desire: { focus: "確認", intention: "verify" }, action: { type: "respond", content: "了解" } } }, failureReason: undefined };
+    expect(eventDecisionView({ ...detail, run }, snapshot)).toMatchObject({ selectedConcern: { id: "concern-1" }, emotions: [{ emotion: "relief", intensity: 3 }], action: { type: "respond" } });
     const commit = eventCommitView({ ...detail, run });
-    expect(commit.mood).toEqual([{ emotion: "joy", before: 2, after: 5, delta: 3 }]);
     expect(commit.focusedConcerns).toEqual([expect.objectContaining({ id: "concern-1" })]);
     expect(commit.outboxCreated).toBe(1);
     const post = eventPostProcessView({ ...detail, run });

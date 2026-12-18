@@ -6,7 +6,6 @@ import { modelOutputJsonSchema } from "./model-json-schema.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { projectToolResultForModel } from "./tool-result-model-view.js";
 import { describeConcern } from "../../domain/agent-state-view.js";
-import { EmotionCodes } from "../../domain/agent-state-metadata.js";
 import { createDeepAgent, FilesystemBackend } from "deepagents";
 import { resolve } from "node:path";
 import { toolStrategy, type TypedToolStrategy } from "langchain";
@@ -15,19 +14,21 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, EventFeeling, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { EmotionAppraisalSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema, EmotionCodes, toEmotionEpisodeView } from "../../domain/emotion.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
 type DeepAgentToolsOption = NonNullable<NonNullable<Parameters<typeof createDeepAgent>[0]>["tools"]>;
 
 const AgentCoreFlatOutputSchema = z.object({
-  feeling: EventFeeling.optional().describe(`今回だけの短期的な感情を、1〜3個の感情名と強度(1〜5)で返す。配列の各要素はemotionとintensityを必須で持ち、emotionは ${EmotionCodes.join(", ")} のみ。出来事の説明、理由、願望、計画、Action、持続するMoodは返さない。特に残る感情がなければ省略する`),
+  emotions: z.array(EmotionAppraisalSchema).max(3).optional().describe(`今回のEventで生じた対象付き感情評価。emotionは ${EmotionCodes.join(", ")} のみ。各要素にemotion、targetKind、targetLabel、causeLabel、sourceKinds、intensity（1〜5）を持つ。なければ省略する`),
+  emotionResolutions: z.array(EmotionResolutionSchema).max(5).optional().describe("今回のEventで対象や原因が解消したactiveな感情。emotion、targetKind、targetLabel、causeLabelを指定する。なければ省略する"),
   actionType: z.enum(["respond", "no-external-action"]).describe("今回確定するAction。発話するならrespond、発話しないならno-external-actionを選ぶ。拒否、保留、実行しない通知も、相手に言うならrespond本文として表す。他のエージェントから直接話しかけられた場合は、replyだけを理由にせず、会話目的を進める新しい問い・事実・反論・依頼・自分の動機がなければno-external-actionを選ぶ。自分宛でない共有投稿では、具体的な未解決の問い、実質的な反論・訂正・新事実、長期的な関心や約束の次行為を変える差分、自発的な遊び・感情・表現がなければno-external-actionを選ぶ。自律的に過ごす内部イベントではrespondを必ず選ぶ。prediction-g3-resultでは、訂正・新しい問い・仮説・感情・確認要求がなければno-external-actionを選べる。新しい長期的関心を形成する内部イベントではno-external-actionを選ぶ"),
   content: z.string().trim().min(1).max(6_000).optional().describe("respondで配送する唯一の本文。拒否、保留、非実行を伝える場合も本文として書く。respondでは必須。内部判断、管理情報、Schema、ID、Tool traceを含めない。既定は2〜3文・120文字以内、句点は最大3つ。明示的な説明・比較・手順・レポート要求がある場合だけ長くし、その場合も最初の2文で結論を言う"),
   recipient: z.enum(["user", "channel", "peer"]).optional().describe("respondの返信先。省略時は今回の発話元へreplyする。userはユーザーへの返信、channelはチャンネルへの通常投稿、peerは他のエージェントへの返信。Bot名やDiscord情報は指定しない"),
   reason: z.string().trim().min(1).max(800).optional().describe("no-external-actionの内部理由。このActionでは必須。他のエージェントとの会話では、会話目的が満たされたこと、又は具体的な問い・差分・次行為・自発表現がないことを書く。ユーザーへ配送するcontentには混ぜない")
-}).strict().describe("今回のFeeling・Actionだけを埋める。長期記憶と相手の人物像の保存は応答後の処理へ渡す");
+}).strict().describe("今回の感情評価・解消・Actionだけを埋める。長期記憶と相手の人物像の保存は応答後の処理へ渡す");
 export const completeAgentCoreSystemPrompt = agentCoreSystemPrompt;
 
 export const AgentCorePromptViewSchema = z.object({
@@ -41,6 +42,7 @@ export const AgentCorePromptViewSchema = z.object({
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().optional(),
   expressionPolicy: DesireExpressionSchema.optional(),
+  emotionEpisodes: z.array(EmotionEpisodeViewSchema).max(12).default([]),
   personBasicValues: z.object({
     subjectKind: z.enum(["user", "peer"]),
     values: z.record(z.string(), z.string())
@@ -64,6 +66,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
+    emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     ...(personBasicValues === undefined ? {} : { personBasicValues }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],
@@ -74,23 +77,30 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
 type AgentCoreResponseFormat = TypedToolStrategy<z.infer<typeof AgentCoreFlatOutputSchema>>;
 
 export const AgentCoreModelOutputJsonSchema = modelOutputJsonSchema(AgentCoreFlatOutputSchema);
-export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。feelingはEvent終了時に残る短期感情がある場合だけ、emotionとintensityを持つ配列で指定します。no-external-actionならreasonを指定してください。";
+export const agentCoreStructuredOutputRepairMessage = "最終出力がSchema不一致です。通常Tool、本文、Markdown、action objectは返さず、構造化出力専用Toolを1回だけ呼んでください。actionTypeがrespondなら唯一の本文をcontentへ書き、配送先は必要な場合だけrecipientへuser、channel又はpeerで書いてください。省略時はEvent発話元へのreplyです。Bot名をrecipientへ書かず、同時に複数配送しません。emotionsは今回のEventで生じた感情評価を対象・原因・発生源・強度つきで指定し、emotionResolutionsは今回解消した既存感情を指定します。no-external-actionならreasonを指定してください。";
 
 function domainOutputFromFlat(value: unknown): unknown {
   const parsed = AgentCoreFlatOutputSchema.safeParse(value);
   if (!parsed.success) return value;
   const flat = parsed.data;
   const action = flat.actionType === "respond" ? { type: flat.actionType, content: flat.content, ...(flat.recipient === undefined ? {} : { recipient: flat.recipient }) } : { type: flat.actionType, reason: flat.reason };
-  return { ...(flat.feeling === undefined ? {} : { feeling: flat.feeling }), action };
+  return {
+    ...(flat.emotions === undefined ? {} : { emotions: flat.emotions }),
+    ...(flat.emotionResolutions === undefined ? {} : { emotionResolutions: flat.emotionResolutions }),
+    action
+  };
 }
 
 const AgentCoreDecisionSchema = AgentCoreOutputSchema.extend({
-  feeling: EventAssessmentSchema.shape.feeling
+  emotions: EventAssessmentSchema.shape.emotions,
+  emotionResolutions: EventAssessmentSchema.shape.emotionResolutions
 }).strict();
 
 function decisionResult(value: z.infer<typeof AgentCoreDecisionSchema>): { readonly output: AgentRunResult["output"]; readonly assessment?: EventAssessment } {
-  const { feeling, ...output } = value;
-  const assessment = feeling === undefined ? undefined : EventAssessmentSchema.parse({ feeling });
+  const { emotions, emotionResolutions, ...output } = value;
+  const assessment = emotions === undefined && emotionResolutions === undefined
+    ? undefined
+    : EventAssessmentSchema.parse({ ...(emotions === undefined ? {} : { emotions }), ...(emotionResolutions === undefined ? {} : { emotionResolutions }) });
   return { output, ...(assessment === undefined ? {} : { assessment }) };
 }
 

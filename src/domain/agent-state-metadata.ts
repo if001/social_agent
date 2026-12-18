@@ -11,19 +11,3 @@ export const motiveKindLabels: Readonly<Record<MotiveKindCode, string>> = {
   "self-continuity": "自分らしさを保ちたい",
   avoidance: "避けたい"
 };
-
-export const EmotionCodes = ["joy", "sadness", "anger", "surprise", "anxiety", "vigilance", "boredom", "relief", "pride", "curiosity"] as const;
-export type EmotionCode = typeof EmotionCodes[number];
-
-export const emotionLabels: Readonly<Record<EmotionCode, string>> = {
-  joy: "喜び",
-  sadness: "悲しみ",
-  anger: "怒り",
-  surprise: "驚き",
-  anxiety: "不安",
-  vigilance: "警戒",
-  boredom: "退屈",
-  relief: "安堵",
-  pride: "誇り",
-  curiosity: "好奇心"
-};

@@ -10,8 +10,7 @@ import { AgentRunResultSchema, type Concern } from "../../src/domain/contracts.j
 const now = "2026-02-01T00:00:00.000Z";
 const math: Concern = { id: "math", focus: "数学の予測誤差", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
-  keepReviewCount: 5,
-  mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }
+  keepReviewCount: 5
 };
 
 type Store = { concerns: Concern[]; activities: { concernId: string; kind: string; direction?: string; reason?: string }[] };
@@ -23,7 +22,6 @@ function context(self: ConcernCreationContext["self"], focusContext: ConcernFocu
   return {
     self,
     otherPersonModels: [],
-    mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} },
     recentExperiences: [{ summary: "数学の比較を続けたが進展がなかった", facts: [] }],
     memories: [{ content: "菌糸と数学の比較" }],
     concernFocusContext: focusContext,
@@ -100,7 +98,7 @@ describe("Concern lifecycle evaluation", () => {
 
   it("FR-123: a single transient feeling alone does not force a close", async () => {
     const store: Store = { concerns: [math], activities: [] };
-    const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた" }, { keepReviewCount: 1, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } });
+    const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた" }, { keepReviewCount: 1 });
     await expect(lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだclose根拠がない" });
     expect(store.concerns[0]?.status).toBe("active");
   });
@@ -121,7 +119,7 @@ describe("Concern lifecycle evaluation", () => {
   it("NFR-12, FR-90, AC-37: profile changes do not force-change an active Concern", async () => {
     for (const focusContext of [lowProfile, highProfile]) {
       const store: Store = { concerns: [math], activities: [] };
-      const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた" }, { keepReviewCount: 1, mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } }, focusContext);
+      const { lifecycle } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた" }, { keepReviewCount: 1 }, focusContext);
       await expect(lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal)).rejects.toThrow("one active");
       expect(store.concerns).toEqual([math]);
       expect(store.activities).toEqual([]);
