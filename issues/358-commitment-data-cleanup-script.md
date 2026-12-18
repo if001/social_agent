@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-18
-status: doing
+status: done
 type: fix
 plan: []
 requirements: []
@@ -27,6 +27,15 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: 0093_known_amphibian.sqlが生成SQLだけである。
-- [ ] AC-2: Commitment監査recordを削除するscriptがdry-run既定で動作する。
-- [ ] AC-3: testが通る。
+- [x] AC-1: 0093_known_amphibian.sqlが生成SQLだけである。
+- [x] AC-2: Commitment監査recordを削除するscriptがdry-run既定で動作する。
+- [x] AC-3: testが通る。
+
+
+## 実装メモ
+
+- `drizzle-kit generate`で0093_known_amphibian.sqlを再生成し、手書きのDELETEを除去した。
+- `self_change_records.field='commitments'`を削除するdry-run既定のscriptを追加した。
+- test DBではscriptのdry-runとapplyが0件で終了することを確認した。
+- 本番ではmigration実行前に`pnpm commitments:cleanup -- --apply`を実行する。
+- test DBのmigration ledger hashを生成SQLのhashへ更新した。

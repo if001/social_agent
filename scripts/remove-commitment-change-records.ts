@@ -11,8 +11,8 @@ import { selfChangeRecords } from "../src/infrastructure/persistence/schema.js";
 
 async function main(): Promise<void> {
   const apply = process.argv.includes("--apply");
-  const url = process.env.POSTGRES_URL?.replace("postgresql+psycopg://", "postgresql://");
-  if (url === undefined || url === "") throw new Error("POSTGRES_URL is required");
+  const url = (process.env.POSTGRES_URL ?? process.env.TEST_POSTGRES_URL)?.replace("postgresql+psycopg://", "postgresql://");
+  if (url === undefined || url === "") throw new Error("POSTGRES_URL or TEST_POSTGRES_URL is required");
   const pool = new Pool({ connectionString: url });
   try {
     const db = createRuntimeDatabase(pool).db;
