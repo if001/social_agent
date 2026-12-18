@@ -42,7 +42,10 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("基本情報coverageまたはpersonModelCoverageが低い場合");
     expect(desireSelectorSystemPrompt).toContain("name-gap / basic-gap / person-depthを、currentConcern・play・rest・Eventの依頼・提案より優先");
     expect(desireSelectorSystemPrompt).toContain("Eventが直接の依頼・質問・訂正であることを理由に自動的に従わない");
-    expect(desireSelectorSystemPrompt).toContain("Selfのvalues / stance / boundariesとotherPersonModelsのRelationship");
+    expect(desireSelectorSystemPrompt).toContain("Selfのvalues / boundariesとotherPersonModelsのstance");
+    expect(desireSelectorSystemPrompt).not.toContain("selfのvalues / stance");
+    expect(desireSelectorSystemPrompt).not.toContain("otherPersonModelsのRelationship");
+    expect(desireSelectorSystemPrompt).not.toContain("Eventの依頼とRelationship");
     expect(desireSelectorSystemPrompt).not.toContain("Eventが直接の依頼・質問・訂正を要求しない限り");
     expect(desireSelectorSystemPrompt).toContain("currentConcernがattentionCandidatesに含まれない場合");
     expect(desireSelectorSystemPrompt).toContain("同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合");
