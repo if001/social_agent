@@ -53,14 +53,14 @@ export const MoodSchema = z.object({
   levels: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}).describe("感情カテゴリごとの減衰累積値。LLMは更新しない")
 }).strict().describe("RuntimeがFeelingの減衰累積から決定論的に保つ持続的Mood");
 export type Mood = z.infer<typeof MoodSchema>;
-export const AffectDynamicsEntrySchema = z.object({ halfLifeMs: z.number().positive(), gain: z.number().nonnegative(), maxLevel: z.number().positive().max(100) }).strict();
+export const AffectDynamicsEntrySchema = z.object({ halfLifeEvents: z.number().positive(), gain: z.number().nonnegative(), maxLevel: z.number().positive().max(100) }).strict();
 export type AffectDynamicsEntry = z.infer<typeof AffectDynamicsEntrySchema>;
 export const AffectDynamicsSchema = z.object({
   default: AffectDynamicsEntrySchema,
   emotions: z.partialRecord(EmotionSchema, AffectDynamicsEntrySchema.partial()).default({})
 }).strict();
 export type AffectDynamics = z.infer<typeof AffectDynamicsSchema>;
-export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} };
+export const DefaultAffectDynamics: AffectDynamics = { default: { halfLifeEvents: 4, gain: 1, maxLevel: 20 }, emotions: {} };
 
 const SelfAspectSchema = z.object({
   character: z.string().trim().min(1).max(1000).optional(),

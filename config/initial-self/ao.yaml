@@ -41,7 +41,7 @@ initialState:
   concerns: []
 affectDynamics:
   default:
-    halfLifeMs: 21600000
+    halfLifeEvents: 4
     gain: 1
     maxLevel: 20
   emotions: {}

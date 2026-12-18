@@ -387,7 +387,7 @@ export class AgentRuntime {
     logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length });
     const patched = this.#updates.initial(event.agentId, persistentState);
     const background = processStateFeeling(input.processState, input.desire?.intention);
-    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeMs: 21_600_000, gain: 1, maxLevel: 20 }, emotions: {} }, event.id, background);
+    const update = this.#updates.applyFeeling(patched, result.assessment?.feeling, new Date(event.occurredAt), this.options.affectDynamics ?? { default: { halfLifeEvents: 4, gain: 1, maxLevel: 20 }, emotions: {} }, event.id, background);
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, undefined, undefined, conversationRouteAudit, activeConversationId);

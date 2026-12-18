@@ -11,7 +11,7 @@ describe("AgentStatePatchService", () => {
 
   it("FR-9: applies only structured Feeling to the Runtime-owned Mood vector", () => {
     const initial = new AgentStatePatchService().initial("a", state);
-    const updated = new AgentStatePatchService().applyFeeling(initial, [{ emotion: "anger", intensity: 3 }], new Date("2026-01-01T00:00:00.000Z"), { default: { halfLifeMs: 60_000, gain: 2, maxLevel: 20 }, emotions: {} }, "event-feeling");
+    const updated = new AgentStatePatchService().applyFeeling(initial, [{ emotion: "anger", intensity: 3 }], new Date("2026-01-01T00:00:00.000Z"), { default: { halfLifeEvents: 1, gain: 2, maxLevel: 20 }, emotions: {} }, "event-feeling");
     expect(updated.state.mood).toEqual({ updatedAt: "2026-01-01T00:00:00.000Z", levels: { anger: 6 } });
     expect(updated.changes).toEqual([expect.objectContaining({ target: "mood", operation: "set", eventId: "event-feeling" })]);
   });
