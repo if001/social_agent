@@ -40,7 +40,7 @@ export const ReflectionInputSchema = z.object({
   self: PersistedSelfSchema,
   state: AgentStateSchema,
   relationshipTargets: z.array(RelationshipTargetSchema).optional(),
-  events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text })).min(0),
+  events: z.array(z.object({ id: Id, occurredAt: z.iso.datetime({ offset: true }), summary: Text, subjects: z.array(Id).optional() })).min(0),
   reviewScope: z.literal("person-review").optional(),
   memories: z.array(EpisodicMemorySchema),
   /** Semantic state changes inside the fixed Reflection Event window. */

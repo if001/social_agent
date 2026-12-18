@@ -39,8 +39,12 @@ describe("FR-55, NFR-14: common RetrievalService", () => {
     expect(params[4]).toEqual(["episodic"]);
     expect(params[6]).toBe(false);
     expect(params[8]).toBe(true);
+    expect(params[10]).toBe(false);
+    await service.retrieve({ agentId: "a", query: "東京", scope: "all", subjectIds: ["owner"], subjectFilter: true, exactSubject: true, limit: 3 });
+    const exactParams = query.mock.calls[1]?.[1] as unknown[];
+    expect(exactParams[10]).toBe(true);
     await service.retrieve({ agentId: "a", query: "東京", scope: "background", limit: 3 });
-    const backgroundParams = query.mock.calls[1]?.[1] as unknown[];
+    const backgroundParams = query.mock.calls[2]?.[1] as unknown[];
     expect(backgroundParams[5]).toBe(false);
     expect(backgroundParams[6]).toBe(true);
   });

@@ -54,7 +54,8 @@ export function createOllamaReflectionInvoker(config: OllamaChatConfig, logger: 
     logger.log("warn", "reflection.structured_output_invalid", { ...errorLogContext(error), ...(reflectorTarget === undefined ? {} : { reflectorTarget }) });
     return reflectionStructuredOutputRepairMessageFor(reflectorTarget);
   } }) as unknown as ReflectionResponseFormat;
-  const selected = allowReadTools ? (toolRegistry?.registered() ?? []).filter(({ name }) => reflectionReadToolNames.has(name)) : [];
+  const subjectScoped = reflectorTarget === "relationship" || reflectorTarget === "person-basic";
+  const selected = allowReadTools ? (toolRegistry?.registered() ?? []).filter(({ name }) => reflectionReadToolNames.has(name) && (!subjectScoped || name === "skill_read")) : [];
   const reflectionRegistry = new ToolRegistry(selected);
   const tools = createDeepAgentTools(reflectionRegistry, () => new Date(), logger, (name, value) => reflectionToolResultView(name, value, reflectionRegistry));
   const agent = createDeepAgent({ model, tools, systemPrompt, responseFormat, ...(tools.length === 0 ? {} : { contextSchema: DeepAgentToolRunContextSchema }) });
@@ -106,6 +107,17 @@ export function reflectionToolResultForModel(value: unknown): unknown {
 }
 
 export { reflectionConcernContext } from "../../application/reflection-concern-context.js";
+
+/** Relationship reflection only receives evidence that belongs to its bound subject. */
+export function relationshipReflectionContext(input: Pick<ReflectionInput, "events" | "memories" | "relationshipTargets">) {
+  const target = input.relationshipTargets?.[0];
+  if (target === undefined) return { events: [] as ReflectionInput["events"], memories: [] as ReflectionInput["memories"] };
+  const matches = (subjects: readonly string[]) => subjects.length === 1 && subjects[0] === target.subjectId;
+  return {
+    events: input.events.filter((event) => matches(event.subjects ?? [])),
+    memories: input.memories.filter((memory) => matches(memory.subjects))
+  };
+}
 
 export class TargetStructuredReflectionModel {
   constructor(private readonly invoker: ReflectionInvoker, private readonly repairInvoker: ReflectionInvoker, private readonly schema: z.ZodType, private readonly prompt: string, private readonly logger: Logger) {}
@@ -174,6 +186,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
   }
   async reflect(target: ReflectionTarget, input: ReflectionInput, signal: AbortSignal): Promise<ReflectorResult> {
     const memories = input.memories.map(({ kind, summary, occurredAt }) => ({ kind, summary, occurredAt }));
+    const relationship = target === "relationship" ? relationshipReflectionContext(input) : undefined;
     const scoped = target === "memory"
       ? { events: input.events.map(({ occurredAt, summary }) => ({ occurredAt, summary })) }
       : target === "reconciliation"
@@ -181,7 +194,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
         : target === "concern"
         ? (() => { const context = reflectionConcernContext(input); return { memories: context.memories, concerns: context.concerns, concernContext: context.stats }; })()
         : target === "relationship"
-          ? { events: input.events.slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories, ...(input.relationshipTargets?.[0] === undefined ? {} : { relationshipTarget: { aspects: input.relationshipTargets[0].aspects } }) }
+          ? { events: (relationship?.events ?? []).slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories: (relationship?.memories ?? []).map(({ kind, summary, occurredAt }) => ({ kind, summary, occurredAt })), ...(input.relationshipTargets?.[0] === undefined ? {} : { relationshipTarget: { aspects: input.relationshipTargets[0].aspects } }) }
           : target === "person-basic"
             ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
             : target === "self-change"

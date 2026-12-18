@@ -849,8 +849,9 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-89, FR-90: searches field-specific Memory through hybrid retrieval for PersonBasic units", async () => {
     const queries: string[] = [];
+    const exactSubjects: boolean[] = [];
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-12-14T00:00:00.000Z"), undefined, undefined, undefined, undefined, [], undefined, undefined, {
-      retrieve: (input) => { queries.push(input.query); return Promise.resolve([{ source: "conversation" as const, id: "rag-person-memory", kind: "semantic" as const, content: `候補: ${input.query}`, occurredAt: "2026-12-14T00:00:00.000Z", matchedBy: ["keyword"] as const, finalRank: 1 }]); }
+      retrieve: (input) => { queries.push(input.query); exactSubjects.push(input.exactSubject === true); return Promise.resolve([{ source: "conversation" as const, id: "rag-person-memory", kind: "semantic" as const, content: `候補: ${input.query}`, occurredAt: "2026-12-14T00:00:00.000Z", matchedBy: ["keyword"] as const, finalRank: 1 }]); }
     });
     const units = await repository.personBasicUnits({
       reflectionId: "person-rag", agentId: "person-rag-agent", expectedVersion: 0,
@@ -862,6 +863,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(units[0]).toMatchObject({ subjectId: "user-main", subjectKind: "user", field: "callName", memories: [expect.objectContaining({ id: "rag-person-memory" })] });
     expect(units.map(({ field }) => field)).toEqual(["callName", "occupation", "location", "affiliation"]);
     expect(queries[0]).toContain("名前");
+    expect(exactSubjects.every(Boolean)).toBe(true);
   });
 
   it("FR-90: builds person-depth candidates from unfilled person_model aspects through Agent Core context", async () => {

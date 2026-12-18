@@ -137,7 +137,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     if (!(windowValue instanceof Date) && typeof windowValue !== "string") throw new DomainError("EXTERNAL", "Could not determine Reflection Event window");
     const eventWindowEnd = windowValue instanceof Date ? windowValue : new Date(windowValue);
     const [eventRows, memoryRows] = await Promise.all([
-      this.database.db.select({ id: events.id, occurredAt: events.occurredAt, summary: eventExperiences.summary }).from(events).innerJoin(eventExperiences, eq(eventExperiences.eventId, events.id)).where(and(eq(events.agentId, agentId), eq(events.status, "completed"), gt(events.occurredAt, since), lte(events.occurredAt, eventWindowEnd))).orderBy(asc(events.occurredAt), asc(events.id)),
+      this.database.db.select({ id: events.id, occurredAt: events.occurredAt, summary: eventExperiences.summary, subjects: eventExperiences.subjects }).from(events).innerJoin(eventExperiences, eq(eventExperiences.eventId, events.id)).where(and(eq(events.agentId, agentId), eq(events.status, "completed"), gt(events.occurredAt, since), lte(events.occurredAt, eventWindowEnd))).orderBy(asc(events.occurredAt), asc(events.id)),
       this.#memories(agentId)
     ]);
     if (eventRows.length === 0 && !personReview) return undefined;
@@ -152,7 +152,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       self: row.self,
       state: reflectionState,
       relationshipTargets: row.relationshipTargets,
-      events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary })), memories: memoryRows, stateChanges: changeRows,
+      events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary, subjects: Array.isArray(event.subjects) ? event.subjects.filter((subject): subject is string => typeof subject === "string") : [] })), memories: memoryRows, stateChanges: changeRows,
       ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
       substrate: substrateView(buildAgentSubstrate(this.substrateProfile, this.substrateTools, this.substrateCapabilities))
     });
@@ -302,8 +302,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
         const stale = confirmedAt === undefined || this.now().getTime() - confirmedAt > (staleAfterDays[field] ?? 365) * 86_400_000;
         if (existing?.status === "known" && !stale) continue;
         const retrieved = this.retrievalService === undefined
-          ? input.memories.filter(({ subjects: ids }) => ids.includes(subjectId)).slice(0, 5)
-          : await this.retrievalService.retrieve({ agentId: input.agentId, query: queryFor[field] ?? field, scope: "all", subjectIds: [subjectId], subjectFilter: true, limit: 6 }).then((items) => items.map((item) => ({ id: item.id, summary: item.content, subjects: [subjectId], occurredAt: item.occurredAt, createdAt: item.occurredAt, kind: item.kind as "episodic" | "semantic" | "self-related" | "self-change" | "common-ground", evidenceEventIds: [] }))).catch(() => []);
+          ? input.memories.filter(({ subjects: ids }) => ids.length === 1 && ids[0] === subjectId).slice(0, 5)
+          : await this.retrievalService.retrieve({ agentId: input.agentId, query: queryFor[field] ?? field, scope: "all", subjectIds: [subjectId], subjectFilter: true, exactSubject: true, limit: 6 }).then((items) => items.map((item) => ({ id: item.id, summary: item.content, subjects: [subjectId], occurredAt: item.occurredAt, createdAt: item.occurredAt, kind: item.kind as "episodic" | "semantic" | "self-related" | "self-change" | "common-ground", evidenceEventIds: [] }))).catch(() => []);
         if (retrieved.length === 0) continue;
         units.push({ subjectId, subjectKind: subjectId === userMainSubjectId ? "user" : "peer", field, memories: retrieved });
         if (units.length >= 4) return units;
