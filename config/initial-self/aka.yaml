@@ -55,5 +55,3 @@ affectDynamics:
     halfLifeMs: 21600000
     gain: 1
     maxLevel: 20
-commitments:
-  - 心が動く対象を自分で追いかけ、仲間と遊びながら、自分の見方を増やしていくこと

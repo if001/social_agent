@@ -68,7 +68,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await database.prepare();
     await pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family')");
-    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[\"Care\"]','Calm')", [agentId]);
+    for (const agentId of ["a", "b"]) await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("DELETE FROM concern_activities WHERE concern_id IN (SELECT id FROM concerns WHERE agent_id=ANY($1::text[])) OR source_concern_id IN (SELECT id FROM concerns WHERE agent_id=ANY($1::text[]))", [["a", "b"]]);
     await pool.query("DELETE FROM concerns WHERE agent_id=ANY($1::text[])", [["a", "b"]]);
   });
@@ -83,7 +83,6 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.update("a", 0, { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } })).resolves.toBe(1);
     await expect(repository.update("a", 0, { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} } })).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await repository.find<{ mood: string }>("b"))?.mood).toBe("Calm");
-    expect((await repository.find<{ commitments: string[] }>("a"))).toMatchObject({ commitments: ["Care"] });
   });
 
   it("NFR-8, NFR-11: exposes typed Drizzle CRUD and rolls back a repository transaction", async () => {
@@ -108,6 +107,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(definitions).not.toContain("disposition");
     expect(definitions).not.toContain("selfStory");
     expect(definitions).toContain("character");
+    expect(definitions).not.toContain("commitments");
   });
 
   it("FR-6, FR-7: initializes configured Self and preserves acquired experience on reapply", async () => {
@@ -119,7 +119,6 @@ describeDatabase("PostgreSQL persistence", () => {
         character: { summary: "共通傾向\n具体的な対象を調べることが好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
         values: { summary: "始まったばかり\n経験をつなぐ", confidence: "inferred" as const }
       } }, { subjectId: "user-main", aspects: { character: { summary: "傾向を確かめたい人", confidence: "inferred" as const } } }],
-      commitments: ["対話相手との約束を守る"],
       initialState: { mood: {}, concerns: [],  }
     };
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
@@ -139,8 +138,8 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM autonomous_schedules WHERE id='legacy-concern-due'")).rowCount).toBe(0);
     expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='user-main'", [config.agent.id])).rowCount).toBe(1);
     expect((await pool.query("SELECT 1 FROM person_models WHERE observer_agent_id=$1 AND subject_id='peer-extra'", [config.agent.id])).rowCount).toBe(1);
-    const loaded = await pool.query<{ character: string; commitments: string[]; mood: unknown }>("SELECT pa.summary AS character,s.commitments,s.mood_vector AS mood FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pa ON pa.person_model_id=pm.id AND pa.aspect='character' WHERE a.id=$1", [config.agent.id]);
-    expect(loaded.rows[0]).toMatchObject({ character: "経験で得た傾向", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } } });
+    const loaded = await pool.query<{ character: string; mood: unknown }>("SELECT pa.summary AS character,s.mood_vector AS mood FROM agents a JOIN agent_families f ON f.id=a.family_id JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pa ON pa.person_model_id=pm.id AND pa.aspect='character' WHERE a.id=$1", [config.agent.id]);
+    expect(loaded.rows[0]).toMatchObject({ character: "経験で得た傾向", mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } } });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:configured-agent','communicationStyle','学習した話し方','inferred')");
     const updatedConfig = { ...config, personModels: [{ subjectId: "configured-agent", aspects: {
@@ -148,8 +147,8 @@ describeDatabase("PostgreSQL persistence", () => {
       values: { summary: "更新した自己理解", confidence: "inferred" as const }
     } }] };
     await initializeAgent(pool, updatedConfig, initialTimings, { overwriteConfiguredSelf: true });
-    const overwritten = await pool.query<{ character: string; values: string; commitments: string[]; mood: unknown; version: number }>("SELECT pc.summary AS character,pv.summary AS values,s.commitments,s.mood_vector AS mood,s.version FROM agents a JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pc ON pc.person_model_id=pm.id AND pc.aspect='character' JOIN person_model_aspects pv ON pv.person_model_id=pm.id AND pv.aspect='values' WHERE a.id=$1", [config.agent.id]);
-    expect(overwritten.rows[0]).toMatchObject({ character: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", values: "更新した自己理解", commitments: ["対話相手との約束を守る"], mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, version: 1 });
+    const overwritten = await pool.query<{ character: string; values: string; mood: unknown; version: number }>("SELECT pc.summary AS character,pv.summary AS values,s.mood_vector AS mood,s.version FROM agents a JOIN agent_states s ON s.agent_id=a.id JOIN person_models pm ON pm.observer_agent_id=a.id AND pm.subject_id=a.id JOIN person_model_aspects pc ON pc.person_model_id=pm.id AND pc.aspect='character' JOIN person_model_aspects pv ON pv.person_model_id=pm.id AND pv.aspect='values' WHERE a.id=$1", [config.agent.id]);
+    expect(overwritten.rows[0]).toMatchObject({ character: "更新した共通傾向\n映像史とAI技術が好きで、誇張は嫌い", values: "更新した自己理解", mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: { curiosity: 4 } }, version: 1 });
     expect(await getConcerns(config.agent.id)).toMatchObject([{ focus: "継続中の関心" }]);
   });
 
@@ -162,7 +161,6 @@ describeDatabase("PostgreSQL persistence", () => {
         { subjectId: id, aspects: { character: { summary: `${id}の傾向`, confidence: "confirmed" as const } } },
         { subjectId: peer, aspects: { character: { summary: `${peer}の人物像`, confidence: "inferred" as const } } }
       ],
-      commitments: [],
       initialState: { mood: {}, concerns: [],  }
     });
     const a = config("multi-init-a", "multi-init-b");
@@ -184,7 +182,6 @@ describeDatabase("PostgreSQL persistence", () => {
       family: { id: "invalid-subject-family", name: "Invalid Subject" },
       agent: { id: "invalid-subject-agent" },
       personModels: [{ subjectId: "invalid-subject-agent", aspects: { character: { summary: "傾向", confidence: "confirmed" as const } } }, { subjectId: "missing-peer", aspects: { character: { summary: "未知", confidence: "inferred" as const } } }],
-      commitments: [],
       initialState: { mood: {}, concerns: [],  }
     };
     await expect(initializeAgent(pool, config)).rejects.toThrow("Unknown subject_id: missing-peer");
@@ -408,7 +405,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { replyTo: "discord:a" } });
     expect(input.currentSelf.agentId).toBe("a");
     expect(input.currentSelf.character).toBe("Careful learner");
-    expect(input.currentSelf).toMatchObject({ agentId: "a", character: "Careful learner", values: "Growing continuously", commitments: ["Care"] });
+    expect(input.currentSelf).toMatchObject({ agentId: "a", character: "Careful learner", values: "Growing continuously" });
     expect(input.substrate?.description).toContain("software-process");
     expect(input.otherPersonModels).toEqual([expect.objectContaining({ subjectId: "user-main" })]);
     expect(input.state).toMatchObject({ agentId: "a", concerns: [] });
@@ -697,7 +694,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const agentId = "experience-projection-agent";
     const eventId = "experience-projection-event";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "展示の予定を確かめた" }, fixtureInstant]);
     const core = agentCoreInputFixture();
     const input = { ...core, run: { ...core.run, agentId, eventId, runId: "experience-projection-run", occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
@@ -719,7 +716,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const eventId = "experience-focus-event";
     const runId = "experience-focus-run";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('experience-focus-concern',$1,'展示記録の差を確かめたい','[\"verification\"]','active')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "比較を終えた" }, fixtureInstant]);
     const core = agentCoreInputFixture();
@@ -746,7 +743,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const eventId = "experience-atomic-event";
     const runId = "experience-atomic-run";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "atomic experience" }, fixtureInstant]);
     const core = agentCoreInputFixture();
     const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
@@ -764,7 +761,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-82: repairs only the Event Experience of completed Integrations after the latest Reflection", async () => {
     const agentId = "experience-requeue-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('experience-requeue-event',$1,'internal',$2,'test','completed',$3)", [agentId, { summary: "補完対象のEvent" }, fixtureInstant]);
     await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,result,started_at,finished_at) VALUES ('experience-requeue-run',$1,'experience-requeue-event',0,$2,$3,$3)", [agentId, { output: { desire: { focus: "整理", intention: "rest" }, action: { type: "no-external-action", reason: "maintenance" } }, toolExecutions: [] }, fixtureInstant]);
     await pool.query("INSERT INTO experience_integrations(id,source_run_id,status,output,completed_at) VALUES ('experience-requeue-integration','experience-requeue-run','completed',$1,$2)", [{ experience: null, memories: [] }, fixtureInstant]);
@@ -803,7 +800,6 @@ describeDatabase("PostgreSQL persistence", () => {
         character: { summary: "共通傾向\n慎重に判断する", confidence: "confirmed" as const },
         values: { summary: "開始\n経験をつなぐ", confidence: "inferred" as const }
       } }],
-      commitments: [],
       initialState: { mood: {}, concerns: [],  }
     };
     const failedConfig = {
@@ -871,7 +867,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90: builds person-depth candidates from unfilled person_model aspects through Agent Core context", async () => {
     const agentId = "person-depth-context-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family') ON CONFLICT (id) DO NOTHING", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm') ON CONFLICT (agent_id) DO NOTHING", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm') ON CONFLICT (agent_id) DO NOTHING", [agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,$2,0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`self:${agentId}`, agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,'user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`other:${agentId}:user-main`, agentId]);
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ($1,'character','   ','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary", [`other:${agentId}:user-main`]);
@@ -898,7 +894,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90: lets daily Reflection use its own Event window after a person-review run", async () => {
     const agentId = "person-review-window-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,completed_at) VALUES ('full-window-run',$1,0,'completed',$2,'2026-01-01T00:00:00Z'),('person-review:quick-window-run',$1,0,'completed',$3,'2026-01-01T01:00:00Z')", [agentId, JSON.stringify({ eventWindowEnd: "2026-01-01T00:00:00.000Z" }), JSON.stringify({ eventWindowEnd: "2026-01-01T01:00:00.000Z", reviewScope: "person-review" })]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ('window-event-1',$1,'internal','{}','test','completed','2026-01-01T00:30:00Z','2026-01-01T00:30:00Z'),('window-event-2',$1,'internal','{}','test','completed','2026-01-01T01:30:00Z','2026-01-01T01:30:00Z')", [agentId]);
     await pool.query("INSERT INTO event_experiences(event_id,summary,facts) VALUES ('window-event-1','window1','[]'),('window-event-2','window2','[]')");
@@ -917,7 +913,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90: uses the active Concern focus for the Attention concern candidate", async () => {
     const agentId = "active-concern-context-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at) VALUES ('old-concern',$1,'古い関心',$2,'inactive','2026-01-01T00:00:00Z'),('active-concern',$1,'現在の関心',$3,'active','2026-01-02T00:00:00Z')", [agentId, JSON.stringify(["curiosity"]), JSON.stringify(["verification"])]);
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["active-concern-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
@@ -934,7 +930,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-126: loads person context for an idle event with an explicit subject", async () => {
     const agentId = "idle-subject-context-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ($1,'user-main','callName','known','羊崎',ARRAY['idle-subject-memory'],now())", [agentId]);
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["idle-subject-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
@@ -1045,11 +1041,11 @@ describeDatabase("PostgreSQL persistence", () => {
   it("AC-35, FR-129: stores a SelfChange in self_changes and records", async () => {
     const agentId = "self-change-agent"; const reflectionId = "self-change-session";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:self-change-agent','self-change-agent','self-change-agent',0)");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:self-change-agent','character','Careful','confirmed'),('self:self-change-agent','values','Story','inferred')");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('self-change-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "関係を更新した経験" }]);
-    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [],  }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関係を更新した経験" }], memories: [], stateChanges: [] };
+    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story" }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [],  }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関係を更新した経験" }], memories: [], stateChanges: [] };
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(session)]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-id", "self-change-record-relationship", "self-change-record-self", "self-change-record-extra"]), () => new Date("2026-03-02T00:00:00Z"));
     await pool.query("UPDATE person_model_aspects SET summary='Changed Story' WHERE person_model_id='self:self-change-agent' AND aspect='values'");
@@ -1071,14 +1067,14 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, NFR-11: mirrors Self/mood reflection updates into the self person model", async () => {
     const input: ReflectionInput = {
       reflectionId: "self-mood-person-model", agentId: "a", expectedVersion: 0,
-      self: { character: "Careful", values: "Story", commitments: [] },
+      self: { character: "Careful", values: "Story" },
       state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [],  },
       events: [], memories: []
     };
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:a','a','a',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:a','communicationStyle','Firm','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-mood-tool"]), () => new Date("2026-03-01T00:00:00Z"));
-    await repository.commitTarget(input, "self-mood", { output: { self: { character: "Updated disposition", values: "Updated story", commitments: ["Care"] } }, toolExecutions: [] });
+    await repository.commitTarget(input, "self-mood", { output: { self: { character: "Updated disposition", values: "Updated story" } }, toolExecutions: [] });
     const aspects = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id='a' AND pm.subject_id='a' AND pa.aspect IN ('character','values','communicationStyle') ORDER BY pa.aspect");
     expect(aspects.rows).toEqual([{ aspect: "character", summary: "Updated disposition" }, { aspect: "communicationStyle", summary: "Firm" }, { aspect: "values", summary: "Updated story" }]);
     await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");
@@ -1087,11 +1083,11 @@ describeDatabase("PostgreSQL persistence", () => {
   it("AC-191-2, FR-129: records a Reflection concern change before creating SelfChange", async () => {
     const agentId = "self-change-concern-agent"; const reflectionId = "self-change-concern-session";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:self-change-concern-agent','self-change-concern-agent','self-change-concern-agent',0)");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:self-change-concern-agent','character','Careful','confirmed'),('self:self-change-concern-agent','values','Story','inferred')");
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('self-change-concern-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "関心が変わった経験" }]);
-    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [],  }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-concern-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関心が変わった経験" }], memories: [] };
+    const session: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story" }, state: { mood: { updatedAt: "2026-03-01T00:00:00Z", levels: {} }, concerns: [],  }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "self-change-concern-event", occurredAt: "2026-03-01T00:00:00Z", summary: "関心が変わった経験" }], memories: [] };
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(session)]);
     await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('self-change-concern',$1,'記録の変質を照合する','[\"curiosity\"]','active')", [agentId]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-concern-id", "self-change-concern-record"]), () => new Date("2026-03-02T00:00:00Z"));
@@ -1108,14 +1104,14 @@ describeDatabase("PostgreSQL persistence", () => {
     const agentId = "reconciliation-formation-agent";
     const reflectionId = "reconciliation-formation-session";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query(`INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('reconciliation-old',$1,'semantic','以前からある事実','2026-01-01T00:00:00Z'),('reconciliation-episodic',$1,'episodic','一回の出来事','2026-01-01T00:00:00Z'),('reconciliation-no-later',$1,'semantic','後続Eventのない事実','2026-01-02T12:00:00Z'),('reconciliation-formed',$1,'self-change','今回Formationした経験','2026-01-02T00:00:00Z')`, [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reconciliation-later-event',$1,'internal',$2,'test','completed','2026-01-02T00:00:00Z')", [agentId, { summary: "既存Memoryより後の経験" }]);
     await pool.query("INSERT INTO memory_mutations(id,agent_id,memory_id,operation,source_event_id,intent_index) VALUES ('reconciliation-formed-mutation',$1,'reconciliation-formed','create',$2,0)", [agentId, `${reflectionId}:memory:0`]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["reconciliation-resolution-audit"]), () => new Date("2026-01-03T00:00:00Z"));
     const session: ReflectionInput = {
       reflectionId, agentId, expectedVersion: 0,
-      self: { character: "Careful", values: "Story", commitments: [] },
+      self: { character: "Careful", values: "Story" },
       state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [],  },
       eventWindowEnd: "2026-01-03T00:00:00Z",
       events: [{ id: "reconciliation-event", occurredAt: "2026-01-03T00:00:00Z", summary: "現在のEvent" }],
@@ -1153,7 +1149,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reflection_id,occurred_at) VALUES ('stale-presented-1','stale-concern','presented','stale-ref-1','2026-01-31T00:00:00Z'),('stale-presented-2','stale-concern','presented','stale-ref-2','2026-01-31T00:00:00Z')");
     await pool.query("INSERT INTO autonomous_schedules(id,agent_id,kind,reason,next_due_at) VALUES ('stale-concern-due',$1,'concern-due','古いschedule','2026-01-02T00:00:00Z')", [agentId]);
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-01T00:00:00Z"), undefined, undefined, { staleAfterMs: 2 * 86_400_000, minReflectionSessions: 2 });
-    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story" }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
     await repository.complete(input);
     await repository.complete(input);
     expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='stale-concern'")).rows[0]?.status).toBe("inactive");
@@ -1172,7 +1168,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO reflection_attempts(id,reflection_id,target,status,input) VALUES ('kept-current:concern',$1,'concern','completed','{}')", [reflectionId]);
     await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reflection_id,occurred_at) VALUES ('kept-presented-current','kept-concern','presented','kept-current','2026-02-01T00:00:00Z')");
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-02-01T00:00:00Z"), undefined, undefined, { staleAfterMs: 2 * 86_400_000, minReflectionSessions: 2 });
-    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story", commitments: [] }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story" }, state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [] }, eventWindowEnd: "2026-02-01T00:00:00Z", events: [], memories: [] };
     await repository.complete(input);
     expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='kept-concern'")).rows[0]?.status).toBe("active");
   });
@@ -1180,7 +1176,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("C-10, C-55, FR-10, FR-57: commits only the Memory Reflector's selected evidence from a 32 Event Session", async () => {
     const agentId = "reflection-memory-evidence-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     const eventIds = Array.from({ length: 32 }, (_, index) => `reflection-evidence-event-${String(index + 1).padStart(2, "0")}`);
     for (const [index, eventId] of eventIds.entries()) { const occurredAt = new Date(Date.UTC(2026, 2, 1, 0, index, 0)); const summary = index === 2 ? "ユーザーは展示を訪れる予定を話した" : `経験 ${String(index + 1)}`; await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'user-message',$3,'test','completed',$4)", [eventId, agentId, { summary }, occurredAt]); await recordExperience(eventId, summary); }
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["reflection-memory-evidence-resolution", "reflection-memory-evidence-id"]), () => new Date("2026-03-02T00:00:00Z"));
@@ -1204,7 +1200,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-71: persists and resumes four 16 Event Formation batches without duplicating their writes", async () => {
     const agentId = "reflection-memory-batch-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     const eventIds = Array.from({ length: 64 }, (_, index) => `reflection-batch-event-${String(index + 1).padStart(2, "0")}`);
     for (const [index, eventId] of eventIds.entries()) { const occurredAt = new Date(Date.UTC(2026, 2, 3, 0, index, 0)); const summary = `batch experience ${String(index + 1)}`; await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'user-message',$3,'test','completed',$4)", [eventId, agentId, { summary }, occurredAt]); await recordExperience(eventId, summary); }
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["memory-batch-resolution-0", "memory-batch-0", "memory-batch-resolution-1", "memory-batch-1", "memory-batch-resolution-2", "memory-batch-2", "memory-batch-resolution-3", "memory-batch-3"]), () => new Date("2026-03-04T00:00:00Z"));
@@ -1600,7 +1596,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, NFR-11: assigns topic clusters for Memories created by Experience Integration", async () => {
     const agentId = "topic-wired-agent"; const eventId = "topic-wired-event"; const integrationId = "topic-wired-integration"; const runId = "topic-wired-run";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "京都の話をした" }, fixtureInstant]);
     const core = agentCoreInputFixture();
     const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
@@ -1618,7 +1614,7 @@ describeDatabase("PostgreSQL persistence", () => {
   it("FR-90, NFR-11: keeps saved Memory when topic assignment fails", async () => {
     const agentId = "topic-failure-agent"; const eventId = "topic-failure-event"; const integrationId = "topic-failure-integration"; const runId = "topic-failure-run";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
-    await pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ($1,'[]','Calm')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ($1,'Calm')", [agentId]);
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "不正なsubjectの話" }, fixtureInstant]);
     const core = agentCoreInputFixture();
     const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };

@@ -37,7 +37,6 @@ describe("live Ollama G3", () => {
           character: { summary: "観察を言語化する\n観察を確かめる", confidence: "confirmed" as const },
           values: { summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
         } }],
-        commitments: ["経験を意味づける"],
         initialState: { mood: {}, concerns: [],  }
       });
       const occurredAt = new Date().toISOString();

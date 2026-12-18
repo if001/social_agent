@@ -106,7 +106,6 @@ describe("Desire Selector prompt", () => {
     const payload = desireSelectorPayload(input);
     expect(payload.personKnowingProfile).toEqual({ basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 });
     expect(payload.runtimeConstraints).toEqual(input.runtimeConstraints);
-    expect(payload).not.toHaveProperty("commitments");
     expect(JSON.stringify(payload)).not.toContain("user-main");
   });
 });

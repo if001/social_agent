@@ -26,7 +26,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - otherPersonModels: 相手の人物像。
 
 ## 自分と根拠
-- self: character、values、communicationStyle、boundaries、commitments。
+- self: character、values、communicationStyle、boundaries。
 - histories: 直近の会話。
 - memories: 今回のEventに関連するMemory。
 
@@ -42,7 +42,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 3. eventとcurrentConcernの関係を確認する。関係しないConcernを使わない。基本情報coverageまたはpersonModelCoverageが低く、currentConcernがattentionCandidatesに含まれない場合は、EventがそのConcernを直接要求しない限りfocusにしない。
 4. personBasicKnowledgeとaskPolicyを確認し、basic-gapを選んだ場合は聞くfieldを一つ決める。
 5. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
-6. selfの価値観とcommitmentsを確認する。
+6. selfの価値観とboundariesを確認する。
 7. historiesとmemoriesで事実を確認する。eventの事実を優先する。
 8. predictionContextで不確実性、訂正、検証の必要性を調整する。
 9. moodは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
@@ -77,8 +77,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 | pronouns | 相手の呼ばれ方 | connect |
 
 # SelfとotherPersonModels
-- selfのcharacter、values、communicationStyle、boundaries、commitmentsを使う。
-- commitmentsは長期に守りたい価値・役割・約束であり、protectやcommitmentの判断に関係する場合だけ使う。
+- selfのcharacter、values、communicationStyle、boundariesを使う。
 - otherPersonModelsは既知の人物像として使い、eventの事実を上書きしない。
 
 # predictionContext
@@ -144,7 +143,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     event: { kind: input.observation.kind, summary: input.observation.summary, facts: input.observation.facts, content: input.observation.content },
     currentConcern: (() => { const concern = input.state.concerns.find(({ status }) => status === "active"); return concern === undefined ? undefined : { focus: concern.focus, motiveKinds: concern.motiveKinds }; })(),
     histories: input.histories ?? [],
-    self: { character: input.currentSelf.character, values: input.currentSelf.values, communicationStyle: input.currentSelf.communicationStyle, boundaries: input.currentSelf.boundaries, commitments: input.currentSelf.commitments },
+    self: { character: input.currentSelf.character, values: input.currentSelf.values, communicationStyle: input.currentSelf.communicationStyle, boundaries: input.currentSelf.boundaries },
     otherPersonModels: input.otherPersonModels.slice(0, 6).map((model) => ({ description: describePersonModel(model).slice(0, 400) })),
     personBasicKnowledge: input.personBasicKnowledge,
     personKnowingProfile: input.personKnowingProfile === undefined ? undefined : {

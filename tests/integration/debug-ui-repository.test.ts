@@ -21,7 +21,7 @@ describeDatabase("Debug UI repository", () => {
     const occurredAt = new Date("2026-11-28T00:00:00.000Z");
     await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('debug-agent','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood,version) VALUES ('debug-agent','[]','calm',1)");
+    await database.pool.query("INSERT INTO agent_states(agent_id,mood,version) VALUES ('debug-agent','calm',1)");
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('debug-event','debug-agent','user-message','{}','test','completed',$1)", [occurredAt]);
     await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at) VALUES ('debug-run','debug-agent','debug-event',1,$1,$1)", [occurredAt]);
   });
@@ -71,7 +71,7 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicCoverage: 0.14 / 1.1, nameDeficit: 1, personModelCoverage: 1 / 4.8 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3 / 1.1, nameDeficit: 0, personModelCoverage: 0 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 1 - 0.14 / 1.1, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
-    expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す", commitments: [] });
+    expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す" });
     expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
     const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
     expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);

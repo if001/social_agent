@@ -17,7 +17,7 @@ describeDatabase("Concern creation persistence", () => {
     await database.prepare();
     await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family'),('b','family'),('c','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[]','Calm'),('b','[]','Bold'),('c','[]','Quiet')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ('a','Calm'),('b','Bold'),('c','Quiet')");
     repository = new PostgresConcernCreationRepository(createRuntimeDatabase(database.pool));
   });
 
@@ -54,7 +54,7 @@ describeDatabase("Concern creation persistence", () => {
 
   it("FR-97, AC-37: uses the stable Event subject and keeps an active Concern when profile is present", async () => {
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('profile-agent','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('profile-agent','[]','Calm')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ('profile-agent','Calm')");
     await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('profile-active','profile-agent','既存のactive Concern','[\"curiosity\"]','active')");
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('profile-focus-event','profile-agent','internal','{}','test','completed',now())");
     await database.pool.query("INSERT INTO event_subjects(event_id,subject_id) VALUES ('profile-focus-event','profile-zeta'),('profile-focus-event','profile-alpha')");

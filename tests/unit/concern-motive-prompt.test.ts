@@ -9,7 +9,7 @@ describe("Concern motiveKind determination", () => {
     expect(prompt).toContain("curiosity");
     expect(prompt).toContain("既存の予測・仮説・合意・記録");
     expect(prompt).toContain("特定の相手");
-    expect(prompt).toContain("self.commitments");
+    expect(prompt).toContain("入力中の約束・役割やMemory");
     expect(prompt).toContain("近い意味のmotiveを並べない");
     expect(prompt).toContain("Mood・currentDesire・話題の分類だけからmotiveKindを選ばない");
     expect(prompt).toContain("observationは今回のEvent");

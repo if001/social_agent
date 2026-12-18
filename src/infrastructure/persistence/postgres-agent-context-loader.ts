@@ -6,7 +6,7 @@ import { unfilledPersonModelAspects } from "../../application/person-model.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
 import type { PredictionRepository } from "../../application/prediction.js";
-import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, CurrentCommitmentsSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, personBasicStable, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
+import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema, G3OutputSchema, ObservationSchema, PersonBasicKnowledgeViewSchema, PersonBasicFieldSchema, personBasicAskPolicy, personBasicStable, type PersonBasicField, type Memory, type AgentCoreInput, type BotPersona, type DomainEvent, type HistoryMessage, type Observation, type RunLimits } from "../../domain/contracts.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -25,7 +25,6 @@ import { buildProcessState } from "../../application/process-state.js";
 
 type AgentRow = {
   id: string; family_id: string; active: boolean;
-  commitments: unknown;
   mood: unknown; version: number; state_updated_at: Date;
 };
 type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean };
@@ -131,7 +130,6 @@ export class PostgresAgentContextLoader {
     const observation = modelObservationForAgentCore(auditedObservation);
     const agent = (await this.options.database.db.select({
       id: agents.id, family_id: agents.familyId, active: agents.active,
-      commitments: agentStates.commitments,
       mood: agentStates.moodVector,
       version: agentStates.version, state_updated_at: agentStates.updatedAt
     }).from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id))
@@ -238,7 +236,7 @@ export class PostgresAgentContextLoader {
       ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
       substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }), commitments: CurrentCommitmentsSchema.parse(agent.commitments) },
+      currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }) },
       state,
       otherPersonModels: (await this.#personModels.list(event.agentId)).filter(({ subjectId }) => subjectId !== event.agentId),
       ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),

@@ -69,13 +69,13 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, modelId));
     }
-    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, commitments: initialSelf.commitments, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
+    const insertedState = await tx.insert(agentStates).values({ agentId: agent.id, moodVector: { updatedAt: initializedAt.toISOString(), levels: initialState.mood } }).onConflictDoNothing({ target: agentStates.agentId }).returning({ agentId: agentStates.agentId });
     if (insertedState.length === 1) await new ConcernRepository(tx).replace(agent.id, initialState.concerns);
     if (options.overwriteConfiguredSelf === true) {
       const now = new Date();
       await tx.update(agentFamilies).set({ name: family.name, updatedAt: now }).where(eq(agentFamilies.id, family.id));
       await tx.update(agents).set({ familyId: family.id, updatedAt: now }).where(eq(agents.id, agent.id));
-      await tx.update(agentStates).set({ commitments: initialSelf.commitments, version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
+      await tx.update(agentStates).set({ version: sql`${agentStates.version}+1`, updatedAt: now }).where(eq(agentStates.agentId, agent.id));
     }
     await tx.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, agent.id), inArray(autonomousSchedules.kind, ["state-review", "memory-recall", "autonomy-review", "concern-due"])));
     // Persist the same clock value as `updatedAt`; otherwise a slow transaction

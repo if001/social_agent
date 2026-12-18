@@ -8,9 +8,7 @@ const Instant = z.iso.datetime({ offset: true });
 const NaturalLanguage = z.string().trim().min(1).max(16_000);
 export const CurrentSelfIdentitySchema = z.string().trim().min(1).max(600).describe("Agentが自分が誰であるかを表す現在の自己認識。出来事の履歴、現在のTask、今回のDesireは書かない");
 export const CurrentDispositionSchema = z.string().trim().min(1).max(800).describe("価値を感じやすい対象と意味づけの持続的な傾向。今回の出来事の結論や実行計画は書かない");
-export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe("現在の自己理解・継続する役割・現在の変化を、2〜4文の現在形で表す。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desire、commitmentsの重複は書かない。履歴はMemoryへ残す");
-export const CurrentCommitmentSchema = z.string().trim().min(1).max(400).describe("Selfが長期に守りたいもの、続けたい関係、または譲りたくないことを一つだけ表す。出来事の履歴はMemory、実行日時と仕事はScheduled Task、継続的な関心はConcern、今回のDesireは書かない");
-export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12).describe("全Eventで参照する、守りたいもの・続けたい関係・譲りたくないことからなる現在のCommitmentsの完全な配列。今回の差分や優先順位ではなく、残す全項目を最大12件で返す");
+export const CurrentSelfStorySchema = z.string().trim().min(1).max(600).describe("現在の自己理解・継続する役割・現在の変化を、2〜4文の現在形で表す。出来事の時系列、調査結果、Task名・ファイル名・channel名・実装名、日付、ID、現在のConcern、一時的なMood / Desireは書かない。履歴はMemoryへ残す");
 /**
  * Stored Self is deliberately more permissive than the model-facing writer.
  * A deployment can contain Self written before the current output bounds were
@@ -18,7 +16,6 @@ export const CurrentCommitmentsSchema = z.array(CurrentCommitmentSchema).max(12)
  * writer still uses SelfSchema below, so newly persisted values converge on
  * the bounded shape without silently rewriting old state during a read.
  */
-export const PersistedCommitmentsSchema = CurrentCommitmentsSchema;
 export const CurrentRelationshipDescriptionSchema = z.string().trim().min(1).max(400).describe("このAgentから見た相手の人物像と現在の関係理解を2〜4文で表す。価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感だけを書き、約束・依頼・未完了Task、日付・期限・予定、個別Event、調査結果、Task名・ファイル名・channel名、現在のConcern、一時的なMood / Desire、Agent自身の行動計画は書かない。未確認は断定せず「〜と理解している」と書く");
 export const ConcernFocusSchema = z.string().trim().min(1).max(160).describe("複数Eventにわたり残る一つの関心対象。初見で意味が分かる具体的な対象を1文で書く。会話内の略語・造語・引用語は説明なしに使わない。検証・調査・理解などの行動は含めない。また、手順、日時、採点方法、結果、根拠、会話ログ、配送先は含めない。");
 export const MotiveKindSchema = z.enum(MotiveKindCodes);
@@ -70,7 +67,6 @@ const SelfAspectSchema = z.object({
   values: z.string().trim().min(1).max(1000).optional(),
   communicationStyle: z.string().trim().min(1).max(1000).optional(),
   boundaries: z.string().trim().min(1).max(1000).optional(),
-  commitments: CurrentCommitmentsSchema
 }).strict();
 export const PersistedSelfSchema = SelfAspectSchema.describe("永続化済みの現在Self");
 export type PersistedSelf = z.infer<typeof PersistedSelfSchema>;
@@ -130,7 +126,6 @@ export const CurrentSelfSchema = z.object({
   values: z.string().trim().min(1).max(1000).optional(),
   communicationStyle: z.string().trim().min(1).max(1000).optional(),
   boundaries: z.string().trim().min(1).max(1000).optional(),
-  commitments: CurrentCommitmentsSchema,
   version: z.number().int().nonnegative()
 }).strict();
 export type CurrentSelf = z.infer<typeof CurrentSelfSchema>;
@@ -222,7 +217,6 @@ export const InitialSelfConfigSchema = z.object({
     id: Id
   }).strict(),
   personModels: z.array(InitialPersonModelConfigSchema).min(1),
-  commitments: CurrentCommitmentsSchema.default([]),
   initialState: z.object({
     mood: z.partialRecord(EmotionSchema, AffectLevelSchema).default({}),
     concerns: z.array(ConcernSchema).default([])
@@ -246,7 +240,6 @@ export function initialSelfFromConfig(config: InitialSelfConfig): Self {
   const aspects = Object.fromEntries(Object.entries(self.aspects).filter(([aspect, value]) => aspect !== "stance" && value !== undefined).map(([aspect, value]) => [aspect, value?.summary]));
   return SelfSchema.parse({
     ...aspects,
-    commitments: config.commitments
   });
 }
 /** `user-message` is retained solely to read records written before #062. */

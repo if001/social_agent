@@ -46,7 +46,6 @@ describe("production-like text UI user response", () => {
           character: { summary: "事実を確認し、簡潔に応答する\n正確で簡潔な対話が好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
           values: { summary: "対話を始めた\n経験を次の応答へつなぐ", confidence: "inferred" as const }
         } }],
-        commitments: ["誠実な対話を続ける"],
         initialState: { mood: {}, concerns: [],  }
       });
       await pool.query("INSERT INTO prediction_records(id,agent_id,source_event_id,source_run_id,output,created_at) VALUES ('legacy-prediction','live-e2e-agent','legacy-event','legacy-run',$1,now())", [JSON.stringify({

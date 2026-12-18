@@ -81,9 +81,9 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   private get pool(): Pool { return this.database.native; }
 
   async #state(agentId: string) {
-    const row = await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, version: agentStates.version })
+    const row = await this.database.db.select({ mood: agentStates.moodVector, version: agentStates.version })
       .from(agents).innerJoin(agentStates, eq(agentStates.agentId, agents.id)).where(and(eq(agents.id, agentId), eq(agents.active, true))).limit(1).then((rows) => rows[0]);
-    return row === undefined ? undefined : { ...row, self: await this.#self(agentId, row.commitments), relationshipTargets: await this.#relationshipTargets(agentId), concerns: await new ConcernRepository(this.database.db).list(agentId) };
+    return row === undefined ? undefined : { ...row, self: await this.#self(agentId), relationshipTargets: await this.#relationshipTargets(agentId), concerns: await new ConcernRepository(this.database.db).list(agentId) };
   }
   async #relationshipTargets(agentId: string) {
     const models = await this.database.db.select({ id: personModels.id, subjectId: personModels.subjectId }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
@@ -95,10 +95,10 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     }
     return targets;
   }
-  async #self(agentId: string, commitments: unknown) {
+  async #self(agentId: string) {
     const model = (await this.database.db.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId))).limit(1))[0];
     const aspects = model === undefined ? [] : await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
-    return PersistedSelfSchema.parse({ ...Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])), commitments });
+    return PersistedSelfSchema.parse(Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, summary])));
   }
 
   async #memories(agentId: string) {
@@ -630,16 +630,16 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       const selfChange = inserted[0];
       if (selfChange === undefined) return;
       const sourceIds = new Map((input.stateChanges ?? []).flatMap(({ id, target }) => id === undefined ? [] : [[target, id] as const]));
-      const records: { id: string; selfChangeId: string; target: string; operation: string; evidenceIds: string[]; createdAt: Date; field?: "character" | "values" | "communicationStyle" | "boundaries" | "commitments"; subjectId?: string; concernId?: string; before?: unknown; after?: unknown; sourceStateChangeId?: string }[] = [];
+      const records: { id: string; selfChangeId: string; target: string; operation: string; evidenceIds: string[]; createdAt: Date; field?: "character" | "values" | "communicationStyle" | "boundaries"; subjectId?: string; concernId?: string; before?: unknown; after?: unknown; sourceStateChangeId?: string }[] = [];
       const originalRow = await client.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1);
       const original = originalRow[0] === undefined ? undefined : ReflectionInputSchema.safeParse(originalRow[0].input).data;
-      const current = await client.select({ commitments: agentStates.commitments }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
+      const current = await client.select({ version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const currentRow = current[0];
       const selfModel = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, input.agentId))).limit(1))[0];
       const selfAspects = selfModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
-      const currentSelf = currentRow === undefined ? undefined : PersistedSelfSchema.parse({ ...Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])), commitments: currentRow.commitments });
+      const currentSelf = currentRow === undefined ? undefined : PersistedSelfSchema.parse(Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])));
       if (original !== undefined && currentSelf !== undefined && currentRow !== undefined) {
-        for (const field of ["character", "values", "communicationStyle", "boundaries", "commitments"] as const) {
+        for (const field of ["character", "values", "communicationStyle", "boundaries"] as const) {
           if (JSON.stringify(original.self[field]) === JSON.stringify(currentSelf[field])) continue;
           records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "self", field, operation: "set", before: original.self[field], after: currentSelf[field], evidenceIds, createdAt: at });
         }
@@ -660,9 +660,9 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const self = output.self;
     const at = this.now();
     await this.database.transaction(async (client) => {
-      const state = await client.select({ commitments: agentStates.commitments, mood: agentStates.moodVector, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
+      const state = await client.select({ mood: agentStates.moodVector, version: agentStates.version }).from(agentStates).where(eq(agentStates.agentId, input.agentId)).limit(1);
       const row = state[0]; if (row === undefined) throw new DomainError("NOT_FOUND", "Agent State was not found");
-      const updated = await client.update(agentStates).set({ commitments: self?.commitments ?? row.commitments, version: sql`${agentStates.version}+1`, updatedAt: at }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
+      const updated = await client.update(agentStates).set({ version: sql`${agentStates.version}+1`, updatedAt: at }).where(and(eq(agentStates.agentId, input.agentId), eq(agentStates.version, row.version))).returning({ version: agentStates.version });
       if (updated.length !== 1) throw new DomainError("CONFLICT", "Reflection Self/Mood state version conflict");
       if (self === undefined) return;
       const existing = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, input.agentId))).limit(1))[0];

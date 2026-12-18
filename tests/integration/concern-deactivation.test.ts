@@ -15,7 +15,7 @@ describeDatabase("Concern deactivation persistence", () => {
     await database.prepare();
     await database.pool.query("INSERT INTO agent_families(id,name) VALUES ('family','Family')");
     await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('a','family')");
-    await database.pool.query("INSERT INTO agent_states(agent_id,commitments,mood) VALUES ('a','[\"Care\"]','Calm')");
+    await database.pool.query("INSERT INTO agent_states(agent_id,mood) VALUES ('a','Calm')");
     repository = new PostgresConcernDeactivationRepository(createRuntimeDatabase(database.pool));
   });
 

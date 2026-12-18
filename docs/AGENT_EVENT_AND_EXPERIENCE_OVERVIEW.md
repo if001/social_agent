@@ -143,7 +143,7 @@ sequenceDiagram
 | Mood | Runtime が今回Feelingを減衰・累積して更新する | 変更しない | 変更しない |
 | Relationship | 変更しない | 変更しない | 複数経験を根拠に人物像として長期的に更新できる |
 | Concern | Event種別のcreate / focus。Experience IntegrationはFocus 1件だけを即時更新できる | 変更しない | 既存Concernを横断的に統合・具体化・遅延closeする。createはしない |
-| Self（self person_model / Commitments） | 直接変更しない | 変更しない | 複数経験と Memory 根拠に基づいて更新できる |
+| Self（self person_model） | 直接変更しない | 変更しない | 複数経験と Memory 根拠に基づいて更新できる |
 
 Conversation Memory の書込み経路は常に `MemoryWriteService` である。候補が既存記憶と合わない、または古くなった場合には、create / update だけでなく no-op も選べる。
 
@@ -185,7 +185,7 @@ flowchart TD
 
     CM --> RF[Reflection]
     EV --> RF
-    RF --> SELF[Self person_model / Commitments]
+    RF --> SELF[Self person_model]
     RF --> STATE[Mood / Concern / other person_model]
     SELF --> NEXT
     STATE --> NEXT

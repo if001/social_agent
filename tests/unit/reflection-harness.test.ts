@@ -27,7 +27,7 @@ const input: ReflectionInput = {
   reflectionId: "reflection-1",
   agentId: "agent-a",
   expectedVersion: 2,
-  self: { character: "丁寧に確かめる", values: "対話から学んでいる", commitments: ["約束を守る"] },
+  self: { character: "丁寧に確かめる", values: "対話から学んでいる" },
   state: { mood: { updatedAt: "2026-01-01T00:00:00.000Z", levels: {} }, concerns: [],  },
   events: [{ id: "event-1", occurredAt: "2026-01-01T00:00:00Z", summary: "約束を果たした" }],
   memories: [{ id: "memory-1", summary: "約束を果たした。信頼が深まった。", subjects: ["user"], occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:01:00Z" }]
@@ -62,19 +62,13 @@ describe("structured Reflection model", () => {
   it("FR-6, FR-41, FR-42: describes the complete Self and keeps its skill focused", () => {
     const schema = z.toJSONSchema(SelfMoodReflectorOutputSchema);
     const self = (schema.properties as Record<string, Record<string, unknown>>).self;
-    const properties = self?.properties as Record<string, Record<string, unknown>>;
-    expect(properties.commitments?.description).toContain("守りたいもの");
-    expect(properties.commitments).toMatchObject({ maxItems: 12 });
+    expect(self).toBeDefined();
     const text = skill("reflection-self-mood");
     expect(text).toContain("Scheduled Task");
     expect(text).toContain("Concern");
     expect(text).toContain("Desire");
-    expect(text).toContain("## Commitmentの判断");
-    expect(text).toContain("### 作成");
-    expect(text).toContain("### 更新");
-    expect(text).toContain("### 削除");
-    expect(text).toContain("長期的に守りたい原則・役割・約束");
-    expect(targetedReflectionSystemPrompt("self-mood")).toContain("Commitmentの作成・更新・削除");
+    expect(text).toContain("## Selfを出す条件");
+    expect(targetedReflectionSystemPrompt("self-mood")).not.toContain("Commitment");
   });
 
   it("FR-42: keeps the Relationship skill to durable current state only", () => {

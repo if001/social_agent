@@ -10,7 +10,7 @@ import { describeConcern, describeMood } from "../../domain/agent-state-view.js"
 const DerivedRelationshipViewSchema = z.object({ subjectId: z.string().trim().min(1), description: z.string() }).strict();
 export type AgentContextState = { readonly concerns: unknown; readonly relationships: unknown; readonly mood: unknown };
 export type ToolExecutionObservation = { readonly tool: string; readonly result: unknown; readonly error: string | null; readonly finishedAt: Date };
-export type AgentSelfState = { readonly character?: string; readonly values?: string; readonly communicationStyle?: string; readonly boundaries?: string; readonly commitments: unknown; readonly mood: unknown };
+export type AgentSelfState = { readonly character?: string; readonly values?: string; readonly communicationStyle?: string; readonly boundaries?: string; readonly mood: unknown };
 export type ConcernDueFocus = { readonly focus: string; readonly motiveKinds: readonly string[]; readonly sourceMemories: readonly { readonly content: string; readonly occurredAt: Date }[] };
 
 const compact = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
@@ -185,24 +185,23 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
     },
     {
       name: "self_get",
-      description: "現在のcharacter、values、communicationStyle、boundaries、Commitments、Moodから、判断に必要な項目だけを取得する。",
-      schema: z.object({ fields: z.array(z.enum(["character", "values", "communicationStyle", "boundaries", "commitments", "mood"])).min(1).max(6).describe("必要なSelf項目") }).strict(),
+      description: "現在のcharacter、values、communicationStyle、boundaries、Moodから、判断に必要な項目だけを取得する。",
+      schema: z.object({ fields: z.array(z.enum(["character", "values", "communicationStyle", "boundaries", "mood"])).min(1).max(6).describe("必要なSelf項目") }).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const lines: string[] = [];
         for (const [field, label] of [["character", "傾向"], ["values", "自己理解"], ["communicationStyle", "表現"], ["boundaries", "境界"]] as const) {
           const content = text(item[field]);
           if (content !== undefined) lines.push(`${label}: ${content}`);
         }
-        if (Array.isArray(item.commitments)) lines.push(`守りたいこと:\n${strings(item.commitments).map((commitment) => `- ${commitment}`).join("\n") || "- なし"}`);
         if (item.mood !== undefined) lines.push(`気分: ${describeMood(MoodSchema.parse(item.mood))}`);
         return lines.join("\n") || "現在のSelf情報はない";
       } },
-      execute: async ({ fields }: { fields: ("character" | "values" | "communicationStyle" | "boundaries" | "commitments" | "mood")[] }, context) => {
+      execute: async ({ fields }: { fields: ("character" | "values" | "communicationStyle" | "boundaries" | "mood")[] }, context) => {
         const row = await repository.loadSelf(context.agentId);
         if (row === undefined) return { ok: false, error: "Agent not found" };
-        const self = PersistedSelfSchema.parse({ ...(row.character === undefined ? {} : { character: row.character }), ...(row.values === undefined ? {} : { values: row.values }), ...(row.communicationStyle === undefined ? {} : { communicationStyle: row.communicationStyle }), ...(row.boundaries === undefined ? {} : { boundaries: row.boundaries }), commitments: row.commitments });
+        const self = PersistedSelfSchema.parse({ ...(row.character === undefined ? {} : { character: row.character }), ...(row.values === undefined ? {} : { values: row.values }), ...(row.communicationStyle === undefined ? {} : { communicationStyle: row.communicationStyle }), ...(row.boundaries === undefined ? {} : { boundaries: row.boundaries }) });
         const value: Record<string, unknown> = {};
-        for (const field of fields) value[field] = field === "mood" ? MoodSchema.parse(row.mood) : field === "commitments" ? self.commitments.slice(0, 8).map((item) => compact(item, 240)) : compact(self[field] ?? "", 800);
+        for (const field of fields) value[field] = field === "mood" ? MoodSchema.parse(row.mood) : compact(self[field] ?? "", 800);
         return success(value);
       }
     }

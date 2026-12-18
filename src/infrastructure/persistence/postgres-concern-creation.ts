@@ -58,7 +58,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
   }
 
   async loadContext(agentId: string, input: CreateConcernInput, parent?: Concern): Promise<ConcernCreationContext> {
-    const state = (await this.database.db.select({ commitments: agentStates.commitments, mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
+    const state = (await this.database.db.select({ mood: agentStates.moodVector }).from(agentStates).where(eq(agentStates.agentId, agentId)).limit(1))[0];
     const otherModelRows = await this.database.db.select({ subjectId: personModels.subjectId, aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModels).leftJoin(personModelAspects, eq(personModelAspects.personModelId, personModels.id)).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
     const otherModelsBySubject = new Map<string, { aspect: string; summary: string }[]>();
     for (const row of otherModelRows) {
@@ -68,7 +68,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       otherModelsBySubject.set(row.subjectId, aspects);
     }
     const selfAspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).innerJoin(personModels, eq(personModels.id, personModelAspects.personModelId)).where(and(eq(personModels.observerAgentId, agentId), eq(personModels.subjectId, agentId)));
-    const self = PersistedSelfSchema.parse({ ...Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])), commitments: Array.isArray(state?.commitments) ? state.commitments.filter((value): value is string => typeof value === "string") : [] });
+    const self = PersistedSelfSchema.parse(Object.fromEntries(selfAspects.map(({ aspect, summary }) => [aspect, summary])));
     const targetSubjectIds = input.eventId === undefined ? [] : (await this.database.db.select({ subjectId: eventSubjects.subjectId }).from(eventSubjects).where(eq(eventSubjects.eventId, input.eventId))).map(({ subjectId }) => subjectId).sort();
     const effectiveSubjects = targetSubjectIds.length === 0 ? [userMainSubjectId] : targetSubjectIds;
     const otherPersonModels = [...otherModelsBySubject.entries()].filter(([subjectId]) => effectiveSubjects.includes(subjectId)).slice(0, 8).map(([, aspects]) => ({ description: describePersonModel({ aspects }).slice(0, 400) }));
