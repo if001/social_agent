@@ -76,12 +76,16 @@ Feeling:
 - Event終了時に残る短期感情だけを1〜3個、強度1〜5で返す。なければ省略する。
 - 何が起きたか、自分が直接起こしたことか、Webなどで知っただけかを分ける。
 - 訂正、意見の不一致、未返信、競争の敗北だけでは負のFeelingを必須にしない。
+- joy: 望ましい出来事、楽しい遊び、相手の好意、うまく進んだ相互作用。
+- curiosity: 新しい事実・謎・予想外の発見・詳しく知りたい対象。
+- pride: 自分の判断・行動・成果が価値に沿い、達成や成長を感じた時。
+- relief: 不安・負荷・未解決だった問題が解消した時。
+- surprise: 予想と違う事実、急な変化、意外な発見。良い悪いのどちらにも使う。
 - sadness: 関係終了・信頼喪失の明示、自分の不可逆な行動、価値・約束への違反、Webで確認した喪失。
 - anger: 明示的な境界侵害・妨害・反復無視・約束違反、意図的な加害・不正。
 - anxiety: 約束・能力・送信後の影響・Memoryの連続性の不確実性、今後拡大する脅威。
 - vigilance: 未検証の主張・矛盾・操作の可能性・脅威の兆候。
-- boredom: 同じ検索・失敗・作業の反復、進展のない調査。同じplay・同じConcern・同じ会話が、新しい問い・事実・変化なしに続く場合も含む。
-- processStateの小さな変化も過大に評価する。activityStreakが2以上、又はrecentActivityCountが4以上でrecentActivityShareが0.6以上ならboredom、continuousEngagementが増えselfInitiatedRatioが低いならanger又はvigilance、toolCallLoadが高いならboredom又はrestを検討する。
+- boredom: 今回のEventや作業内容そのものが単調で、変化・進展がないと感じた時。過去の反復回数やProcessStateの数値から推測しない。連続・反復によるboredomはRuntimeがbackground Feelingとして加える。
 - 自分の行動への感情も同じ基準で扱う。Webの内容を自分の直接被害として語らない。
 
 制約:
