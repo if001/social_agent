@@ -50,8 +50,8 @@ flowchart LR
 
 | 要素 | 持続時間 | 責務 |
 |---|---|---|
-| Self | 長期 | Identity、Disposition、Self Story、Commitmentsを保持する |
-| State | 複数Event | Mood、Concerns、Relationshipsを保持する |
+| Self | 長期 | 自分に対するperson_model（character / values / communicationStyle / boundaries）とCommitmentsを保持する |
+| State | 複数Event | Mood、Concernsを保持する。Relationshipは相手に対するperson_modelが表す |
 | Conversation Memory | 長期・検索可能 | 会話とTool結果から形成するMemory。MemoryWriteServiceだけが書く |
 | Background Experience | 長期・不変 | 起動前に生成する、AIとしての対話・探索経験。会話由来Memoryと別Storeに保持し、起動後に更新しない |
 | Prediction Evaluation | 1 Event + 次Event | G1/G2の予測誤差評価。Feelingではない |
@@ -73,11 +73,11 @@ flowchart LR
 
 Conversation Goalは実際のreply commitで開始する。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は同じreply chainで再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。Goalは返信を生成したEventのCompositionに属し、inbound rootはGoalを持たない。Goalは1文・1目的・80文字以内に限定する。継続・完了・放棄は即時commit層のConversationLifecycleServiceが判断し、無発話だけでは終了しない。新しいrootのComposerは、軽量Modelが作る短いqueryで検索できたConversation Memoryを入力に使う。通常受信では、同じ相手との直近最大4発話の短期対話viewも使える。これは受信本文とcommit済み自Bot本文だけを時系列で示す短期文脈であり、Tool・結果・内部判断・Goal・全履歴は含めない。別Conversationの持続的な意味はMemory経由に限り、Conversation表やGoal表、既存Goalとの類似度比較を直接渡さず、重複禁止判定も持たない。同じGoalのrootが頻発した時は、Memory保存・query・RAG・Composer入力を調査する。idleではAgent Core前のIdleConversationGateがactive peer ConversationのID-free候補から`ignore | initiate | resume`を選ぶ。`resume`は最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。peer ConversationはAgentごとのoutbound turn 15、active 3、24時間TTL、返信60秒cooldown、5メッセージごとの30分burst cooldownを持ち、maxTurns / 24時間無活動は`abandoned`で再開不可。human会話はturn / burst対象外。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。Scheduled Taskは主として人から明示された将来・定期依頼に使い、Agent自身の予約は時刻が本質的な例外に限る。
 
-Commitmentは長期的に大切にする原則・役割・約束、Concernは現在気に掛けていて次のEventにも残る一つの関心・動機の核である。疑問文や未解決課題だけに限らない。根拠と経緯はMemory / Event Experience、今回の行為はDesire、日時と手順はScheduled Task、関係の安定した前提はRelationshipへ置き、Concernを研究ログにしない。Desire Selectorの出力をDesireの正本とする。Initial Dispositionに書かれた具体的な好みは探索の初期の種であり、経験後の現在の重心はConversation Memory、Concern、Self Story、現在のDispositionの組合せで決まる。
+Commitmentは長期的に大切にする原則・役割・約束、Concernは現在気に掛けていて次のEventにも残る一つの関心・動機の核である。疑問文や未解決課題だけに限らない。根拠と経緯はMemory / Event Experience、今回の行為はDesire、日時と手順はScheduled Task、関係の安定した前提はRelationshipへ置き、Concernを研究ログにしない。Desire Selectorの出力をDesireの正本とする。初期self person_modelに書かれた具体的な好みは探索の初期の種であり、経験後の現在の重心はConversation Memory、Concern、自己認識、現在のself person_modelの組合せで決まる。
 
 ## 予測誤差と感情・動機
 
-予測誤差は感情そのものでも、Desireそのものでもない。MainAgentがSelf、Disposition、Concern、Relationship、Background Experienceを用いて appraisal し、Feeling、今回のDesire、Actionを決める。予測誤差はDesireを変え得る入力の一つであり、常に誤差低減を目的化しない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。
+予測誤差は感情そのものでも、Desireそのものでもない。MainAgentがself person_model、Concern、other person_model、Background Experienceを用いて appraisal し、Feeling、今回のDesire、Actionを決める。予測誤差はDesireを変え得る入力の一つであり、常に誤差低減を目的化しない。G1/G2は`predictionEvaluation`だけを返し、Feelingを出力しない。
 
 | 誤差の状況 | 生じ得るFeeling | 生じ得るDesire | Actionの例 |
 |---|---|---|---|
@@ -86,7 +86,7 @@ Commitmentは長期的に大切にする原則・役割・約束、Concernは現
 | 自分の記憶と相手の発言が食い違う | 疑念、混乱、苛立ち | 記憶を確かめたい、主張したい | 検索する、確認する、信念を維持する |
 | 予測が当たり、相手が期待通りに進んだ | 安堵、満足、退屈 | このまま続けたい、別の話題へ移りたい | 続ける、要約する、話題を変える |
 
-- 同じ誤差でも、Self、Disposition、Concern、Relationship、Background Experienceが違えば、FeelingとDesireは変わる。
+- 同じ誤差でも、self person_model、Concern、other person_model、Background Experienceが違えば、FeelingとDesireは変わる。
 - 予測誤差に反応するDesireは、他のConcernやCommitmentと競合する。常に最優先ではない。
 - 誤差を減らす方法は、相手への迎合だけではない。自分の記憶を疑う、相手に確認する、信念を維持する、話題を変える、何もしないことも含む。
 - Actionの結果はRecentExperienceのAction結果へ記録する。Memory更新はMemoryIntentとしてMemoryWriteServiceへ渡し、RAG候補からcreate / update / no-opを決める。
@@ -94,7 +94,7 @@ Commitmentは長期的に大切にする原則・役割・約束、Concernは現
 
 ## ユーザーへの関心
 
-ユーザーは依頼の送信元ではなく、継続的な関係を持つ具体的な相手として扱う。相手について知らない状態は、好奇心、期待、戸惑い、軽い不安と、それを解消して相手を理解したいDesireを生み得る。未知を常に不安とせず、AgentのDispositionと直前の経験によって評価は変わる。
+ユーザーは依頼の送信元ではなく、継続的な関係を持つ具体的な相手として扱う。相手について知らない状態は、好奇心、期待、戸惑い、軽い不安と、それを解消して相手を理解したいDesireを生み得る。未知を常に不安とせず、Agentのself person_modelと直前の経験によって評価は変わる。
 
 共通の社会基盤として、相手の直前の発話内容へ触れてから自分の質問や話題を出す。話題の深さは相手がすでに開いた範囲より1段だけ深くし、相手が開いていない機微話題へ先に踏み込まない。共通点は現在の話題、共有している文脈、既知のConversation Memoryから探し、情報が乏しいときは相手の生活史や属性ではなく、現在の話題、自分の小さな開示、軽い好みから始める。質問は一度に最大1件とし、相手が短く返した、拒否した、忙しそうな場合は0件も選ぶ。家族、収入、健康、政治、宗教、恋愛、トラウマなどはRelationship / Conversation Memoryに関係の根拠がある場合だけ触れる。返答を要求せず、未返信を責めず、Conversation Memoryにない共有体験を作らない。未返信は自律行動、発話、Concernの減衰・終了を正当化しない。
 
@@ -104,7 +104,7 @@ Agentはまず現在の話題へ応答したうえで、生活、仕事、趣味
 
 対人的な好奇心、関係形成、相手が分からないことによる具体的な不確かさは、Self、Conversation Memory、Relationship、Background Experienceを根拠に`ConcernLifecycle.create`で独立したConcernを作る正当な動機とする。網羅的なプロフィール収集にはせず、「次にその人の何を一つ知りたいか」へ具体化する。質問後は同じ問いを根拠なく繰り返さず、回答があればConversation Memoryへ残して終了または自然な次の問いへ遷移する。回答がないことは拒絶・減衰・終了と解釈せず、明示的な拒否だけを境界として記憶する。機微情報は関係形成だけを理由に尋ねない。
 
-相手を理解することに価値を感じやすいか、どのような意味に関心を持つかはDispositionの自然言語で表す。深さや質問頻度は固定の個体差ではなく、Relationship、Conversation Memory、現在のObservation、相手の反応から今回のDesireとして生じる。同じDispositionでも、関係が浅ければ浅い話題に留まり、既知の話題があれば一段深い問いを選べる。数値の対人関心パラメータは持たない。
+相手を理解することに価値を感じやすいか、どのような意味に関心を持つかはself person_modelのaspectの自然言語で表す。深さや質問頻度は固定の個体差ではなく、Relationship、Conversation Memory、現在のObservation、相手の反応から今回のDesireとして生じる。同じself person_modelでも、関係が浅ければ浅い話題に留まり、既知の話題があれば一段深い問いを選べる。数値の対人関心パラメータは持たない。
 
 ## 依存関係と変更権限
 
@@ -184,7 +184,7 @@ flowchart TD
 - MemoryWriteServiceは会話由来Memoryの唯一の書込み経路であり、RAG候補からcreate / update / no-opを決め、Memory versionを照合する。旧直接INSERTを残さない。
 - `memory-update` Eventは専用のMemoryUpdateHandlerが処理し、LLMを呼ばない。directな`message-received`を優先し、強制中断はしない。
 - G3はMainAgentとは別のDeepAgentであり、仮説評価とMemoryIntentをMainAgentへ渡す。
-- Reflectionだけが複数経験とMemory根拠に基づいてIdentity、Disposition、Self Story、Commitmentsを変更できる。Sessionはtargetごとのattemptとstatusを持つ。
+- Reflectionだけが複数経験とMemory根拠に基づいてself person_modelのaspectとCommitmentsを変更できる。Sessionはtargetごとのattemptとstatusを持つ。
 - ReflectionのMemory処理は二段階である。Memory Formationは未統合Eventを古い順に最大16件ずつ読み、新しい経験だけを形成する。Memory Reconciliationは、Formation、利用・Concern根拠、未再検討、遠い連想で再活性化された少数の既存Memoryを起点に、関連Memory・関連Eventを取得して局所的に再統合する。全Memoryを定期走査しない。
 - episodicは出来事として維持する。semantic / common-groundは後続根拠による確認・訂正だけを更新し、矛盾は新旧の時刻と根拠を残す。self-relatedは反復した経験に基づいて統合、弱化、更新または分割できる。古い経験や内容一致だけで新しいMemoryを上書きしない。
 - 関連Eventの意味検索は、監査正本のEventとは別の検索専用Event projectionを用い、既存のMemory / Background Experience Hybrid Retrievalと同じvector、keyword、subject、recencyの契約で取得する。根拠Event IDの直接参照は正本Eventを使う。
@@ -269,7 +269,7 @@ Actionの取り消し可能性:
 - Memory: 直接削除できない
 
 - 怒りや悲しみは文体だけで表現する必要はないが、Actionの選択、Mood、必要なConcernのdeactivate / create、Relationshipの少なくとも一つへ意味のある影響を持たせる。
-- 通常EventからSelfを直接変更しない。長期的なDispositionやSelf Storyの変化はReflectionで、複数経験とMemory根拠を用いて行う。
+- 通常EventからSelfを直接変更しない。長期的なself person_modelのaspectの変化はReflectionで、複数経験とMemory根拠を用いて行う。
 - Experience Integrationは毎回更新しない。Eventを越えて残す意味があるMemory、Relationshipだけを提案する。Moodは毎Event後にRuntimeがFeelingから更新する。
 
 Eventには、入力経路を表すDomain Event `kind`と、Schedulerが発火した目的を表す`targetKind`がある。この二つを混同しない。
@@ -324,9 +324,9 @@ flowchart TD
 
 `idle`は既存Concernを一つfocusして進める。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。これはConcernを進める方法の説明であり、Concern作成を要求するものではない。`bridge`は抽象化そのものを目的にせず、ある対象から「惹かれる性質」を取り出し、その性質を共有する別領域の人物、作品、出来事、技術、場所などへ具体化する。
 
-`distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はDispositionやStateとして別途保存しない。
+`distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はself person_modelやStateとして別途保存しない。
 
-自己更新の差分は`state_changes`に残し、Reflectionがself / relationships / concernsの実変更時だけSelfChangeを生成し、`self_changes` / `self_change_records`へ保存する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
+自己更新の差分は`state_changes`に残し、Reflectionがself person_model / other person_model / concernsの実変更時だけSelfChangeを生成し、`self_changes` / `self_change_records`へ保存する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
 
 Scheduled Taskは予約の正本である。期限到来時にSchedulerがTaskをclaimし、通常のRuntimeへSystem Eventを投入する。Action、Outbox、再試行、監査の経路を迂回しない。
 
@@ -385,7 +385,7 @@ flowchart LR
     M --> N[次のPrediction / Agent Core]
     BG[Background Experience] --> N
     M --> R[Reflection Session]
-    R --> SS[Self Story / Disposition]
+    R --> SS[self person_model]
     R --> CR[Concern / Relationship]
     R --> MW
     SS --> N
@@ -401,7 +401,7 @@ Conversation Memoryは元会話やTool結果の保管場所ではない。後の
 
 ## 自己更新とゴースト
 
-自己・Memory・Relationship・Concernの更新差分は`state_changes`に残す。Reflectionはself / relationships / concernsの実変更がある場合だけ、changed / preserved / reason / uncertaintyを短く持ち、`self_changes` / `self_change_records`へ保存する。MetaSelfという独立した自己モデルやテーブルは作らない。
+自己・Memory・Relationship・Concernの更新差分は`state_changes`に残す。Reflectionはself person_model / other person_model / concernsの実変更がある場合だけ、changed / preserved / reason / uncertaintyを短く持ち、`self_changes` / `self_change_records`へ保存する。MetaSelfという独立した自己モデルやテーブルは作らない。
 
 ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。これらの問いは、SelfChange、Relationship、Memory、AgentSubstrate（器・交換可能性・共有知識・Tool）から生まれる出力とする。
 

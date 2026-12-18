@@ -1,3 +1,5 @@
+> 2026-12-18 注記: 現行実装では`identity`、`disposition`、`selfStory`、`relationships`を独立フィールドとして持たない。自己認識は自分に対する`person_model`、Relationshipは相手に対する`person_model`、Valuesはperson_modelの`values` aspectとして扱う。本仕様の該当記述は設計経緯として残す。
+
 # 一個体として感じられる自律パーソナルエージェント — 概念設計
 
 ## 1. 概要
