@@ -57,7 +57,6 @@ export function buildProcessState(input: ProcessStateInput): ProcessState {
 
 /**
  * ProcessState turns repeated behavior into target-directed appraisals.
- * It never emits a global mood vector or free-floating affect.
  */
 export function processStateEmotionAppraisals(state: ProcessState | undefined, currentIntention: string | undefined, currentFocus?: string): readonly EmotionAppraisal[] {
   if (state === undefined) return [];
