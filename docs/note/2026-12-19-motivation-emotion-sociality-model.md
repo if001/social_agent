@@ -582,6 +582,25 @@ Actionは、攻撃ではなく、訂正を求める、距離を取る、表現�
 | 表示 | Persona、skills、system prompt、`substrateActionBoundary` | 表れ方の様式、手順、制約の提示 |
 | 同一性・基盤 | `CanonicalSubjectResolver`、`event-transaction`、PostgreSQL永続化、Queue、初期Self設定と初期化 | subjectの同一性、transaction、監査、配送、初期状態の基盤 |
 
+### 関数と現行モジュールの対応
+
+関数の記号は整理のための概念であり、同名の新しいモジュールを作る必要はない。現行のモジュールへ次のように対応させる。
+
+| 関数 | 現行の実装先 | 新設の要否 |
+|---|---|---|
+| `F_E` | Agent CoreのAssessment、ProcessState、EmotionRuntime | 新設不要。評価と更新の境界を確認する |
+| `F_M` | AttentionCandidateの生成、Desire Selectorの入力 | 単一の`M_t`型は持たない。候補の発生源を既存入力へ寄せる |
+| `F_attn` | ContinuousDriveAttention、AttentionCandidate | 拡張。感情とRelationshipの候補を扱えるようにする |
+| `F_D` | Desire Selector | 新設不要 |
+| `F_A` | Agent CoreのAction選択 | 新設不要 |
+| `F_X` | Desire SelectorのexpressionPolicy、Agent Coreの本文と応答 | 新設不要。複数感情と社会性の抑制を扱えるようにする |
+| `F_C` | ConcernLifecycle、Concern Review、Experience Integration、Reflection | 新設不要 |
+| `F_S` | Reflection、Memory | 新設不要 |
+| `F_G` | SelfChange、Reflection、ghostのprompt | 新設不要。MetaSelfは作らない |
+| `R_t` | Prediction、ProcessState、Experience Integration、Concern Review、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的な射影として扱う |
+
+現行の`M_t`に相当するものは、AttentionCandidateとDesire Selectorの入力候補である。`R_t`に相当するものは、Prediction、ProcessState、経験、結果の信号であり、独立した永続状態ではない。
+
 ### 見落としの確認
 
 前回整理では、次のモジュールを独立に扱っていなかった。
@@ -648,6 +667,15 @@ Agent Coreの出力はAssessmentとActionであり、どのConcern・感情・�
 
 Conversation Memory、Background Experience、MemoryWriteService、MemoryUpdateHandler、MemoryReconciliation、Reflectionは、いずれもActionを直接決めず、Contextと経験の更新を担う。Agent CoreはMemoryをToolで参照し、Experience IntegrationとReflectionが保存された経験を更新する。MemoryからEmotionEpisodeを自動生成する処理はない。
 
+#### 重複・未使用の入力
+
+- `ObservationGateInput`は`concerns`と`activeConcern`の両方を持つ。どちらもactive Concernに由来するが、現在のmodel payloadは`concerns`だけを使い、`activeConcern`は使っていない。削除するか、Concernの根拠とmotiveKindsをGateへ渡すなら接続する。
+- Desire Selectorは`currentConcern`と`attentionCandidates`の`concern`候補の両方を受け取る。前者は完全な対象とmotiveKinds、後者はscore付き候補であり、同じ関心を二重に重み付けし得る。両方を使うなら、どちらを主な根拠にし、どちらを順位付けだけに使うかを決める。
+- `expressionPolicy`は`emotionEpisodes`から作られる。Agent Coreは両方を受け取るため、同じ感情情報が間接形式と直接形式の両方で入る。これは重複した状態ではなく派生値だが、両者が食い違う場合の優先順位を決める必要がある。
+- `AgentCoreInput`の`selfChange`と`substrate`は、Agent Coreのpromptへ直接入らず、`self_change_search`と`substrate_get`でも取得できる。入力Schema・ContextBuilder・Toolのどれを正規の経路にするかを決め、使わない側を削除するか、直接入力を活かす。
+- `personKnowingProfile`は`personBasicKnowledge`とRelationshipから作る派生viewである。Desire Selectorは両方を受け取るため、同じ情報から二重に判断しないよう、coverageはprofile、具体的valueはbasicという役割分担を固定する。
+- `conversationGoal` / `conversationTransition`引数、Conversation objectの`goal` / `mode` field、旧Conversation Goalのコメントは、現在の処理では使われていない。
+
 ### 削除・改名・拡張の候補
 
 | 対象 | 判断 | 理由 |
@@ -662,6 +690,8 @@ Conversation Memory、Background Experience、MemoryWriteService、MemoryUpdateH
 | `expressionPolicy` | 拡張 | 最強1件だけでなく、対象、複数感情、社会性による抑制を扱うか決める |
 | EmotionEpisodeの読込み | 拡張 | Context用の上位12件と、更新用の全Episodeを分離する |
 | `AgentCoreInput`の`selfChange` / `substrate` | 入力を整理 | promptで使わずToolで取得する設計なら、入力SchemaとContextBuilderの重複を整理する。直接使うならpromptへ含める |
+| `ObservationGateInput.activeConcern` | 削除または接続 | `concerns`と重複し、現在のmodel payloadで使われていない |
+| Desire Selectorの`currentConcern`と`concern` AttentionCandidate | 役割を分ける | 同じ関心の完全情報とscore付き候補が重複している。二重weightを避ける |
 | 前段ゲート | 保持 | 通常Loopへ入るか、会話を始めるかの経路判定であり、DesireやAttentionとは責務が異なる |
 | Conversationの分岐・再開・cooldown | 保持 | 実行上の文脈と容量制約であり、動機の状態ではない |
 | Prediction / G1 / G2 / G3 | 保持 | 独立した予測Loopとして、appraisalとDesireの補助入力を作る |
