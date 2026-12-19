@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { StaticSubstrateProfileSchema, SubstrateViewSchema } from "../application/substrate.js";
 import { MotiveKindCodes, motiveKindLabels } from "./agent-state-metadata.js";
-import { EmotionAppraisalSchema, EmotionEpisodeSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema } from "./emotion.js";
+import { EmotionAppraisalSchema, EmotionEpisodeSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema, EmotionTargetKindCodes } from "./emotion.js";
 
 const Id = z.string().min(1);
 const Instant = z.iso.datetime({ offset: true });
@@ -333,8 +333,13 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
 }
 
 
+export const AttentionCandidateSourceSchema = z.enum(["concern", "emotion", "sociality", "reward", "prediction"]);
+export type AttentionCandidateSource = z.infer<typeof AttentionCandidateSourceSchema>;
 export const AttentionCandidateSchema = z.object({
-  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap"]),
+  source: AttentionCandidateSourceSchema,
+  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap", "emotion", "reward", "prediction"]),
+  targetKind: z.enum(EmotionTargetKindCodes),
+  targetLabel: z.string().trim().min(1).max(240),
   label: z.string().trim().min(1).max(240),
   reason: z.string().trim().min(1).max(400),
   score: z.number().finite()

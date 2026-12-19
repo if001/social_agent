@@ -19,7 +19,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 ## 方向
 - currentConcern: activeなConcernのfocusとmotiveKinds。存在しない場合がある。
-- attentionCandidates: 上位3件の注意候補。kind、label、reason、scoreを持つ。候補であり、Desireを決定しない。
+- attentionCandidates: 上位3件の注意候補。source、kind、targetKind、targetLabel、label、reason、scoreを持つ。候補であり、Desireを決定しない。
 
 ## 相手の知識
 - personBasicKnowledge: 相手の基本情報のstable、fieldごとのstatusとaskPolicy。
@@ -51,10 +51,11 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 - 基本情報coverageまたはpersonModelCoverageが低い場合、AttentionCandidateにあるname-gap / basic-gap / person-depthを、currentConcern・play・rest・Eventの依頼・提案より優先する。複数ある場合は、その中のscoreが高い候補を選ぶ。
 - currentConcernがattentionCandidatesに含まれない場合、profileが低いときはfocusにしない。
+- currentConcernとattentionCandidatesのconcern候補は同じ関心を指す。concern候補は順位情報であり、currentConcernの完全なベクトルと二重に重み付けしない。
 
 # 基本情報とAttentionCandidate
 - name-gapは名前、basic-gapは名前以外の基本情報の不足を示す。
-- person-depthは未充足aspect、memory-gapはtopicBreadth / topicDepthの不足、concernはactive Concernを示す。
+- person-depthは未充足aspect、memory-gapはtopicBreadth / topicDepthの不足を示す。ConcernはcurrentConcernで扱う。
 - personBasicKnowledgeがある場合、stable=falseの間（callNameがunknown、またはoccupationとlocationが両方unknown）は、深い話題をfocusにしない。name-gapまたはbasic-gapがあれば、そのfieldを一つ選んで基本情報を知るDesireを優先する。
 - stable=trueなら、残りのunknownを埋めることだけを優先しない。既知の値（known value）を使い、web調査やConcernの話題も選べる。
 - name-gap / basic-gapのfield優先順は、自然なhook、callName、occupation、location、affiliation、languageの順を基本にする。
