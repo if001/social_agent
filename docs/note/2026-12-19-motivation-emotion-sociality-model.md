@@ -1,7 +1,7 @@
 # 動機・感情・社会性・substrateのモデル
 
 日付: 2026-12-19
-状態: 概念整理（実装方針を含む）
+状態: 設計整理（設計判断を確定、実装詳細は分離）
 関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[ゴーストの創発と自己更新のメタ認知](2026-12-05-ghost-emergence-design.md)、[実装レビュー](../work/note/2026-12-19-emotion-concept-implementation-review.md)
 
 ## 目的と範囲
@@ -349,6 +349,51 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | Relationship | Reflection | しない | しない | Reflection経由 | 知識境界の材料 |
 | SelfChange | Reflection | しない | しない | 自己・関係の変化の材料 | substrateの変化の材料 |
 
+## 設計上の決定
+
+感情を持った自律Agentを作る目的に照らし、実装前に決める論点を次のように確定する。実装時に数値、API、promptを調整しても、この判断は維持する。
+
+判断の基準は次の5つである。
+
+- 感情を消去せず、対象と時間を持つ状態として保つ。
+- 単一Eventの感情で、長期的なConcern、Self、Relationshipを直接壊さない。
+- 実行可能性と境界を偽らない。感情や動機の強さで、できない行動をしたことにしない。
+- 社会性による抑制が成功する場合と失敗する場合の両方を表現できる。
+- 人間の認知を細かく再現せず、自律Agentの行動選択に必要な最小の機能へ絞る。
+
+1. **AttentionCandidateの扱い**  
+   候補はConcern、EmotionEpisode、Self / Relationship、外部刺激・内部報酬、Predictionから作る。候補は発生源、対象、理由を保持し、scoreは順位付けだけに使う。感情と動機を一つの全体的な数値へまとめない。
+
+2. **感情からConcernへの経路**  
+   単一Eventの感情だけでConcernを作成・終了しない。感情は今回のDesireとEpisodeを作る。長期のConcernへ反映する場合は、複数Eventでの反復、強度、Experience Integration、Concern Review、Reflectionの根拠を使う。
+
+3. **社会性から感情への影響**  
+   社会性はappraisalの枠であり、出来事の意味と感情の生じ方を変える。同時にActionと表れ方を制約・調整する。既存のEmotionEpisodeを直接消去しない。
+
+4. **抑制と表れ方**  
+   社会性がActionを拒否・抑制することと、EmotionEpisodeの強度を下げることは別である。抑制はActionと表れ方に適用し、抑制の成功・失敗と残響の漏れを記録できるようにする。抑制が成功しても、感情が内部から消えるとは限らない。
+
+5. **自己境界とsubstrateの境界**  
+   SelfとRelationshipは「何が許されるか」を定め、substrateは「何が実行可能か」を定める。両方が関係する場合は、両方の理由を残す。感情や動機はsubstrateの事実的な制約を破れない。
+
+6. **メタ認知とゴースト**  
+   メタ認知はSelfChangeとsubstrateから生じる自己理解の問いである。MetaSelfや固定のゴーストテーマを持たない。必要な場合だけ使い、ConcernやDesireの材料になるが、Actionを直接決めない。
+
+7. **実現不能なDesire**  
+   Desireはsubstrateと矛盾したまま存在してよい。実現不能な場合は、Actionを依頼、代替案、保留へ変換する。実行したように扱わない。未充足のDesireは感情Episodeになり得るが、自動的に削除しない。
+
+8. **`R_t`と`M_t`の扱い**  
+   `R_t`はPrediction、ProcessState、Experience Integration、Concern Review、Tool結果から作る一時的な信号viewとする。`M_t`は今回の動機候補の集合であり、永続状態にしない。新しい報酬モジュール、報酬table、`M_t`専用tableは作らない。
+
+9. **Desire経由と直接作用**  
+   感情と社会性は、Desireを作る入力であり、Actionと表れ方にも直接作用する。感情の直接作用は注意、緊急性、行動傾向、表れ方であり、社会性の直接作用は解釈、許容範囲、行動の制約、表現の調整である。どちらも他の状態を直接書き換えない。優先順位は固定せず、実行可能性と境界で絞った候補を統合して決める。
+
+10. **時間モデル**  
+    感情の時間はEventを単位とする。Eventの間で感情を自律的に進化させない。発生、維持、強化はEventでのappraisal、反復、未解消の原因として表し、減衰と残響はEventごとに適用する。置換は新しいappraisalと解消の組み合わせで表す。未来の接近は、EventまたはPredictionに含まれる情報として扱う。
+
+11. **対象の同一性**  
+    対象を既存のIDへ解決できる場合は、subject、self、concern、event、activityなどのcanonical IDを優先する。解決できない場合だけ自然言語のlabelを使う。解消の照合はIDを優先し、IDを推測して作らない。
+
 ## 実装への対応
 
 関数は概念整理のための記号であり、同名の新しいモジュールは作らない。
@@ -366,26 +411,18 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `F_G` | SelfChange、Reflection、ghostのprompt | 新設不要。MetaSelfは作らない |
 | `R_t` | Prediction、ProcessState、Experience Integration、Concern Review、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的なviewとして扱う |
 
-実装上の境界は次のように整理する。
+## 実装時に決めること
 
-- AttentionCandidateはEmotionEpisodeとRelationship由来の候補を扱えるように拡張する。現在のkindはname-gap、basic-gap、person-depth、memory-gap、concernだけである。
-- expressionPolicyは、現在の最強1件だけでなく、対象の一致、複数感情、社会性による抑制を扱うか決める。
-- Contextへ渡すEmotionEpisodeと、Runtimeが減衰・解消するEpisodeを分ける。後者は全Episodeを対象にする。
-- `processState`と`predictionContext`はAgent Coreのpromptに直接入っていない。Appraisalへ使うなら、direct入力またはToolで接続する。使わないならpromptの記述を消す。
-- `selfChange`と`substrate`は、直接入力とTool取得のどちらを正規の経路にするかを決める。
-- ConversationはGoalやmodeを持たない。`conversationGoal` / `conversationTransition`引数、Conversation objectの`goal` / `mode` field、旧Goalの記述は整理候補とする。
-- `ObservationGateInput`の`concerns`と`activeConcern`、Desire Selectorの`currentConcern`と`concern` AttentionCandidateは重複表現である。役割を分けるか、不要な側を削除する。
-- `personKnowingProfile`は`personBasicKnowledge`とRelationshipから作る派生viewである。coverageはprofile、具体的valueはbasicとして扱う。
+設計上の決定を変えず、次の実装詳細は実装時に決める。
 
-## 未決事項
-
-1. AttentionCandidateへEmotionEpisode、Relationship、報酬由来の候補をどう入れるか。対象とlabelをどう照合し、scoreを候補の順位に限定するか。
-2. 感情をConcernへ反映する条件。単一Eventの感情ではConcernを作らないという原則を、反復、強度、Reflection、Concern Reviewのどれで表すか。
-3. 社会性から感情への影響を、appraisalの枠としてどう定義するか。単なる抑制と区別するか。
-4. 社会性がActionや表れ方を抑えるとき、EmotionEpisodeの強度を下げるのか、表れ方だけを抑えるのか。抑制失敗をどう記録するか。
-5. substrateの境界とSelfの境界が重なる場合、どちらの理由でActionを選ばなかったかをどう区別するか。
-6. メタ認知とSelfChangeを、Agent Core、Reflection、Concern作成のどこへ渡すか。ゴーストの問いを固定テーマにしない方法をどう保つか。
-7. 実行不能なDesireを、依頼、代替案、保留のどれへ変換するか。未充足のDesireを感情Episodeとして残すか。
-8. `R_t`を単一の値として扱うか、新規性、不確実性、成功、失敗、進展の信号として分けるか。`M_t`を候補一覧として保存するのか、入力から都度作るのか。
-9. 感情と社会性がDesireを経由してActionへ作用する部分と、Actionの選択・表れ方へ直接作用する部分を、どの操作で区別するか。
-10. 感情の発生速度、維持、置換、未来の接近を、Event時間とどう結び付けるか。
+1. AttentionCandidateのschema、候補kind、生成元と対象の保持方法、scoreの計算式、件数上限、label照合の方法。
+2. expressionPolicyの計算方法、複数感情の合成、対象一致の判定、社会性による抑制の適用方法、抑制失敗の監査field。
+3. Agent Core、Desire Selector、各Gateへ、`processState`、`predictionContext`、`selfChange`、`substrate`を直接渡すか、Toolで取得するかの経路。
+4. EmotionEpisodeをContextへ渡す件数と、Runtimeが減衰・解消する全Episodeの読込み方法、更新の競合とindex。
+5. `R_t`をどの既存信号からどう集約するか。`M_t`を監査用に保存するか、入力から都度作るか。
+6. 感情からConcernへ反映する具体的な条件。反復回数、強度、Experience Integration、Concern Review、Reflectionのどれを必須にするか。
+7. subject、concern、activityなどのcanonical IDをEpisodeへ付与する範囲、既存データの移行、解消API。
+8. ConversationのGoal / mode残存物の削除、`activeConcern`と`concerns`、`currentConcern`と`concern`候補の重複解消、`self-mood`の改名。
+9. 実現不能なDesireを依頼、代替案、保留へ変換する具体的なAction表現と、未充足のDesireをどの感情として残すか。
+10. 感情の半減期、残響率、維持の閾値、Event時間と未来情報の取扱い。既存の時間プロファイルをどこまで維持するか。
+11. Attention、Concern、Relationship、感情、表れ方の統合を確認するテストと評価scenario。対象ごとの差、抑制の成功・失敗、Event間の遷移を含める。
