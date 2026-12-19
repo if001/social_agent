@@ -414,6 +414,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Agent Coreは`processState`をpromptへ直接渡す。
 - `predictionContext`はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
+- AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
 
 ## 実装時に決めること
 

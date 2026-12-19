@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
-import { buildContinuousDriveCandidates } from "../../application/continuous-drive-attention.js";
+import { buildContinuousDriveCandidates, type AttentionSignal } from "../../application/continuous-drive-attention.js";
 import { unfilledPersonModelAspects } from "../../application/person-model.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
@@ -216,12 +216,19 @@ export class PostgresAgentContextLoader {
     const activeConcern = state.concerns.find(({ status }) => status === "active");
     const relationshipModel = personKnowing === undefined || personSubjectId === undefined ? undefined : await this.#personModels.find(event.agentId, personSubjectId);
     const personDepthLabels = personKnowing === undefined ? [] : unfilledPersonModelAspects(relationshipModel).map(({ label }) => label);
+    const rewardSignals: AttentionSignal[] = [
+      ...(recentRows.some((row) => row.progress_changed) ? [{ targetKind: "event" as const, targetLabel: "進展した経験", reason: "Concernまたは状態の進展があった", score: 0.65 }] : []),
+      ...(recentRows.some((row) => row.failure_reason !== null) ? [{ targetKind: "activity" as const, targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 }] : [])
+    ];
     const attentionCandidates = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
       nameDeficit: personKnowing?.nameDeficit ?? 0,
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
       personDepthLabels,
       ...(activeConcern === undefined ? {} : { concernFocus: activeConcern.focus }),
+      emotionEpisodes,
+      ...(rewardSignals.length === 0 ? {} : { rewardSignals }),
+      ...(predictionContext === undefined ? {} : { predictionContext }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     });
     const selfModel = await this.#personModels.find(event.agentId, event.agentId);

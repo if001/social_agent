@@ -118,6 +118,20 @@ describe("Desire Selector prompt", () => {
     expect(payload.emotionEpisodes).toHaveLength(12);
   });
 
+  it("FR-43, FR-97: keeps source-specific candidates and separates Concern rank from the full Concern vector", () => {
+    const input = agentCoreInputFixture();
+    input.attentionCandidates = [
+      { source: "emotion", kind: "emotion", targetKind: "subject", targetLabel: "アカ", label: "アカ", reason: "怒り", score: 0.4 },
+      { source: "reward", kind: "reward", targetKind: "event", targetLabel: "進展した経験", label: "進展した経験", reason: "進展があった", score: 0.2 },
+      { source: "concern", kind: "concern", targetKind: "concern", targetLabel: "Understand", label: "Understand", reason: "現在のConcern", score: 0.9 }
+    ];
+    const payload = desireSelectorPayload(input);
+    expect(payload.currentConcern).toEqual({ focus: "Understand", motiveKinds: ["curiosity"] });
+    expect(payload.attentionCandidates).toHaveLength(3);
+    expect(payload.attentionCandidates?.map(({ source }) => source)).toEqual(["emotion", "reward", "concern"]);
+    expect(desireSelectorSystemPrompt).toContain("concern候補は順位情報であり、currentConcernの完全なベクトルと二重に重み付けしない");
+  });
+
   it("FR-77: passes profile metrics without subject IDs", () => {
     const input = agentCoreInputFixture();
     input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 };

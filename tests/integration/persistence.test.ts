@@ -989,7 +989,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await setConcerns("a", []);
     const self = await loader.load({ id: "person-context-self-event", agentId: "a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "a" } });
     expect(self.personKnowingProfile).toBeUndefined();
-    expect((self.attentionCandidates ?? []).some(({ kind }) => kind !== "concern")).toBe(false);
+    expect((self.attentionCandidates ?? []).some(({ source }) => source === "sociality")).toBe(false);
     await setConcerns("a", [{ id: "existing-concern", focus: "既存Concern", motiveKinds: ["curiosity"], status: "active" }]);
   });
 
