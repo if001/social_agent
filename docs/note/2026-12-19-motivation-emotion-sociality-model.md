@@ -237,6 +237,28 @@ G1/G2の予測
 - 予測誤差は、Self、Concern、Relationship、Memory、感情Episodeと合わせて解釈される。
 - G1/G2/G3は動機・感情・社会性の状態を直接書き換えない。
 
+### 記憶と更新のループ
+
+```text
+Event / Actionの結果
+  → Experience Integration
+  → MemoryWriteService
+  → Conversation Memory
+  → 次のContext・Prediction・Desire・appraisal
+
+複数のEvent / Memory
+  → Reflection
+  → Memoryの形成・再統合
+  → Concern / Relationship / Self / SelfChange
+  → 次のContext
+```
+
+- Memoryは行動を直接決めず、解釈と判断の材料になる。
+- Conversation MemoryはExperience IntegrationとReflection、MemoryUpdateHandlerが更新する。
+- Background Experienceは起動後に更新しない。
+- Web Archiveは外部情報の共有知識としてToolから参照する。
+- Memoryの更新はEmotionEpisodeを直接更新しない。
+
 ## 相互の影響
 
 ### 社会性 → 感情
@@ -303,6 +325,8 @@ substrateは、感情や動機によって直接変更されない。Toolの利�
 ## Actionが決まる順序
 
 概念上は、次の順序で整理する。
+
+最初に、EventによってはAgent Coreの前段ゲートを通る。Observation Gateはpeerの観測投稿を通常Loopへ渡すかを決め、Idle Conversation GateとPeer Initiation Gateは会話を再開するか新しく始めるかを決める。ゲートの判定はDesireやActionそのものではなく、その後の処理経路を選ぶものである。ConversationはGoalやmodeを持たず、thread、counterpart、turn、cooldown、statusだけを保持する。
 
 ```text
 1. 出来事を解釈する
@@ -415,22 +439,22 @@ Actionは、攻撃ではなく、訂正を求める、距離を取る、表現�
 |---|---|---|
 | 動機 | `ConcernLifecycle`、`ConcernLifecycleCreate`、`ConcernDeactivation`、`ConcernReevaluation`、`DesireSelector` | Concernの維持・更新と、今回のDesireの選択 |
 | 感情 | `EmotionRuntime`、`applyEmotionEvent`、`ProcessState`、`processStateEmotionAppraisals`、`desireExpressionPolicy`、Agent CoreのAssessment | Episodeの生成・減衰・解消・残響と、表れ方の生成 |
-| 社会性 | Self / Relationshipのperson_model、`other-person-model`、`person-knowing-profile`、`person-basic-knowledge`、`ContinuousDriveAttention`、ReflectionのRelationship更新 | 自己像、相手像、関係の期待と境界、社会的情報の不足 |
+| 社会性 | Self / Relationshipのperson_model、`other-person-model`、`person-knowing-profile`、`person-basic-knowledge`、`person-topic-cluster`、`topic-cluster-assignment`、`ContinuousDriveAttention`、ReflectionのRelationship更新 | 自己像、相手像、関係の期待と境界、社会的情報の不足 |
 | substrate | `StaticSubstrateProfile`、`AgentSubstrate`、`SubstrateCapabilities`、`SubstrateView`、`substrate_get`、`runtimeConstraints`、`availableTools`、実行上限 | 実行可能性、存在条件、連続性、知識境界 |
 | メタ認知 | `self-change.ts`、`state_changes`、`self_changes`、`self_change_records`、ghostのprompt、ReflectionのSelfChange | 自己更新の振り返りと自己理解の問い |
 | 注意 | `ContinuousDriveAttention`、`ContinuousDrive`、`AttentionCandidate` | 動機と社会性の候補を順位付けする。現在は感情を参照しない |
 | 予測 | `PredictionLoop`、`Prediction`、`G3`、`PredictionContext`、`predictionEvaluation` | 次のEventのための補助ループ。Actionを直接決めない |
-| 記憶 | Conversation Memory、Background Experience、`MemoryWriteService`、`MemoryUpdateHandler`、`MemoryReconciliation`、`ConversationMemoryContext`、Retrieval | 出来事と経験の保持、検索、長期的な意味の形成 |
+| 記憶 | Conversation Memory、Background Experience、Web Archive、`WebArchiveSeenArticleProvider`、`DiscordPageIngestor`、`MemoryWriteService`、`MemoryUpdateHandler`、`MemoryReconciliation`、`ConversationMemoryContext`、Retrieval | 出来事と経験の保持、検索、長期的な意味の形成 |
 
 ### 経路・実行・更新のモジュール
 
 | 区分 | 現行のモジュールまたは関数 | このモデルでの役割 |
 |---|---|---|
 | 前段ゲート | `ObservationGate`、`IdleConversationGate`、`PeerInitiationGate`、`peer-conversation-branch`、`conversationRouteDecisions` | 通常Loopへ渡すか、会話を始めるか再開するか、どの会話経路へ入るかの判定 |
-| 実行 | `AgentRuntime`、Agent Core / DeepAgent、`ToolRegistry`、`Scheduler`、Scheduled Task、Outbox、`AgentEventRouter` | Actionの実行、配送、予約、監査 |
+| 実行 | `AgentRuntime`、Agent Core / DeepAgent、`ToolRegistry`、`Scheduler`、Scheduled Task、Outbox、`AgentEventRouter`、`RuntimeEventPublisher` | Actionの実行、配送、予約、Event発行、監査 |
 | 更新 | `ExperienceIntegration`、`Reflection`、`ConcernLifecycle`、`MemoryWriteService`、SelfChange | Actionの結果をMemory、Concern、Self、Relationship、SelfChangeへ反映 |
 | 表示 | Persona、skills、system prompt、`substrateActionBoundary` | 表れ方の様式、手順、制約の提示 |
-| 同一性・基盤 | `CanonicalSubjectResolver`、`event-transaction`、PostgreSQL永続化、Queue | subjectの同一性、transaction、監査、配送の基盤 |
+| 同一性・基盤 | `CanonicalSubjectResolver`、`event-transaction`、PostgreSQL永続化、Queue、初期Self設定と初期化 | subjectの同一性、transaction、監査、配送、初期状態の基盤 |
 
 ### 見落としの確認
 
@@ -439,9 +463,9 @@ Actionは、攻撃ではなく、訂正を求める、距離を取る、表現�
 - 予測LoopとG1/G2/G3。これは動機・感情・社会性のどれとも別の補助ループであり、predictionEvaluationを次のDesireとappraisalへ渡す。
 - Observation Gate、Idle Conversation Gate、Peer Initiation Gate。これらは感情や社会性を使うが、動機や感情の状態を保存せず、通常Loopへ入るか会話を始めるだけの前段ゲートである。
 - Conversationの分岐、再開、turn / burst / cooldownの制御。現在のConversationはGoalやmodeを持たない。会話は短期的な経路と文脈であり、動機の状態ではない。
-- MemoryとBackground Experience、MemoryWriteService、ReflectionのMemory処理。これらは知識の保持と長期更新の支援であり、行動を直接決める主体ではない。
+- MemoryとBackground Experience、Web Archive、MemoryWriteService、ReflectionのMemory処理。これらは知識の保持と長期更新の支援であり、行動を直接決める主体ではない。
 - ProcessState。これは最近の処理からboredomやangerを作る感情の発生源だが、Agent Coreのpromptへ直接渡されておらず、RuntimeがEvent終了時の評価に使っている。
-- PersonBasicKnowledgeとPersonKnowingProfile、ContinuousDriveAttention。これらはAttentionCandidateの生成に使われ、社会性の情報不足を表す。
+- PersonBasicKnowledgeとPersonKnowingProfile、PersonTopicCluster、ContinuousDriveAttention。これらはAttentionCandidateの生成に使われ、社会性の情報不足を表す。
 - SchedulerとScheduled Task。Eventを発生させる外部の予定であり、心理状態ではない。
 - ToolRegistry、runtimeConstraints、実行上限。substrateの能力とRuntimeの制約として、Actionの実行可能性を定める。
 - SelfChangeとghostのprompt。メタ認知の材料と語彙であり、独立した行動主体ではない。
