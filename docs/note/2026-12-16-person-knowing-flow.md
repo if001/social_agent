@@ -249,7 +249,7 @@ Agent Coreは既知の`personBasicValues`だけを使う。coverageとaskPolicy�
 
 ### person_model
 
-- self person_modelはinitial-selfとself-mood Reflectionで更新する。
+- self person_modelはinitial-selfとreflection-selfで更新する。
 - other person_modelはinitial-selfとRelationship Reflectorで更新する。
 - Relationship Reflectorは対象subjectの他のperson_model aspectを部分更新し、versionを増やす。
 - Desire Selector、Observation Gate、Concern作成はotherPersonModelsを読む。

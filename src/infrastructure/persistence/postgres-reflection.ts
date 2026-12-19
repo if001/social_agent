@@ -360,7 +360,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     if (target === "concern") await this.#commitConcernTarget(input, ConcernReflectorOutputSchema.parse(result.output));
     if (target === "relationship") await this.#commitRelationshipTarget(input, RelationshipReflectorOutputSchema.parse(result.output));
     if (target === "person-basic") await this.#commitPersonBasicTarget(input, PersonBasicReflectorOutputSchema.parse(result.output));
-    if (target === "self-mood") await this.#commitSelfTarget(input, SelfReflectorOutputSchema.parse(result.output));
+    if (target === "self") await this.#commitSelfTarget(input, SelfReflectorOutputSchema.parse(result.output));
     if (target === "self-change") await this.#commitSelfChangeTarget(input, SelfChangeReflectorOutputSchema.parse(result.output));
     const anchorMemoryId = target === "reconciliation" ? input.memories[0]?.id : undefined;
     await this.#replaceToolExecutions(input, target, result.toolExecutions, undefined, anchorMemoryId);
@@ -391,9 +391,9 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       concern: attempts.get("concern")?.status ?? "pending",
       relationship: attempts.get("relationship")?.status ?? "pending",
       personBasic: attempts.get("person-basic")?.status ?? "pending",
-      self: attempts.get("self-mood")?.status ?? "pending",
+      self: attempts.get("self")?.status ?? "pending",
       selfChange: attempts.get("self-change")?.status ?? "pending",
-      errors: rows.filter((row) => row.status === "failed" && row.failureReason !== null).map((row) => ({ target: row.target === "self-mood" ? "self" : row.target === "person-basic" ? "personBasic" : row.target, message: row.failureReason ?? "Reflection target failed" }))
+      errors: rows.filter((row) => row.status === "failed" && row.failureReason !== null).map((row) => ({ target: row.target === "self" ? "self" : row.target === "person-basic" ? "personBasic" : row.target, message: row.failureReason ?? "Reflection target failed" }))
     });
     const retryable = rows.some((row) => row.status === "failed" || row.status === "blocked");
     try {

@@ -1082,15 +1082,15 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-90, NFR-11: mirrors Self reflection updates into the self person model", async () => {
     const input: ReflectionInput = {
-      reflectionId: "self-mood-person-model", agentId: "a", expectedVersion: 0,
+      reflectionId: "self-person-model", agentId: "a", expectedVersion: 0,
       self: { character: "Careful", values: "Story" },
       state: { concerns: [],  },
       events: [], memories: []
     };
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('self:a','a','a',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) VALUES ('self:a','communicationStyle','Firm','confirmed') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,confidence=EXCLUDED.confidence");
-    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-mood-tool"]), () => new Date("2026-03-01T00:00:00Z"));
-    await repository.commitTarget(input, "self-mood", { output: { self: { character: "Updated disposition", values: "Updated story" } }, toolExecutions: [] });
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-tool"]), () => new Date("2026-03-01T00:00:00Z"));
+    await repository.commitTarget(input, "self", { output: { self: { character: "Updated disposition", values: "Updated story" } }, toolExecutions: [] });
     const aspects = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id='a' AND pm.subject_id='a' AND pa.aspect IN ('character','values','communicationStyle') ORDER BY pa.aspect");
     expect(aspects.rows).toEqual([{ aspect: "character", summary: "Updated disposition" }, { aspect: "communicationStyle", summary: "Firm" }, { aspect: "values", summary: "Updated story" }]);
     await pool.query("DELETE FROM person_models WHERE observer_agent_id='a' AND subject_id='a'");

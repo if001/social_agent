@@ -1,5 +1,5 @@
 ---
-name: reflection-self-mood
+name: reflection-self
 description: Reflection Sessionで確定経験に基づくSelfだけを整理する
 ---
 

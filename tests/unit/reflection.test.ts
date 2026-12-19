@@ -120,7 +120,7 @@ describe("Reflection", () => {
     } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls.filter(({ target }) => target === "memory").map(({ eventIds }) => eventIds.length)).toEqual([16, 16, 16, 16]);
-    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "person-basic", "concern", "relationship", "relationship", "self-mood"]);
+    expect(calls.map(({ target }) => target)).toEqual(["memory", "memory", "memory", "memory", "person-basic", "concern", "relationship", "relationship", "self"]);
     expect(relationshipCalls).toEqual([["user-main"], ["peer-1"]]);
     expect(committed).toEqual([0, 1, 2, 3]);
     expect(completeMemory).toEqual(["reflection-1"]);
@@ -170,7 +170,7 @@ describe("Reflection", () => {
     });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls).toEqual(["memory"]);
-    expect(statuses).toEqual(["begin:memory", "failed:memory:memory unavailable", "blocked:person-basic", "blocked:concern", "blocked:relationship", "blocked:self-mood", "blocked:self-change"]);
+    expect(statuses).toEqual(["begin:memory", "failed:memory:memory unavailable", "blocked:person-basic", "blocked:concern", "blocked:relationship", "blocked:self", "blocked:self-change"]);
   });
 
   it("FR-90: runs PersonBasic extraction once per Memory unit within one Reflection", async () => {
@@ -209,7 +209,7 @@ describe("Reflection", () => {
       commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
     }, { reflect: (target) => { calls.push(target); return Promise.resolve({ output: target === "concern" || target === "person-basic" ? {} : { evidenceMemoryIds: [] }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
-    expect(calls).toEqual(["concern", "self-mood"]);
+    expect(calls).toEqual(["concern", "self"]);
     expect(refreshed).toEqual(["reflection-1", "reflection-1", "reflection-1", "reflection-1", "reflection-1", "reflection-1"]);
   });
 
@@ -231,7 +231,7 @@ describe("Reflection", () => {
     const withChanges = { ...input, stateChanges: [{ target: "self", operation: "set" }] };
     const reflection = new TargetedReflection({
       load: () => Promise.resolve(withChanges), refresh: (value) => Promise.resolve(value),
-      beginTarget: (_input, target) => Promise.resolve(target === "memory" || target === "relationship" || target === "self-mood" || target === "concern" || target === "person-basic" ? "completed" : "pending"),
+      beginTarget: (_input, target) => Promise.resolve(target === "memory" || target === "relationship" || target === "self" || target === "concern" || target === "person-basic" ? "completed" : "pending"),
       memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
       commitTarget: (_input, target, result) => { statuses.push(`commit:${target}`); committed.push((result as { readonly output?: unknown }).output); return Promise.resolve(); },
       failTarget: (_input, target) => { statuses.push(`failed:${target}`); return Promise.resolve(); }, blockTarget: (_input, target) => { statuses.push(`blocked:${target}`); return Promise.resolve(); }, complete: () => Promise.resolve(), fail: () => Promise.resolve()
