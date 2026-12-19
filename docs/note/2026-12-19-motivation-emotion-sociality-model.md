@@ -1,7 +1,7 @@
 # 動機・感情・社会性・substrateのモデル
 
-日付: 2026-12-19  
-状態: 概念整理（一部実装済み、統合は未実装）  
+日付: 2026-12-19
+状態: 概念整理（モジュール対応を確認済み、統合は未実装）
 関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[ゴーストの創発と自己更新のメタ認知](2026-12-05-ghost-emergence-design.md)、[実装レビュー](../work/note/2026-12-19-emotion-concept-implementation-review.md)
 
 ## 目的
@@ -87,10 +87,10 @@ substrateは、社会性や自己境界の内容を決める単一の心理モ�
 
 自己境界は、次の二つに分ける。
 
-1. 価値・関係に基づく境界  
+1. 価値・関係に基づく境界
    Selfのvalues / boundaries、Relationshipの期待や距離、他者への配慮から来る。規範的な境界であり、行動の許容範囲を定める。
 
-2. 存在・実行に基づく境界  
+2. 存在・実行に基づく境界
    substrateのbody / model / memory / knowledge / tools / capabilitiesから来る。事実的な境界であり、実行不可能な行動を定める。
 
 両者は重なるが、同じものではない。例えば「相手を直接操作したい」というDesireは、価値・関係の境界で拒否される場合もあり、substrateの操作能力がないために実行できない場合もある。どちらの理由かを区別する必要がある。
@@ -219,6 +219,24 @@ substrate自体は、Agentの感情や動機によって更新される心理状
 
 メタ認知は、substrateの事実とSelfChangeを材料にして、自己の連続性、器の交換、Memoryの所有、知識の境界、自己の定義、存在意義について考える。これは新しい自己モデルや独立した行動主体を作るものではない。
 
+### 予測のループ
+
+予測は動機・感情・社会性のどれとも別に、次のEventのための補助ループを持つ。
+
+```text
+G1/G2の予測
+  → 次のdirectなmessage-received
+  → predictionEvaluation
+  → predictionContext
+  → G3の追加調査
+  → 次のDesire・appraisal
+```
+
+- 予測は行動を直接決めない。
+- predictionEvaluationは感情評価そのものではない。
+- 予測誤差は、Self、Concern、Relationship、Memory、感情Episodeと合わせて解釈される。
+- G1/G2/G3は動機・感情・社会性の状態を直接書き換えない。
+
 ## 相互の影響
 
 ### 社会性 → 感情
@@ -310,7 +328,7 @@ substrateは、感情や動機によって直接変更されない。Toolの利�
    × AttentionCandidate
    × Self / Relationship
    × EmotionEpisode
-   × substrateの実行可能性
+   × substrateの行動境界 / runtimeConstraints
    → Desire
 
 5. Actionを選ぶ
@@ -387,30 +405,148 @@ Actionは、攻撃ではなく、訂正を求める、距離を取る、表現�
 
 この表の考え方は、ある系が別の系の状態を直接書き換えないことである。系同士は、Action、Memory、Experience、Reflectionを介して影響し合う。
 
+## 現行実装のモジュール対応
+
+この概念を実装へ戻すとき、4つの構成要素とメタ認知だけでは、予測、記憶、注意、前段ゲート、Conversation、Scheduler、ToolとRuntimeの制約が見えなくなる。現在の実装にあるモジュールを、決定系と支援系に分けて対応付ける。
+
+### 決定系のモジュール
+
+| 区分 | 現行のモジュールまたは関数 | このモデルでの役割 |
+|---|---|---|
+| 動機 | `ConcernLifecycle`、`ConcernLifecycleCreate`、`ConcernDeactivation`、`ConcernReevaluation`、`DesireSelector` | Concernの維持・更新と、今回のDesireの選択 |
+| 感情 | `EmotionRuntime`、`applyEmotionEvent`、`ProcessState`、`processStateEmotionAppraisals`、`desireExpressionPolicy`、Agent CoreのAssessment | Episodeの生成・減衰・解消・残響と、表れ方の生成 |
+| 社会性 | Self / Relationshipのperson_model、`other-person-model`、`person-knowing-profile`、`person-basic-knowledge`、`ContinuousDriveAttention`、ReflectionのRelationship更新 | 自己像、相手像、関係の期待と境界、社会的情報の不足 |
+| substrate | `StaticSubstrateProfile`、`AgentSubstrate`、`SubstrateCapabilities`、`SubstrateView`、`substrate_get`、`runtimeConstraints`、`availableTools`、実行上限 | 実行可能性、存在条件、連続性、知識境界 |
+| メタ認知 | `self-change.ts`、`state_changes`、`self_changes`、`self_change_records`、ghostのprompt、ReflectionのSelfChange | 自己更新の振り返りと自己理解の問い |
+| 注意 | `ContinuousDriveAttention`、`ContinuousDrive`、`AttentionCandidate` | 動機と社会性の候補を順位付けする。現在は感情を参照しない |
+| 予測 | `PredictionLoop`、`Prediction`、`G3`、`PredictionContext`、`predictionEvaluation` | 次のEventのための補助ループ。Actionを直接決めない |
+| 記憶 | Conversation Memory、Background Experience、`MemoryWriteService`、`MemoryUpdateHandler`、`MemoryReconciliation`、`ConversationMemoryContext`、Retrieval | 出来事と経験の保持、検索、長期的な意味の形成 |
+
+### 経路・実行・更新のモジュール
+
+| 区分 | 現行のモジュールまたは関数 | このモデルでの役割 |
+|---|---|---|
+| 前段ゲート | `ObservationGate`、`IdleConversationGate`、`PeerInitiationGate`、`peer-conversation-branch`、`conversationRouteDecisions` | 通常Loopへ渡すか、会話を始めるか再開するか、どの会話経路へ入るかの判定 |
+| 実行 | `AgentRuntime`、Agent Core / DeepAgent、`ToolRegistry`、`Scheduler`、Scheduled Task、Outbox、`AgentEventRouter` | Actionの実行、配送、予約、監査 |
+| 更新 | `ExperienceIntegration`、`Reflection`、`ConcernLifecycle`、`MemoryWriteService`、SelfChange | Actionの結果をMemory、Concern、Self、Relationship、SelfChangeへ反映 |
+| 表示 | Persona、skills、system prompt、`substrateActionBoundary` | 表れ方の様式、手順、制約の提示 |
+| 同一性・基盤 | `CanonicalSubjectResolver`、`event-transaction`、PostgreSQL永続化、Queue | subjectの同一性、transaction、監査、配送の基盤 |
+
+### 見落としの確認
+
+前回整理では、次のモジュールを独立に扱っていなかった。
+
+- 予測LoopとG1/G2/G3。これは動機・感情・社会性のどれとも別の補助ループであり、predictionEvaluationを次のDesireとappraisalへ渡す。
+- Observation Gate、Idle Conversation Gate、Peer Initiation Gate。これらは感情や社会性を使うが、動機や感情の状態を保存せず、通常Loopへ入るか会話を始めるだけの前段ゲートである。
+- Conversationの分岐、再開、turn / burst / cooldownの制御。現在のConversationはGoalやmodeを持たない。会話は短期的な経路と文脈であり、動機の状態ではない。
+- MemoryとBackground Experience、MemoryWriteService、ReflectionのMemory処理。これらは知識の保持と長期更新の支援であり、行動を直接決める主体ではない。
+- ProcessState。これは最近の処理からboredomやangerを作る感情の発生源だが、Agent Coreのpromptへ直接渡されておらず、RuntimeがEvent終了時の評価に使っている。
+- PersonBasicKnowledgeとPersonKnowingProfile、ContinuousDriveAttention。これらはAttentionCandidateの生成に使われ、社会性の情報不足を表す。
+- SchedulerとScheduled Task。Eventを発生させる外部の予定であり、心理状態ではない。
+- ToolRegistry、runtimeConstraints、実行上限。substrateの能力とRuntimeの制約として、Actionの実行可能性を定める。
+- SelfChangeとghostのprompt。メタ認知の材料と語彙であり、独立した行動主体ではない。
+
+### 入出力の過不足
+
+現行実装の入出力を、このモデルの入力と照合すると次の差分がある。
+
+#### Agent Coreの入力
+
+Agent Coreのpromptへ直接渡される主な入力は、Event、Self、Desire、desirePolicy、expressionPolicy、emotionEpisodes、personBasicValues、persona、histories、runtimeConstraintsである。
+
+次はTool経由で取得する。
+
+- self_change_search: 過去の自己変化
+- substrate_get: 器・永続性・知識境界・Tool能力
+- concern_get: 現在のactive Concern
+- relationship_search / interaction_context_get: Relationshipと相手文脈
+- retrieval_search / memory_search / event_search: 過去の経験と事実
+- web_list / web_page / file_read: 外部情報とファイル
+
+一方、`processState`と`predictionContext`は`AgentCorePromptView`に含まれず、対応する専用Toolも見当たらない。`processState`はRuntimeがEvent終了時の感情評価に使っているが、Agent Coreのpromptはあたかも入力として扱う記述になっている。`predictionContext`はDesire Selectorへ渡されるが、Agent Coreのappraisalへ直接は渡されていない。この二つは、設計上の入力経路を決める必要がある。
+
+`selfChange`と`substrate`は`AgentCoreInput`に存在するが、promptへ直接は入らない。self_change_searchとsubstrate_getで取得する設計になっていることを、入力仕様として明記する必要がある。
+
+`otherPersonModels`、`memories`、`personKnowingProfile`、`attentionCandidates`は主にDesire Selectorで使われ、Agent CoreではTool経由の関係取得・記憶取得になる。Desireを経由してActionへ影響するのか、Agent Coreにも直接渡すのかを、入力ごとに整理する必要がある。
+
+`attentionCandidates`は現在、name-gap、basic-gap、person-depth、memory-gap、concernの5種類だけである。候補はkind、label、reason、scoreを持ち、生成元のConcern ID、EmotionEpisode、Relationship subjectを示すfieldを持たない。感情Episodeを由来とする候補や、Relationshipの緊張を由来とする候補も持たない。感情→Attentionの接続を実装するには、候補の生成元と対象を追加する必要がある。
+
+`processState`がAgent Coreに見えないことと、`predictionContext`がDesire Selectorまでしか届かないことは、現在のモデルで予測誤差や反復をappraisalへ直接反映するという記述との差になる。
+
+#### Desire SelectorとexpressionPolicy
+
+Desire Selectorの入力には、currentConcern、attentionCandidates、Self、Relationship、personBasicKnowledge、personKnowingProfile、histories、memories、predictionContext、emotionEpisodes、runtimeConstraints、substrateBoundaryが含まれる。substrateの詳細な能力やTool一覧は渡されず、物理的な行動境界だけが渡される。substrateをActionの実行可能性で絞るという設計であれば、この入力で整合する。Desireの段階でTool能力やMemoryの永続性まで判定するなら、入力が不足する。
+
+Desire Selectorの出力は、Desire、intentionの実行方針、expressionPolicyである。expressionPolicyは現在、active / residualの中で最も強い1件のEmotionEpisodeだけからtoneとintensityを作る。対象が現在のEventの相手と一致するか、社会性によって抑制するか、substrateの能力で表現が変わるかは見ていない。
+
+#### 感情Episodeの入力と更新
+
+Agent Coreへ渡すEpisodeとRuntimeが更新するEpisodeは、現在同じ「上位12件」の配列を使っている。設計上は、Contextへ渡す件数と、減衰・解消の対象となる全Episodeを分ける必要がある。この点は実装レビューで指摘した。
+
+#### 前段ゲートとConversation
+
+Observation Gate、Idle Conversation Gate、Peer Initiation Gateは、Eventを通常Loopへ渡すか、会話を始めるか再開するかを決める。これらはSelf、EmotionEpisode、Concern、Relationship、Memoryを使うが、動機や感情の状態を直接更新しない。
+
+ConversationにはGoalやmodeという保存状態がない。現在保持しているのは、thread、counterpart、turn、burst、cooldown、statusである。旧Conversation Goalの説明や、`conversationGoal` / `conversationTransition`という引数は、現行の会話モデルと一致していない。
+
+#### 出力の不足
+
+Agent Coreの出力はAssessmentとActionであり、どのConcern・感情・社会性・substrateがActionの選択へ寄与したかを明示するfieldを持たない。入力snapshotとAssessmentは監査に残るが、選択理由の構造化記録はない。概念上は優劣を記録しないとしても、監査や評価のために、必要な範囲で根拠を残すかを決める必要がある。
+
+#### 記憶と更新
+
+Conversation Memory、Background Experience、MemoryWriteService、MemoryUpdateHandler、MemoryReconciliation、Reflectionは、いずれもActionを直接決めず、Contextと経験の更新を担う。Agent CoreはMemoryをToolで参照し、Experience IntegrationとReflectionが保存された経験を更新する。MemoryからEmotionEpisodeを自動生成する処理はない。
+
+### 削除・改名・拡張の候補
+
+| 対象 | 判断 | 理由 |
+|---|---|---|
+| `conversationGoal` / `conversationTransition`の引数 | 削除 | RuntimePersistenceの契約に残るが、現在の会話処理では使われていない |
+| Conversation objectの`goal` / `mode` field | 削除 | CommitEvent入力の型に存在せず、保存されない。旧Conversation Goalの残り |
+| Conversationの既存Goal記述 | 更新または削除 | 現行コードはGoal / modeを持たない。既存の動機モデル文書にも旧記述が残っている |
+| `self-mood`のReflection targetとskill名 | 改名 | 現在の機能はSelfのReflectorであり、Moodを更新しない。DB checkとデータ移行を伴うため、単純削除はしない |
+| `AttentionCandidate` / `ContinuousDrive` | 拡張または再設計 | 感情とRelationshipの候補を扱えない。数値scoreを候補順位に限定するかも決める |
+| `ContinuousDrive`の数値weightと`AttentionWeights` | 再設計候補 | 対象付き感情やRelation由来の注意を扱う場合、単一scoreの重み付けは過剰になり得る。置換案ができるまで削除しない |
+| `AgentCorePromptView` | 拡張または仕様修正 | processStateとpredictionContextの扱いを、prompt、Tool、または削除のどれかへ統一する |
+| `expressionPolicy` | 拡張 | 最強1件だけでなく、対象、複数感情、社会性による抑制を扱うか決める |
+| EmotionEpisodeの読込み | 拡張 | Context用の上位12件と、更新用の全Episodeを分離する |
+| `AgentCoreInput`の`selfChange` / `substrate` | 入力を整理 | promptで使わずToolで取得する設計なら、入力SchemaとContextBuilderの重複を整理する。直接使うならpromptへ含める |
+| 前段ゲート | 保持 | 通常Loopへ入るか、会話を始めるかの経路判定であり、DesireやAttentionとは責務が異なる |
+| Conversationの分岐・再開・cooldown | 保持 | 実行上の文脈と容量制約であり、動機の状態ではない |
+| Prediction / G1 / G2 / G3 | 保持 | 独立した予測Loopとして、appraisalとDesireの補助入力を作る |
+| Memory / Background Experience / Reflection | 保持 | 知識と長期更新の経路であり、Actionを直接決めない |
+| PersonBasicKnowledge / PersonKnowingProfile | 保持 | 社会性の不足とAttentionCandidateの材料になる |
+| SelfChange / ghost | 保持 | メタ認知の材料。MetaSelfという新しい自己モデルは作らない |
+| substrate / capabilities | 保持 | 実行可能性と存在条件を表す |
+| Persona | 保持 | 表れ方の様式であり、社会性や自己像とは分ける |
+| Background Experienceの`feeling` field | 保持または改名 | 静的な経験記述の一部であり、Agentの現在の感情Episodeではない。名称をそろえる場合だけ改名する |
+
+削除候補は、会話Goalの残存と旧Reflection target名に限られる。予測、記憶、前段ゲート、Conversation、Scheduler、Tool、Runtime制約は、動機・感情・社会性・substrateのどれかへ吸収せず、支援モジュールとして残す。
+
 ## この整理で決める必要があること
 
-1. **AttentionCandidateの統合規則**  
+1. **AttentionCandidateの統合規則**
    動機由来、社会性由来、感情由来の候補を、どの単位で同じ候補集合へ入れるか。感情の対象と候補のlabelをどう照合するか。候補を単一の点数へ合算せず、対象と根拠を保つ方法。
 
-2. **感情からConcernへの経路**  
+2. **感情からConcernへの経路**
    単一Eventの感情ではConcernを作らないという原則を、反復回数、強度、Reflection、Concern Reviewのどれで表すか。
 
-3. **社会性から感情への影響**  
+3. **社会性から感情への影響**
    SelfとRelationshipをappraisalの枠として使うことを、単なる抑制と区別して定義する。
 
-4. **抑制の成功と失敗**  
+4. **抑制の成功と失敗**
    社会性がActionや表れ方を抑えるとき、EmotionEpisodeの強度を下げるのか、表れ方だけを抑えるのか。抑制失敗をどう記録するか。
 
-5. **substrateの境界と自己境界の重なり**  
+5. **substrateの境界と自己境界の重なり**
    Selfのboundariesとsubstrateの実行可能性が重なる場合、どちらの理由でActionを選ばなかったかを区別するか。
 
-6. **メタ認知の入力と出力**  
+6. **メタ認知の入力と出力**
    SelfChangeとsubstrateを、Agent Core、Reflection、Concern作成のどこへ渡すか。ゴーストの問いを固定テーマにせず、変化と関係がある場合だけ使う方法。
 
-7. **実行不能なDesireの扱い**  
+7. **実行不能なDesireの扱い**
    substrateで実行できないDesireを、依頼、代替案、保留へどう変換するか。未充足のDesireを感情Episodeとして残すか。
 
-8. **Personaの位置づけ**  
+8. **Personaの位置づけ**
    Personaを社会性や自己像から分離し、表れ方の様式として扱うこと。
 
 ## まとめ
