@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { IdleConversationGate, type IdleConversationModel } from "../../src/application/idle-conversation-gate.js";
+import { idleConversationGatePayload } from "../../src/infrastructure/agent/idle-conversation-gate-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
 const candidate = { peerName: "aka", goal: "続きを確かめる", mode: "inquiry" as const, lastInbound: "どう思う？", lastOutbound: "まだ考える", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
@@ -9,6 +10,15 @@ const model = (decision: unknown): IdleConversationModel => ({ decide: () => Pro
 const readers = (candidates: readonly (typeof candidate)[]) => ({ resumableConversations: () => Promise.resolve(candidates), activePeerAgentIds: () => Promise.resolve([]) });
 
 describe("IdleConversationGate", () => {
+  it("FR-9: limits the idle Gate emotion view to eight episodes", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({
+      id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
+      sourceKinds: ["self"], intensity: 40, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+    }));
+    expect(idleConversationGatePayload(input, [], [], []).emotions).toHaveLength(8);
+  });
+
   it("FR-126: resolves a resume candidate by index", async () => {
     const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 1, reason: "続きがある" }), undefined, readers([candidate]));
     await expect(gate.decide(agentCoreInputFixture(), peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "resume" }, candidate });

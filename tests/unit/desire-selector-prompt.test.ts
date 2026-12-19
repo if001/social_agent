@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { desireExpressionPolicy, desireIntentPolicy } from "../../src/application/desire-selector.js";
 import { desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
+import type { EmotionEpisode } from "../../src/domain/emotion.js";
 
 describe("Desire Selector prompt", () => {
   it("describes input roles and one decision priority", () => {
@@ -103,6 +104,18 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorPayload(input).currentConcern).toEqual({ focus: "現在の関心", motiveKinds: ["verification"] });
     input.state = { ...input.state, concerns: [{ id: "inactive-only", focus: "古い関心", motiveKinds: ["curiosity"], status: "inactive" }] };
     expect(desireSelectorPayload(input).currentConcern).toBeUndefined();
+  });
+
+  it("FR-62: passes predictionContext and a bounded episode view to Desire Selector", () => {
+    const input = agentCoreInputFixture();
+    input.predictionContext = { agentId: input.run.agentId, g3Summary: "前回の要約", memoryCandidates: [] };
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index): EmotionEpisode => ({
+      id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
+      sourceKinds: ["self"], intensity: 40, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+    }));
+    const payload = desireSelectorPayload(input);
+    expect(payload.predictionContext).toEqual(input.predictionContext);
+    expect(payload.emotionEpisodes).toHaveLength(12);
   });
 
   it("FR-77: passes profile metrics without subject IDs", () => {

@@ -411,13 +411,17 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `F_G` | SelfChange、Reflection、ghostのprompt | 新設不要。MetaSelfは作らない |
 | `R_t` | Prediction、ProcessState、Experience Integration、Concern Review、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的なviewとして扱う |
 
+- Agent Coreは`processState`をpromptへ直接渡す。
+- `predictionContext`はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。
+- EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
+
 ## 実装時に決めること
 
 設計上の決定を変えず、次の実装詳細は実装時に決める。
 
 1. AttentionCandidateのschema、候補kind、生成元と対象の保持方法、scoreの計算式、件数上限、label照合の方法。
 2. expressionPolicyの計算方法、複数感情の合成、対象一致の判定、社会性による抑制の適用方法、抑制失敗の監査field。
-3. Agent Core、Desire Selector、各Gateへ、`processState`、`predictionContext`、`selfChange`、`substrate`を直接渡すか、Toolで取得するかの経路。
+3. Agent Core、Desire Selector、各Gateへ、`selfChange`と`substrate`を直接渡すか、Toolで取得するかの経路。
 4. EmotionEpisodeをContextへ渡す件数と、Runtimeが減衰・解消する全Episodeの読込み方法、更新の競合とindex。
 5. `R_t`をどの既存信号からどう集約するか。`M_t`を監査用に保存するか、入力から都度作るか。
 6. 感情からConcernへ反映する具体的な条件。反復回数、強度、Experience Integration、Concern Review、Reflectionのどれを必須にするか。

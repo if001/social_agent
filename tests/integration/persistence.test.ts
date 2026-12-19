@@ -400,6 +400,9 @@ describeDatabase("PostgreSQL persistence", () => {
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
       limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
+    for (let index = 0; index < 12; index += 1) {
+      await pool.query("INSERT INTO emotion_episodes(id,agent_id,emotion,target_kind,target_label,source_kinds,intensity,status,origin,created_at,updated_at) VALUES ($1,'a','curiosity','event',$2,$3,40,'active','agent',$4,$4)", [`context-extra-${String(index)}`, `extra-${String(index)}`, JSON.stringify(["external"]), fixtureInstant]);
+    }
     const input = await loader.load({ id: "context-event", agentId: "a", kind: "user-message", occurredAt: fixtureInstant, payload: { text: "hello", transport: { expiresAt: "2026-01-02T00:00:00Z", replyTo: "discord:a" } } });
     expect(input.run).toMatchObject({ runId: "context-run", agentId: "a", transport: { replyTo: "discord:a" } });
     expect(input.currentSelf.agentId).toBe("a");
@@ -408,7 +411,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.substrate?.description).toContain("software-process");
     expect(input.otherPersonModels).toEqual([expect.objectContaining({ subjectId: "user-main" })]);
     expect(input.state).toMatchObject({ agentId: "a", concerns: [] });
-    expect(input.emotionEpisodes).toEqual([expect.objectContaining({ id: "context-emotion", emotion: "curiosity", targetLabel: "hello", intensity: 40, status: "active" })]);
+    expect(input.emotionEpisodes).toHaveLength(13);
+    expect(input.emotionEpisodes).toEqual(expect.arrayContaining([expect.objectContaining({ id: "context-emotion", emotion: "curiosity", targetLabel: "hello", intensity: 40, status: "active" })]));
+    await pool.query("DELETE FROM emotion_episodes WHERE id LIKE 'context-extra-%'");
     expect(input.persona).toMatchObject({ identity: { displayName: "Agent A" }, communication: { firstPerson: "僕" } });
     expect(input.memories).toEqual([]);
     expect(input.memoryRetrievalTrace).toEqual([]);

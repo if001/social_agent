@@ -26,6 +26,17 @@ describe("PeerInitiationGate", () => {
     expect(payload.peers).toEqual([{ displayName: "シロ" }]);
   });
 
+  it("FR-9: limits the peer Gate emotion view to eight episodes", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({
+      id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
+      sourceKinds: ["self"], intensity: 40, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+    }));
+    const payload = peerInitiationGatePayload(input, [], []);
+    expect(payload.emotions).toHaveLength(8);
+    expect(goalInputFromCore(input, "aka").emotions).toHaveLength(5);
+  });
+
   it("FR-76: resolves an initiate decision for a concrete play target", async () => {
     const gate = new PeerInitiationGate({ decide: () => Promise.resolve({ decision: "initiate", peerName: "シロ", reason: "変な発見コンテストを試したい" }) });
     const result = await gate.decide(agentCoreInputFixture(), [{ agentId: "shiro", displayName: "シロ", discordUserId: "discord-shiro", channelId: "channel" }], new AbortController().signal);

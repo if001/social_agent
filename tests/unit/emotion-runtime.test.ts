@@ -95,6 +95,18 @@ describe("FR-9: target-directed emotion episodes", () => {
     expect(result.episodes[0]).toMatchObject({ status: "residual", intensity: 16 });
   });
 
+  it("FR-9: decays every residual episode beyond the twelfth", () => {
+    const result = applyEmotionEvent({
+      agentId: "agent-a",
+      eventId: "event-many",
+      occurredAt: at,
+      episodes: Array.from({ length: 13 }, (_, index) => episode({ id: `episode-${String(index)}`, status: "residual", intensity: 20, targetLabel: `対象-${String(index)}`, causeLabel: `原因-${String(index)}` })),
+      newId: () => "unused"
+    });
+    expect(result.episodes).toHaveLength(13);
+    expect(result.episodes.every(({ status, intensity }) => status === "residual" && intensity === 16)).toBe(true);
+  });
+
   it("ends an episode when intensity falls below the floor", () => {
     const result = applyEmotionEvent({
       agentId: "agent-a",

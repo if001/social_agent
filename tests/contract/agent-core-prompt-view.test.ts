@@ -19,6 +19,39 @@ describe("Agent Core prompt view", () => {
     expect(JSON.stringify(view)).not.toContain("conversation");
   });
 
+  it("FR-9: limits the model episode view to 12 while retaining all update episodes in the input", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({
+      id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
+      sourceKinds: ["self"], intensity: 50, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+    }));
+    const view = buildAgentCorePromptView(input);
+    expect(input.emotionEpisodes).toHaveLength(13);
+    expect(view.emotionEpisodes).toHaveLength(12);
+  });
+
+  it("FR-90: passes processState to Agent Core without adding predictionContext to the prompt", () => {
+    const input = agentCoreInputFixture();
+    input.processState = { activityStreak: 3, recentActivityCount: 4, recentActivityShare: 0.5, interruptionCount: 1, continuousEngagement: 2, selfInitiatedRatio: 0.25, toolCallLoad: 2 };
+    input.predictionContext = {
+      agentId: input.run.agentId,
+      previousPrediction: {
+        id: "prediction-1",
+        createdAt: input.run.occurredAt,
+        output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [] }
+      },
+      g3Summary: "前回のG3要約",
+      g3: { findings: [], hypotheses: [], evaluations: [] },
+      memoryCandidates: []
+    };
+    const view = buildAgentCorePromptView(input);
+    expect(view.processState).toEqual(input.processState);
+    const text = JSON.stringify(view);
+    expect(text).not.toContain("prediction-1");
+    expect(text).not.toContain("前回のG3要約");
+    expect(text).not.toContain("memoryCandidates");
+  });
+
   it("retains addressedTo and replyTo in the Agent Core event observation", () => {
     const input = agentCoreInputFixture();
     input.observation.content = { senderKind: "peer", addressing: "observed", peerName: "aka", addressedTo: "user", replyTo: { speakerName: "aka", addressedTo: "user" } };
