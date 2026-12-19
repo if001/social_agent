@@ -10,7 +10,7 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema,
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, selfChanges, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
@@ -20,8 +20,6 @@ import { PostgresPersonModelRepository } from "./postgres-person-model.js";
 import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
 import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { failureView } from "../agent/deep-agent-tools.js";
-import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
-import { selfChangeText } from "../../application/self-change.js";
 import { buildProcessState } from "../../application/process-state.js";
 
 type AgentRow = {
@@ -45,8 +43,6 @@ export type PostgresAgentContextLoaderOptions = {
   readonly reconsiderationStaleMs?: number;
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
-  readonly substrateProfile?: StaticSubstrateProfile;
-  readonly substrateCapabilities?: SubstrateCapabilities;
   readonly attentionWeights?: import("../../domain/contracts.js").AttentionWeights;
 };
 
@@ -236,13 +232,9 @@ export class PostgresAgentContextLoader {
     const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary;
     const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
     const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
-    const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
-    const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, availableTools.map(({ name }) => name)));
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, histories, processState,
-      ...(latestSelfChange === undefined ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),
-      substrate,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
       currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }) },
       state,
