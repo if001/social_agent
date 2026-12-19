@@ -136,7 +136,7 @@ export class PostgresAgentContextLoader {
       .where(eq(agents.id, event.agentId)).limit(1))[0] as AgentRow | undefined;
     if (agent === undefined || !agent.active) throw new DomainError("NOT_FOUND", `Active Agent not found: ${event.agentId}`);
     const currentConcerns = await new ConcernRepository(this.options.database.db).list(event.agentId);
-    const emotionEpisodes = await new PostgresEmotionEpisodeRepository({ db: this.options.database.db }).list(event.agentId, ["active", "residual"], 12);
+    const emotionEpisodes = await new PostgresEmotionEpisodeRepository({ db: this.options.database.db }).listAll(event.agentId, ["active", "residual"]);
     const conversationCorrelationId = event.correlationId;
     const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ id: conversations.id, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
 

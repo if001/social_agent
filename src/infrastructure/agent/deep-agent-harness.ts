@@ -14,7 +14,7 @@ import { z } from "zod";
 import type { AgentHarness } from "../../application/ports.js";
 import { estimateTokens } from "../../application/context-builder.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
-import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, HistoryMessageSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
+import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, HistoryMessageSchema, ProcessStateSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { EmotionAppraisalSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema, EmotionCodes, toEmotionEpisodeView } from "../../domain/emotion.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
@@ -43,6 +43,7 @@ export const AgentCorePromptViewSchema = z.object({
   desirePolicy: z.string().optional(),
   expressionPolicy: DesireExpressionSchema.optional(),
   emotionEpisodes: z.array(EmotionEpisodeViewSchema).max(12).default([]),
+  processState: ProcessStateSchema.optional(),
   personBasicValues: z.object({
     subjectKind: z.enum(["user", "peer"]),
     values: z.record(z.string(), z.string())
@@ -67,6 +68,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
     emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
+    ...(input.processState === undefined ? {} : { processState: input.processState }),
     ...(personBasicValues === undefined ? {} : { personBasicValues }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],

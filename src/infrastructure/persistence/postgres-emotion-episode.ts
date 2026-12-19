@@ -76,6 +76,14 @@ export class PostgresEmotionEpisodeRepository {
       .limit(Math.max(1, Math.min(limit, 100)));
     return rows.map(toEpisode);
   }
+
+  async listAll(agentId: string, statuses: readonly EmotionEpisode["status"][] = ["active", "residual"]): Promise<readonly EmotionEpisode[]> {
+    if (statuses.length === 0) return [];
+    const rows = await this.database.db.select().from(emotionEpisodes)
+      .where(and(eq(emotionEpisodes.agentId, agentId), inArray(emotionEpisodes.status, [...statuses])))
+      .orderBy(desc(emotionEpisodes.intensity), desc(emotionEpisodes.updatedAt), desc(emotionEpisodes.id));
+    return rows.map(toEpisode);
+  }
 }
 
 export type EmotionalDatabase = { readonly db: EmotionEpisodeDb };

@@ -93,6 +93,18 @@ describe("embedding and context", () => {
     expect(() => new ContextBuilder().build(input, { maxTokens: 10, maxMemories: 5, maxSocialContexts: 1 })).toThrow("too small");
   });
 
+  it("FR-9: retains all active / residual episodes for runtime updates", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({
+      id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
+      sourceKinds: ["self"], intensity: 50, status: index === 12 ? "residual" : "active", origin: "runtime",
+      createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+    }));
+    const result = new ContextBuilder().build(input, { maxTokens: 20_000, maxMemories: 1, maxSocialContexts: 1 });
+    expect(result.emotionEpisodes).toHaveLength(13);
+    expect(result.emotionEpisodes.map(({ id }) => id)).toContain("episode-12");
+  });
+
   it("NFR-3: charges only model-facing state against the Agent Core prompt budget", () => {
     const input = agentCoreInputFixture();
     input.otherPersonModels = Array.from({ length: 12 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "あ".repeat(1_000), confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }));
