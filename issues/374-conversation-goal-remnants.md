@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-92, FR-94]
@@ -42,12 +42,21 @@ ConversationはGoalやmodeを持たない。しかしRuntime Persistenceの旧�
 
 ## Acceptance criteria
 
-- [ ] AC-1: Runtime PersistenceのConversation Goal関連引数が削除される。
-- [ ] AC-2: PostgresとInMemoryのConversation objectにgoal / modeがない。
-- [ ] AC-3: Conversation Goalを参照する正の文書とtestが更新される。
-- [ ] AC-4: Conversationの再開と継続のtestがGoalなしで通る。
+- [x] AC-1: Runtime PersistenceのConversation Goal関連引数が削除される。
+- [x] AC-2: PostgresとInMemoryのConversation objectにgoal / modeがない。
+- [x] AC-3: Conversation Goalを参照する正の文書とtestが更新される。
+- [x] AC-4: Conversationの再開と継続のtestがGoalなしで通る。
 
 ## Tests
 
 - FR-92: Idle Conversation GateはGoal / modeなしでresumeを決める。
 - FR-94: Conversationの継続はthread / counterpart / turn / cooldown / statusだけで決まる。
+
+## 実装メモ
+
+- RuntimePersistence、PostgresRuntimePersistence、InMemoryRuntimePersistence、AgentRuntimeからConversation Goal/transitionの旧引数を削除した。
+- PostgresのConversation生成objectから`goal`と`mode`を削除した。
+- Debug UIからGoal表示のCSS、関数、renderingを削除し、test fixtureからgoal/mode/composerReasonを削除した。
+- `docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/TEST_STRATEGY.md`のGoal前提を更新した。
+- 存在しないtest参照を既存testへ置き換え、FR-128のゴーストassertionを追加した。
+- レビュー記録: [2026-12-20-issue-374](../docs/work/reviews/2026-12-20-issue-374.md)

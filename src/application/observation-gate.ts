@@ -11,11 +11,11 @@ export type RecentInteraction = {
 export const ObservationGateDecisionSchema = z.discriminatedUnion("decision", [
   z.object({
     decision: z.literal("ignore").describe("具体的な発話動機がないため通常Agent Loopへ渡さない"),
-    reason: z.string().trim().min(1).max(240).describe("投稿を今は扱わない短い理由。ignoreでも必須で、会話Goalは出さない")
+    reason: z.string().trim().min(1).max(240).describe("投稿を今は扱わない短い理由。ignoreでも必須で、会話の目的は出さない")
   }).strict(),
   z.object({
     decision: z.literal("engage").describe("具体的な認知価値があり通常Agent Loopへ渡す"),
-    reason: z.string().min(1).max(240).describe("投稿の何が、今の自分を話しかける方向へ動かしたか。会話Goalや配送先は決めない")
+    reason: z.string().min(1).max(240).describe("投稿の何が、今の自分を話しかける方向へ動かしたか。会話の目的や配送先は決めない")
   }).strict()
 ]);
 export type ObservationGateDecision = z.infer<typeof ObservationGateDecisionSchema>;
@@ -35,7 +35,7 @@ export type ObservationGateInput = {
   readonly replyTo?: SocialReplyTo;
   readonly memories: readonly string[];
   /** A small, chronological interaction window for this counterpart only.
-   * It intentionally excludes Tool activity, results, Goal records, and
+   * It intentionally excludes Tool activity, results, conversation purpose, and
    * internal decisions. Durable cross-conversation meaning remains Memory. */
   readonly recentInteractions?: readonly RecentInteraction[];
 };

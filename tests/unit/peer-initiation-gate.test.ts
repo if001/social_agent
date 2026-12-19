@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { goalInputFromCore } from "../../src/application/agent-runtime.js";
+import { observationGateInputFromCore } from "../../src/application/agent-runtime.js";
 import { PeerInitiationGate } from "../../src/application/peer-initiation-gate.js";
 import { peerInitiationGatePayload, peerInitiationGateSystemPrompt } from "../../src/infrastructure/agent/peer-initiation-gate-model.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
@@ -34,7 +34,7 @@ describe("PeerInitiationGate", () => {
     }));
     const payload = peerInitiationGatePayload(input, [], []);
     expect(payload.emotions).toHaveLength(8);
-    expect(goalInputFromCore(input, "aka").emotions).toHaveLength(5);
+    expect(observationGateInputFromCore(input, "aka").emotions).toHaveLength(5);
   });
 
   it("FR-76: resolves an initiate decision for a concrete play target", async () => {
@@ -44,10 +44,10 @@ describe("PeerInitiationGate", () => {
     expect(result.decision).toMatchObject({ decision: "initiate", reason: "変な発見コンテストを試したい" });
   });
 
-  it("FR-94: passes the peer relationship into an autonomous Goal view", () => {
+  it("FR-94: passes the peer relationship into the peer gate view", () => {
     const input = agentCoreInputFixture();
     input.otherPersonModels = [{ id: "pm-shiro", observerAgentId: input.run.agentId, subjectId: "shiro", version: 0, aspects: [{ aspect: "character", summary: "遊びと競争の相手", confidence: "inferred", updatedAt: fixtureInstant }] }];
-    expect(goalInputFromCore(input, "シロ", "遊びと競争の相手").peerPersonModel).toBe("遊びと競争の相手");
-    expect(goalInputFromCore(input, "シロ", "遊びと競争の相手")).not.toHaveProperty("activeConcern");
+    expect(observationGateInputFromCore(input, "シロ", "遊びと競争の相手").peerPersonModel).toBe("遊びと競争の相手");
+    expect(observationGateInputFromCore(input, "シロ", "遊びと競争の相手")).not.toHaveProperty("activeConcern");
   });
 });

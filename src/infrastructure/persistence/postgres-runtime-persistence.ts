@@ -148,7 +148,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { correlations: correlations.length, rateWindows: rateWindows.length };
     });
   }
-  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationGoalAudit?: unknown, conversationTransition?: unknown, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
+  async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], eventSubjectIds: readonly string[] = [], observationGate?: ObservationGateAudit, receiptPreclaimed = false, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
     const validatedTools = this.#validTools(input, result.toolExecutions).map((execution) => ({ ...execution, id: this.ids.next() }));
     const currentConcern = input.state.concerns.find(({ status }) => status === "active");
     const focusId = currentConcern?.id;
@@ -156,8 +156,8 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const correlationId = event.correlationId ?? event.id;
     // An active continuation must update the Conversation row it came from.
     // The correlation of an observed peer root is the new message itself, so
-    // deriving the id from it would create a second Conversation with the same
-    // Goal and break the same-peer active invariant.
+    // deriving the id from it would create a second Conversation for the same
+    // peer and break the active invariant.
     const existingConversation = input.conversation?.status === "active";
     const conversationId = existingConversation && activeConversationId !== undefined ? activeConversationId : conversationKey(event.agentId, correlationId);
     const isSocial = event.kind === "message-received";
@@ -172,8 +172,8 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const externalMessageId = typeof replyContext?.messageId === "string" ? replyContext.messageId : undefined;
     const parentExternalMessageId = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
     // A recipient change (for example a peer conversation that also mentions
-    // the owner) never replaces its existing goal. Only a pre-composed
-    // candidate or active Conversation can be persisted.
+    // the owner) never replaces its existing Conversation. Only a candidate
+    // or active Conversation can be persisted.
     const peerConversation = event.payload.senderKind === "peer" || peerDelivery || input.conversation?.counterpart !== undefined;
     const outboundTurn = response && peerConversation;
     const outgoingPeerAgentId = outgoing.map(({ payload }) => typeof payload.peer === "object" && payload.peer !== null ? (payload.peer as Record<string, unknown>).agentId : undefined).find((value): value is string => typeof value === "string");
@@ -192,7 +192,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       else if (active.length >= this.peerConversation.maxActive) throw new DomainError("VALIDATION", "Peer conversation active limit exceeded");
     }
     const conversation = input.conversation !== undefined && (existingConversation || ((isSocial || peerInitiatedCandidate) && (!peerInitiatedCandidate || peerDelivery) && response))
-      ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, goal: "conversation", mode: "inquiry" as const, status: "active" as const, threadKey, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
+      ? { id: reusedPeerConversation?.id ?? conversationId, correlationId, status: "active" as const, threadKey, ...(counterpartSubjectId === undefined ? {} : { counterpartSubjectId }), outboundTurn, burstTurn: peerConversation, burstTurns: this.peerConversation.burstTurns, burstCooldownMs: this.peerConversation.burstCooldownMs, maxTurns: this.peerConversation.maxTurns, ...(outboundTurn ? { replyCooldownUntil: new Date(now.getTime() + this.peerConversation.replyCooldownMs) } : {}), ...(externalMessageId === undefined ? {} : { externalMessageId }), ...(parentExternalMessageId === undefined ? {} : { parentExternalMessageId }) }
       : undefined;
     const activeConcernId = input.state.concerns.find(({ status }) => status === "active")?.id;
     const committed = await this.#transaction.commit({

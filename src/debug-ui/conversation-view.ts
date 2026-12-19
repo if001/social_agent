@@ -3,7 +3,6 @@ type ConversationTreeNode = ConversationRow & { readonly records: readonly Conve
 
 /** A compact, human-readable audit view; it does not decide lifecycle state. */
 export function conversationSummary(conversations: readonly ConversationRow[]) {
-  const labels: Readonly<Record<string, string>> = { inquiry: "疑問を確かめる", share: "自分が得たことを伝える", play: "連想や感情を少し遊ぶ", "know-peer": "相手の見方や好みを少し知る" };
   const text = (value: unknown, fallback = "—"): string => typeof value === "string" && value.trim() !== "" ? value : fallback;
   const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? value : 0;
   const optionalText = (value: unknown): string | undefined => typeof value === "string" && value.trim() !== "" ? value : undefined;

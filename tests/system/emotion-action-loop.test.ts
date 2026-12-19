@@ -15,9 +15,9 @@ class LoopPersistence extends InMemoryRuntimePersistence {
     super(inputFactory);
   }
 
-  override async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: Parameters<InMemoryRuntimePersistence["commit"]>[4], outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], gate?: ObservationGateAudit, receiptPreclaimed?: boolean, composition?: unknown, transition?: unknown, route?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
+  override async commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: Parameters<InMemoryRuntimePersistence["commit"]>[4], outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], gate?: ObservationGateAudit, receiptPreclaimed?: boolean, route?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
     this.onEpisodes([...update.episodes]);
-    return super.commit(message, event, input, result, update, outgoing, subjectIds, gate, receiptPreclaimed, composition, transition, route, activeConversationId);
+    return super.commit(message, event, input, result, update, outgoing, subjectIds, gate, receiptPreclaimed, route, activeConversationId);
   }
 }
 

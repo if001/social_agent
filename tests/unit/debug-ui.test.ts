@@ -38,7 +38,7 @@ describe("Agent Debug UI", () => {
 
   it("NFR-12, AC-27: renders only reply rallies as a Conversation Tree, newest root first", () => {
     const forest = conversationTree([
-      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "aka", processingAgent: "shiro", goal: "相手の見方を少し知る", mode: "know-peer", conversationStatus: "active", startedEventId: "event-root", composerReason: "相手の話をもう少し知りたい" },
+      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "aka", processingAgent: "shiro", conversationStatus: "active", startedEventId: "event-root" },
       { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", runId: "run-a", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "shiro", text: "それ、どこが気になった？" },
       { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", sourceEventId: "event-a-peer", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "aka", text: "それ、どこが気になった？" },
       { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", direction: "inbound", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "aka", processingAgent: "shiro", text: "結論の飛び方。" },
@@ -51,14 +51,14 @@ describe("Agent Debug UI", () => {
     ]);
     expect(forest).toHaveLength(2);
     expect(forest[0]).toMatchObject({ messageId: "newer-root" });
-    expect(forest[1]).toMatchObject({ messageId: "root", parentKnown: true, goal: "相手の見方を少し知る", composerReason: "相手の話をもう少し知りたい" });
+    expect(forest[1]).toMatchObject({ messageId: "root", parentKnown: true });
     expect(forest[1]?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
     expect(forest[1]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
     expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
     expect(debugPage).toContain("Conversation Tree");
     expect(debugPage).toContain("data-tree-page");
-    expect(debugPage).toContain("tree-goal");
-    expect(debugPage).toContain("goalsForNode(records)");
+    expect(debugPage).not.toContain("tree-goal");
+    expect(debugPage).not.toContain("goalsForNode(records)");
     expect(debugPage).toContain("histories.map(history=>");
     expect(debugPage).not.toContain("histories.map(h=>");
     expect(debugPage).toContain("active peer");
@@ -105,7 +105,7 @@ describe("Agent Debug UI", () => {
       if (sql.includes("FROM agents a JOIN")) return Promise.resolve([{ id: "ao" }] as T[]);
       if (sql.includes("FROM agent_states WHERE")) return Promise.resolve([{ }] as T[]);
       if (sql.includes("FROM conversation_route_decisions")) return Promise.resolve([{ decision: "ignore", reason: "route" }] as T[]);
-      if (sql.includes("FROM conversations c")) return Promise.resolve([{ goal: "goal", status: "active", counterpart: "aka" }] as T[]);
+      if (sql.includes("FROM conversations c")) return Promise.resolve([{ status: "active", counterpart: "aka" }] as T[]);
       if (sql.includes("WITH RECURSIVE")) return Promise.resolve([{ messageId: "message-1" }] as T[]);
       if (sql.includes("FROM concern_activities")) return Promise.resolve([{
         concernId: "child-1", kind: "derived", focus: "子の関心", sourceConcernId: "parent-1", sourceConcernFocus: "親の関心",
@@ -149,7 +149,7 @@ describe("Agent Debug UI", () => {
     expect(overview?.state).toEqual({ concerns: [], relationships: [] });
     expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).not.toContain("mood_vector");
     expect(calls.find(({ sql }) => sql.includes("FROM agent_states WHERE"))?.sql).toContain("version");
-    expect(overview?.conversations).toEqual([expect.objectContaining({ goal: "goal", status: "active" })]);
+    expect(overview?.conversations).toEqual([expect.objectContaining({ status: "active" })]);
     expect(overview?.conversationMessages).toEqual([expect.objectContaining({ messageId: "message-1" })]);
     expect(overview?.conversationRouteDecisions).toEqual([expect.objectContaining({ decision: "ignore" })]);
     expect(overview?.concernActivities).toEqual([expect.objectContaining({

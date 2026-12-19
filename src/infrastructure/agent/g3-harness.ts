@@ -19,7 +19,7 @@ export const g3SystemPrompt = `あなたはAgentのG3担当です。今回の相
 - observation: 今回のdirect入力
 - currentConcern: 現在の関心。存在する場合だけ、今回の不確かさとの関係を判断する補助にする
 - investigationReason: 今回調べる唯一の理由
-- investigation: G1/G2が選んだ不確実性・重要度・Goal関連・target
+- investigation: G1/G2が選んだ不確実性・重要度・Concernとの関連・target
 - predictionEvaluations: この理由に至った最小の予測誤差評価
 - interpretation: G1/G2が今回の発話をどう解釈したか
 - predictions: 調査対象に必要なG1/G2の予測候補
