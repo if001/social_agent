@@ -33,7 +33,6 @@ export type ObservationGateInput = {
   readonly concerns: readonly string[];
   readonly addressedTo?: SocialAddressee;
   readonly replyTo?: SocialReplyTo;
-  readonly activeConcern?: { readonly focus: string; readonly motiveKinds: readonly string[]; readonly evidence: readonly string[] };
   readonly memories: readonly string[];
   /** A small, chronological interaction window for this counterpart only.
    * It intentionally excludes Tool activity, results, Goal records, and

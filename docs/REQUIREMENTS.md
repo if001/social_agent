@@ -343,7 +343,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 
 - FR-128：ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念としてsystem promptに定義する。記憶や肉体が変わっても「自分が自分である」と感じる根源的な意識・自我に近いものとし、単一の確定定義はない。ゴーストは背景的な語彙であり、通常会話の話題を強制しない。意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いをsystem promptへ列挙せず、自己・Memory・Relationship・substrateの更新から生まれる出力として扱う。（C-72）
 - FR-129：RuntimeはAgent Runの`state_changes`をsemanticな変更証拠としてReflectionへ渡す。Reflectionは、self person_model / other person_model / concernsに実変更がある場合だけ、changed / preserved / reason / uncertaintyを短く生成し、`self_changes`に保存する。変更対象の明細は`self_change_records`に保存する。Reflection自身の変更は`self_change_records`のbefore / afterで証拠化する。MetaSelfという独立した自己モデル・テーブルは作らない。Agent CoreとConcern作成は直近のSelfChangeを参照できる。rawなbefore / afterや永続IDはモデルへ渡さない。変更がない場合はSelfChangeを作らない。（C-25, C-72）
-- FR-130：AgentSubstrate（embodiment、bodyのform / replacement、model、memoryのstore / scope / persistence / portability、knowledgeのmemory / conversation / web、toolsのreplacement、capabilities（idle間隔、Scheduled Task、会話の最大ターン・burst・cooldown・再開TTL、能動発話））をID-freeの自己記述として保持する。静的な値はconfig/initial-selfのstructured profileを正本とし、tools.availableだけをRuntimeのToolRegistryから合成する。LLMにはstructured値を自然言語へ埋め込んだSubstrateViewを渡し、Agent Core / Reflection / Concern作成のContextへ含める。substrateは現在の器・交換可能性・Memoryの永続性・知識の共有境界・Toolを示す事実であり、ゴーストの問いを固定するテーマではない。（C-72）
+- FR-130：AgentSubstrate（embodiment、bodyのform / replacement、model、memoryのstore / scope / persistence / portability、knowledgeのmemory / conversation / web、toolsのreplacement、capabilities（idle間隔、Scheduled Task、会話の最大ターン・burst・cooldown・再開TTL、能動発話））をID-freeの自己記述として保持する。静的な値はconfig/initial-selfのstructured profileを正本とし、tools.availableだけをRuntimeのToolRegistryから合成する。LLMにはstructured値を自然言語へ埋め込んだSubstrateViewを渡し、Reflection / Concern作成のContextへ含める。Agent Coreは`substrate_get` Toolで取得する。substrateは現在の器・交換可能性・Memoryの永続性・知識の共有境界・Toolを示す事実であり、ゴーストの問いを固定するテーマではない。（C-72）
 
 ## 完了判定
 
@@ -358,7 +358,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-33：botAとbotBの交互発話で、各Agentの1発話目だけ出力前にGoalを設定し、2発話目以降はComposerを呼ばず保存済みGoal / modeを再利用すること、継続Eventに`source: reused`、`model_calls: 0`のGoal Compositionが保存されてDebug UIの返信位置に表示されること、既存Conversation rowが更新され同一peerのactive rowが増えないことをUnit / Integration testで確認する。（FR-90, FR-94, FR-125, NFR-21）
 - AC-34：system promptにゴースト定義があり、6つの問いを列挙せず、通常会話でゴーストを強制しないことをUnit testで確認する。（FR-128）
 - AC-35：self person_model / other person_model / concernsの変更時だけSelfChangeが生成され、`self_changes` / `self_change_records`に保存され、rawな差分やIDがモデルへ渡らないことをUnit / Integration testで確認する。（FR-129）
-- AC-36：substrateがAgent Core / Reflection / Concern作成のContextに含まれ、structured profileと自然言語viewが一致することをUnit / Integration testで確認する。（FR-130）
+- AC-36：substrateがReflection / Concern作成のContextに含まれ、Agent Coreが`substrate_get` Toolで取得でき、structured profileと自然言語viewが一致することをUnit / Integration testで確認する。（FR-130）
 - AC-37：Concern作成とfocus更新でprofile subject / basicGaps / weightsが選択され、self-only Eventではprofileを付けず、profileが変わってもactive Concernが変更されないことをUnit / Integration / Evaluation testで確認する。（FR-97, FR-90, FR-94）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、感情Episode、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（C-03, C-13, C-14, C-29, C-53, FR-3, FR-41）

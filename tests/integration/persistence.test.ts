@@ -408,7 +408,8 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.currentSelf.agentId).toBe("a");
     expect(input.currentSelf.character).toBe("Careful learner");
     expect(input.currentSelf).toMatchObject({ agentId: "a", character: "Careful learner", values: "Growing continuously" });
-    expect(input.substrate?.description).toContain("software-process");
+    expect(input).not.toHaveProperty("substrate");
+    expect(input).not.toHaveProperty("selfChange");
     expect(input.otherPersonModels).toEqual([expect.objectContaining({ subjectId: "user-main" })]);
     expect(input.state).toMatchObject({ agentId: "a", concerns: [] });
     expect(input.emotionEpisodes).toHaveLength(13);

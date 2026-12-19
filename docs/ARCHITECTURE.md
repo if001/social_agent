@@ -318,7 +318,7 @@ Reflection の self / relationship / concern 変更は `self_changes`（意味�
 SelfChange の検索は `self_change_search` Tool が担当する。
 
 `AgentSubstrate` は静的な `config/initial-self` の structured profile、
-Runtime の `tools.available`、環境変数由来の Agent capabilities を合成し、LLM には自然言語へ値を埋め込んだ
-`SubstrateView` を渡す。substrate は自己・Memory・Relationshipの存在条件であり、
+Runtime の `tools.available`、環境変数由来の Agent capabilities を合成し、ReflectionとConcern作成のContextには自然言語へ値を埋め込んだ
+`SubstrateView` を渡す。Agent Coreは`substrate_get` Toolで取得する。substrate は自己・Memory・Relationshipの存在条件であり、
 ゴーストの固定テーマではない。
 

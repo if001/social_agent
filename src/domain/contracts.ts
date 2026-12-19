@@ -599,8 +599,6 @@ export const AgentCoreInputSchema = z.object({
   desire: AgentDesireSchema.optional(),
   desirePolicy: z.string().trim().min(1).max(1_000).optional(),
   expressionPolicy: DesireExpressionSchema.optional(),
-  selfChange: z.object({ content: z.string().trim().min(1).max(1_200) }).strict().optional(),
-  substrate: SubstrateViewSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),
   processState: ProcessStateSchema.optional(),
   persona: BotPersonaSchema.optional(),
