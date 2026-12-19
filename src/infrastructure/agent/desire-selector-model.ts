@@ -1,5 +1,5 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
-import { desireExpressionPolicy, desireIntentPolicy, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
+import { desireExpressionPolicy, desireIntentPolicy, type DesireExpressionContext, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
 import { toEmotionEpisodeView } from "../../domain/emotion.js";
 import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
@@ -171,6 +171,49 @@ export function desireSelectorPayload(input: AgentCoreInput) {
   };
 }
 
+export function desireExpressionContext(input: AgentCoreInput): DesireExpressionContext {
+  const content = typeof input.observation.content === "object" && input.observation.content !== null ? input.observation.content as Record<string, unknown> : {};
+  const labels = new Set<string>();
+  const ids = new Set<string>();
+  const addLabel = (value: unknown): void => {
+    if (typeof value !== "string") return;
+    const trimmed = value.trim().slice(0, 240);
+    if (trimmed !== "") labels.add(trimmed);
+  };
+  const isSelfTarget = input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId;
+  if (isSelfTarget) {
+    addLabel("自分");
+    ids.add(input.currentSelf.agentId);
+  } else {
+    addLabel(content.peerName);
+    addLabel(input.conversation?.counterpart);
+    if (content.senderKind === "human" || input.personBasicKnowledge?.subjectKind === "user") {
+      addLabel("ユーザー");
+      addLabel("user");
+    }
+    if (content.senderKind === "peer" || input.personBasicKnowledge?.subjectKind === "peer") addLabel("相手");
+    if (input.observation.actor?.id !== undefined) {
+      addLabel(input.observation.actor.id);
+      ids.add(input.observation.actor.id);
+    }
+    for (const field of input.personBasicKnowledge?.fields ?? []) {
+      if (field.field === "callName" && field.status === "known") addLabel(field.value);
+    }
+    if (input.personKnowingProfile?.subjectId !== undefined) ids.add(input.personKnowingProfile.subjectId);
+    if (typeof content.targetKind === "string" && content.targetKind.toLowerCase().includes("concern")) {
+      addLabel(input.state.concerns.find(({ status }) => status === "active")?.focus);
+    }
+  }
+  const subjectId = input.personKnowingProfile?.subjectId;
+  const relationshipBoundary = subjectId === undefined ? undefined : input.otherPersonModels.find((model) => model.subjectId === subjectId)?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
+  return {
+    ...(labels.size === 0 ? {} : { targetLabels: [...labels] }),
+    ...(ids.size === 0 ? {} : { targetIds: [...ids] }),
+    ...(input.currentSelf.boundaries === undefined || input.currentSelf.boundaries.trim() === "" ? {} : { selfBoundaries: input.currentSelf.boundaries }),
+    ...(relationshipBoundary === undefined || relationshipBoundary.trim() === "" ? {} : { relationshipBoundary })
+  };
+}
+
 export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Logger = noopLogger): DesireSelector {
   const model = createOllamaFunctionCallingModel(AgentDesireSchema, "select_desire", config);
   return {
@@ -179,7 +222,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
-        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention) };
+        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention, desireExpressionContext(input)) };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

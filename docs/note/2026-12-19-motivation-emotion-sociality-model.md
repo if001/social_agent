@@ -415,13 +415,14 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - `predictionContext`はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
 - AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
+- expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
 
 ## 実装時に決めること
 
 設計上の決定を変えず、次の実装詳細は実装時に決める。
 
 1. AttentionCandidateのschema、候補kind、生成元と対象の保持方法、scoreの計算式、件数上限、label照合の方法。
-2. expressionPolicyの計算方法、複数感情の合成、対象一致の判定、社会性による抑制の適用方法、抑制失敗の監査field。
+2. expressionPolicyの抑制成功・失敗と残響の漏れを、guidance以外の監査fieldとしても記録するか。
 3. Agent Core、Desire Selector、各Gateへ、`selfChange`と`substrate`を直接渡すか、Toolで取得するかの経路。
 4. EmotionEpisodeをContextへ渡す件数と、Runtimeが減衰・解消する全Episodeの読込み方法、更新の競合とindex。
 5. `R_t`をどの既存信号からどう集約するか。`M_t`を監査用に保存するか、入力から都度作るか。
