@@ -24,6 +24,27 @@ class LoopPersistence extends InMemoryRuntimePersistence {
 const toolExecutions: ToolExecutionRecord[] = [];
 
 describe("emotion action loop", () => {
+  it("FR-9: resolves a subject target to the current Event subject ID", async () => {
+    let kept: readonly EmotionEpisode[] = [];
+    const persistence = new LoopPersistence((next) => { kept = next; }, (event) => {
+      const input = agentCoreInputFixture();
+      input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
+      input.emotionEpisodes = [...kept];
+      input.personBasicKnowledge = { subjectKind: "user", stable: true, fields: [] };
+      return input;
+    });
+    const harness = new ScriptedAgentHarness([
+      () => ({ output: { action: { type: "no-external-action", reason: "観察した" } }, toolExecutions, assessment: { emotions: [{ emotion: "joy", targetKind: "subject", targetLabel: "ユーザー", sourceKinds: ["external"], intensity: 4 }] } })
+    ]);
+    const runtime = new AgentRuntime({
+      destination: "agent-a", defaultOutputDestination: "terminal",
+      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
+      harness, persistence, ids: new SequenceIdGenerator(["emotion-subject"]), now: () => new Date("2026-01-01T00:00:00Z")
+    });
+    await runtime.process({ id: "emotion-subject-event", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", subjectId: "user-main" } }, new AbortController().signal);
+    expect(persistence.updates[0]?.changed).toEqual([expect.objectContaining({ targetKind: "subject", targetLabel: "ユーザー", targetId: "user-main" })]);
+  });
+
   it("carries a target-directed appraisal from one Action into the next Event context", async () => {
     let episodes: readonly EmotionEpisode[] = [];
     let secondInput: AgentCoreInput | undefined;

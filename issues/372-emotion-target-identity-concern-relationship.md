@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: feature
 plan: []
 requirements: [FR-9, FR-43]
@@ -44,14 +44,23 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: subject、concern、activityなどの対象が解決可能な場合、EpisodeにtargetIdが付く。
-- [ ] AC-2: 解消はIDを優先し、IDがない場合だけlabelを使う。
-- [ ] AC-3: Concern終了時に、そのConcernを対象にしたactive Episodeを解消できる。
-- [ ] AC-4: RelationshipのsubjectIdと感情のsubject targetが同じ対象として解決できる。
-- [ ] AC-5: Agent向けviewにIDが漏れない。
+- [x] AC-1: subject、concern、activityなどの対象が解決可能な場合、EpisodeにtargetIdが付く。
+- [x] AC-2: 解消はIDを優先し、IDがない場合だけlabelを使う。
+- [x] AC-3: Concern終了時に、そのConcernを対象にしたactive Episodeを解消できる。
+- [x] AC-4: RelationshipのsubjectIdと感情のsubject targetが同じ対象として解決できる。
+- [x] AC-5: Agent向けviewにIDが漏れない。
 
 ## Tests
 
 - FR-9: subject、concern、activityのtargetId解決と解消。
 - FR-9: labelしかないEpisodeの解消。
 - FR-43: Concern終了とRelationship subjectを使った感情の解消。
+
+## 実装メモ
+
+- `resolveEmotionTargetId`を追加し、self、event、現在のEventのsubject、active Concernをcanonical IDへ解決する。subjectは現在のEventまたはconversationのlabelと照合できた場合だけIDを付ける。
+- activity、future、situationは対応する永続IDがないため、targetIdを付けずlabelを使う。
+- `applyEmotionEvent`へ対象ID解決関数を渡し、新規EpisodeにtargetIdを保存する。
+- 解消はtargetIdを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。
+- ConcernLifecycleのcloseと同じtransactionで、そのConcernを対象にしたactive Episodeを、emotionごとのresidualRateでresidualまたはendedにする。targetIdがない旧EpisodeはConcernのfocusとlabelが一致する場合だけ解消する。
+- レビュー記録: [2026-12-20-issue-372](../docs/work/reviews/2026-12-20-issue-372.md)

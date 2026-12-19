@@ -17,7 +17,7 @@ import type { ConversationMemoryContext } from "./conversation-memory-context.js
 import { userMainSubjectId } from "./canonical-subject.js";
 import { processStateEmotionAppraisals } from "./process-state.js";
 import { describeEmotionEpisodeView, toEmotionEpisodeView } from "../domain/emotion.js";
-import { applyEmotionEvent, type EmotionEventResult } from "./emotion-runtime.js";
+import { applyEmotionEvent, resolveEmotionTargetId, type EmotionEventResult } from "./emotion-runtime.js";
 
 const SocialAddresseeSchema = z.enum(["self", "user", "peer", "channel", "unknown"]);
 const ReplyToSchema = z.object({ speakerName: z.string().min(1).max(120), addressedTo: SocialAddresseeSchema }).strict();
@@ -385,6 +385,36 @@ export class AgentRuntime {
     const output = result.output;
     if (input.desire !== undefined) result = { ...result, output: { ...result.output, desire: input.desire } };
     logger.log("info", "agent_core.completed", { actionType: output.action.type, elapsedMs: Date.now() - startedAt, toolExecutionCount: result.toolExecutions.length });
+    const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : input.personKnowingProfile?.subjectId;
+    const activeConcern = input.state.concerns.find(({ status }) => status === "active");
+    const subjectLabels = new Set<string>();
+    const addSubjectLabel = (value: unknown): void => {
+      if (typeof value !== "string") return;
+      const trimmed = value.trim().slice(0, 240);
+      if (trimmed !== "") subjectLabels.add(trimmed);
+    };
+    const observationContent = typeof input.observation.content === "object" && input.observation.content !== null ? input.observation.content as Record<string, unknown> : {};
+    addSubjectLabel(event.payload.peerName);
+    addSubjectLabel(event.payload.subjectId);
+    addSubjectLabel(input.conversation?.counterpart);
+    addSubjectLabel(observationContent.peerName);
+    addSubjectLabel(input.observation.actor?.id);
+    addSubjectLabel(input.personKnowingProfile?.subjectId);
+    for (const field of input.personBasicKnowledge?.fields ?? []) {
+      if (field.field === "callName" && field.status === "known") addSubjectLabel(field.value);
+    }
+    if (event.payload.senderKind === "human" || input.personBasicKnowledge?.subjectKind === "user") {
+      addSubjectLabel("ユーザー");
+      addSubjectLabel("user");
+    }
+    if (event.payload.senderKind === "peer" || input.personBasicKnowledge?.subjectKind === "peer") addSubjectLabel("相手");
+    const targetContext = {
+      agentId: event.agentId,
+      eventId: event.id,
+      ...(subject === undefined ? {} : { subjectId: subject }),
+      ...(activeConcern === undefined ? {} : { activeConcernId: activeConcern.id, activeConcernFocus: activeConcern.focus }),
+      ...(subjectLabels.size === 0 ? {} : { subjectLabels: [...subjectLabels] })
+    };
     const update = applyEmotionEvent({
       agentId: event.agentId,
       eventId: event.id,
@@ -393,10 +423,10 @@ export class AgentRuntime {
       ...(result.assessment?.emotions === undefined ? {} : { appraisals: result.assessment.emotions }),
       ...(result.assessment?.emotionResolutions === undefined ? {} : { resolutions: result.assessment.emotionResolutions }),
       processAppraisals: processStateEmotionAppraisals(input.processState, input.desire?.intention, input.desire?.focus),
+      resolveTargetId: (target, phase) => phase === "resolution" && target.targetKind === "event" ? undefined : resolveEmotionTargetId(targetContext, target),
       newId: () => this.options.ids.next()
     });
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
-    const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, undefined, undefined, conversationRouteAudit, activeConversationId);
     logger.log("info", "event.committed", { commitResult: committed, emotionChangeCount: update.changed.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {

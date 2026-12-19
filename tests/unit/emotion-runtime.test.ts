@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyEmotionEvent } from "../../src/application/emotion-runtime.js";
+import { applyEmotionEvent, resolveEmotionTargetId } from "../../src/application/emotion-runtime.js";
 import { EmotionEpisodeSchema, toEmotionEpisodeView, type EmotionEpisode } from "../../src/domain/emotion.js";
 
 const at = "2026-12-19T00:00:00.000Z";
@@ -18,6 +18,69 @@ const episode = (overrides: Partial<EmotionEpisode> = {}): EmotionEpisode => Emo
   createdAt: at,
   updatedAt: at,
   ...overrides
+});
+
+describe("FR-9: target identity and resolution", () => {
+  const context = { agentId: "agent-a", eventId: "event-1", subjectId: "user-main", activeConcernId: "concern-1", activeConcernFocus: "展示の比較", subjectLabels: ["アオ", "ユーザー", "user"] };
+
+  it("resolves subject, self, event, and concern targets to canonical IDs", () => {
+    expect(resolveEmotionTargetId(context, { targetKind: "subject", targetLabel: "アオ" })).toBe("user-main");
+    expect(resolveEmotionTargetId(context, { targetKind: "self", targetLabel: "自分" })).toBe("agent-a");
+    expect(resolveEmotionTargetId(context, { targetKind: "event", targetLabel: "出来事" })).toBe("event-1");
+    expect(resolveEmotionTargetId(context, { targetKind: "concern", targetLabel: "展示の比較" })).toBe("concern-1");
+    expect(resolveEmotionTargetId(context, { targetKind: "subject", targetLabel: "別の相手" })).toBeUndefined();
+    expect(resolveEmotionTargetId(context, { targetKind: "activity", targetLabel: "同じ作業" })).toBeUndefined();
+  });
+
+  it("matches resolutions by canonical target ID before the label", () => {
+    const matching = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-2", occurredAt: at,
+      episodes: [episode({ id: "episode-target", targetLabel: "アオ", targetId: "user-main", intensity: 100 })],
+      resolutions: [{ emotion: "anger", targetKind: "subject", targetLabel: "別名" }],
+      resolveTargetId: () => "user-main",
+      newId: () => "unused"
+    });
+    expect(matching.episodes[0]).toMatchObject({ status: "residual", intensity: 37 });
+
+    const mismatched = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-3", occurredAt: at,
+      episodes: [episode({ id: "episode-target", targetLabel: "アオ", targetId: "user-main", intensity: 100 })],
+      resolutions: [{ emotion: "anger", targetKind: "subject", targetLabel: "アオ" }],
+      resolveTargetId: () => "another-subject",
+      newId: () => "unused"
+    });
+    expect(mismatched.episodes[0]?.status).toBe("active");
+  });
+
+  it("keeps event-target resolutions label-based and rejects label fallback for ID-bearing subjects", () => {
+    const eventResolution = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-5", occurredAt: at,
+      episodes: [episode({ id: "event-target", targetKind: "event", targetLabel: "挨拶", targetId: "event-old", intensity: 100 })],
+      resolutions: [{ emotion: "anger", targetKind: "event", targetLabel: "挨拶" }],
+      resolveTargetId: (_target, phase) => phase === "resolution" ? undefined : "event-5",
+      newId: () => "unused"
+    });
+    expect(eventResolution.episodes[0]?.status).toBe("residual");
+
+    const subjectResolution = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-6", occurredAt: at,
+      episodes: [episode({ id: "subject-target", targetLabel: "ユーザー", targetId: "user-main", intensity: 100 })],
+      resolutions: [{ emotion: "anger", targetKind: "subject", targetLabel: "ユーザー" }],
+      resolveTargetId: () => undefined,
+      newId: () => "unused"
+    });
+    expect(subjectResolution.episodes[0]?.status).toBe("active");
+  });
+
+  it("stores a resolved canonical ID on a new appraisal", () => {
+    const result = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-4", occurredAt: at, episodes: [],
+      appraisals: [{ emotion: "joy", targetKind: "subject", targetLabel: "アオ", sourceKinds: ["external"], intensity: 3 }],
+      resolveTargetId: () => "user-main",
+      newId: () => "episode-1"
+    });
+    expect(result.episodes[0]).toMatchObject({ id: "episode-1", targetKind: "subject", targetLabel: "アオ", targetId: "user-main" });
+  });
 });
 
 describe("FR-9: target-directed emotion episodes", () => {
