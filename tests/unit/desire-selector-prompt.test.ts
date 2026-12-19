@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { desireExpressionPolicy, desireIntentPolicy } from "../../src/application/desire-selector.js";
-import { desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
+import { desireExpressionContext, desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import type { EmotionEpisode } from "../../src/domain/emotion.js";
 
@@ -87,6 +87,51 @@ describe("Desire Selector prompt", () => {
     expect(desireExpressionPolicy([episode("sadness", 40)], "rest").guidance).toContain("落胆");
     expect(desireExpressionPolicy([episode("boredom", 40)], "explore").guidance).toContain("飽き");
     expect(desireExpressionPolicy([], "understand")).toMatchObject({ tone: "neutral", intensity: "low" });
+  });
+
+  it("FR-9: uses target matching, residual, and sociality suppression in expressionPolicy", () => {
+    const context = { targetLabels: ["アカ"], selfBoundaries: "事実を守る", relationshipBoundary: "相手の境界を尊重する" };
+    const target = (emotion: string, intensity: number, status: "active" | "residual" = "active", targetLabel = "アカ") => ({ id: "e", agentId: "a", emotion, targetKind: "subject", targetLabel, sourceKinds: ["external"], intensity, status, origin: "agent", createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" }) as never;
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", context).guidance).toContain("社会性の抑制がActionに働いている");
+    expect(desireExpressionPolicy([target("anger", 80)], "challenge", context).guidance).toContain("社会性の抑制がActionに及ばず");
+    const mismatch = desireExpressionPolicy([target("anger", 80, "active", "別の相手")], "challenge", context).guidance;
+    expect(mismatch).toContain("直接の行動指示にせず");
+    expect(mismatch).not.toContain("反発・拒絶");
+    expect(desireExpressionPolicy([target("sadness", 80, "residual")], "rest", context).guidance).toContain("残響は語調へ漏れる");
+    expect(desireExpressionPolicy([target("anger", 80), target("sadness", 40)], "rest", context).guidance).toContain("複数の感情がある");
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", context).guidance).toContain("SelfのboundariesとRelationshipの境界");
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", { targetLabels: ["アカ"] }).guidance).not.toContain("社会性の抑制");
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", { targetLabels: ["アカ"], selfBoundaries: "   " }).guidance).not.toContain("社会性の抑制");
+    expect(desireExpressionPolicy([target("joy", 80)], "express", context).guidance).not.toContain("抑制がAction");
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", { selfBoundaries: "境界" }).guidance).toContain("社会性の抑制がActionに働いている");
+    const mismatchedId = { ...(target("anger", 80) as unknown as Record<string, unknown>), targetId: "old-event" } as never;
+    expect(desireExpressionPolicy([mismatchedId], "challenge", { targetIds: ["aka"], targetLabels: ["アカ"] }).guidance).not.toContain("反発・拒絶");
+  });
+
+  it("FR-9: derives target labels and relationship boundaries from the current input", () => {
+    const input = agentCoreInputFixture();
+    input.observation = { ...input.observation, content: { peerName: "アカ" } };
+    input.currentSelf = { ...input.currentSelf, boundaries: "事実を守る" };
+    input.personBasicKnowledge = { subjectKind: "peer", stable: false, fields: [{ field: "callName", status: "known", askPolicy: "natural", value: "アカ" }] };
+    input.personKnowingProfile = { subjectId: "aka", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 };
+    input.otherPersonModels = [{ id: "pm-aka", observerAgentId: input.run.agentId, subjectId: "aka", version: 0, aspects: [{ aspect: "boundaries", summary: "呼び方を尊重する", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
+    const context = desireExpressionContext(input);
+    expect(context.targetLabels).toContain("アカ");
+    expect(context.targetIds).toContain("aka");
+    expect(context.targetLabels).not.toContain(input.observation.summary);
+    expect(context.targetIds ?? []).not.toContain(input.observation.eventId);
+    expect(context.selfBoundaries).toBe("事実を守る");
+    expect(context.relationshipBoundary).toBe("呼び方を尊重する");
+  });
+
+  it("FR-9: adds user aliases when a human target has no known name", () => {
+    const input = agentCoreInputFixture();
+    input.observation = { ...input.observation, content: { senderKind: "human", addressing: "direct" } };
+    input.personBasicKnowledge = { subjectKind: "user", stable: false, fields: [] };
+    const context = desireExpressionContext(input);
+    expect(context.targetLabels).toContain("ユーザー");
+    expect(context.targetLabels).toContain("user");
+    expect(context.targetIds ?? []).not.toContain(input.observation.eventId);
   });
 
   it("derives the execution policy from the selected intention", () => {
