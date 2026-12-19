@@ -43,7 +43,7 @@ export interface RuntimePersistence {
   loadInput(event: DomainEvent): Promise<AgentCoreInput | RuntimeExecutionInput>;
   claimObservationGate(destination: string, messageId: string): Promise<boolean>;
   releaseObservationGate(destination: string, messageId: string): Promise<void>;
-  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationGoal?: unknown, conversationTransition?: unknown, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate">;
+  commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate">;
   recordIgnoredObservation(message: MessageEnvelope, event: DomainEvent, gate: ObservationGateAudit, subjectIds?: readonly string[], receiptPreclaimed?: boolean): Promise<"committed" | "duplicate">;
   recordFailure(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, error: unknown, toolExecutions: readonly ToolExecutionRecord[], observationGate?: ObservationGateAudit): Promise<void>;
   pendingOutbox(limit: number): Promise<readonly PendingOutput[]>;
@@ -66,7 +66,7 @@ const channelContext = (value: unknown): { readonly channelId: string } | undefi
   const channelId: unknown = (value as Record<string, unknown>).channelId;
   return typeof channelId === "string" ? { channelId } : undefined;
 };
-export const goalInputFromCore = (input: AgentCoreInput, peerName: string, peerPersonModel?: string): ObservationGateInput => ({
+export const observationGateInputFromCore = (input: AgentCoreInput, peerName: string, peerPersonModel?: string): ObservationGateInput => ({
   text: input.observation.summary,
   peerName,
   self: { character: (input.currentSelf.character ?? "").slice(0, 240), values: (input.currentSelf.values ?? "").slice(0, 320), communicationStyle: (input.currentSelf.communicationStyle ?? "").slice(0, 240), boundaries: (input.currentSelf.boundaries ?? "").slice(0, 240) },
@@ -427,7 +427,7 @@ export class AgentRuntime {
       newId: () => this.options.ids.next()
     });
     const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
-    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, undefined, undefined, conversationRouteAudit, activeConversationId);
+    const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationRouteAudit, activeConversationId);
     logger.log("info", "event.committed", { commitResult: committed, emotionChangeCount: update.changed.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {
       try {

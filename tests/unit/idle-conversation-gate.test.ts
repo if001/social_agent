@@ -4,7 +4,7 @@ import { IdleConversationGate, type IdleConversationModel } from "../../src/appl
 import { idleConversationGatePayload } from "../../src/infrastructure/agent/idle-conversation-gate-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
-const candidate = { peerName: "aka", goal: "続きを確かめる", mode: "inquiry" as const, lastInbound: "どう思う？", lastOutbound: "まだ考える", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
+const candidate = { peerName: "aka", lastInbound: "どう思う？", lastOutbound: "まだ考える", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
 const peers = [{ agentId: "aka", displayName: "aka", discordUserId: "discord-aka", channelId: "channel" }];
 const model = (decision: unknown): IdleConversationModel => ({ decide: () => Promise.resolve(decision as never) });
 const readers = (candidates: readonly (typeof candidate)[]) => ({ resumableConversations: () => Promise.resolve(candidates), activePeerAgentIds: () => Promise.resolve([]) });

@@ -54,7 +54,7 @@ describe("active peer conversation preference", () => {
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      conversationByExternalMessage: () => Promise.resolve({ id: "old-abandoned", goal: "旧会話", mode: "inquiry", status: "abandoned" })
+      conversationByExternalMessage: () => Promise.resolve({ id: "old-abandoned", status: "abandoned" })
     });
     const runtime = new AgentRuntime({
       destination: "agent-a", defaultOutputDestination: "terminal",

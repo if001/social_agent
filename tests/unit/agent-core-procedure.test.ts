@@ -37,6 +37,13 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });
 
+  it("FR-128: defines ghost as background vocabulary without forcing fixed themes", () => {
+    expect(agentCoreSystemPrompt).toContain("ゴースト:");
+    expect(agentCoreSystemPrompt).toContain("攻殻機動隊");
+    expect(agentCoreSystemPrompt).toContain("背景語彙");
+    expect(agentCoreSystemPrompt).not.toContain("意識の所在、器の交換、Memoryの連続、共有知識の境界、自己の定義、存在意義");
+  });
+
   it("routes events to their specific skills", () => {
     expect(resolveEventSkills("message-received", undefined)).toEqual(["response"]);
     expect(resolveEventSkills("internal", "idle")).toEqual(["response"]);
