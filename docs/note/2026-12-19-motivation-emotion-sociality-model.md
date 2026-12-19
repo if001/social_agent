@@ -21,10 +21,10 @@ Agentの行動を、ConcernとDesireだけの二段階として説明すると�
 
 ## 基本原則
 
-1. 行動の目的は、ConcernとDesireが中心になって定める。
-2. Desireは動機だけの出力ではない。Attention、感情Episode、Self、Relationship、実行可能性を加味した、今回のための現在のコミットメントである。
-3. 感情は行動を直接決めない。注意、意味づけ、行動傾向、表れ方を変える。
-4. 社会性は行動の解釈枠であり、同時に行動と表れ方の制約になる。
+1. 今回のEventのActionの方向は、Desireが定める。Desireは現在の動機ベクトルであり、Concernだけではなく、感情、社会性、外部刺激・内部報酬、予測から作られる。
+2. Concernは複数Eventにわたって持続する動機ベクトルであり、今回のDesireへ候補と継続性を与える。ConcernだけがDesireの源ではない。
+3. 感情は、注意、意味づけ、感情Episode、動機候補、行動傾向、表れ方に作用する。感情はActionを単独で決めないが、Actionの選択と表れ方へ直接作用する。
+4. 社会性は、出来事の解釈枠であり、Desireの源であり、Actionと表れ方の制約・調整である。
 5. substrateは価値や好みではなく、Agentがその上で動く存在条件である。感情や動機で「克服」できない事実の境界を含む。
 6. 自己境界は、価値・関係に基づく規範的な境界と、substrateに基づく事実的な境界に分ける。
 7. 最終Actionは、一つの系が単独で勝つのではなく、制約を満たす候補の中から統合して選ばれる。
@@ -41,11 +41,11 @@ Agentの行動を、ConcernとDesireだけの二段階として説明すると�
 
 ### 動機
 
-Concernは、複数Eventにわたって残る関心と動機の核である。Desireは、今回のEventで何をしたいか、どの対象へ向かうかを表す。
+Concernは、複数Eventにわたって残る関心の対象と方向を持つ、持続的な動機ベクトルである。Desireは、今回のEventで何をしたいかという、選択済みの動機ベクトルである。
 
 Concernは長期的な目的と持続性を与える。Desireは、そのConcernを今回どのように進めるか、あるいは今回だけ別の対象へ向かうかを決める。
 
-Desireは動機だけの出力ではない。現在のConcern、AttentionCandidate、Self、Relationship、Prediction、感情Episode、実行可能性を加味した、今回のコミットメントとして扱う。
+DesireはConcernの言い換えではない。現在のConcern、感情Episode、Self、Relationship、AttentionCandidate、Prediction、外部刺激・内部報酬、実行可能性を加味して選ばれた、今回のコミットメントとして扱う。
 
 ### 感情
 
@@ -110,6 +110,111 @@ substrateは、社会性や自己境界の内容を決める単一の心理モ�
 
 ゴーストの問いを毎回の話題にしない。現在のSelf、Memory、Relationship、substrateと関係がある場合だけ扱う。ゴーストについて語る場合も、観測可能な記録と不確実性を分け、断定しない。
 
+## 動機ベクトルと関数
+
+動機はConcernとDesireだけの二段階ではない。行動方向の候補を作るものと、その中から今回のEventで選択するものを分ける。
+
+### ベクトルの定義
+
+- Concernは、複数Eventにわたって保持される動機ベクトルである。対象は`focus`、方向は`motiveKinds`で表す。
+- Desireは、今回のEventで選択された動機ベクトルである。対象は`focus`、方向は`intention`で表す。
+- Concernは長期的な持続性を持ち、Desireは1 Eventのコミットメントである。
+- 現行実装では、activeなConcernは高々1件である。感情、社会性、報酬からは、今回のEventで複数の動機候補を作れる。
+- 現行の永続fieldでは、Concernは`focus`と`motiveKinds`、Desireは`focus`と`intention`を持つ。強さや優先度は候補の順位、Attention、感情の強度などから扱い、必須fieldにはしていない。
+
+動機の候補は、次の入力から作られる。
+
+| 入力 | 候補の例 | 備考 |
+|---|---|---|
+| Concern | 同じ対象への探索を続けたい | 持続的な動機ベクトル |
+| 感情Episode | 怒りから訂正したい、好奇心から知りたい | 感情そのものではなく、感情が候補を作る |
+| Self / Relationship | この人を知りたい、境界を守りたい、関係を修復したい | 社会性が候補を作る |
+| 外部刺激・内部報酬 | 新しい刺激、成功、失敗、進展、予測誤差 | 報酬や刺激が候補を作る |
+| Prediction / Memory | 不確実性を確認したい、過去の失敗を避けたい | 予測と記憶が候補を作る |
+
+好奇心は、感情ラベルとしても動機の方向としても現れる。感情の`curiosity`は対象・原因・強度を持つEpisodeであり、動機の方向としての好奇心は、その対象を`explore`または`understand`したいという候補である。同じ語を使うが、保存される構造と役割は分ける。興味は、好奇心やConcernとして表し、独立した感情ラベルにはしない。
+
+### 内部報酬と外部刺激
+
+外部刺激や内部報酬は、独立した「報酬エージェント」ではない。現在の実装では、次の信号を分けて扱う。
+
+- 新しい刺激、予測誤差、Tool結果、成功・失敗
+- 進展または停滞
+- ProcessStateの反復、受け身さ、Tool実行量
+- Concernの進展、満足、未解消
+
+これらをまとめて、ここでは`R_t`と呼ぶ。`R_t`は報酬値だけでなく、新規性、不確実性、進展、緊張の変化を含む。身体的な空腹や疲労は模擬しない。プロセスの実行負荷などを認知的負荷として扱う場合も、身体感覚として扱わない。
+
+### 入力と出力の関数
+
+次の記号を使う。
+
+```text
+Event_t   今回の観測、Tool結果、相手の反応
+C_t       現在のConcernベクトル
+E_t       現在保存されているEmotionEpisode
+S_t       SelfとRelationship
+B_t       substrate、Tool、Runtimeの実行制約
+R_t       外部刺激、内部報酬、予測誤差、進展の信号
+P_t       Memory、履歴、PredictionContext
+G_t       メタ認知、SelfChange、substrateの連続性の理解
+Persona_t 発話の表れ方の様式
+Experience_t Experience Integrationで確定した今回の経験
+Memory_t  現在のMemory
+Reflection_t Reflectionの入力と更新
+SelfChange_t 直近の自己変化
+```
+
+関数は次のように整理する。
+
+```text
+M_t = F_M(Event_t, C_t, E_t, S_t, R_t, P_t, G_t)
+      # 動機候補の集合。対象、方向、発生源、優先度を持つ
+
+Attn_t = F_attn(M_t, C_t, E_t, S_t, P_t)
+      # 動機候補と社会性の不足を、AttentionCandidateとして順位付けする
+
+D_t = F_D(Attn_t, C_t, E_t, S_t, B_t)
+      # 今回のDesireベクトルを選択する。実行可能性の境界も考慮する
+
+A_t = F_A(D_t, E_t, S_t, B_t)
+      # Actionを選ぶ。Desireだけでなく、感情と社会性も直接入力する
+
+X_t = F_X(A_t, E_t, S_t, Persona_t, B_t)
+      # 本文、語調、強さ、長さを決める
+
+E_{t+1} = F_E(Event_t, E_t, C_t, S_t, R_t, Assessment_t, Resolution_t)
+      # 今回のappraisalと解消を、次のEvent向けのEpisodeへ反映する
+
+C_{t+1} = F_C(C_t, E_{t+1}, Experience_t, Reflection_t)
+S_{t+1} = F_S(S_t, Memory_t, Reflection_t)
+G_{t+1} = F_G(S_t, C_t, B_t, SelfChange_t)
+```
+
+`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。現在の実装では、今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。
+
+現行実装には`M_t`という単一の保存型はない。`AttentionCandidate`と`DesireSelector`の入力が、`M_t`の候補集合に相当する。
+
+この関数の重要な点は、次の3つである。
+
+1. DesireはConcernだけから作られない。感情、社会性、外部刺激・内部報酬、予測からも動機候補が作られ、その中から今回のDesireが選ばれる。
+2. 感情と社会性は、Desireを作る入力であるだけでなく、Actionの選択と表れ方にも直接入る。`F_A`と`F_X`に`E_t`と`S_t`が入っている。
+3. 外部刺激と内部報酬は、行動を直接決めない。`F_M`と`F_E`を通じて、動機候補と感情評価を作る。
+
+したがって、「動機だけが行動を作る」のではなく、「Desireが今回のActionの方向を定め、感情と社会性がその選択と表れ方を直接調整する」と整理する。
+
+### 生物の認知処理との対応
+
+この整理は、生物の認知処理をそのまま再現するものではない。次の最小限の機能だけを持つ。
+
+- 刺激と結果から感情を評価する
+- 感情、社会性、Concern、報酬から動機候補を作る
+- 候補から今回のDesireを選ぶ
+- Desireと感情と社会性からActionを選ぶ
+- Actionの結果を次のEventへ戻す
+
+報酬や罰を感じる神経回路、身体感覚、無意識的な連合学習を再現することは目的にしない。感情を持った自律Agentとして、行動の選択と継続が理解可能であることを優先する。
+
 ## 何が優位なのか
 
 一つの固定的な順位表で説明しない。局面ごとに、異なる種類の優先が働く。
@@ -118,18 +223,20 @@ substrateは、社会性や自己境界の内容を決める単一の心理モ�
 |---|---|---|
 | 実行可能性 | substrate、Runtimeの制約 | 感情と動機は代替案、依頼、保留へ変換する |
 | 行動の許容範囲 | Selfの価値・境界、Relationship、規範 | 感情は表れ方へ漏れ得る。動機は代替案を探す |
-| 行動の目的 | Concern、Desire | 感情と社会性はDesireの形成へ影響する |
+| 行動の目的 | Desire（現在の動機ベクトル） | Concernは持続的な候補。感情・社会性・報酬・予測もDesireを作る |
 | 注意と緊急性 | 感情Episode | 動機と社会性は再解釈、抑制、優先順位の調整を行う |
 | 状態の更新権限 | 各系の更新経路 | 感情がConcernやSelfやRelationshipを直接書き換えない |
 | 表れ方 | 社会性による調整と、感情の残響 | 抑制は成功する場合も失敗する場合もある |
 | 自己理解と存在論 | メタ認知、SelfChange、substrate | Actionを直接決めず、ConcernやDesireの材料になる |
 
-### 目的は動機、緊急性は感情、許容は社会性、可否はsubstrate
+### 目的はDesire、緊急性は感情、許容は社会性、可否はsubstrate
 
-- 何をしようとしているかは、ConcernとDesireが中心になって決める。
+- 何をしようとしているかは、Desireが決める。DesireはConcernだけでなく、感情、社会性、報酬、予測から作られる。
 - 何が強く見えるか、何を急ぎたいかは、感情Episodeが変える。
 - 何が許されるか、どう解釈するかは、SelfとRelationshipが定める。
 - 何が実際にできるかは、substrateとRuntimeの制約が定める。
+
+この意味で、ActionはDesireだけで決まらない。Desireが今回の方向を定め、感情と社会性がその選択と表れ方に直接作用する。
 
 感情が強いからといって、substrateの境界を越えることはできない。社会性の境界も同じで、感情は境界を消去できない。ただし、社会性の抑制は失敗し得るため、表れ方へ感情が漏れることはある。
 
@@ -150,6 +257,11 @@ substrateは、社会性や自己境界の内容を決める単一の心理モ�
 
 ```text
 Concern
+  ＋ 感情Episode
+  ＋ Self / Relationship
+  ＋ 外部刺激・内部報酬
+  ＋ Prediction / Memory
+  → 動機候補
   → AttentionCandidate
   → Desire
   → Action
@@ -288,7 +400,7 @@ Event / Actionの結果
 
 ### 感情 → 動機
 
-- 感情はAttentionCandidateと現在のDesireに影響する。
+- 感情は動機候補を作り、AttentionCandidateと現在のDesireに影響する。
 - 強い感情はそのEventの行動目的を一時的に変え得る。
 - ただし、保存されたConcernを直接置き換えない。
 - 新しいConcernにするかは、複数Eventの反復、価値との整合、Experience Integration、Reflectionを経て判断する。
@@ -296,9 +408,19 @@ Event / Actionの結果
 ### 動機 ⇔ 社会性
 
 - Relationshipの不足や違和感がConcernの候補になる。
+- Relationshipで知りたいこと、自己の境界を守りたいことが、Desireの候補になる。
 - Selfの価値や境界がDesireの形を変える。
 - 動機に基づく行動がRelationshipを変える。
 - Relationshipの変化が新しいConcernを生む。
+
+### 外部刺激・内部報酬 → 動機・感情
+
+- 新しい刺激、予測誤差、Tool結果、成功・失敗、進展の有無が、動機候補と感情評価を作る。
+- 新規性は好奇心を生み、探索や理解のDesireを作る。
+- 予測誤差は確認や再評価のDesireを作る。
+- 成功は満足や誇り、失敗は後悔や不安を生む。
+- 反復は退屈を生み、別の活動や方法を選ぶDesireを作る。
+- 内部報酬は、独立したAgentではなく、これらの信号から作られる。
 
 ### substrate → 動機・感情・社会性
 
@@ -345,6 +467,8 @@ substrateは、感情や動機によって直接変更されない。Toolの利�
    動機由来の候補
    社会性由来の候補
    感情由来の候補
+   外部刺激・内部報酬由来の候補
+   Prediction・Memory由来の候補
    → AttentionCandidate
 
 4. 現在のDesireを決める
@@ -352,6 +476,8 @@ substrateは、感情や動機によって直接変更されない。Toolの利�
    × AttentionCandidate
    × Self / Relationship
    × EmotionEpisode
+   × 外部刺激・内部報酬
+   × Prediction / Memory
    × substrateの行動境界 / runtimeConstraints
    → Desire
 
@@ -464,6 +590,7 @@ Actionは、攻撃ではなく、訂正を求める、距離を取る、表現�
 - Observation Gate、Idle Conversation Gate、Peer Initiation Gate。これらは感情や社会性を使うが、動機や感情の状態を保存せず、通常Loopへ入るか会話を始めるだけの前段ゲートである。
 - Conversationの分岐、再開、turn / burst / cooldownの制御。現在のConversationはGoalやmodeを持たない。会話は短期的な経路と文脈であり、動機の状態ではない。
 - MemoryとBackground Experience、Web Archive、MemoryWriteService、ReflectionのMemory処理。これらは知識の保持と長期更新の支援であり、行動を直接決める主体ではない。
+- 内部報酬を作る独立モジュールはない。`Prediction`、`ProcessState`、`ExperienceIntegration`、`ConcernReview`、Tool結果の信号を`R_t`として扱う。現在のDesire Selectorには`R_t`という単一fieldはなく、predictionContext、EmotionEpisode、Memory、Attention、経験に分かれて届く。
 - ProcessState。これは最近の処理からboredomやangerを作る感情の発生源だが、Agent Coreのpromptへ直接渡されておらず、RuntimeがEvent終了時の評価に使っている。
 - PersonBasicKnowledgeとPersonKnowingProfile、PersonTopicCluster、ContinuousDriveAttention。これらはAttentionCandidateの生成に使われ、社会性の情報不足を表す。
 - SchedulerとScheduled Task。Eventを発生させる外部の予定であり、心理状態ではない。
@@ -550,7 +677,7 @@ Conversation Memory、Background Experience、MemoryWriteService、MemoryUpdateH
 ## この整理で決める必要があること
 
 1. **AttentionCandidateの統合規則**
-   動機由来、社会性由来、感情由来の候補を、どの単位で同じ候補集合へ入れるか。感情の対象と候補のlabelをどう照合するか。候補を単一の点数へ合算せず、対象と根拠を保つ方法。
+   動機、社会性、感情、外部刺激・内部報酬、Prediction由来の候補を、どの単位で同じ候補集合へ入れるか。感情の対象と候補のlabelをどう照合するか。候補を単一の点数へ合算せず、対象と根拠を保つ方法。
 
 2. **感情からConcernへの経路**
    単一Eventの感情ではConcernを作らないという原則を、反復回数、強度、Reflection、Concern Reviewのどれで表すか。
@@ -570,16 +697,24 @@ Conversation Memory、Background Experience、MemoryWriteService、MemoryUpdateH
 7. **実行不能なDesireの扱い**
    substrateで実行できないDesireを、依頼、代替案、保留へどう変換するか。未充足のDesireを感情Episodeとして残すか。
 
+8. **内部報酬と動機候補の表現**
+   `R_t`を単一の値にするのか、新規性、不確実性、成功、失敗、進展の信号として分けるのか。`M_t`を候補の一覧として保存するのか、入力から都度作るのか。
+
+9. **感情・社会性の直接作用と間接作用の境界**
+   感情と社会性がDesireを経由してActionへ作用する部分と、Actionの選択・表れ方へ直接作用する部分を、どの操作で区別するか。たとえば怒りの表れ方、Relationshipによる拒否、substrateによる実行不可を、それぞれ別の段階として扱う。
+
 8. **Personaの位置づけ**
    Personaを社会性や自己像から分離し、表れ方の様式として扱うこと。
 
 ## まとめ
 
-- 動機は行動の目的と持続性を定める。
-- 感情は注意、意味づけ、行動傾向、表れ方を変える。
-- 社会性は出来事の解釈と、行動・表れ方の許容範囲を定める。
+- 今回のActionの方向は、Desireが定める。DesireはConcernだけでなく、感情、社会性、外部刺激・内部報酬、予測から作られる。
+- Concernは持続する動機ベクトルであり、DesireはEventごとに選択された動機ベクトルである。
+- 感情は動機候補を作り、Actionと表れ方にも直接作用する。
+- 社会性は動機候補を作り、出来事の解釈とAction・表れ方の許容範囲を定める。
+- 外部刺激と内部報酬は、動機候補と感情評価を作るが、Actionを直接決めない。
 - substrateは実行可能性、存在条件、連続性、知識境界を定める。
 - メタ認知は、SelfChangeとsubstrateから自己理解と問いを生むが、Actionを直接決めない。
-- 行動は、単一の系が勝つのではなく、実行可能性と境界で候補を絞ったうえで、目的、注意、社会的意味を統合して選ばれる。
+- 行動は、単一の系が勝つのではなく、実行可能性と境界で候補を絞ったうえで、Desire、注意、感情、社会的意味を統合して選ばれる。
 - 感情は社会性や動機を消去しない。社会性も感情を消去しない。substrateは感情や動機で変更できない事実の境界である。
 - 強い感情による境界違反は、感情が社会性に勝ったのではなく、調整の失敗として扱う。
