@@ -736,6 +736,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await repository.apply(request, { experience: { summary: "比較を終えた", facts: ["二つの記録方式を比べた"] }, memories: [] });
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "active" }]);
     expect((await pool.query("SELECT kind FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([]);
+    await pool.query("INSERT INTO emotion_episodes(id,agent_id,emotion,target_kind,target_label,target_id,source_kinds,intensity,status,origin,created_at,updated_at) VALUES ('concern-close-id',$1,'anger','concern','展示記録の差を確かめたい','experience-focus-concern',$2,80,'active','runtime',$3,$3),('concern-close-label',$1,'anger','concern','展示記録の差を確かめたい',NULL,$2,60,'active','runtime',$3,$3)", [agentId, JSON.stringify(["external"]), fixtureInstant]);
     const lifecycle = new ConcernLifecycle(new PostgresConcernDeactivationRepository(createRuntimeDatabase(pool)), {
       review: () => Promise.resolve({ decision: "close" as const, reason: "停滞している", closeReason: "stagnant" as const })
     });
@@ -743,6 +744,11 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "inactive" }]);
     expect((await pool.query("SELECT kind,reason,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", reason: "stagnant", event_id: eventId, run_id: runId }]);
     expect((await pool.query<{ input: unknown }>("SELECT input FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toEqual({ input: {} });
+    const resolvedEpisodes = await pool.query<{ id: string; status: string; intensity: number; resolved_at: Date | null }>("SELECT id,status,intensity,resolved_at FROM emotion_episodes WHERE id IN ('concern-close-id','concern-close-label') ORDER BY id");
+    expect(resolvedEpisodes.rows).toEqual([
+      { id: "concern-close-id", status: "residual", intensity: 36, resolved_at: expect.any(Date) },
+      { id: "concern-close-label", status: "residual", intensity: 27, resolved_at: expect.any(Date) }
+    ]);
   });
 
   it("NFR-8: rolls back Event Experience and Projection together when Projection persistence fails", async () => {

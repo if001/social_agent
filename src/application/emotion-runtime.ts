@@ -21,6 +21,8 @@ export type EmotionEventInput = {
   readonly processAppraisals?: readonly EmotionAppraisal[];
   /** Targets that this Event resolved. */
   readonly resolutions?: readonly EmotionResolution[];
+  /** Resolves the current Event target to a canonical ID when one exists. */
+  readonly resolveTargetId?: (target: Pick<EmotionAppraisal, "targetKind" | "targetLabel">, phase: "appraisal" | "resolution") => string | undefined;
   readonly newId: () => string;
 };
 
@@ -32,12 +34,43 @@ export type EmotionEventResult = {
   readonly concernActivities?: readonly ConcernActivityIntent[];
 };
 
+
+export type EmotionTargetResolutionContext = {
+  readonly agentId: string;
+  readonly eventId: string;
+  readonly subjectId?: string;
+  readonly activeConcernId?: string;
+  readonly activeConcernFocus?: string;
+  readonly subjectLabels?: readonly string[];
+};
+
+/** Resolves only targets whose identity is available from the current Event context. */
+export function resolveEmotionTargetId(context: EmotionTargetResolutionContext, target: Pick<EmotionAppraisal, "targetKind" | "targetLabel">): string | undefined {
+  if (target.targetKind === "self") return context.agentId;
+  if (target.targetKind === "event") return context.eventId;
+  if (target.targetKind === "subject") {
+    if (context.subjectId === undefined) return undefined;
+    const labels = new Set([context.subjectId, ...(context.subjectLabels ?? [])].map((value) => value.trim()).filter((value) => value !== ""));
+    return labels.has(target.targetLabel) ? context.subjectId : undefined;
+  }
+  if (target.targetKind === "concern") {
+    if (context.activeConcernId === undefined) return undefined;
+    const labels = new Set([context.activeConcernId, ...(context.activeConcernFocus === undefined ? [] : [context.activeConcernFocus])].map((value) => value.trim()).filter((value) => value !== ""));
+    return labels.has(target.targetLabel) ? context.activeConcernId : undefined;
+  }
+  return undefined;
+}
+
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
-function sameTarget(episode: EmotionEpisode, appraisal: EmotionAppraisal): boolean {
+function sameTarget(episode: EmotionEpisode, appraisal: EmotionAppraisal, targetId: string | undefined): boolean {
+  if (episode.targetId !== undefined && targetId !== undefined) {
+    if (episode.targetId !== targetId) return false;
+  } else if (episode.targetLabel !== appraisal.targetLabel) {
+    return false;
+  }
   return episode.emotion === appraisal.emotion
     && episode.targetKind === appraisal.targetKind
-    && episode.targetLabel === appraisal.targetLabel
     && (episode.causeLabel ?? "") === (appraisal.causeLabel ?? "");
 }
 
@@ -46,9 +79,18 @@ function mergeSourceKinds(left: readonly EmotionAppraisal["sourceKinds"][number]
   return merged.slice(0, 4) as EmotionEpisode["sourceKinds"];
 }
 
-function matchesResolution(episode: EmotionEpisode, resolution: EmotionResolution): boolean {
+function matchesResolution(episode: EmotionEpisode, resolution: EmotionResolution, targetId: string | undefined): boolean {
   if (episode.status !== "active") return false;
-  if (episode.emotion !== resolution.emotion || episode.targetKind !== resolution.targetKind || episode.targetLabel !== resolution.targetLabel) return false;
+  if (episode.emotion !== resolution.emotion || episode.targetKind !== resolution.targetKind) return false;
+  if (episode.targetId !== undefined) {
+    if (targetId !== undefined) {
+      if (episode.targetId !== targetId) return false;
+    } else if (resolution.targetKind !== "event" || episode.targetLabel !== resolution.targetLabel) {
+      return false;
+    }
+  } else if (episode.targetLabel !== resolution.targetLabel) {
+    return false;
+  }
   return resolution.causeLabel === undefined || episode.causeLabel === resolution.causeLabel;
 }
 
@@ -73,7 +115,8 @@ function resolve(episode: EmotionEpisode, occurredAt: string): EmotionEpisode {
 }
 
 function addAppraisal(episodes: EmotionEpisode[], appraisal: EmotionAppraisal, origin: "agent" | "process", input: EmotionEventInput): void {
-  const existingIndex = episodes.findIndex((episode) => episode.status === "active" && sameTarget(episode, appraisal));
+  const targetId = input.resolveTargetId?.(appraisal, "appraisal") ?? (appraisal.targetKind === "self" ? input.agentId : appraisal.targetKind === "event" ? input.eventId : undefined);
+  const existingIndex = episodes.findIndex((episode) => episode.status === "active" && sameTarget(episode, appraisal, targetId));
   const added = appraisal.intensity * 20;
   if (existingIndex >= 0) {
     const existing = episodes[existingIndex] as EmotionEpisode;
@@ -92,7 +135,7 @@ function addAppraisal(episodes: EmotionEpisode[], appraisal: EmotionAppraisal, o
     emotion: appraisal.emotion,
     targetKind: appraisal.targetKind,
     targetLabel: appraisal.targetLabel,
-    ...(appraisal.targetKind === "self" ? { targetId: input.agentId } : appraisal.targetKind === "event" ? { targetId: input.eventId } : {}),
+    ...(targetId === undefined ? {} : { targetId }),
     ...(appraisal.causeLabel === undefined ? {} : { causeLabel: appraisal.causeLabel }),
     causeEventId: input.eventId,
     sourceKinds: appraisal.sourceKinds,
@@ -117,7 +160,7 @@ export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult 
   let next = before.map((episode) => decay(episode, input.occurredAt));
   for (let index = 0; index < next.length; index += 1) {
     const episode = next[index];
-    if (episode === undefined || !resolutions.some((resolution) => matchesResolution(episode, resolution))) continue;
+    if (episode === undefined || !resolutions.some((resolution) => matchesResolution(episode, resolution, input.resolveTargetId?.(resolution, "resolution")))) continue;
     next[index] = resolve(episode, input.occurredAt);
   }
   for (const appraisal of input.appraisals ?? []) addAppraisal(next, EmotionAppraisalSchema.parse(appraisal), "agent", input);

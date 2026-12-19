@@ -2,8 +2,9 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../application/concern-deactivation.js";
 import { ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
+import { emotionProfile, type EmotionCode } from "../../domain/emotion.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { autonomousSchedules, concernActivities, concerns } from "./schema.js";
+import { autonomousSchedules, concernActivities, concerns, emotionEpisodes } from "./schema.js";
 
 const DAY_MS = 86_400_000;
 
@@ -91,6 +92,7 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
 
   async close(input: { readonly agentId: string; readonly concernId: string; readonly reason: ConcernCloseReason; readonly evidenceMemoryIds?: readonly string[]; readonly eventId?: string; readonly runId?: string; readonly reflectionId?: string; readonly now: string }): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      const concern = (await transaction.select({ focus: concerns.focus }).from(concerns).where(and(eq(concerns.agentId, input.agentId), eq(concerns.id, input.concernId))).limit(1))[0];
       await transaction.delete(autonomousSchedules).where(and(eq(autonomousSchedules.agentId, input.agentId), eq(autonomousSchedules.kind, "concern-due")));
       const updated = await transaction.update(concerns).set({ status: "inactive", version: sql`${concerns.version}+1`, updatedAt: new Date(input.now) }).where(and(
         eq(concerns.agentId, input.agentId),
@@ -102,6 +104,22 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
         const current = (await transaction.select({ status: concerns.status }).from(concerns).where(and(eq(concerns.agentId, input.agentId), eq(concerns.id, input.concernId))).limit(1))[0];
         if (current?.status === "inactive") return;
         throw new DomainError("CONFLICT", `Active Concern was not found: ${input.concernId}`);
+      }
+      const targeted = await transaction.select({ id: emotionEpisodes.id, emotion: emotionEpisodes.emotion, intensity: emotionEpisodes.intensity, targetId: emotionEpisodes.targetId, targetLabel: emotionEpisodes.targetLabel }).from(emotionEpisodes).where(and(
+        eq(emotionEpisodes.agentId, input.agentId),
+        eq(emotionEpisodes.targetKind, "concern"),
+        eq(emotionEpisodes.status, "active")
+      ));
+      for (const episode of targeted) {
+        const matches = episode.targetId === input.concernId || (episode.targetId === null && concern !== undefined && episode.targetLabel === concern.focus);
+        if (!matches) continue;
+        const residual = Math.floor(episode.intensity * emotionProfile(episode.emotion as EmotionCode).residualRate);
+        await transaction.update(emotionEpisodes).set({
+          intensity: residual,
+          status: residual < 1 ? "ended" : "residual",
+          resolvedAt: new Date(input.now),
+          updatedAt: new Date(input.now)
+        }).where(eq(emotionEpisodes.id, episode.id));
       }
       await transaction.insert(concernActivities).values({
         id: `deactivation:${input.agentId}:${input.concernId}:${input.now}`,
