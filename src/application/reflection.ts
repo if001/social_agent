@@ -76,7 +76,7 @@ export type ReflectionPlan = z.infer<typeof ReflectionPlanSchema>;
 
 /** A Reflection Session's maintenance targets.  These are deliberately not Agent
  * actions: every target may only return a persisted long-term-state delta. */
-export const ReflectionTargetSchema = z.enum(["memory", "reconciliation", "person-basic", "concern", "relationship", "self-mood", "self-change"]);
+export const ReflectionTargetSchema = z.enum(["memory", "reconciliation", "person-basic", "concern", "relationship", "self", "self-change"]);
 export type ReflectionTarget = z.infer<typeof ReflectionTargetSchema>;
 export type PersonBasicExtractionUnit = {
   readonly subjectId: string;
@@ -84,7 +84,7 @@ export type PersonBasicExtractionUnit = {
   readonly field: z.infer<typeof PersonBasicFieldSchema>;
   readonly memories: ReflectionInput["memories"];
 };
-const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "person-basic", "concern", "relationship", "self-mood", "self-change"];
+const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "person-basic", "concern", "relationship", "self", "self-change"];
 
 /**
  * A Memory Reflector chooses reusable experience and its direct evidence.
@@ -193,7 +193,7 @@ export class TargetedReflection {
       // keeping it optional preserves their Formation-only contract.
       if (target === "reconciliation" && this.repository.reconciliationInput === undefined) continue;
       if (!memoryReady) { await this.repository.blockTarget(input, target); continue; }
-      if ((target === "person-basic" || target === "self-mood" || target === "concern" || target === "relationship" || target === "self-change") && !integrationReady) { await this.repository.blockTarget(input, target); continue; }
+      if ((target === "person-basic" || target === "self" || target === "concern" || target === "relationship" || target === "self-change") && !integrationReady) { await this.repository.blockTarget(input, target); continue; }
       // A retry skips durable completed targets, but must still read their
       // effects before the next pending target decides from this Session.
       const targetInput = target === "reconciliation" && this.repository.reconciliationInput !== undefined ? await this.repository.reconciliationInput(input) : input;
@@ -305,7 +305,7 @@ export class TargetedReflection {
       parseNormalizedModelOutput(ConcernReflectorOutputSchema, raw);
     } else if (target === "person-basic") {
       parseNormalizedModelOutput(PersonBasicReflectorOutputSchema, raw);
-    } else if (target === "self-mood") {
+    } else if (target === "self") {
       parseNormalizedModelOutput(SelfReflectorOutputSchema, raw);
     } else if (target === "self-change") {
       parseNormalizedModelOutput(SelfChangeReflectorOutputSchema, raw);

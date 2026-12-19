@@ -56,20 +56,20 @@ describe("structured Reflection model", () => {
 
   it("FR-9, FR-41: keeps the Self Reflector from writing emotion state", () => {
     expect(SelfReflectorOutputSchema.safeParse({ }).success).toBe(true);
-    expect(targetedReflectionSystemPrompt("self-mood")).toContain("reflection-self-mood");
-    expect(skill("reflection-self-mood")).not.toContain("Mood");
+    expect(targetedReflectionSystemPrompt("self")).toContain("reflection-self");
+    expect(skill("reflection-self")).not.toContain("Mood");
   });
 
   it("FR-6, FR-41, FR-42: describes the complete Self and keeps its skill focused", () => {
     const schema = z.toJSONSchema(SelfReflectorOutputSchema);
     const self = (schema.properties as Record<string, Record<string, unknown>>).self;
     expect(self).toBeDefined();
-    const text = skill("reflection-self-mood");
+    const text = skill("reflection-self");
     expect(text).toContain("Scheduled Task");
     expect(text).toContain("Concern");
     expect(text).toContain("Desire");
     expect(text).toContain("## Selfを出す条件");
-    expect(targetedReflectionSystemPrompt("self-mood")).not.toContain("Commitment");
+    expect(targetedReflectionSystemPrompt("self")).not.toContain("Commitment");
   });
 
   it("FR-42: scopes Relationship evidence to the bound subject", () => {
@@ -121,7 +121,7 @@ describe("structured Reflection model", () => {
     expect(skill("reflection-relationship")).toContain("relationshipTarget");
     expect(skill("reflection-relationship")).toContain("personModelChanges");
     expect(skill("reflection-relationship")).not.toContain("subjectId");
-    expect(skill("reflection-self-mood")).not.toContain("Mood");
+    expect(skill("reflection-self")).not.toContain("Mood");
     expect(skill("reflection-memory")).toContain("構造化出力Toolを必ず1回");
     expect(skill("reflection-memory")).toContain('{"memories":[]}');
     expect(skill("reflection-memory")).toContain("既存Memoryを更新しない");
