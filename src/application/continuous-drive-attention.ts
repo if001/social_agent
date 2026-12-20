@@ -1,13 +1,71 @@
-import { AttentionCandidateSchema, type AttentionCandidate, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext } from "../domain/contracts.js";
-import type { EmotionEpisode, EmotionTargetKind } from "../domain/emotion.js";
+import { AttentionCandidateSchema, type AttentionCandidate, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext, type ProcessState, type RewardSignal } from "../domain/contracts.js";
+import type { EmotionEpisode } from "../domain/emotion.js";
 import { computeContinuousDrive, type ContinuousDriveWeights } from "./continuous-drive.js";
 
-export type AttentionSignal = {
-  readonly targetKind: EmotionTargetKind;
-  readonly targetLabel: string;
-  readonly reason: string;
-  readonly score: number;
+export type AttentionSignal = RewardSignal;
+
+export type RewardSignalInput = {
+  readonly progressChanged: boolean;
+  readonly runFailure: boolean;
+  readonly toolFailureCount: number;
+  readonly processState?: ProcessState;
+  readonly predictionContext?: PredictionContext;
+  readonly currentActivityLabel?: string;
+  readonly currentIntention?: string;
 };
+
+/** Replace the prediction-error part of R_t with the prediction evaluated for the current Event. */
+export function applyCurrentPredictionRewardSignals(existing: readonly AttentionSignal[] | undefined, predictionContext: PredictionContext | undefined): readonly AttentionSignal[] {
+  const signals = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, ...(predictionContext === undefined ? {} : { predictionContext }) });
+  const base = (existing ?? []).filter(({ targetLabel }) => targetLabel !== "予測と違った出来事");
+  return [...base, ...signals].slice(0, 8);
+}
+
+function predictionAttentionCandidate(prediction: PredictionContext | undefined): AttentionCandidate | undefined {
+  if (prediction === undefined || (prediction.previousPrediction === undefined && prediction.g3Summary === undefined && prediction.g3 === undefined && prediction.reconsideration === undefined)) return undefined;
+  const reason = prediction.reconsideration !== undefined ? "再検討が必要な予測がある" : prediction.g3Summary !== undefined || prediction.g3 !== undefined ? "G3の未確定な解釈がある" : "前回の予測と今回のEventの差を確認する";
+  return AttentionCandidateSchema.parse({
+    source: "prediction", kind: "prediction", targetKind: "future", targetLabel: "前回の予測", label: "前回の予測との差",
+    reason, score: normalized(prediction.reconsideration === undefined ? 0.55 : 0.7)
+  });
+}
+
+/** Rebuild prediction-derived AttentionCandidates from the current R_t and prediction context. */
+export function refreshPredictionAttentionCandidate(candidates: readonly AttentionCandidate[] | undefined, rewardSignals: readonly AttentionSignal[], predictionContext?: PredictionContext): readonly AttentionCandidate[] {
+  const base = (candidates ?? []).filter(({ source, targetLabel }) => source !== "prediction" && !(source === "reward" && targetLabel === "予測と違った出来事"));
+  const prediction = rewardSignals.filter(({ targetLabel }) => targetLabel === "予測と違った出来事").map((signal) => AttentionCandidateSchema.parse({
+    source: "reward", kind: "reward", targetKind: signal.targetKind, targetLabel: signal.targetLabel, label: signal.targetLabel,
+    reason: signal.reason, score: normalized(clamp01(signal.score))
+  }));
+  const generic = predictionAttentionCandidate(predictionContext);
+  return [...base, ...(generic === undefined ? [] : [generic]), ...prediction].sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, 3);
+}
+
+/** R_t: a transient view over existing signals. It is not persisted. */
+export function buildRewardSignals(input: RewardSignalInput): readonly AttentionSignal[] {
+  const signals: AttentionSignal[] = [];
+  if (input.progressChanged) signals.push({ targetKind: "event", targetLabel: "進展した経験", reason: "Concernまたは状態の進展があった", score: 0.65 });
+  if (input.runFailure) signals.push({ targetKind: "activity", targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 });
+  if (input.toolFailureCount > 0) signals.push({ targetKind: "activity", targetLabel: "失敗したTool実行", reason: "Tool実行に失敗またはエラーがある", score: 0.6 });
+  const activityLabel = input.currentActivityLabel?.trim() || input.currentIntention?.trim() || "現在の活動";
+  const process = input.processState;
+  if (process !== undefined) {
+    if (process.activityStreak >= 2 || (process.recentActivityCount >= 4 && process.recentActivityShare >= 0.6)) {
+      signals.push({ targetKind: "activity", targetLabel: "反復した活動", reason: `${activityLabel}で同じ意図の反復が続いている`, score: 0.5 });
+    }
+    if (process.continuousEngagement >= 3 && process.selfInitiatedRatio <= 0.25) {
+      signals.push({ targetKind: "situation", targetLabel: "受け身のやり取り", reason: "受け身のやり取りが続いている", score: 0.5 });
+    }
+    if (process.toolCallLoad >= 8) signals.push({ targetKind: "activity", targetLabel: "Tool実行量が多い", reason: "直近のTool実行量が多い", score: 0.5 });
+  }
+  const evaluations = input.predictionContext?.previousPrediction?.output.predictionEvaluations ?? [];
+  const predictionError = evaluations.some(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
+  if (predictionError) {
+    const evaluation = evaluations.find(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
+    signals.push({ targetKind: "event", targetLabel: "予測と違った出来事", reason: `前回予測との差: ${evaluation?.group ?? "g1"} ${evaluation?.match ?? "unexpected"} / ${evaluation?.surprise ?? "unknown"}`, score: 0.7 });
+  }
+  return signals.slice(0, 8);
+}
 
 export type ContinuousDriveAttentionInput = {
   readonly profile: PersonKnowingProfile;
@@ -21,7 +79,7 @@ export type ContinuousDriveAttentionInput = {
   readonly predictionContext?: PredictionContext;
 };
 
-export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionInput): readonly AttentionCandidate[] {
+export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionInput, limit = 3): readonly AttentionCandidate[] {
   const drive = computeContinuousDrive({ profile: input.profile, nameDeficit: input.nameDeficit }, input.weights);
   const candidates: AttentionCandidate[] = [];
   if (drive.nameScore > 0) {
@@ -63,15 +121,9 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
       reason: signal.reason.slice(0, 400), score: normalized(clamp01(signal.score))
     }));
   }
-  const prediction = input.predictionContext;
-  if (prediction !== undefined && (prediction.previousPrediction !== undefined || prediction.g3Summary !== undefined || prediction.g3 !== undefined || prediction.reconsideration !== undefined)) {
-    const reason = prediction.reconsideration !== undefined ? "再検討が必要な予測がある" : prediction.g3Summary !== undefined || prediction.g3 !== undefined ? "G3の未確定な解釈がある" : "前回の予測と今回のEventの差を確認する";
-    candidates.push(AttentionCandidateSchema.parse({
-      source: "prediction", kind: "prediction", targetKind: "future", targetLabel: "前回の予測", label: "前回の予測との差",
-      reason, score: normalized(prediction.reconsideration === undefined ? 0.55 : 0.7)
-    }));
-  }
-  return candidates.sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, 3);
+  const predictionCandidate = predictionAttentionCandidate(input.predictionContext);
+  if (predictionCandidate !== undefined) candidates.push(predictionCandidate);
+  return candidates.sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, limit);
 }
 
 const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4, emotion: 5, reward: 6, prediction: 7 };

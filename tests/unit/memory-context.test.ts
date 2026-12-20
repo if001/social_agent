@@ -12,6 +12,12 @@ describe("embedding and context", () => {
     const result = new ContextBuilder().build(input, { maxTokens: 2_000, maxMemories: 5, maxSocialContexts: 1 });
     expect(result.state.concerns).toEqual([{ id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"], status: "active" }]);
   });
+  it("FR-9: preserves the transient R_t view through ContextBuilder", () => {
+    const input = agentCoreInputFixture();
+    input.rewardSignals = [{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "前回予測との差", score: 0.7 }];
+    const built = new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 });
+    expect(built.rewardSignals).toEqual(input.rewardSignals);
+  });
   it("NFR-3: returns deterministic fake vectors and validates local dimensions", async () => {
     const fake = new FakeEmbeddingProvider({ hello: [1, 0] });
     await expect(fake.embed(["hello"], new AbortController().signal)).resolves.toEqual([[1, 0]]);

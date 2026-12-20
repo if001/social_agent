@@ -18,6 +18,7 @@ import { userMainSubjectId } from "./canonical-subject.js";
 import { processStateEmotionAppraisals } from "./process-state.js";
 import { describeEmotionEpisodeView, toEmotionEpisodeView } from "../domain/emotion.js";
 import { applyEmotionEvent, resolveEmotionTargetId, type EmotionEventResult } from "./emotion-runtime.js";
+import { applyCurrentPredictionRewardSignals, refreshPredictionAttentionCandidate } from "./continuous-drive-attention.js";
 
 const SocialAddresseeSchema = z.enum(["self", "user", "peer", "channel", "unknown"]);
 const ReplyToSchema = z.object({ speakerName: z.string().min(1).max(120), addressedTo: SocialAddresseeSchema }).strict();
@@ -35,6 +36,8 @@ export type PendingOutput = { readonly envelope: MessageEnvelope };
 export type RuntimeExecutionInput = AgentCoreInput & {
   readonly persistentState: CurrentAgentState;
   readonly formationMemories?: readonly { readonly content: string }[];
+  /** Runtime-only full candidate pool used to refresh Attention after prediction. */
+  readonly attentionCandidatePool?: readonly import("../domain/contracts.js").AttentionCandidate[];
   /** Runtime-only active Conversation identity. Never passed to Agent Core. */
   readonly conversationId?: string;
 };
@@ -194,12 +197,14 @@ export class AgentRuntime {
     const loaded = await this.options.persistence.loadInput(event);
     const loadedConversationId = "conversationId" in loaded ? loaded.conversationId : undefined;
     const formationMemories = "formationMemories" in loaded ? loaded.formationMemories : undefined;
+    let attentionCandidatePool = "attentionCandidatePool" in loaded ? loaded.attentionCandidatePool : undefined;
     // Runtime-only state must never cross the Agent Core boundary.  In
     // particular, Experience Integration persists and later strictly parses
     // `input` as AgentCoreInput when retrying a pending integration.
     const coreInput = { ...loaded };
     Reflect.deleteProperty(coreInput, "persistentState");
     Reflect.deleteProperty(coreInput, "conversationId");
+    Reflect.deleteProperty(coreInput, "attentionCandidatePool");
     let input: AgentCoreInput = coreInput;
     let persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
@@ -324,7 +329,9 @@ export class AgentRuntime {
       const reloadedCore = { ...reloaded };
       Reflect.deleteProperty(reloadedCore, "persistentState");
       Reflect.deleteProperty(reloadedCore, "conversationId");
+      Reflect.deleteProperty(reloadedCore, "attentionCandidatePool");
       input = { ...reloadedCore, ...(previousConversation === undefined ? {} : { conversation: previousConversation }) };
+      if ("attentionCandidatePool" in reloaded) attentionCandidatePool = reloaded.attentionCandidatePool;
       if ("persistentState" in reloaded) persistentState = reloaded.persistentState;
       event = subjectEvent;
     }
@@ -365,6 +372,8 @@ export class AgentRuntime {
                   })
                 }
               };
+              input = { ...input, rewardSignals: [...applyCurrentPredictionRewardSignals(input.rewardSignals, input.predictionContext)] };
+              input = { ...input, attentionCandidates: [...refreshPredictionAttentionCandidate(attentionCandidatePool ?? input.attentionCandidates, input.rewardSignals ?? [], input.predictionContext)] };
             }
           } catch (error) { logger.log("warn", "prediction.before_response_failed", { ...errorLogContext(error) }); }
         }

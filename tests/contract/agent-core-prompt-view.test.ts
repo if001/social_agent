@@ -44,8 +44,10 @@ describe("Agent Core prompt view", () => {
       g3: { findings: [], hypotheses: [], evaluations: [] },
       memoryCandidates: []
     };
+    input.rewardSignals = [{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "前回予測との差: g1 unexpected / high", score: 0.7 }];
     const view = buildAgentCorePromptView(input);
     expect(view.processState).toEqual(input.processState);
+    expect(view.rewardSignals).toEqual(input.rewardSignals);
     const text = JSON.stringify(view);
     expect(text).not.toContain("prediction-1");
     expect(text).not.toContain("前回のG3要約");

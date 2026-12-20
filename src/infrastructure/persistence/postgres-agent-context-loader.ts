@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
-import { buildContinuousDriveCandidates, type AttentionSignal } from "../../application/continuous-drive-attention.js";
+import { buildContinuousDriveCandidates, buildRewardSignals } from "../../application/continuous-drive-attention.js";
 import { unfilledPersonModelAspects } from "../../application/person-model.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
@@ -212,11 +212,17 @@ export class PostgresAgentContextLoader {
     const activeConcern = state.concerns.find(({ status }) => status === "active");
     const relationshipModel = personKnowing === undefined || personSubjectId === undefined ? undefined : await this.#personModels.find(event.agentId, personSubjectId);
     const personDepthLabels = personKnowing === undefined ? [] : unfilledPersonModelAspects(relationshipModel).map(({ label }) => label);
-    const rewardSignals: AttentionSignal[] = [
-      ...(recentRows.some((row) => row.progress_changed) ? [{ targetKind: "event" as const, targetLabel: "進展した経験", reason: "Concernまたは状態の進展があった", score: 0.65 }] : []),
-      ...(recentRows.some((row) => row.failure_reason !== null) ? [{ targetKind: "activity" as const, targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 }] : [])
-    ];
-    const attentionCandidates = buildContinuousDriveCandidates({
+    const toolFailureCount = recentRows.reduce((count, row) => count + (Array.isArray(row.tools) ? row.tools.filter((tool) => typeof tool === "object" && tool !== null && "error" in tool && (tool as { error?: unknown }).error != null).length : 0), 0);
+    const rewardSignals = buildRewardSignals({
+      progressChanged: recentRows.some((row) => row.progress_changed),
+      runFailure: recentRows.some((row) => row.failure_reason !== null),
+      toolFailureCount,
+      processState,
+      ...(predictionContext === undefined ? {} : { predictionContext }),
+      ...(activeConcern === undefined ? {} : { currentActivityLabel: activeConcern.focus }),
+      ...(processState.lastIntention === undefined ? {} : { currentIntention: processState.lastIntention })
+    });
+    const attentionCandidatePool = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
       nameDeficit: personKnowing?.nameDeficit ?? 0,
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
@@ -226,7 +232,8 @@ export class PostgresAgentContextLoader {
       ...(rewardSignals.length === 0 ? {} : { rewardSignals }),
       ...(predictionContext === undefined ? {} : { predictionContext }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
-    });
+    }, 16);
+    const attentionCandidates = attentionCandidatePool.slice(0, 3);
     const selfModel = await this.#personModels.find(event.agentId, event.agentId);
     const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary;
     const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary;
@@ -244,11 +251,12 @@ export class PostgresAgentContextLoader {
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
+      ...(rewardSignals.length === 0 ? {} : { rewardSignals: [...rewardSignals] }),
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
       limits: this.options.limits
     }, this.options.budget));
-    return { ...built, persistentState: state, ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };
+    return { ...built, persistentState: state, attentionCandidatePool, ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };
   }
 
 }

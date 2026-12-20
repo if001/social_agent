@@ -412,7 +412,9 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `R_t` | Prediction、ProcessState、Experience Integration、Concern Review、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的なviewとして扱う |
 
 - Agent Coreは`processState`をpromptへ直接渡す。
-- `predictionContext`はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。
+- `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。
+- `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
+- Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
 - AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
 - expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。

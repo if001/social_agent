@@ -147,6 +147,21 @@ describe("FR-9: target-directed emotion episodes", () => {
     expect(result.episodes[0]).toMatchObject({ intensity: 48, sourceKinds: ["external", "relationship"], causeEventId: "event-4" });
   });
 
+  it("FR-9: does not double-add a ProcessState appraisal that matches an Agent Core appraisal", () => {
+    const appraisal = { emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "比較", causeLabel: "同じ意図の反復", sourceKinds: ["stimulation" as const], intensity: 2 };
+    const result = applyEmotionEvent({
+      agentId: "agent-a",
+      eventId: "event-dedupe",
+      occurredAt: at,
+      episodes: [],
+      appraisals: [appraisal],
+      processAppraisals: [appraisal],
+      newId: () => "episode-dedupe"
+    });
+    expect(result.episodes).toHaveLength(1);
+    expect(result.episodes[0]).toMatchObject({ intensity: 40, sourceKinds: ["stimulation"] });
+  });
+
   it("decays residual episodes by Event time", () => {
     const result = applyEmotionEvent({
       agentId: "agent-a",
