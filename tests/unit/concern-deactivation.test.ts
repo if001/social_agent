@@ -48,6 +48,21 @@ describe("ConcernLifecycle", () => {
     expect(review).not.toHaveBeenCalled();
   });
 
+  it("FR-9, FR-129: passes emotion episodes to concern update and returns post-close episodes", async () => {
+    const episodes = [{ id: "e1", agentId: "a", emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "比較", sourceKinds: ["stimulation" as const], intensity: 20, status: "residual" as const, origin: "runtime" as const, createdAt: input.now, updatedAt: input.now }];
+    const loadEmotionEpisodes = vi.fn(() => Promise.resolve(episodes));
+    const updater = { generate: vi.fn(() => Promise.resolve({ focus: "菌糸ネットワークの比較", motiveKinds: ["verification"] as const })) };
+    const review = vi.fn(() => Promise.resolve({ decision: "close" as const, reason: "停滞している", closeReason: "stagnant" as const }));
+    const service = new ConcernLifecycle({ loadActive: () => Promise.resolve(concern), loadSignals: () => Promise.resolve(signals), close: () => Promise.resolve(), recordReview: () => Promise.resolve(), update: () => Promise.resolve(), loadEmotionEpisodes }, { review } as unknown as ConcernReviewer, undefined, updater);
+    const view = [{ emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "比較", sourceKinds: ["stimulation" as const], intensity: 1, status: "active" as const }];
+    const result = await service.deactivate({ ...input, emotionEpisodes: [episodes[0]!] }, new AbortController().signal);
+    expect(review).toHaveBeenCalledWith(expect.objectContaining({ emotionEpisodes: [episodes[0]] }), expect.anything());
+    expect(result).toEqual({ closed: true, concernId: "c1", reason: "stagnant", emotionEpisodes: episodes });
+    expect(loadEmotionEpisodes).toHaveBeenCalledWith("a");
+    await expect(service.generateUpdate({ ...input, concern, intent: "refine", reason: "比較", emotionEpisodes: view }, new AbortController().signal)).resolves.toMatchObject({ focus: "菌糸ネットワークの比較" });
+    expect(updater.generate).toHaveBeenCalledWith(expect.objectContaining({ emotionEpisodes: view }), expect.anything());
+  });
+
   it("FR-123: keeps the Concern when the reviewer returns keep", async () => {
     const { service, close, recordReview } = setup({ active: concern });
     await expect(service.deactivate(input, new AbortController().signal)).resolves.toEqual({ closed: false, reason: "まだ進められる" });

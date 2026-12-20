@@ -4,6 +4,7 @@ import type { ConcernLifecycleRepository, ConcernReviewSignals } from "../../app
 import { ConcernSchema, DomainError, type Concern, type ConcernCloseReason, type MotiveKind } from "../../domain/contracts.js";
 import { emotionProfile, type EmotionCode } from "../../domain/emotion.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
+import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { autonomousSchedules, concernActivities, concerns, emotionEpisodes } from "./schema.js";
 
 const DAY_MS = 86_400_000;
@@ -31,6 +32,10 @@ export class PostgresConcernDeactivationRepository implements ConcernLifecycleRe
       isNull(concerns.deletedAt)
     )).limit(1))[0];
     return row === undefined ? undefined : ConcernSchema.parse({ id: row.id, focus: row.focus, motiveKinds: row.motiveKinds, status: row.status });
+  }
+
+  async loadEmotionEpisodes(agentId: string) {
+    return new PostgresEmotionEpisodeRepository({ db: this.database.db }).listAll(agentId, ["active", "residual"]);
   }
 
   async loadSignals(agentId: string, concern: Concern, _now: string): Promise<ConcernReviewSignals> {

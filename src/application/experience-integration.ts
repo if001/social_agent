@@ -101,7 +101,7 @@ export class ExperienceIntegration {
             observation: input.input.observation,
             experience: output.experience,
             ...(input.result.output.desire === undefined ? {} : { currentDesire: input.result.output.desire }),
-            ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
+            ...(closed.emotionEpisodes === undefined ? {} : { emotionEpisodes: closed.emotionEpisodes }),
             eventId: input.sourceEvent.id,
             runId: input.sourceRunId,
             now: input.sourceEvent.occurredAt

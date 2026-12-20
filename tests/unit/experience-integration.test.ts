@@ -174,7 +174,21 @@ describe("ExperienceIntegration", () => {
     await integration.process(request, new AbortController().signal);
     expect(applied).toHaveLength(1);
     expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, currentDesire: { focus: "会話", intention: "connect" }, emotionEpisodes: [emotion] })]);
-    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId, emotionEpisodes: [emotion] })]);
+    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId })]);
+  });
+
+  it("FR-129: passes the post-close episodes, not the pre-close snapshot, to successor Concern creation", async () => {
+    const request = { ...input() };
+    const closedEpisodes = [{ id: "closed-episode", agentId: "agent-a", emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "比較", sourceKinds: ["stimulation" as const], intensity: 20, status: "residual" as const, origin: "runtime" as const, createdAt: request.sourceEvent.occurredAt, updatedAt: request.sourceEvent.occurredAt }];
+    const created: unknown[] = [];
+    const integration = new ExperienceIntegration({
+      begin: () => Promise.resolve("created" as const), apply: () => Promise.resolve(), fail: () => Promise.resolve()
+    }, { integrate: () => Promise.resolve({ experience: { summary: "比較を終えた", facts: [] }, memories: [] }) }, undefined, undefined, {
+      create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); },
+      deactivate: () => Promise.resolve({ closed: true as const, concernId: "current", reason: "stagnant" as const, emotionEpisodes: closedEpisodes })
+    } as never);
+    await integration.process(request, new AbortController().signal);
+    expect(created).toEqual([expect.objectContaining({ emotionEpisodes: closedEpisodes })]);
   });
 
   it("FR-121: does not mark an already-applied integration as failed when lifecycle review fails", async () => {

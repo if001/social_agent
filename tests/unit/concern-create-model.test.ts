@@ -83,8 +83,9 @@ describe("concern create model", () => {
   });
 
   it("FR-90, FR-97: passes profile metrics to Concern focus update without subjectId", () => {
-    const view = concernUpdateModelInput({ concern: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" }, intent: "refine", reason: "経験を反映", memories: [{ content: "根拠" }], concernFocusContext: { subjectId: "user-main", basicGaps: [], basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4, weights: { basic: 0.6, breadth: 0.53, depth: 0.47, personModel: 0.4 } } });
+    const view = concernUpdateModelInput({ concern: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" }, intent: "refine", reason: "経験を反映", memories: [{ content: "根拠" }], emotionEpisodes: [{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }], concernFocusContext: { subjectId: "user-main", basicGaps: [], basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4, weights: { basic: 0.6, breadth: 0.53, depth: 0.47, personModel: 0.4 } } });
     expect(view.concernFocusContext).toMatchObject({ basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 });
+    expect(view.emotionEpisodes).toEqual([{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }]);
     expect(JSON.stringify(view)).not.toContain("user-main");
   });
 

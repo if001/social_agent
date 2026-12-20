@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { MotiveKind } from "../domain/contracts.js";
 
 import type { Concern, ConcernCloseReason, Observation } from "../domain/contracts.js";
-import type { EmotionEpisode } from "../domain/emotion.js";
+import type { EmotionEpisode, EmotionEpisodeView } from "../domain/emotion.js";
 import type { ConcernLifecycleCreate, CreateConcernInput } from "./concern-create.js";
 
 /**
@@ -68,7 +68,7 @@ export type DeactivateInput = {
 
 export type DeactivateResult =
   | { readonly closed: false; readonly reason: string }
-  | { readonly closed: true; readonly concernId: string; readonly reason: ConcernCloseReason };
+  | { readonly closed: true; readonly concernId: string; readonly reason: ConcernCloseReason; readonly emotionEpisodes?: readonly EmotionEpisode[] };
 
 /**
  * Persistence port. `close` must update the active Concern and write its
@@ -78,6 +78,8 @@ export type DeactivateResult =
 export interface ConcernContextLoader {
   loadActive(agentId: string): Promise<Concern | undefined>;
   loadSignals(agentId: string, concern: Concern, now: string): Promise<ConcernReviewSignals>;
+  /** Current emotion state after a close, used by successor Concern creation. */
+  loadEmotionEpisodes?(agentId: string): Promise<readonly EmotionEpisode[]>;
 }
 
 export interface ConcernLifecycleRepository extends ConcernContextLoader {
@@ -131,6 +133,7 @@ export type ConcernUpdateInput = {
   readonly eventId?: string;
   readonly runId?: string;
   readonly reflectionId?: string;
+  readonly emotionEpisodes?: readonly EmotionEpisodeView[];
 };
 
 export type ConcernUpdateCandidate = {
@@ -139,7 +142,7 @@ export type ConcernUpdateCandidate = {
 };
 
 export interface ConcernUpdateGenerator {
-  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown; readonly concernFocusContext?: import("./concern-create.js").ConcernFocusContext }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
+  generate(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernContext?: unknown; readonly concernFocusContext?: import("./concern-create.js").ConcernFocusContext; readonly emotionEpisodes?: readonly EmotionEpisodeView[] }, signal: AbortSignal): Promise<ConcernUpdateCandidate>;
 }
 
 export type ConcernLifecycleApplyInput = {
@@ -204,7 +207,7 @@ export class ConcernLifecycle {
 
   async generateUpdate(input: ConcernUpdateInput & { readonly concern: Concern }, signal: AbortSignal): Promise<ConcernUpdateCandidate> {
     if (this.updater === undefined) throw new Error("Concern update generator is not configured");
-    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }), ...(input.concernFocusContext === undefined ? {} : { concernFocusContext: input.concernFocusContext }) }, signal);
+    return this.updater.generate({ concern: input.concern, intent: input.intent, reason: input.reason, memories: input.memories ?? [], ...(input.concernContext === undefined ? {} : { concernContext: input.concernContext }), ...(input.concernFocusContext === undefined ? {} : { concernFocusContext: input.concernFocusContext }), ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }) }, signal);
   }
 
   async deactivate(input: DeactivateInput, signal: AbortSignal): Promise<DeactivateResult> {
@@ -223,7 +226,8 @@ export class ConcernLifecycle {
         ...(input.runId === undefined ? {} : { runId: input.runId }),
         ...(input.reflectionId === undefined ? {} : { reflectionId: input.reflectionId })
       });
-      return { closed: true, concernId: concern.id, reason: input.explicitReason };
+      const emotionEpisodes = this.repository.loadEmotionEpisodes === undefined ? undefined : await this.repository.loadEmotionEpisodes(input.agentId);
+      return { closed: true, concernId: concern.id, reason: input.explicitReason, ...(emotionEpisodes === undefined ? {} : { emotionEpisodes }) };
     }
 
     const signals = await this.repository.loadSignals(input.agentId, concern, input.now);
@@ -252,6 +256,7 @@ export class ConcernLifecycle {
       ...(input.eventId === undefined ? {} : { eventId: input.eventId }),
       ...(input.runId === undefined ? {} : { runId: input.runId })
     });
-    return { closed: true, concernId: concern.id, reason: review.closeReason };
+    const emotionEpisodes = this.repository.loadEmotionEpisodes === undefined ? undefined : await this.repository.loadEmotionEpisodes(input.agentId);
+    return { closed: true, concernId: concern.id, reason: review.closeReason, ...(emotionEpisodes === undefined ? {} : { emotionEpisodes }) };
   }
 }

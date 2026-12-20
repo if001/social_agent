@@ -453,7 +453,7 @@ export class AgentRuntime {
           await this.options.concernLifecycle.create({ agentId: event.agentId, trigger: "concern-formation", observation: { summary: input.observation.summary, facts: input.observation.facts }, eventId: event.id, emotionEpisodes: update.episodes, ...(formationMemories === undefined ? {} : { contextMemories: formationMemories }), now: event.occurredAt }, signal);
         } else {
           const closed = await this.options.concernLifecycle.deactivate({ agentId: event.agentId, trigger: "concern-due", experience: pendingConcernLifecycle.experience, emotionEpisodes: update.episodes, now: event.occurredAt, ...(pendingConcernLifecycle.evidence.length === 0 ? {} : { evidenceMemoryIds: pendingConcernLifecycle.evidence }) }, signal);
-          if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, eventId: event.id, emotionEpisodes: update.episodes, now: event.occurredAt }, signal);
+          if (closed.closed) await this.options.concernLifecycle.create({ agentId: event.agentId, parentConcernId: closed.concernId, previousCloseReason: closed.reason, trigger: "concern-due", experience: pendingConcernLifecycle.experience, eventId: event.id, ...(closed.emotionEpisodes === undefined ? {} : { emotionEpisodes: closed.emotionEpisodes }), now: event.occurredAt }, signal);
         }
       } catch (error) { logger.log("warn", "concern_lifecycle.after_commit_failed", { ...errorLogContext(error) }); }
     }
