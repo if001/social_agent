@@ -425,7 +425,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(formationInput.formationMemories).toEqual([{ content: "以前、展示記録の変質を気にしていた。" }]);
     expect(formationInput.memories).toEqual([]);
     await pool.query("UPDATE memory_subjects SET subject_id='user-main' WHERE memory_id='memory-a1' AND subject_id='owner'");
-    const toolContext = { agentId: "a", runId: "context-run", eventId: "context-event", idempotencyKey: "context-tool" };
+    const toolContext = { agentId: "a", runId: "context-run", eventId: "context-event", subjectId: "user-main", idempotencyKey: "context-tool" };
     const memorySearch = await contextToolRegistry.execute("memory_search", { query: "agent", limit: 3 }, toolContext, new AbortController().signal);
     expect(memorySearch.ok).toBe(true); expect(typeof memorySearch.value === "object" && memorySearch.value !== null && "memories" in memorySearch.value && Array.isArray(memorySearch.value.memories)).toBe(true);
     await expect(contextToolRegistry.execute("relationship_search", {}, { ...toolContext, idempotencyKey: "relationship-tool" }, new AbortController().signal)).resolves.toMatchObject({ value: { relationships: [{ description: "character: Trusted" }] } });

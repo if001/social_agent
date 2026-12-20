@@ -123,8 +123,7 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       } },
       execute: async (_input: Record<string, never>, context) => {
         const eventActor = context.eventId === undefined ? undefined : await repository.findEventActor(context.agentId, context.eventId);
-        const recentActor = eventActor === undefined ? await repository.findRecentHumanActor(context.agentId, 32) : undefined;
-        const resolvedSubjectId = subjects.resolve(eventActor ?? recentActor);
+        const resolvedSubjectId = context.subjectId ?? (eventActor === undefined ? undefined : subjects.resolve(eventActor));
         if (resolvedSubjectId === undefined) return success({ knownFacts: [], factCount: 0, recentlyAskedTopics: [] });
 
         const facts = await repository.retrieve({ agentId: context.agentId, query: "", scope: "conversation", subjectIds: [resolvedSubjectId], subjectFilter: true, limit: 5 });
@@ -170,15 +169,16 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
     },
     {
       name: "relationship_search",
-      description: "現在のユーザーとのRelationshipを取得する。IDは扱わず、必要なら短い語句で説明を絞る。",
+      description: "現在のEvent/Runtime-bound Conversationの相手とのRelationshipを取得する。IDは扱わず、必要なら短い語句で説明を絞る。",
       schema: z.object({ query: z.string().trim().min(1).max(120).optional().describe("関係の説明から絞る語句"), limit: z.number().int().min(1).max(1).default(1).describe("返す最大件数") }).strict(),
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const relationships = Array.isArray(item.relationships) ? item.relationships : [];
         return relationships.length === 0 ? "現在の相手とのRelationshipはまだない" : `現在の関係:\n${relationships.map((entry) => `- ${text(record(entry).description) ?? "説明なし"}`).join("\n")}`;
       } },
       execute: async ({ query, limit }: { query?: string; limit: number }, context) => {
+        if (context.subjectId === undefined) return success({ relationships: [] });
         const row = await repository.loadState(context.agentId);
-        const relationships = z.array(DerivedRelationshipViewSchema).parse(row?.relationships ?? []).filter((value) => value.subjectId === userMainSubjectId && (query === undefined || value.description.toLowerCase().includes(query.toLowerCase()))).slice(0, limit).map((value) => ({ description: compact(value.description, 400) }));
+        const relationships = z.array(DerivedRelationshipViewSchema).parse(row?.relationships ?? []).filter((value) => value.subjectId === context.subjectId && (query === undefined || value.description.toLowerCase().includes(query.toLowerCase()))).slice(0, limit).map((value) => ({ description: compact(value.description, 400) }));
         return success({ relationships });
       }
     },

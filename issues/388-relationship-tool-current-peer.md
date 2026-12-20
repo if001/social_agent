@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-43, FR-129]
@@ -38,13 +38,20 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: idle/peer起点Eventで現在のpeerのRelationshipが取得できる。
-- [ ] AC-2: owner userのRelationship取得は壊れない。
-- [ ] AC-3: 複数peerのとき現在の相手だけを返す。
-- [ ] AC-4: actor不明時にowner userへ誤fallbackしない。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: idle/peer起点Eventで現在のpeerのRelationshipが取得できる。
+- [x] AC-2: owner userのRelationship取得は壊れない。
+- [x] AC-3: 複数peerのとき現在の相手だけを返す。
+- [x] AC-4: actor不明時にowner userへ誤fallbackしない。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-129: idle再開とpeer initiationで現在のpeer Relationshipが返る。
 - FR-43: `relationship_search`が現在のEvent counterpartを参照する。
+
+## 実装メモ
+
+- Runtime-bound subjectをDeepAgentHarnessからproduction invoker、DeepAgentToolRunContext、ToolRegistryへ渡すようにした。
+- relationship_search/interaction_context_getはcontext.subjectIdを優先し、ownerへの誤fallbackをしない。
+- idle再開と非idle peer initiationの両方でsubjectIdを注入する。
+- レビュー記録: [2026-12-20-issue-388](../docs/work/reviews/2026-12-20-issue-388.md)
