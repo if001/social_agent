@@ -26,6 +26,12 @@ describe("PeerInitiationGate", () => {
     expect(payload.peers).toEqual([{ displayName: "シロ" }]);
   });
 
+  it("FR-9: hides residual target labels from the peer Gate", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = [{ id: "e1", agentId: input.run.agentId, emotion: "anger", targetKind: "subject", targetLabel: "古い対象", sourceKinds: ["external"], intensity: 60, status: "residual", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt }];
+    expect(peerInitiationGatePayload(input, [], []).emotions).toEqual(["anger:residual:60"]);
+  });
+
   it("FR-9: limits the peer Gate emotion view to eight episodes", () => {
     const input = agentCoreInputFixture();
     input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({

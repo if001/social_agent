@@ -417,7 +417,10 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
 - AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
-- expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
+- expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。対象一致の主感情がある場合も対象外の残響を落とさず、直接の行動指示にせず語調の漏れとして残す。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
+- 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntention、ProcessStateが現在の受け身状態から作る「現在の会話の進み方」と照合する。
+- Idle / Peer Gateの感情viewは、残響の元のtargetLabelを渡さない。
+- Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
 - EmotionEpisodeのtargetIdは、self、event、現在のEventのsubject、active Concern、Relationship subjectが解決できる場合に付ける。activity、future、situationは対応する永続IDがない間labelを使う。
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
 - Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。

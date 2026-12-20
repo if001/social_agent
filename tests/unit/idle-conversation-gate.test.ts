@@ -19,6 +19,17 @@ describe("IdleConversationGate", () => {
     expect(idleConversationGatePayload(input, [], [], []).emotions).toHaveLength(8);
   });
 
+  it("FR-9: hides the original target label of residual emotions from the gate", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = [
+      { id: "e1", agentId: input.run.agentId, emotion: "anger", targetKind: "subject", targetLabel: "現在の相手", sourceKinds: ["external"], intensity: 80, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt },
+      { id: "e2", agentId: input.run.agentId, emotion: "sadness", targetKind: "subject", targetLabel: "古い対象", sourceKinds: ["external"], intensity: 60, status: "residual", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt }
+    ];
+    const emotions = idleConversationGatePayload(input, [], [], []);
+    expect(emotions.emotions).toContain("sadness:residual:60");
+    expect(emotions.emotions.join(" ")).not.toContain("古い対象");
+  });
+
   it("FR-126: resolves a resume candidate by index", async () => {
     const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 1, reason: "続きがある" }), undefined, readers([candidate]));
     await expect(gate.decide(agentCoreInputFixture(), peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "resume" }, candidate });

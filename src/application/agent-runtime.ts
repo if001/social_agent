@@ -465,7 +465,7 @@ export class AgentRuntime {
 
   async #completeWithoutConversation(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, persistentState: CurrentAgentState, observationGate: ObservationGateAudit | undefined, receiptPreclaimed: boolean, logger: Logger, reason: string): Promise<AgentAction> {
     const result: AgentRunResult = { output: { desire: { focus: "会話の目的を定める", intention: "rest" }, action: { type: "no-external-action", reason } }, toolExecutions: [] };
-    const update: EmotionEventResult = { episodes: input.emotionEpisodes, changed: [] };
+    const update = applyEmotionEvent({ agentId: event.agentId, eventId: event.id, occurredAt: event.occurredAt, episodes: input.emotionEpisodes, newId: () => this.options.ids.next() });
     const subject = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const committed = await this.options.persistence.commit(message, event, input, result, update, [], subject === undefined ? [] : [subject], observationGate, receiptPreclaimed);
     logger.log("info", "conversation.not_started", { eventId: event.id, reason, commitResult: committed });

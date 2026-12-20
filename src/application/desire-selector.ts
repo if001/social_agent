@@ -75,12 +75,32 @@ export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], inte
   const targetLabels = new Set((context?.targetLabels ?? []).map((value) => value.trim()).filter((value) => value !== ""));
   const targetIds = new Set((context?.targetIds ?? []).map((value) => value.trim()).filter((value) => value !== ""));
   const targetKnown = context !== undefined && (targetLabels.size > 0 || targetIds.size > 0);
-  const matching = targetKnown
-    ? available.filter((episode) => episode.targetId === undefined ? targetLabels.has(episode.targetLabel) : targetIds.has(episode.targetId))
-    : available;
-  const mismatch = targetKnown && matching.length === 0;
+  const targetUnresolved = context !== undefined && !targetKnown;
+  const matching = targetUnresolved
+    ? []
+    : targetKnown
+      ? available.filter((episode) => episode.targetId === undefined ? targetLabels.has(episode.targetLabel) : targetIds.has(episode.targetId))
+      : available;
+  const mismatch = targetUnresolved || (targetKnown && matching.length === 0);
+  const outside = targetKnown ? available.filter((episode) => !matching.includes(episode)) : targetUnresolved ? available : [];
+  const outsideActive = strongestEpisode(outside.filter(({ status }) => status === "active"));
+  const outsideResidual = strongestEpisode(outside.filter(({ status }) => status === "residual"));
   const top = strongestEpisode(matching.length > 0 ? matching : available);
-  if (top === undefined || top.intensity < 20) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  if (top === undefined) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  if (top.intensity < 20) {
+    if (targetKnown && matching.length > 0) {
+      const leak = strongestEpisode(outside);
+      if (leak !== undefined && leak.intensity >= 20) {
+        const leakTone = toneByEmotion[leak.emotion] ?? "neutral";
+        const leakIntensity: DesireExpression["intensity"] = leak.intensity >= 70 ? "high" : "medium";
+        const leakGuidance = leak.status === "residual"
+          ? "対象一致の主感情は弱い。別の対象への残響が語調に漏れるが、直接の行動指示にはしない。"
+          : "対象一致の主感情は弱い。対象外の感情は直接の行動指示にせず、語調の漏れとしてだけ扱う。";
+        return { tone: leakTone, intensity: leakIntensity, guidance: leakGuidance };
+      }
+    }
+    return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  }
   const tone = toneByEmotion[top.emotion] ?? "neutral";
   const intensity: DesireExpression["intensity"] = top.intensity >= 70 ? "high" : "medium";
   const strong = intensity === "high";
@@ -105,6 +125,10 @@ export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], inte
         : " 社会性の抑制がActionに働いている。感情を直接ぶつけず、語調と短い表現に残響として漏らす。";
       if (matching.length > 1) guidance += " 複数の感情がある。";
     }
+  }
+  if (!mismatch && targetKnown) {
+    if (outsideActive !== undefined) guidance += " 対象外の感情は直接の行動指示にせず、語調の漏れとしてだけ扱う。";
+    if (outsideResidual !== undefined) guidance += " 別の対象への残響が語調に漏れる。";
   }
   if (context !== undefined && hasBoundary) {
     guidance += " SelfのboundariesとRelationshipの境界を感情で変更しない。";

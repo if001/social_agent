@@ -99,13 +99,34 @@ describe("Desire Selector prompt", () => {
     expect(mismatch).not.toContain("反発・拒絶");
     expect(desireExpressionPolicy([target("sadness", 80, "residual")], "rest", context).guidance).toContain("残響は語調へ漏れる");
     expect(desireExpressionPolicy([target("anger", 80), target("sadness", 40)], "rest", context).guidance).toContain("複数の感情がある");
+    const residual = desireExpressionPolicy([target("anger", 80), target("sadness", 60, "residual", "別の相手")], "rest", context).guidance;
+    expect(residual).toContain("別の対象への残響");
+    expect(residual).toContain("不満");
     expect(desireExpressionPolicy([target("anger", 80)], "rest", context).guidance).toContain("SelfのboundariesとRelationshipの境界");
     expect(desireExpressionPolicy([target("anger", 80)], "rest", { targetLabels: ["アカ"] }).guidance).not.toContain("社会性の抑制");
     expect(desireExpressionPolicy([target("anger", 80)], "rest", { targetLabels: ["アカ"], selfBoundaries: "   " }).guidance).not.toContain("社会性の抑制");
     expect(desireExpressionPolicy([target("joy", 80)], "express", context).guidance).not.toContain("抑制がAction");
-    expect(desireExpressionPolicy([target("anger", 80)], "rest", { selfBoundaries: "境界" }).guidance).toContain("社会性の抑制がActionに働いている");
+    expect(desireExpressionPolicy([target("anger", 80)], "rest", { targetLabels: ["アカ"], selfBoundaries: "境界" }).guidance).toContain("社会性の抑制がActionに働いている");
     const mismatchedId = { ...(target("anger", 80) as unknown as Record<string, unknown>), targetId: "old-event" } as never;
     expect(desireExpressionPolicy([mismatchedId], "challenge", { targetIds: ["aka"], targetLabels: ["アカ"] }).guidance).not.toContain("反発・拒絶");
+    expect(desireExpressionPolicy([target("joy", 10), target("anger", 80, "residual", "別の相手")], "rest", context).guidance).toContain("別の対象への残響");
+    expect(desireExpressionPolicy([target("anger", 80)], "challenge", { selfBoundaries: "境界" }).guidance).not.toContain("反発・拒絶");
+    expect(desireExpressionPolicy([target("sadness", 10, "residual", "別の相手")], "rest", context)).toMatchObject({ tone: "neutral", intensity: "low" });
+    expect(desireExpressionPolicy([target("joy", 10), target("sadness", 5, "residual", "別の相手")], "rest", context)).toMatchObject({ tone: "neutral", intensity: "low" });
+    expect(desireExpressionPolicy([target("anger", 10)], "challenge", { selfBoundaries: "境界" })).toMatchObject({ tone: "neutral", intensity: "low" });
+  });
+
+  it("FR-9: treats the current activity/future/situation focus as a target label", () => {
+    const input = agentCoreInputFixture();
+    const activity = { id: "activity-episode", agentId: input.run.agentId, emotion: "boredom", targetKind: "activity", targetLabel: "同じ分類作業", causeLabel: "反復", sourceKinds: ["stimulation"], intensity: 80, status: "active", origin: "process", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt } as never;
+    const context = desireExpressionContext(input, { focus: "同じ分類作業", intention: "explore" });
+    expect(context.targetLabels).toContain("同じ分類作業");
+    expect(desireExpressionPolicy([activity], "explore", context).guidance).toContain("飽き");
+    input.processState = { activityStreak: 0, recentActivityCount: 0, recentActivityShare: 0, interruptionCount: 0, continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 0 };
+    const situation = { ...(activity as Record<string, unknown>), id: "situation-episode", targetKind: "situation", targetLabel: "現在の会話の進み方", emotion: "anger" } as never;
+    const situationContext = desireExpressionContext(input);
+    expect(situationContext.targetLabels).toContain("現在の会話の進み方");
+    expect(desireExpressionPolicy([situation], "challenge", situationContext).guidance).toContain("反発");
   });
 
   it("FR-9: derives target labels and relationship boundaries from the current input", () => {
