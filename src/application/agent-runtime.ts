@@ -38,6 +38,8 @@ export type RuntimeExecutionInput = AgentCoreInput & {
   readonly formationMemories?: readonly { readonly content: string }[];
   /** Runtime-only full candidate pool used to refresh Attention after prediction. */
   readonly attentionCandidatePool?: readonly import("../domain/contracts.js").AttentionCandidate[];
+  /** Runtime-only known Relationship subject aliases. Never passed to model/Integration. */
+  readonly subjectAliases?: readonly { readonly subjectId: string; readonly label: string }[];
   /** Runtime-only active Conversation identity. Never passed to Agent Core. */
   readonly conversationId?: string;
 };
@@ -198,6 +200,7 @@ export class AgentRuntime {
     const loadedConversationId = "conversationId" in loaded ? loaded.conversationId : undefined;
     const formationMemories = "formationMemories" in loaded ? loaded.formationMemories : undefined;
     let attentionCandidatePool = "attentionCandidatePool" in loaded ? loaded.attentionCandidatePool : undefined;
+    let subjectAliases = "subjectAliases" in loaded ? loaded.subjectAliases : undefined;
     // Runtime-only state must never cross the Agent Core boundary.  In
     // particular, Experience Integration persists and later strictly parses
     // `input` as AgentCoreInput when retrying a pending integration.
@@ -205,6 +208,7 @@ export class AgentRuntime {
     Reflect.deleteProperty(coreInput, "persistentState");
     Reflect.deleteProperty(coreInput, "conversationId");
     Reflect.deleteProperty(coreInput, "attentionCandidatePool");
+    Reflect.deleteProperty(coreInput, "subjectAliases");
     let input: AgentCoreInput = coreInput;
     let persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
@@ -330,8 +334,10 @@ export class AgentRuntime {
       Reflect.deleteProperty(reloadedCore, "persistentState");
       Reflect.deleteProperty(reloadedCore, "conversationId");
       Reflect.deleteProperty(reloadedCore, "attentionCandidatePool");
+      Reflect.deleteProperty(reloadedCore, "subjectAliases");
       input = { ...reloadedCore, ...(previousConversation === undefined ? {} : { conversation: previousConversation }) };
       if ("attentionCandidatePool" in reloaded) attentionCandidatePool = reloaded.attentionCandidatePool;
+      if ("subjectAliases" in reloaded) subjectAliases = reloaded.subjectAliases;
       if ("persistentState" in reloaded) persistentState = reloaded.persistentState;
       event = subjectEvent;
     }
@@ -422,7 +428,8 @@ export class AgentRuntime {
       eventId: event.id,
       ...(subject === undefined ? {} : { subjectId: subject }),
       ...(activeConcern === undefined ? {} : { activeConcernId: activeConcern.id, activeConcernFocus: activeConcern.focus }),
-      ...(subjectLabels.size === 0 ? {} : { subjectLabels: [...subjectLabels] })
+      ...(subjectLabels.size === 0 ? {} : { subjectLabels: [...subjectLabels] }),
+      ...(subjectAliases === undefined ? {} : { subjectAliases })
     };
     const update = applyEmotionEvent({
       agentId: event.agentId,

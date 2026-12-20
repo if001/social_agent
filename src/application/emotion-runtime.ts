@@ -44,6 +44,8 @@ export type EmotionTargetResolutionContext = {
   readonly activeConcernId?: string;
   readonly activeConcernFocus?: string;
   readonly subjectLabels?: readonly string[];
+  /** Runtime-only aliases for known Relationship subjects, never model output. */
+  readonly subjectAliases?: readonly { readonly subjectId: string; readonly label: string }[];
 };
 
 /** Resolves only targets whose identity is available from the current Event context. */
@@ -51,9 +53,11 @@ export function resolveEmotionTargetId(context: EmotionTargetResolutionContext, 
   if (target.targetKind === "self") return context.agentId;
   if (target.targetKind === "event") return context.eventId;
   if (target.targetKind === "subject") {
-    if (context.subjectId === undefined) return undefined;
-    const labels = new Set([context.subjectId, ...(context.subjectLabels ?? [])].map((value) => value.trim()).filter((value) => value !== ""));
-    return labels.has(target.targetLabel) ? context.subjectId : undefined;
+    const resolutionLabels = new Set([...(context.subjectId === undefined ? [] : [context.subjectId]), ...(context.subjectLabels ?? [])].map((value) => value.trim()).filter((value) => value !== ""));
+    if (context.subjectId !== undefined && resolutionLabels.has(target.targetLabel)) return context.subjectId;
+    const matchingAliases = context.subjectAliases?.filter(({ label }) => label === target.targetLabel) ?? [];
+    const matchingIds = new Set(matchingAliases.map(({ subjectId }) => subjectId));
+    return matchingIds.size === 1 ? matchingIds.values().next().value : undefined;
   }
   if (target.targetKind === "concern") {
     if (context.activeConcernId === undefined) return undefined;

@@ -255,6 +255,7 @@ export class PostgresAgentContextLoader {
       ...(attentionSubjectId === undefined ? {} : { subjectId: attentionSubjectId }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     }, 16);
+    const subjectAliases = (await this.options.database.db.select({ subjectId: personBasicKnowledge.subjectId, label: personBasicKnowledge.value }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.field, "callName"), eq(personBasicKnowledge.status, "known"), isNotNull(personBasicKnowledge.value)))).flatMap(({ subjectId, label }) => label === null || label.trim() === "" ? [] : [{ subjectId, label: label.trim() }]);
     const attentionCandidates = attentionCandidatePool.slice(0, 3);
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
@@ -275,7 +276,7 @@ export class PostgresAgentContextLoader {
       runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
       limits: this.options.limits
     }, this.options.budget));
-    return { ...built, persistentState: state, attentionCandidatePool, ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };
+    return { ...built, persistentState: state, attentionCandidatePool, ...(subjectAliases.length === 0 ? {} : { subjectAliases }), ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };
   }
 
 }
