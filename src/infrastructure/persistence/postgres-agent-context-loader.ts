@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
 import { buildContinuousDriveCandidates, buildRewardSignals } from "../../application/continuous-drive-attention.js";
@@ -10,7 +10,7 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema,
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, selfChanges, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, scheduledTasks, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
@@ -126,6 +126,8 @@ export class PostgresAgentContextLoader {
 
   async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
     const now = new Date(event.occurredAt);
+    const nextScheduled = (await this.options.database.db.select({ executeAt: scheduledTasks.executeAt }).from(scheduledTasks).where(and(eq(scheduledTasks.agentId, event.agentId), eq(scheduledTasks.status, "scheduled"), gt(scheduledTasks.executeAt, now))).orderBy(asc(scheduledTasks.executeAt), asc(scheduledTasks.id)).limit(1))[0];
+    const futureProximity = nextScheduled === undefined ? undefined : { nextScheduledAt: nextScheduled.executeAt.toISOString(), approaching: nextScheduled.executeAt.getTime() - now.getTime() <= 24 * 60 * 60 * 1_000 };
     await new PostgresConversationRepository(this.options.database).expireStale(event.agentId, this.options.conversationTtlMs ?? 86_400_000, now);
     const auditedObservation = observationFromEvent(event);
     const observation = modelObservationForAgentCore(auditedObservation);
@@ -268,6 +270,7 @@ export class PostgresAgentContextLoader {
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
       ...(rewardSignals.length === 0 ? {} : { rewardSignals: [...rewardSignals] }),
       metacognition,
+      ...(futureProximity === undefined ? {} : { futureProximity }),
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
       limits: this.options.limits

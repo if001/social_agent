@@ -162,6 +162,14 @@ describe("FR-9: target-directed emotion episodes", () => {
     expect(result.episodes[0]).toMatchObject({ intensity: 40, sourceKinds: ["stimulation"] });
   });
 
+  it("FR-9: preserves an active future-targeted emotion while the known future Event approaches", () => {
+    const future = episode({ emotion: "anxiety", targetKind: "future", targetLabel: "明日の予定", causeLabel: "結果が未確定", intensity: 80 });
+    const preserved = applyEmotionEvent({ agentId: "agent-a", eventId: "event-future", occurredAt: at, episodes: [future], futureProximity: { approaching: true }, newId: () => "unused" });
+    expect(preserved.episodes[0]).toMatchObject({ status: "active", intensity: 80 });
+    const decayed = applyEmotionEvent({ agentId: "agent-a", eventId: "event-future", occurredAt: at, episodes: [future], futureProximity: { approaching: false }, newId: () => "unused" });
+    expect(decayed.episodes[0]!.intensity).toBeLessThan(80);
+  });
+
   it("decays residual episodes by Event time", () => {
     const result = applyEmotionEvent({
       agentId: "agent-a",

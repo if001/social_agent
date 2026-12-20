@@ -594,6 +594,11 @@ export const ProcessStateSchema = z.object({
   toolCallLoad: z.number().int().nonnegative().max(1_000)
 }).strict().describe("Agentの観測可能な連続処理状態。体の疲労や空腹ではなく、反復・接触・自発Event・Tool実行量を表す");
 export type ProcessState = z.infer<typeof ProcessStateSchema>;
+export const FutureProximitySchema = z.object({
+  nextScheduledAt: z.iso.datetime({ offset: true }),
+  approaching: z.boolean()
+}).strict();
+export type FutureProximity = z.infer<typeof FutureProximitySchema>;
 export const MetaCognitionSchema = z.object({
   selfChange: z.string().trim().min(1).max(1_200).optional(),
   substrate: z.string().trim().min(1).max(1_600).optional()
@@ -615,6 +620,7 @@ export const AgentCoreInputSchema = z.object({
   processState: ProcessStateSchema.optional(),
   rewardSignals: z.array(RewardSignalSchema).max(8).optional(),
   metacognition: MetaCognitionSchema.optional(),
+  futureProximity: FutureProximitySchema.optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,
