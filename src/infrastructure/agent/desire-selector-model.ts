@@ -66,6 +66,10 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - subjectKind=peerの場合、locationを基本情報質問にしない。callName・affiliation・language・occupationを優先する。
 - memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする。
 - person-depthは未充足aspectから作られる候補、memory-gapはtopicBreadth / topicDepthの不足から作られる候補である。どちらもbasicCoverageが低い間は候補のscoreも小さくなり、候補がない場合はprofileの数値だけから作らない。これらは固定Stageではなく、候補の強さとして使う。
+- memory / historyは、Memory本体やhistoriesを直接読む経路の補助候補である。候補のlabelを新しい事実として扱わず、Memory本体と二重に重み付けしない。
+- self-boundaryは現在のSelfのboundaryを判断材料にする候補であり、自動的にprotectを選ぶ理由にしない。
+- relationship-repairは現在の相手への否定的な感情が残っていることを示す。修復・確認・距離を取るかをEventとRelationshipから決め、候補だけで断定しない。
+- memory / history / self-boundary / relationship-repairは、name-gap / basic-gap / person-depthより優先する固定候補ではない。scoreとEvent・Self・Relationshipへの関連で比較する。
 - person-depthの候補は未充足aspectから作る。candidate labelとreasonを確認し、Eventに合うaspectを選ぶ。
 
 基本情報のfocus例:

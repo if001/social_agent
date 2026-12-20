@@ -100,6 +100,21 @@ describe("continuous drive attention", () => {
     expect(refreshed.some(({ source, label }) => source === "prediction" && label === "前回の予測との差")).toBe(true);
   });
 
+  it("FR-43, FR-97: adds Memory, history, Self boundary, and relationship-repair candidates", () => {
+    const input = { id: "emotion-negative", agentId: "agent-a", emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "現在の相手", targetId: "user-main", causeLabel: "境界を越えた", sourceKinds: ["relationship" as const], intensity: 80, status: "active" as const, origin: "runtime" as const, createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z" };
+    const candidates = buildContinuousDriveCandidates({
+      profile: { ...profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), subjectId: "" }, subjectId: "user-main", nameDeficit: 0, basicFields: [], weights: { name: 0, basic: 0, person: 0, concern: 0, breadth: 0, depth: 0, model: 0, basicRamp: 0.6 },
+      memories: [{ content: "過去の比較経験" }], histories: [{ content: "直近の会話" }], selfBoundaries: "境界を守る", emotionEpisodes: [input]
+    }, 16);
+    expect(candidates.map(({ source, kind }) => `${source}:${kind}`)).toEqual(expect.arrayContaining(["memory:memory", "memory:history", "self:self-boundary", "relationship:relationship-repair"]));
+  });
+
+  it("FR-43: does not treat a negative emotion toward the self as a relationship repair", () => {
+    const selfEmotion = { id: "self-emotion", agentId: "agent-a", emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "自分", targetId: "agent-a", causeLabel: "失敗", sourceKinds: ["self" as const], intensity: 80, status: "active" as const, origin: "runtime" as const, createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z" };
+    const candidates = buildContinuousDriveCandidates({ profile: { ...profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), subjectId: "" }, subjectId: "agent-a", nameDeficit: 0, basicFields: [], weights: { name: 0, basic: 0, person: 0, concern: 0, breadth: 0, depth: 0, model: 0, basicRamp: 0.6 }, emotionEpisodes: [selfEmotion] }, 16);
+    expect(candidates.some(({ kind }) => kind === "relationship-repair")).toBe(false);
+  });
+
   it("FR-43: turns G_t SelfChange into a metacognition candidate", () => {
     const candidates = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), nameDeficit: 0, basicFields: [], weights: { name: 0, basic: 0, person: 0, concern: 0, breadth: 0, depth: 0, model: 0, basicRamp: 0.6 }, metacognition: { selfChange: "自己変化: 関係理解が深まった 保持: 他の関係 理由: 継続 不確実性: 小さい" } });
     expect(candidates).toContainEqual(expect.objectContaining({ source: "metacognition", kind: "metacognition", targetKind: "self" }));

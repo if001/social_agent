@@ -53,6 +53,9 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合");
     expect(desireSelectorSystemPrompt).toContain("同じplayを続けず、explore / understand / restを候補にする");
     expect(desireSelectorSystemPrompt).toContain("person-depthは未充足aspectから作られる候補");
+    expect(desireSelectorSystemPrompt).toContain("memory / history");
+    expect(desireSelectorSystemPrompt).toContain("self-boundary");
+    expect(desireSelectorSystemPrompt).toContain("relationship-repair");
     expect(desireSelectorSystemPrompt).toContain("memory-gapはtopicBreadth / topicDepthの不足から作られる候補");
     expect(desireSelectorSystemPrompt).toContain("profileの数値だけから作らない");
     expect(desireSelectorSystemPrompt).toContain("motiveKindだけでfocusやintentionを決めない");
