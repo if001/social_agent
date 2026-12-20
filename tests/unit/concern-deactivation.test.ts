@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ConcernLifecycle, type ConcernReviewer, type ConcernReviewSignals } from "../../src/application/concern-deactivation.js";
 import type { Concern } from "../../src/domain/contracts.js";
+import type { EmotionEpisode } from "../../src/domain/emotion.js";
 
 const concern: Concern = { id: "c1", focus: "菌糸ネットワークと計算機の比較", motiveKinds: ["curiosity"], status: "active" };
 const signals: ConcernReviewSignals = {
@@ -64,6 +65,13 @@ describe("ConcernLifecycle", () => {
     const { service, review } = setup({ active: concern });
     await service.deactivate(input, new AbortController().signal);
     expect(review).toHaveBeenCalledWith({ agentId: "a", concern, signals }, expect.anything());
+  });
+
+  it("FR-9: passes the current EmotionEpisode state to the reviewer", async () => {
+    const { service, review } = setup({ active: concern });
+    const episode: EmotionEpisode = { id: "e1", agentId: "a", emotion: "boredom", targetKind: "activity", targetLabel: "比較", causeLabel: "同じ作業の反復", sourceKinds: ["stimulation"], intensity: 80, status: "active", origin: "process", createdAt: input.now, updatedAt: input.now };
+    await service.deactivate({ ...input, emotionEpisodes: [episode] }, new AbortController().signal);
+    expect(review).toHaveBeenCalledWith(expect.objectContaining({ emotionEpisodes: [episode] }), expect.anything());
   });
 
   it("FR-123: applies keep as a no-op", async () => {

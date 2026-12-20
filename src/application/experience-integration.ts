@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { IdGenerator } from "./ports.js";
 import type { CanonicalSubjectResolver } from "./canonical-subject.js";
 import type { AgentCoreInput, AgentRunResult, DomainEvent, MemoryIntent } from "../domain/contracts.js";
+import type { EmotionEpisode } from "../domain/emotion.js";
 import { MemoryIntentTargetSchema, MemoryPerspectiveSchema } from "../domain/contracts.js";
 import type { ConcernReevaluation, ConcernReevaluationSource } from "./concern-reevaluation.js";
 import type { ConcernLifecycle } from "./concern-deactivation.js";
@@ -31,6 +32,8 @@ export type ExperienceIntegrationInput = {
   readonly sourceRunId: string;
   readonly input: AgentCoreInput;
   readonly result: AgentRunResult;
+  /** Emotion state after the source Event was committed; used by Concern Review. */
+  readonly emotionEpisodes?: readonly EmotionEpisode[];
 };
 
 export interface ExperienceIntegrationModel {
@@ -84,6 +87,7 @@ export class ExperienceIntegration {
           experience: output.experience,
           ...(input.result.output.desire === undefined ? {} : { currentDesire: input.result.output.desire }),
           createdMemories: output.memories.map(({ content }) => ({ content })),
+          ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
           eventId: input.sourceEvent.id,
           runId: input.sourceRunId,
           now: input.sourceEvent.occurredAt
@@ -97,6 +101,7 @@ export class ExperienceIntegration {
             observation: input.input.observation,
             experience: output.experience,
             ...(input.result.output.desire === undefined ? {} : { currentDesire: input.result.output.desire }),
+            ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
             eventId: input.sourceEvent.id,
             runId: input.sourceRunId,
             now: input.sourceEvent.occurredAt

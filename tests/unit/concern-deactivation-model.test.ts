@@ -14,6 +14,13 @@ describe("concern deactivation model", () => {
     expect(concernReviewModelInput(input)).toEqual({ concern: { focus: "菌糸ネットワーク", motiveKinds: ["curiosity"] }, signals: input.signals });
   });
 
+  it("FR-9: passes active EmotionEpisodes without internal IDs", () => {
+    const view = concernReviewModelInput({ ...input, emotionEpisodes: [{ id: "e1", agentId: "a", emotion: "boredom", targetKind: "activity", targetLabel: "比較", causeLabel: "同じ作業の反復", sourceKinds: ["stimulation"], intensity: 80, status: "active", origin: "process", createdAt: input.signals.keepReviewCount === 2 ? "2026-12-20T00:00:00.000Z" : "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z" }] });
+    expect(view).toMatchObject({ emotionEpisodes: [expect.objectContaining({ emotion: "boredom", targetLabel: "比較", intensity: 4, status: "active" })] });
+    expect(JSON.stringify(view)).not.toContain("e1");
+    expect(concernDeactivationSystemPrompt).toContain("emotionEpisodes");
+  });
+
   it("FR-123: prompt covers keep-count stagnation and one-keep guard", () => {
     expect(concernDeactivationSystemPrompt).toContain("stagnant");
     expect(concernDeactivationSystemPrompt).toContain("bored");

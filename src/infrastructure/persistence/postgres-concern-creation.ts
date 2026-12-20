@@ -12,6 +12,8 @@ import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cl
 import { SequenceIdGenerator } from "../system.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { selfChangeText } from "../../application/self-change.js";
+import { toEmotionEpisodeView } from "../../domain/emotion.js";
+import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agentRuns, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
@@ -87,6 +89,8 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), ne(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt)).limit(8))])]
       .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
     const latestSelfChange = (await this.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
+    const emotionEpisodes = (input.emotionEpisodes ?? await new PostgresEmotionEpisodeRepository({ db: this.database.db }).listAll(agentId, ["active", "residual"]))
+      .filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView);
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, this.options.tools ?? []));
     let parentDetails: ConcernCreationContext["parentDetails"];
     if (parent !== undefined) {
@@ -103,6 +107,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       otherPersonModels,
       ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
+      ...(emotionEpisodes.length === 0 ? {} : { emotionEpisodes }),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,
       ...(latestSelfChange === undefined || input.trigger === "concern-formation" ? {} : { selfChange: { content: selfChangeText(latestSelfChange).slice(0, 1_200) } }),

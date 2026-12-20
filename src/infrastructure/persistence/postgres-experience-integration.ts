@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { EventExperienceSchema, memorySubjectsForIntegration, type ExperienceIntegrationInput, type ExperienceIntegrationOutput, type ExperienceIntegrationRepository } from "../../application/experience-integration.js";
+import { EmotionEpisodeSchema } from "../../domain/emotion.js";
 import type { CanonicalSubjectResolver } from "../../application/canonical-subject.js";
 import type { IdGenerator, MemoryEmbeddingPreparer } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryWriteOptions } from "./memory-write-repository.js";
@@ -16,6 +17,12 @@ import { agentRuns, eventExperiences, eventProjections, eventSubjects, events, e
 type PendingIntegrationRow = { id: string; agent_id: string; source_event_id: string; source_run_id: string; kind: DomainEvent["kind"]; occurred_at: Date; observation: Record<string, unknown>; input_snapshot: unknown; result: Record<string, unknown>; integration_input: unknown };
 const experienceContent = (experience: { readonly summary: string; readonly facts: readonly string[] }) => `${experience.summary}\n${experience.facts.join("\n")}`;
 const experienceHash = (experience: { readonly summary: string; readonly facts: readonly string[] }) => createHash("sha256").update(experienceContent(experience)).digest("hex");
+function integrationExtraInput(value: unknown): Pick<ExperienceIntegrationInput, "emotionEpisodes"> {
+  if (typeof value !== "object" || value === null || !("emotionEpisodes" in value)) return {};
+  const parsed = z.array(EmotionEpisodeSchema).safeParse((value as Record<string, unknown>).emotionEpisodes);
+  return parsed.success ? { emotionEpisodes: parsed.data } : {};
+}
+
 const sourceActor = (event: DomainEvent): { readonly id: string; readonly type: "human" | "agent" | "tool" | "system" | "unknown" } | undefined => {
   const actorId = typeof event.payload.actorId === "string" ? event.payload.actorId : typeof event.payload.senderAgentId === "string" ? event.payload.senderAgentId : undefined;
   const type = event.payload.actorType;
@@ -30,7 +37,7 @@ export function parseDecisionInput(value: unknown) {
 export class PostgresExperienceIntegrationRepository implements ExperienceIntegrationRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date, private readonly embedding?: MemoryEmbeddingPreparer, private readonly subjects?: CanonicalSubjectResolver) {}
   async begin(input: ExperienceIntegrationInput): Promise<"created" | "duplicate"> {
-    const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: {} }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
+    const result = await this.database.db.insert(experienceIntegrations).values({ id: input.integrationId, agentId: input.agentId, sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, status: "pending", input: input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes } }).onConflictDoNothing({ target: experienceIntegrations.sourceRunId }).returning({ id: experienceIntegrations.id });
     return result.length === 1 ? "created" : "duplicate";
   }
   async apply(input: ExperienceIntegrationInput, output: ExperienceIntegrationOutput): Promise<void> {
@@ -114,7 +121,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
   }
   #restorePending(rows: readonly PendingIntegrationRow[]): readonly ExperienceIntegrationInput[] {
     return rows.map((row) => {
-      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(row.result) };
+      return { integrationId: row.id, agentId: row.agent_id, sourceEvent: { id: row.source_event_id, agentId: row.agent_id, kind: row.kind, occurredAt: row.occurred_at.toISOString(), payload: row.observation }, sourceRunId: row.source_run_id, input: parseDecisionInput(row.input_snapshot), result: AgentRunResultSchema.parse(row.result), ...integrationExtraInput(row.integration_input) };
     });
   }
   async #inputs(statuses: readonly string[], ids?: readonly string[], agentId?: string): Promise<PendingIntegrationRow[]> {

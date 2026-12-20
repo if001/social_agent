@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isAbstractOnly } from "./concreteness.js";
 import { errorLogContext, noopLogger, type Logger } from "../observability/logger.js";
 import type { SubstrateView } from "./substrate.js";
+import type { EmotionEpisode, EmotionEpisodeView } from "../domain/emotion.js";
 
 
 import {
@@ -39,6 +40,7 @@ export type ConcernCreationContext = {
   readonly concernFocusContext?: ConcernFocusContext;
   readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
+  readonly emotionEpisodes?: readonly EmotionEpisodeView[];
   readonly memories: readonly { readonly content: string }[];
   readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
   readonly seenArticle?: SeenArticle;
@@ -123,6 +125,7 @@ export type CreateConcernInput = {
   readonly observation?: { readonly summary: string; readonly facts: readonly string[] };
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly currentDesire?: AgentDesire;
+  readonly emotionEpisodes?: readonly EmotionEpisode[];
   /** Memory already retrieved for this create call; avoids a second retrieval. */
   readonly contextMemories?: readonly { readonly content: string }[];
   readonly eventId?: string;

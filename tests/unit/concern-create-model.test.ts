@@ -9,6 +9,7 @@ const input: ConcernPolicyInput = {
   self: { character: "根拠を確かめる", values: "静かに育ててきた" },
   otherPersonModels: [{ description: "アカとは記録を照合する" }],
   recentExperiences: [],
+  emotionEpisodes: [{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }],
   memories: [{ content: "菌糸の比較" }],
   explorationCandidates: ["古代の都市"],
   parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
@@ -29,6 +30,8 @@ describe("concern create model", () => {
     expect(view.parentDetails).toMatchObject({ closeReason: "stagnant", evidenceMemories: [{ content: "菌糸の比較を続けた" }] });
     expect(view.explorationCandidateDetails).toEqual([{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }]);
     expect(view.seenArticle).toEqual({ title: "古代都市の比較", source: "example.test", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "都市計画の比較研究" });
+    expect(view.emotionEpisodes).toEqual([{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }]);
+    expect(concernPolicySystemPrompt).toContain("emotionEpisodes");
     expect((view.substrate as { description?: string } | undefined)?.description).toContain("software-process");
     expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
     expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");

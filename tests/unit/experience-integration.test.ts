@@ -1,5 +1,6 @@
 import { EventExperienceSchema, ExperienceIntegration, ExperienceIntegrationOutputSchema, memorySubjectsForIntegration, type ExperienceIntegrationOutput } from "../../src/application/experience-integration.js";
 import { createCanonicalSubjectResolver } from "../../src/application/canonical-subject.js";
+import type { EmotionEpisode } from "../../src/domain/emotion.js";
 import { z } from "zod";
 import { eventExperienceRepairInput, eventExperienceSystemPrompt, experienceIntegrationMaxModelCalls, experienceIntegrationModelInput, experienceIntegrationRepairInstruction, experienceIntegrationSystemPrompt, memoryIntegrationSystemPrompt } from "../../src/infrastructure/agent/experience-integration-harness.js";
 import { projectExperienceEvidenceForModel } from "../../src/infrastructure/agent/tool-result-model-view.js";
@@ -155,7 +156,8 @@ describe("ExperienceIntegration", () => {
   });
 
   it("FR-121: asks ConcernLifecycle.deactivate to review, then creates only when closed", async () => {
-    const request = { ...input() };
+    const emotion: EmotionEpisode = { id: "emotion-1", agentId: "agent-a", emotion: "boredom", targetKind: "activity", targetLabel: "比較", causeLabel: "反復", sourceKinds: ["stimulation"], intensity: 80, status: "active", origin: "process", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" };
+    const request = { ...input(), emotionEpisodes: [emotion] };
     const applied: unknown[] = [];
     const deactivated: unknown[] = [];
     const created: unknown[] = [];
@@ -171,8 +173,8 @@ describe("ExperienceIntegration", () => {
     } as never);
     await integration.process(request, new AbortController().signal);
     expect(applied).toHaveLength(1);
-    expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, currentDesire: { focus: "会話", intention: "connect" } })]);
-    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId })]);
+    expect(deactivated).toEqual([expect.objectContaining({ agentId: request.agentId, trigger: "post-event", eventId: request.sourceEvent.id, runId: request.sourceRunId, experience: { summary: "比較を終えた", facts: ["差は確認できた"] }, currentDesire: { focus: "会話", intention: "connect" }, emotionEpisodes: [emotion] })]);
+    expect(created).toEqual([expect.objectContaining({ parentConcernId: "current", trigger: "post-event", previousCloseReason: "stagnant", eventId: request.sourceEvent.id, runId: request.sourceRunId, emotionEpisodes: [emotion] })]);
   });
 
   it("FR-121: does not mark an already-applied integration as failed when lifecycle review fails", async () => {

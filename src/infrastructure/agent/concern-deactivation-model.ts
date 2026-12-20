@@ -2,6 +2,7 @@ import type { ConcernReviewDecision, ConcernReviewInput, ConcernReviewer } from 
 import { ConcernReviewDecisionSchema } from "../../application/concern-deactivation.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
+import { toEmotionEpisodeView } from "../../domain/emotion.js";
 import { toModelRecordView } from "./model-record-view.js";
 import { createOllamaFunctionCallingModel } from "./ollama-structured-output.js";
 import { providerFailure, type OllamaChatConfig } from "./ollama-provider.js";
@@ -13,6 +14,7 @@ export const concernDeactivationSystemPrompt = `あなたは現在のAgentの唯
 - concern.motiveKinds: focusへ向ける関心の方向。
 - keepReviewCount: このactive ConcernがこれまでConcern Reviewでkeepされた回数。
 - observation / experience / currentDesire / createdMemories: 今回のEventと経験。
+- emotionEpisodes: 現在のactive / residualの感情Episode。対象・状態・強度・原因を見る。
 
 判断手順:
 1. concern.focusとmotiveKindsを読み、今回のobservation・experience・currentDesireがその関心を進めたか、満たしたか、置き換えたかを確認する。
@@ -49,7 +51,8 @@ export function concernReviewModelInput(input: ConcernReviewInput): unknown {
     ...(input.observation === undefined ? {} : { observation: input.observation }),
     ...(input.experience === undefined ? {} : { experience: input.experience }),
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
-    ...(input.createdMemories === undefined ? {} : { createdMemories: input.createdMemories })
+    ...(input.createdMemories === undefined ? {} : { createdMemories: input.createdMemories }),
+    ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView) })
   });
 }
 
