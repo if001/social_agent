@@ -10,6 +10,7 @@ description: Reflection Sessionで唯一のactive Concernをkeep / update / deac
 - `concerns`: 入力時点の唯一のactive Concern。更新対象はこれだけ。
 - `memories`: 判断に使える関連Memory。
 - `concernContext`: Concernの選択数・Memory数などの集計。判断根拠は`memories`とactive Concernの内容から読む。
+- `emotionEpisodes`: Reflection開始時点のactive / residual感情。対象・状態・強度・原因を補助根拠にする。単発の一時的な感情だけで終了しない。
 - Concern自身の時刻やscheduleで再検討を予約しない。
 
 ## 判断

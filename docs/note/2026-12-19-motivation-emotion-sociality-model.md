@@ -419,7 +419,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - EmotionEpisodeのtargetIdは、self、event、現在のEventのsubject、active Concern、Relationship subjectが解決できる場合に付ける。activity、future、situationは対応する永続IDがない間labelを使う。
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
 - Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。
-- Event後のConcern ReviewとConcern作成は、Event反映後のEmotionEpisode snapshotを入力にする。Experience Integrationのpending再試行でも同じsnapshotを復元する。ReflectionのConcern更新はIssue 377で扱う。
+- Event後のConcern ReviewとConcern作成は、Event反映後のEmotionEpisode snapshotを入力にする。Experience Integrationのpending再試行でも同じsnapshotを復元する。ReflectionのConcern更新もReflection開始時点のEmotionEpisode snapshotを使い、retryでは同じsnapshotを保持する。
 
 ## 実装時に決めること
 

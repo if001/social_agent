@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-9, FR-129]
@@ -42,12 +42,21 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: ReflectionInputとConcern Reflectorの入力にEmotionEpisode viewがある。
-- [ ] AC-2: Reflectionのretryで同じEmotionEpisode snapshotを使う。
-- [ ] AC-3: ReflectionからConcernへの更新は既存のConcernLifecycle経路を使う。
-- [ ] AC-4: promptとtestが感情Episodeを根拠にできることを確認する。
+- [x] AC-1: ReflectionInputとConcern Reflectorの入力にEmotionEpisode viewがある。
+- [x] AC-2: Reflectionのretryで同じEmotionEpisode snapshotを使う。
+- [x] AC-3: ReflectionからConcernへの更新は既存のConcernLifecycle経路を使う。
+- [x] AC-4: promptとtestが感情Episodeを根拠にできることを確認する。
 
 ## Tests
 
 - FR-9: ReflectionのConcern Contextが現在の感情Episodeを受け取る。
 - FR-129: Reflection retryでEmotionEpisode snapshotが保持される。
+
+## 実装メモ
+
+- ReflectionInputへReflection開始時点のID-free EmotionEpisode viewを保存する。
+- Concern Reflectorの実入力へemotionEpisodesを渡し、promptとreflection-concern skillで補助根拠として扱う。
+- 保存済みrun、refresh、pending runの再試行でsnapshotを保持する。
+- 単発の感情だけでConcernを終了せず、Concern更新は既存のConcernLifecycle経路だけを使う。
+- 設計メモにReflectionのsnapshot保持を追記した。
+- レビュー記録: [2026-12-20-issue-377](../docs/work/reviews/2026-12-20-issue-377.md)

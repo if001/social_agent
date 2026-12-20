@@ -12,6 +12,8 @@ import type { MemoryUpdateSink } from "../../application/memory-update.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { buildConcernFocusContext, concernFocusSubjectForUpdate } from "../../application/concern-create.js";
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
+import { toEmotionEpisodeView } from "../../domain/emotion.js";
+import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, ReflectionInputSchema, ReflectionMemoryBatchSchema, ReflectionPlanSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfReflectorOutputSchema, type PersonBasicExtractionUnit, type ReflectionInput, type ReflectionMemoryBatch, type ReflectionTarget, type ReflectorResult, type TargetedReflectionRepository } from "../../application/reflection.js";
 import { SelfChangeReflectorOutputSchema, selfChangeText, type SelfChangeSchema, type SelfChangeSearchResult } from "../../application/self-change.js";
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
@@ -146,6 +148,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       .where(and(eq(agentRuns.agentId, agentId), inArray(agentRuns.eventId, eventRows.map(({ id }) => id)))).limit(200);
     const reflectionState = AgentStateSchema.parse({ concerns: row.concerns });
     const recentSelfChange = await this.#recentSelfChange(agentId);
+    const emotionEpisodes = (await new PostgresEmotionEpisodeRepository({ db: this.database.db }).listAll(agentId, ["active", "residual"])).filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView);
     const input = ReflectionInputSchema.parse({
       reflectionId, agentId, eventWindowEnd: eventWindowEnd.toISOString(), expectedVersion: row.version,
       ...(personReview ? { reviewScope: "person-review" as const } : {}),
@@ -154,6 +157,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       relationshipTargets: row.relationshipTargets,
       events: eventRows.map((event) => ({ id: event.id, occurredAt: event.occurredAt.toISOString(), summary: event.summary, subjects: Array.isArray(event.subjects) ? event.subjects.filter((subject): subject is string => typeof subject === "string") : [] })), memories: memoryRows, stateChanges: changeRows,
       ...(recentSelfChange === undefined ? {} : { recentSelfChange }),
+      ...(emotionEpisodes.length === 0 ? {} : { emotionEpisodes }),
       substrate: substrateView(buildAgentSubstrate(this.substrateProfile, this.substrateTools, this.substrateCapabilities))
     });
     await this.database.db.insert(reflectionRuns).values({ id: reflectionId, agentId, inputStateVersion: input.expectedVersion, status: "pending", input }).onConflictDoNothing({ target: reflectionRuns.id });
@@ -196,6 +200,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       ...(input.substrate === undefined ? {} : { substrate: input.substrate }),
       ...(input.reconciliationAnchors === undefined ? {} : { reconciliationAnchors: input.reconciliationAnchors }),
       ...(input.targetSnapshots === undefined ? {} : { targetSnapshots: input.targetSnapshots }),
+      ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
       memories: memoryRows
     });
   }
