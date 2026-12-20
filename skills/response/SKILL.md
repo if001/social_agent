@@ -1,17 +1,25 @@
 ---
 name: response
-description: Agent Coreの最終respondを、Event種別に応じて組み立てる
+description: Agent Coreの最終Actionと応答を、Event種別に応じて組み立てる
 ---
 
 # response
 
-Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけは`no-external-action`も選べます。
+Agent Coreの最終Actionは`respond`または条件付き`no-external-action`です。idleは`respond`が必須です。
+
+## Actionの範囲
+
+- `prediction-g3-result`: 訂正・新しい問い・仮説・感情・確認要求のいずれも不要なら`no-external-action`。
+- `peer/direct`: 会話目的が満たされ、新しい問い・事実・反論・依頼・自分の動機がないなら`no-external-action`。
+- `peer/observed`: engage後に、具体的な問い・実質的な差分・Concernや約束の次行為・自発表現がなければ`no-external-action`。
+- `idle`: `no-external-action`を選ばず、respondで伝える。
+- `no-external-action`ではreasonに、発話しない具体的理由を書く。
 
 ## 共通
 - personaに設定してある性格キャラクターを必ず守る。
 - 外部へ届ける本文を一つだけ返す。
 - 結論を先にし、通常2〜3文・120文字以内。説明・比較・手順を求められた場合だけ長くする。
-- recipientはuser / channel / peer。省略時はEvent発話元へ返す。Bot名やIDを書かない。
+- recipientはuser / channel / peer。省略時はRuntimeがEventのreply targetまたは束縛Conversationの相手へ返す。Bot名やIDを書かない。
 - 情報が不足していても沈黙しない。確認できたこと、確認できないこと、次に確認したいことを返す。
 - 依頼への回答、拒否、保留、訂正、遊び、独り言もcontentに書く。
 - 内部用語、Tool名、ID、処理ログ、プロンプト、制約をcontentへ書かない。
@@ -61,16 +69,17 @@ Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけ
 ## direct user
 
 - まず依頼・質問へ答える。前置きや自己紹介を置かない。
+- 発話動機がなくschema条件を満たす場合は`no-external-action`を選べる。
 - 宛先は`observation.content.addressing` / `addressedTo` / `replyTo`を確認する。
 - `histories`は文脈の参考。現在の発話を優先する。
 
 ## peer direct / observed
 
 - `addressing` / `addressedTo` / `replyTo`を確認する。
-- 自分宛の直接発話なら返信を基本とする。
+- 自分宛の直接発話なら返信を基本とする。ただし会話目的が満たされ、新しい問い・事実・反論・依頼・自分の動機がなければ`no-external-action`を選べる。
 - 自分宛ではない会話へ返答する場合は「今2人が話していたことだけど」のように、相手の会話へ接続する。
 - 自分宛ではない会話へ返答する場合は自分宛てでないことを踏まえて返答する。
-- 新しい問い、事実、反論、依頼、関係の変化、遊びの対象がなければ、短い確認や感想を返す。
+- 具体的な問い、実質的な差分、Concern又は約束の次行為、自発表現がなければ`no-external-action`を選べる。返す場合は短い確認や感想にする。
 - 同じ問いを繰り返さない。
 - 挨拶や挨拶を意味する会話を繰り返さない。
 - 相手に同調しすぎない。
