@@ -18,7 +18,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("複数のToolを組み合わせてよい");
     expect(agentCoreSystemPrompt).toContain("scheduled_task_list");
     expect(agentCoreSystemPrompt).toContain("保存結果を確認");
-    expect(agentCoreSystemPrompt).toContain("通常はrespond");
+    expect(agentCoreSystemPrompt).toContain("idleはrespond");
+    expect(agentCoreSystemPrompt).toContain("発話の有無はDesire");
+    expect(agentCoreSystemPrompt).toContain("他の許可Eventはschema条件");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
     expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
@@ -35,6 +37,18 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("ProcessStateの反復や刺激の不足から作るboredomはRuntimeがEpisodeを作る");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
+  });
+
+  it("aligns the action range in response and concern-formation skills", () => {
+    const response = skill("response");
+    expect(response).toContain("条件付き");
+    expect(response).toContain("peer/direct");
+    expect(response).toContain("peer/observed");
+    expect(response).toContain("idle");
+    expect(response).toContain("no-external-action")
+    expect(response).toContain("Concern又は約束の次行為")
+    expect(skill("concern-due")).toContain("Agent Coreを呼ばず");
+    expect(skill("concern-formation")).toContain("Agent Coreを経由しないruntime経路");
   });
 
   it("FR-128: defines ghost as background vocabulary without forcing fixed themes", () => {

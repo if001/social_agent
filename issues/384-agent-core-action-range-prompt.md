@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-47]
@@ -38,13 +38,21 @@ Agent Core promptとresponse skillは、最終Actionを原則`respond`、`no-ext
 
 ## Acceptance criteria
 
-- [ ] AC-1: promptの説明がFinalActionSchema/runtimeのno-external-action条件と一致する。
-- [ ] AC-2: idle、peer/direct、peer/observed、prediction-g3-result、concern-formationのAction範囲が矛盾しない。
-- [ ] AC-3: concern-formation skillが実行時経路と矛盾しない。
-- [ ] AC-4: 感情・社会性・境界がActionの有無に使えることをpromptが説明する。
-- [ ] AC-5: prompt/skill testが更新される。
+- [x] AC-1: promptの説明がFinalActionSchema/runtimeのno-external-action条件と一致する。
+- [x] AC-2: idle、peer/direct、peer/observed、prediction-g3-result、concern-formationのAction範囲が矛盾しない。
+- [x] AC-3: concern-formation skillが実行時経路と矛盾しない。
+- [x] AC-4: 感情・社会性・境界がActionの有無に使えることをpromptが説明する。
+- [x] AC-5: prompt/skill testが更新される。
 
 ## Tests
 
 - FR-9: Agent Core promptがpeer条件付きno-external-actionを許す。
 - FR-47: Event種別ごとのskillとAction範囲が実際のruntimeと一致する。
+
+## 実装メモ
+
+- Agent Core promptのAction範囲をFinalActionSchema/runtimeに合わせ、idleはrespond、他の許可Eventはschema条件付きno-external-actionとした。
+- 発話の有無をDesire、Event、emotionEpisodes、Self/Relationshipの境界から決めることを明記した。
+- response skillのdirect user、peer/direct、peer/observed条件をschemaと一致させた。
+- concern-formation skillをruntime bypassに合わせ、concern-dueのprompt/skill矛盾も解消した。
+- レビュー記録: [2026-12-20-issue-384](../docs/work/reviews/2026-12-20-issue-384.md)
