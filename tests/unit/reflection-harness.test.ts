@@ -63,6 +63,20 @@ describe("structured Reflection model", () => {
     expect(message).not.toContain("concernChanges");
   });
 
+  it("FR-129: Self/SelfChange reflection prompts match the schema and available skills", () => {
+    expect(targetedReflectionSystemPrompt("self")).toContain("入力のself");
+    expect(targetedReflectionSystemPrompt("self")).not.toContain("currentSelf");
+    const repair = reflectionStructuredOutputRepairMessageFor("self");
+    expect(repair).toContain("出力は self だけ");
+    expect(repair).not.toContain("evidenceMemoryIds");
+    expect(skill("reflection-self-change")).toContain("stateChanges");
+    expect(skill("reflection-self-change")).toContain("substrate");
+    expect(skill("reflection-self-change")).toContain("selfChange");
+    expect(targetedReflectionSystemPrompt("self-change")).toContain("skill_read name=reflection-self-change");
+    expect(targetedReflectionSystemPrompt("self-change")).toContain("preserved / uncertaintyは200文字以内");
+    expect(targetedReflectorRepairInput({}, z.object({}), [], {})).toMatchObject({ instruction: expect.not.stringContaining("空配列") });
+  });
+
   it("FR-9, FR-41: keeps the Self Reflector from writing emotion state", () => {
     expect(SelfReflectorOutputSchema.safeParse({ }).success).toBe(true);
     expect(targetedReflectionSystemPrompt("self")).toContain("reflection-self");

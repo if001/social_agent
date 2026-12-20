@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-41, FR-129]
@@ -38,13 +38,21 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: SelfChange targetのskill読込が成功する実装になっている。
-- [ ] AC-2: Self Reflection promptの入力名が`self`で統一される。
-- [ ] AC-3: Self repair promptが`SelfReflectorOutputSchema`と一致する。
-- [ ] AC-4: SelfChange prompt/skillの入力と出力がschemaと一致する。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: SelfChange targetのskill読込が成功する実装になっている。
+- [x] AC-2: Self Reflection promptの入力名が`self`で統一される。
+- [x] AC-3: Self repair promptが`SelfReflectorOutputSchema`と一致する。
+- [x] AC-4: SelfChange prompt/skillの入力と出力がschemaと一致する。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-41: Self targetのsystem promptとrepair promptがschemaに適合する。
 - FR-129: SelfChange target用のskill/promptが存在し、読み取り可能である。
+
+## 実装メモ
+
+- `reflection-self-change` skillを追加し、SelfChange promptからskill_readする。
+- Self promptの入力を`self`へ統一し、repairを`self`だけのschemaに合わせた。
+- SelfChange promptの文字数制限をschema上限内にした。
+- 共通repair文の空配列要求を廃止した。
+- レビュー記録: [2026-12-20-issue-386](../docs/work/reviews/2026-12-20-issue-386.md)
