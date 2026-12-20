@@ -345,6 +345,13 @@ export const AttentionCandidateSchema = z.object({
   score: z.number().finite()
 }).strict();
 export type AttentionCandidate = z.infer<typeof AttentionCandidateSchema>;
+export const RewardSignalSchema = z.object({
+  targetKind: z.enum(EmotionTargetKindCodes),
+  targetLabel: z.string().trim().min(1).max(240),
+  reason: z.string().trim().min(1).max(400),
+  score: z.number().finite()
+}).strict();
+export type RewardSignal = z.infer<typeof RewardSignalSchema>;
 export const PersonBasicKnowledgeViewSchema = z.object({
   subjectKind: z.enum(["user", "peer"]),
   stable: z.boolean().default(false),
@@ -601,6 +608,7 @@ export const AgentCoreInputSchema = z.object({
   expressionPolicy: DesireExpressionSchema.optional(),
   histories: z.array(HistoryMessageSchema).max(8).optional(),
   processState: ProcessStateSchema.optional(),
+  rewardSignals: z.array(RewardSignalSchema).max(8).optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,

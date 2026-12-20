@@ -936,6 +936,32 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-9: builds R_t from recent failures and passes it through ContextBuilder to Agent Core", async () => {
+    const agentId = "reward-context-agent";
+    const currentEventId = "reward-context-current";
+    const recentEventId = "reward-context-recent";
+    const recentRunId = "reward-context-run";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ($1,$2,'internal',$3,'test','completed',$4,$4),($5,$2,'internal',$6,'test','completed',$7,$7)", [currentEventId, agentId, { summary: "現在のEvent" }, fixtureInstant, recentEventId, { summary: "前回のEvent" }, "2026-01-01T00:00:00.000Z"]);
+    const core = agentCoreInputFixture();
+    const input = { ...core, run: { ...core.run, agentId, eventId: recentEventId, runId: recentRunId, occurredAt: "2026-01-01T00:00:00.000Z" }, observation: { ...core.observation, eventId: recentEventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
+    const result = { output: { desire: { focus: "比較", intention: "verify" }, action: { type: "no-external-action", reason: "失敗を記録" } }, toolExecutions: [] };
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,failure_reason,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,'failed',$6,$6)", [recentRunId, agentId, recentEventId, input, result, "2026-01-01T00:00:00.000Z"]);
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["reward-context-current-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: currentEventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} });
+    expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "失敗した実行" }));
+    expect(loaded.attentionCandidates?.some(({ source, targetLabel }) => source === "reward" && targetLabel === "失敗した実行")).toBe(true);
+    await pool.query("DELETE FROM agent_runs WHERE id=$1", [recentRunId]);
+    await pool.query("DELETE FROM events WHERE id IN ($1,$2)", [currentEventId, recentEventId]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("FR-90: uses the active Concern focus for the Attention concern candidate", async () => {
     const agentId = "active-concern-context-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);

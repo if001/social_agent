@@ -44,6 +44,7 @@ export const AgentCorePromptViewSchema = z.object({
   expressionPolicy: DesireExpressionSchema.optional(),
   emotionEpisodes: z.array(EmotionEpisodeViewSchema).max(12).default([]),
   processState: ProcessStateSchema.optional(),
+  rewardSignals: z.array(z.object({ targetKind: z.string(), targetLabel: z.string(), reason: z.string(), score: z.number() }).strict()).max(8).optional(),
   personBasicValues: z.object({
     subjectKind: z.enum(["user", "peer"]),
     values: z.record(z.string(), z.string())
@@ -69,6 +70,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
     emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     ...(input.processState === undefined ? {} : { processState: input.processState }),
+    ...(input.rewardSignals === undefined ? {} : { rewardSignals: input.rewardSignals }),
     ...(personBasicValues === undefined ? {} : { personBasicValues }),
     ...(input.persona === undefined ? {} : { persona: input.persona }),
     histories: input.histories ?? [],

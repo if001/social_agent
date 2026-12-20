@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildContinuousDriveCandidates } from "../../src/application/continuous-drive-attention.js";
+import { applyCurrentPredictionRewardSignals, buildContinuousDriveCandidates, buildRewardSignals, refreshPredictionAttentionCandidate } from "../../src/application/continuous-drive-attention.js";
 
 const profile = (values: Partial<{ basicCoverage: number; topicBreadth: number; topicDepth: number; personModelCoverage: number }> = {}) => ({ subjectId: "user-main", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0, ...values });
 const fields = (known: readonly string[]) => ["callName", "occupation", "location", "age", "livingSituation"].map((field) => ({ field: field as "callName" | "occupation" | "location" | "age" | "livingSituation", status: known.includes(field) ? "known" as const : "unknown" as const }));
@@ -49,6 +49,55 @@ describe("continuous drive attention", () => {
     expect(candidates.find(({ source }) => source === "emotion")).toMatchObject({ kind: "emotion", targetKind: "subject", targetLabel: "アカ" });
     expect(candidates.find(({ source }) => source === "reward")).toMatchObject({ kind: "reward", targetKind: "event", targetLabel: "進展した経験" });
     expect(candidates.find(({ source }) => source === "prediction")).toMatchObject({ kind: "prediction", targetKind: "future", targetLabel: "前回の予測" });
+  });
+
+  it("FR-9, FR-87: derives R_t from progress, failure, ProcessState, Tool failures and prediction error", () => {
+    const signals = buildRewardSignals({
+      progressChanged: true,
+      runFailure: true,
+      toolFailureCount: 1,
+      processState: { activityStreak: 2, recentActivityCount: 4, recentActivityShare: 0.7, interruptionCount: 1, continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 8 },
+      predictionContext: { agentId: "agent-a", previousPrediction: { id: "prediction-1", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g1", match: "unexpected", surprise: "high", interpretation: "予想と違った" }] } }, memoryCandidates: [] }
+    });
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "進展した経験" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "失敗した実行" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "失敗したTool実行" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "反復した活動" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "受け身のやり取り" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "Tool実行量が多い" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+  });
+
+  it("FR-9: replaces the stale prediction signal with the current prediction evaluation", () => {
+    const signals = applyCurrentPredictionRewardSignals([{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "古い予測誤差", score: 0.7 }], { agentId: "agent-a", previousPrediction: { id: "prediction-2", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2", match: "unexpected", surprise: "medium", interpretation: "新しい観測との差" }] } }, memoryCandidates: [] });
+    expect(signals).toEqual([expect.objectContaining({ targetLabel: "予測と違った出来事", reason: expect.stringContaining("g2 unexpected / medium") })]);
+  });
+
+  it("FR-9: refreshes the prediction reward candidate with current R_t", () => {
+    const candidates = refreshPredictionAttentionCandidate([{ source: "reward", kind: "reward", targetKind: "event", targetLabel: "予測と違った出来事", label: "予測と違った出来事", reason: "古い", score: 0.7 }], [{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "現在の予測誤差", score: 0.7 }]);
+    expect(candidates).toEqual([expect.objectContaining({ source: "reward", targetLabel: "予測と違った出来事", reason: "現在の予測誤差" })]);
+  });
+
+  it("FR-9: promotes the next candidate from the full pool when the prediction error disappears", () => {
+    const pool = [
+      { source: "reward", kind: "reward", targetKind: "event", targetLabel: "予測と違った出来事", label: "予測と違った出来事", reason: "古い予測誤差", score: 0.7 },
+      { source: "reward", kind: "reward", targetKind: "event", targetLabel: "進展した経験", label: "進展した経験", reason: "進展", score: 0.65 },
+      { source: "concern", kind: "concern", targetKind: "concern", targetLabel: "現在の関心", label: "現在の関心", reason: "Concern", score: 0.6 },
+      { source: "prediction", kind: "prediction", targetKind: "future", targetLabel: "前回の予測", label: "前回の予測との差", reason: "予測", score: 0.55 }
+    ] as const;
+    const refreshed = refreshPredictionAttentionCandidate(pool, [], { agentId: "agent-a", g3Summary: "未確定の解釈", memoryCandidates: [] });
+    expect(refreshed).toHaveLength(3);
+    expect(refreshed.some(({ label }) => label === "前回の予測との差")).toBe(true);
+    expect(refreshed.some(({ targetLabel }) => targetLabel === "予測と違った出来事")).toBe(false);
+  });
+
+  it("FR-9: introduces a prediction candidate when the current prediction context now has one", () => {
+    const refreshed = refreshPredictionAttentionCandidate([
+      { source: "reward", kind: "reward", targetKind: "event", targetLabel: "進展した経験", label: "進展した経験", reason: "進展", score: 0.65 },
+      { source: "concern", kind: "concern", targetKind: "concern", targetLabel: "現在の関心", label: "現在の関心", reason: "Concern", score: 0.6 }
+    ], [], { agentId: "agent-a", g3Summary: "未確定の解釈", memoryCandidates: [] });
+    expect(refreshed).toHaveLength(3);
+    expect(refreshed.some(({ source, label }) => source === "prediction" && label === "前回の予測との差")).toBe(true);
   });
 
   it("FR-9: excludes residual episodes from target-bearing Desire candidates", () => {

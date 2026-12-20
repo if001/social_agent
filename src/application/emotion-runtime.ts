@@ -153,8 +153,11 @@ function addAppraisal(episodes: EmotionEpisode[], appraisal: EmotionAppraisal, o
  * The function is independent of storage. The caller persists the returned
  * changed rows with the Event and Action in the same transaction.
  */
+function appraisalKey(appraisal: Pick<EmotionAppraisal, "emotion" | "targetKind" | "targetLabel" | "causeLabel">): string {
+  return `${appraisal.emotion}\u0000${appraisal.targetKind}\u0000${appraisal.targetLabel}\u0000${appraisal.causeLabel ?? ""}`;
+}
+
 export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult {
-  const appraisals = [...(input.appraisals ?? []), ...(input.processAppraisals ?? [])].map((appraisal) => EmotionAppraisalSchema.parse(appraisal));
   const resolutions = (input.resolutions ?? []).map((resolution) => EmotionResolutionSchema.parse(resolution));
   const before = input.episodes.map((episode) => EmotionEpisodeSchema.parse(episode));
   let next = before.map((episode) => decay(episode, input.occurredAt));
@@ -163,8 +166,13 @@ export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult 
     if (episode === undefined || !resolutions.some((resolution) => matchesResolution(episode, resolution, input.resolveTargetId?.(resolution, "resolution")))) continue;
     next[index] = resolve(episode, input.occurredAt);
   }
-  for (const appraisal of input.appraisals ?? []) addAppraisal(next, EmotionAppraisalSchema.parse(appraisal), "agent", input);
-  for (const appraisal of input.processAppraisals ?? []) addAppraisal(next, EmotionAppraisalSchema.parse(appraisal), "process", input);
+  const agentAppraisals = (input.appraisals ?? []).map((appraisal) => EmotionAppraisalSchema.parse(appraisal));
+  const processAppraisals = (input.processAppraisals ?? []).map((appraisal) => EmotionAppraisalSchema.parse(appraisal));
+  const agentKeys = new Set(agentAppraisals.map(appraisalKey));
+  for (const appraisal of agentAppraisals) addAppraisal(next, appraisal, "agent", input);
+  for (const appraisal of processAppraisals) {
+    if (!agentKeys.has(appraisalKey(appraisal))) addAppraisal(next, appraisal, "process", input);
+  }
   const changed = next.filter((episode) => {
     const previous = before.find(({ id }) => id === episode.id);
     return previous === undefined || JSON.stringify(previous) !== JSON.stringify(episode);

@@ -30,6 +30,22 @@ describe("Experience Integration Runtime boundary", () => {
     expect(AgentCoreInputSchema.parse(requests[0])).toMatchObject({ state: { concerns: [] } });
   });
 
+  it("FR-9: strips the runtime-only attention candidate pool after the idle subject reload", async () => {
+    let harnessInput: unknown;
+    const persistence = new InMemoryRuntimePersistence((event) => {
+      const input = agentCoreInputFixture();
+      input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
+      input.state = { ...input.state, agentId: event.agentId, concerns: [] };
+      return { ...input, persistentState: input.state, attentionCandidatePool: [{ source: "prediction" as const, kind: "prediction" as const, targetKind: "future" as const, targetLabel: "前回の予測", label: "前回の予測との差", reason: "予測", score: 0.55 }] };
+    });
+    const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run: (input) => { harnessInput = input; return Promise.resolve({ output: { desire: { focus: "返答", intention: "express" }, action: { type: "respond", content: "返答" } }, toolExecutions: [] }); } }, persistence, ids: new SequenceIdGenerator(["response"]), now: () => new Date("2026-01-01T00:00:00Z") });
+
+    await runtime.process({ id: "idle-pool-event", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", destination: "terminal" } }, new AbortController().signal);
+
+    expect(harnessInput).toBeDefined();
+    expect(harnessInput).not.toHaveProperty("attentionCandidatePool");
+  });
+
   it("FR-95: does not pass a Focus Concern outcome to post-commit Integration", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => {
       const input = agentCoreInputFixture();
