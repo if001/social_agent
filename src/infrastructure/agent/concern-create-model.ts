@@ -17,6 +17,7 @@ const concernInputGuide = `入力:
 - experience: 今回のEventで確定した経験。summaryとfacts。
 - observation: 今回のEventの観測。summaryとfacts。
 - currentDesire: 今回のDesire。ない場合もある。
+- emotionEpisodes: 現在のEmotionEpisode。対象・状態・強度・原因を見る。単一Eventの一時的な感情だけでConcernを作らない。
 - memories: 関連Memoryのcontent。IDは含まない。
 - explorationCandidates: 探索領域のラベル一覧。
 - explorationCandidateDetails: 候補のlabel、description、source。
@@ -130,6 +131,7 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     ...concernFocusModelView(input.concernFocusContext),
     recentExperiences: input.recentExperiences,
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
+    ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes.slice(0, 12) }),
     memories: input.memories.slice(0, 8),
     ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }),
     ...(input.seenArticle === undefined ? {} : { seenArticle: input.seenArticle }),

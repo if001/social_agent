@@ -1652,4 +1652,25 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT 1 FROM tool_executions WHERE id='failed-tool-record'")).rowCount).toBe(1);
     expect((await pool.query("SELECT 1 FROM message_receipts WHERE message_id='failed-message'")).rowCount).toBe(0);
   });
+
+  it("FR-9: restores post-event EmotionEpisodes when an Experience Integration is retried", async () => {
+    const agentId = "emotion-retry-agent";
+    const eventId = "emotion-retry-event";
+    const runId = "emotion-retry-run";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "感情付きのEvent" }, fixtureInstant]);
+    const input = agentCoreInputFixture();
+    input.run = { runId, eventId, agentId, occurredAt: fixtureInstant };
+    input.observation = { ...input.observation, eventId };
+    input.currentSelf = { ...input.currentSelf, agentId };
+    input.state = { ...input.state, agentId };
+    const result = { output: { desire: { focus: "比較", intention: "verify" as const }, action: { type: "no-external-action" as const, reason: "完了" } }, toolExecutions: [] };
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,$6,$6)", [runId, agentId, eventId, input, result, fixtureInstant]);
+    const episode = { id: "retry-emotion", agentId, emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "同じ比較", causeLabel: "反復", sourceKinds: ["stimulation" as const], intensity: 80, status: "active" as const, origin: "process" as const, createdAt: fixtureInstant, updatedAt: fixtureInstant };
+    const repository = new PostgresExperienceIntegrationRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date(fixtureInstant));
+    await expect(repository.begin({ integrationId: "emotion-retry-integration", agentId, sourceEvent: { id: eventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} }, sourceRunId: runId, input, result, emotionEpisodes: [episode] })).resolves.toBe("created");
+    const pending = await repository.pending(agentId);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.emotionEpisodes).toEqual([episode]);
+  });
 });

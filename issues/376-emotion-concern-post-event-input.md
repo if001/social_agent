@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-9, FR-43, FR-129]
@@ -43,14 +43,24 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: 通常のpost-event経路で、Concern ReviewはEvent反映後のEmotionEpisode viewを受け取る。
-- [ ] AC-2: Concern作成Contextも同じEmotionEpisode viewを受け取る。
-- [ ] AC-3: Experience Integrationのpending再試行でもEmotionEpisode入力が復元される。
-- [ ] AC-4: 感情EpisodeはmodelへID-freeで渡り、Concernの直接更新には使われない。
-- [ ] AC-5: prompt、test、設計メモが更新される。
+- [x] AC-1: 通常のpost-event経路で、Concern ReviewはEvent反映後のEmotionEpisode viewを受け取る。
+- [x] AC-2: Concern作成Contextも同じEmotionEpisode viewを受け取る。
+- [x] AC-3: Experience Integrationのpending再試行でもEmotionEpisode入力が復元される。
+- [x] AC-4: 感情EpisodeはmodelへID-freeで渡り、Concernの直接更新には使われない。
+- [x] AC-5: prompt、test、設計メモが更新される。
 
 ## Tests
 
 - FR-9: post-eventのConcern Reviewが現在の感情Episodeを受け取る。
 - FR-43: Concern作成Contextが感情Episodeを認識する。
 - FR-129: 感情Episodeの入力だけではConcernを直接作成・終了しない。
+
+## 実装メモ
+
+- Agent RuntimeはEvent反映後の`EmotionEventResult.episodes`をExperience Integrationへ渡す。
+- そのsnapshotを`experience_integrations.input`へ保存し、pending再試行で復元する。
+- Concern Reviewはpost-eventのsnapshotから、Concern作成はpost-eventのsnapshotまたは現在のDB状態からEmotionEpisode viewを受け取る。
+- Concern Reviewと作成Contextは`toEmotionEpisodeView`でID-freeのviewにし、最大12件に制限する。
+- PromptへemotionEpisodesを補助根拠として扱う説明を追加し、直接Concernを更新する経路は追加していない。
+- 設計メモにこの入力経路を追記した。
+- レビュー記録: [2026-12-20-issue-376](../docs/work/reviews/2026-12-20-issue-376.md)
