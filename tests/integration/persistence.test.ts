@@ -1088,6 +1088,8 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ summary: string; confidence: string }>("SELECT summary,confidence FROM person_model_aspects WHERE person_model_id='other:a:user-main' AND aspect='character'")).rows[0]).toEqual({ summary: "率直な訂正を受け止め、確かめ合える", confidence: "inferred" });
     expect((await pool.query<{ version: number }>("SELECT version FROM person_models WHERE id='other:a:user-main'")).rows[0]?.version).toBe(1);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT aspect,summary FROM person_model_aspects WHERE person_model_id='other:a:user-main' ORDER BY aspect")).rows).toEqual([{ aspect: "character", summary: "率直な訂正を受け止め、確かめ合える" }, { aspect: "communicationStyle", summary: "簡潔に話す" }]);
+    const refreshed = await repository.refresh(input);
+    expect(refreshed.stateChanges).toContainEqual({ target: "relationships", operation: "upsert" });
   });
 
   it("AC-35, FR-129: stores a SelfChange in self_changes and records", async () => {
@@ -1112,6 +1114,15 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(repository.searchSelfChanges(agentId, "Relationship", 5)).resolves.toEqual([expect.objectContaining({ changed: "Relationshipと自己理解が更新された" })]);
     const after = await repository.refresh(refreshed);
     expect(after.recentSelfChange?.changed).toBe("Relationshipと自己理解が更新された");
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["self-change-loader-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: "self-change-loader-event", agentId, kind: "internal", occurredAt: "2026-03-02T00:01:00Z", payload: {} });
+    expect(loaded.metacognition?.selfChange).toContain("Relationshipと自己理解が更新された");
+    expect(loaded.metacognition?.substrate).toBeDefined();
     await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });

@@ -23,6 +23,11 @@ Agent Coreの最終Actionは通常`respond`です。`prediction-g3-result`だけ
 - 相手を侮辱・操作・追い詰めない。不満は表明・反論・距離・方法変更へ向ける。
 - 不明な語・意図が不明な場合は聞き返す。(例: xxxってどういう意味？ xxxはどういう意図？)
 
+## Relationship / Concern
+
+- 感情評価やActionの対象がRelationship / Concernに関わる場合、必要なら`relationship_search` / `concern_get`で現在の事実を確認する。
+- 第三者のRelationshipを全件前提にしない。現在のEventの相手、owner、Runtimeが取得した範囲だけを使う。
+
 ## expressionPolicy
 
 - `expressionPolicy`のtone / intensity / guidanceに従い、文章の語調と強さを変える。

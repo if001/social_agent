@@ -10,11 +10,13 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema,
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { PostgresConversationRepository } from "./postgres-conversation-repository.js";
+import { selfChangeText } from "../../application/self-change.js";
+import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateView, type StaticSubstrateProfile, type SubstrateCapabilities } from "../../application/substrate.js";
 import { PostgresPersonKnowingProfileService } from "./postgres-person-knowing-profile.js";
 import { PostgresPersonModelRepository } from "./postgres-person-model.js";
 import { PostgresPersonTopicClusterRepository } from "./postgres-person-topic-cluster.js";
@@ -44,6 +46,8 @@ export type PostgresAgentContextLoaderOptions = {
   readonly embeddingTimeoutMs?: number;
   readonly logger?: Logger;
   readonly attentionWeights?: import("../../domain/contracts.js").AttentionWeights;
+  readonly substrateProfile?: StaticSubstrateProfile;
+  readonly substrateCapabilities?: SubstrateCapabilities;
 };
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.trim() !== "" ? value : undefined; }
@@ -133,6 +137,11 @@ export class PostgresAgentContextLoader {
     if (agent === undefined || !agent.active) throw new DomainError("NOT_FOUND", `Active Agent not found: ${event.agentId}`);
     const currentConcerns = await new ConcernRepository(this.options.database.db).list(event.agentId);
     const emotionEpisodes = await new PostgresEmotionEpisodeRepository({ db: this.options.database.db }).listAll(event.agentId, ["active", "residual"]);
+    const latestSelfChange = (await this.options.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, event.agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
+    const metacognition = {
+      ...(latestSelfChange === undefined ? {} : { selfChange: selfChangeText(latestSelfChange).slice(0, 1_200) }),
+      substrate: substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, this.options.tools.definitions().map(({ name }) => name), this.options.substrateCapabilities)).description
+    };
     const conversationCorrelationId = event.correlationId;
     const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ id: conversations.id, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
 
@@ -231,6 +240,7 @@ export class PostgresAgentContextLoader {
       emotionEpisodes,
       ...(rewardSignals.length === 0 ? {} : { rewardSignals }),
       ...(predictionContext === undefined ? {} : { predictionContext }),
+      metacognition,
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     }, 16);
     const attentionCandidates = attentionCandidatePool.slice(0, 3);
@@ -252,6 +262,7 @@ export class PostgresAgentContextLoader {
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),
       ...(rewardSignals.length === 0 ? {} : { rewardSignals: [...rewardSignals] }),
+      metacognition,
       memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
       runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
       limits: this.options.limits

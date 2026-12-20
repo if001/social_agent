@@ -423,7 +423,9 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
 - EmotionEpisodeのtargetIdは、self、event、現在のEventのsubject、active Concern、Relationship subjectが解決できる場合に付ける。activity、future、situationは対応する永続IDがない間labelを使う。
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
-- Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。
+- Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。Desire SelectorとAttentionCandidateには、最新のSelfChangeとsubstrateの連続性・知識境界をID-freeの`metacognition` viewとして渡す。このviewはAgent Coreのpromptへは入れない。
+- Relationship Reflectorの更新はReflection inputの`stateChanges`へ`relationships`として記録し、SelfChangeの判断入力にする。SelfChange Reflectorはsubstrateを参照でき、`substrate_get`で詳細を確認できる。
+- Agent CoreのRelationship / ConcernはTool取得を基本とする。現在のEventの相手とownerのRelationshipを対象にし、第三者を全件promptへ常時投入しない。評価やActionの対象がRelationship / Concernに関わる場合は、関連Toolで現在の事実を確認する。
 - Event後のConcern ReviewとConcern作成は、Event反映後のEmotionEpisode snapshotを入力にする。Experience Integrationのpending再試行でも同じsnapshotを復元する。ReflectionのConcern更新もReflection開始時点のEmotionEpisode snapshotを使い、retryでは同じsnapshotを保持する。
 
 ## 実装時に決めること

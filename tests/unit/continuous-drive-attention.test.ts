@@ -100,6 +100,11 @@ describe("continuous drive attention", () => {
     expect(refreshed.some(({ source, label }) => source === "prediction" && label === "前回の予測との差")).toBe(true);
   });
 
+  it("FR-43: turns G_t SelfChange into a metacognition candidate", () => {
+    const candidates = buildContinuousDriveCandidates({ profile: profile({ basicCoverage: 1, topicBreadth: 1, topicDepth: 1, personModelCoverage: 1 }), nameDeficit: 0, basicFields: [], weights: { name: 0, basic: 0, person: 0, concern: 0, breadth: 0, depth: 0, model: 0, basicRamp: 0.6 }, metacognition: { selfChange: "自己変化: 関係理解が深まった 保持: 他の関係 理由: 継続 不確実性: 小さい" } });
+    expect(candidates).toContainEqual(expect.objectContaining({ source: "metacognition", kind: "metacognition", targetKind: "self" }));
+  });
+
   it("FR-9: excludes residual episodes from target-bearing Desire candidates", () => {
     const base = { id: "emotion-1", agentId: "agent-a", emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "現在の対象", causeLabel: "約束", sourceKinds: ["external" as const], intensity: 80, status: "active" as const, origin: "runtime" as const, createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z" };
     const residual = { ...base, id: "emotion-residual", targetLabel: "残響の対象", status: "residual" as const };

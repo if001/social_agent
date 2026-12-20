@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-9, FR-43, FR-129, FR-130]
@@ -42,14 +42,23 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: SelfChangeとsubstrateの連続性がDesire Selectorの入力へ届く。
-- [ ] AC-2: Relationship変化がSelfChangeの判断入力になる。
-- [ ] AC-3: SelfChange Reflectorがsubstrateを参照できる。
-- [ ] AC-4: Agent CoreのRelationship/Concern入力経路がpromptとToolで一貫している。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: SelfChangeとsubstrateの連続性がDesire Selectorの入力へ届く。
+- [x] AC-2: Relationship変化がSelfChangeの判断入力になる。
+- [x] AC-3: SelfChange Reflectorがsubstrateを参照できる。
+- [x] AC-4: Agent CoreのRelationship/Concern入力経路がpromptとToolで一貫している。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-43: G_tがDesireの候補判断に使われる。
 - FR-129: Relationship変化とsubstrateがSelfChangeの入力になる。
 - FR-130: substrateがSelfChangeとAgent CoreのTool経路で参照できる。
+
+## 実装メモ
+
+- 最新SelfChangeとsubstrateの連続性・知識境界を`metacognition` viewにまとめ、Desire SelectorとAttentionCandidateへ渡した。Agent Core promptには入れず、Tool取得を維持した。
+- AttentionCandidateに`metacognition` source/kindを追加した。
+- Relationship Reflectorの更新をReflection inputの`stateChanges`へ`relationships`として記録し、SelfChangeの判断入力にした。
+- SelfChange Reflectorの入力へsubstrateを追加し、Reflectionの読み取りToolに`substrate_get`を追加した。
+- Agent CoreのRelationship/ConcernはTool取得とし、第三者の全件投入を前提にしないことをresponse skillと設計メモに明記した。
+- レビュー記録: [2026-12-20-issue-379](../docs/work/reviews/2026-12-20-issue-379.md)

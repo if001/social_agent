@@ -333,11 +333,11 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
 }
 
 
-export const AttentionCandidateSourceSchema = z.enum(["concern", "emotion", "sociality", "reward", "prediction"]);
+export const AttentionCandidateSourceSchema = z.enum(["concern", "emotion", "sociality", "reward", "prediction", "metacognition"]);
 export type AttentionCandidateSource = z.infer<typeof AttentionCandidateSourceSchema>;
 export const AttentionCandidateSchema = z.object({
   source: AttentionCandidateSourceSchema,
-  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap", "emotion", "reward", "prediction"]),
+  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap", "emotion", "reward", "prediction", "metacognition"]),
   targetKind: z.enum(EmotionTargetKindCodes),
   targetLabel: z.string().trim().min(1).max(240),
   label: z.string().trim().min(1).max(240),
@@ -594,6 +594,11 @@ export const ProcessStateSchema = z.object({
   toolCallLoad: z.number().int().nonnegative().max(1_000)
 }).strict().describe("Agentの観測可能な連続処理状態。体の疲労や空腹ではなく、反復・接触・自発Event・Tool実行量を表す");
 export type ProcessState = z.infer<typeof ProcessStateSchema>;
+export const MetaCognitionSchema = z.object({
+  selfChange: z.string().trim().min(1).max(1_200).optional(),
+  substrate: z.string().trim().min(1).max(1_600).optional()
+}).strict();
+export type MetaCognition = z.infer<typeof MetaCognitionSchema>;
 export const AgentCoreInputSchema = z.object({
   run: z.object({
     runId: Id,
@@ -609,6 +614,7 @@ export const AgentCoreInputSchema = z.object({
   histories: z.array(HistoryMessageSchema).max(8).optional(),
   processState: ProcessStateSchema.optional(),
   rewardSignals: z.array(RewardSignalSchema).max(8).optional(),
+  metacognition: MetaCognitionSchema.optional(),
   persona: BotPersonaSchema.optional(),
   currentSelf: CurrentSelfSchema,
   state: CurrentAgentStateSchema,

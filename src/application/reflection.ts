@@ -148,7 +148,7 @@ export const SelfReflectorOutputSchema = z.object({
   self: SelfSchema.optional().describe("十分なMemory根拠がある場合だけの完全なSelf")
 }).strict();
 export function hasSelfChangeInput(input: Pick<ReflectionInput, "stateChanges">): boolean {
-  return (input.stateChanges ?? []).some(({ target }) => target === "self" || target === "concerns");
+  return (input.stateChanges ?? []).some(({ target }) => target === "self" || target === "concerns" || target === "relationships");
 }
 
 export const ReflectionTargetOutputSchema = z.union([MemoryReflectorOutputSchema, MemoryReconciliationOutputSchema, ConcernReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, SelfReflectorOutputSchema, SelfChangeReflectorOutputSchema]);

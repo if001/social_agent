@@ -35,7 +35,7 @@ export const REFLECTION_MAX_MODEL_CALLS = 32;
 // Keep this graph safety limit separate from the outer repair-attempt limit.
 export const REFLECTION_RECURSION_LIMIT = 25;
 
-const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_search", "retrieval_search", "relationship_search", "self_get", "interaction_context_get"]);
+const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_search", "retrieval_search", "relationship_search", "self_get", "interaction_context_get", "substrate_get"]);
 
 export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTarget): string {
   if (target === "memory") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は memories 配列だけで、最大4件です。5件以上の候補がある場合は重要度と根拠の強さで4件に選別してください。各 target は episodic / semantic / self-related / common-ground のいずれか一つを正確に指定し、self / user は perspective にだけ使います。保存不要なら {\"memories\":[]} を返してください。";
@@ -171,7 +171,7 @@ export function concernReflectionModelInput(input: Pick<ReflectionInput, "memori
 }
 
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
-  if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
+  if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / concerns、必要ならsubstrateから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。emotionEpisodesは補助根拠として使い、単発の一時的な感情だけで終了しない。" : "";
   const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
   const selfBoundary = target === "self" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。感情状態は出力しない。" : "";
@@ -209,7 +209,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
           : target === "person-basic"
             ? { ...(input.personBasicTarget === undefined ? {} : { target: input.personBasicTarget }), memories }
             : target === "self-change"
-              ? { self: input.self, memories, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), concerns: input.state.concerns.map(({ focus, motiveKinds, status }) => ({ focus, motiveKinds, status })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }) }
+              ? { self: input.self, memories, stateChanges: (input.stateChanges ?? []).map(({ target, operation }) => ({ target, operation })), concerns: input.state.concerns.map(({ focus, motiveKinds, status }) => ({ focus, motiveKinds, status })), ...(input.recentSelfChange === undefined ? {} : { recentSelfChange: input.recentSelfChange }), ...(input.substrate === undefined ? {} : { substrate: input.substrate }) }
               : { self: input.self, memories };
     // Tool call counters restart for each Reflector.  Scope the tool-run key by
     // target and, for each Memory formation batch, by its stable first Event.

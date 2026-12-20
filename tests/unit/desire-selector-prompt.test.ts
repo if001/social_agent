@@ -172,6 +172,13 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorPayload(input).currentConcern).toBeUndefined();
   });
 
+  it("FR-43: passes G_t metacognition to Desire Selector", () => {
+    const input = agentCoreInputFixture();
+    input.metacognition = { selfChange: "自己変化: 関係理解が深まった", substrate: "ソフトウェアエージェントの器" };
+    expect(desireSelectorPayload(input)).toMatchObject({ metacognition: input.metacognition });
+    expect(desireSelectorSystemPrompt).toContain("metacognition");
+  });
+
   it("FR-62: passes predictionContext and a bounded episode view to Desire Selector", () => {
     const input = agentCoreInputFixture();
     input.predictionContext = { agentId: input.run.agentId, g3Summary: "前回の要約", memoryCandidates: [] };
