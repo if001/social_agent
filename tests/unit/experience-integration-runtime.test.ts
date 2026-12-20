@@ -36,7 +36,7 @@ describe("Experience Integration Runtime boundary", () => {
       const input = agentCoreInputFixture();
       input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
       input.state = { ...input.state, agentId: event.agentId, concerns: [] };
-      return { ...input, persistentState: input.state, attentionCandidatePool: [{ source: "prediction" as const, kind: "prediction" as const, targetKind: "future" as const, targetLabel: "前回の予測", label: "前回の予測との差", reason: "予測", score: 0.55 }] };
+      return { ...input, persistentState: input.state, attentionCandidatePool: [{ source: "prediction" as const, kind: "prediction" as const, targetKind: "future" as const, targetLabel: "前回の予測", label: "前回の予測との差", reason: "予測", score: 0.55 }], subjectAliases: [{ subjectId: "user-main", label: "ユーザー" }] };
     });
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run: (input) => { harnessInput = input; return Promise.resolve({ output: { desire: { focus: "返答", intention: "express" }, action: { type: "respond", content: "返答" } }, toolExecutions: [] }); } }, persistence, ids: new SequenceIdGenerator(["response"]), now: () => new Date("2026-01-01T00:00:00Z") });
 
@@ -44,6 +44,7 @@ describe("Experience Integration Runtime boundary", () => {
 
     expect(harnessInput).toBeDefined();
     expect(harnessInput).not.toHaveProperty("attentionCandidatePool");
+    expect(harnessInput).not.toHaveProperty("subjectAliases");
   });
 
   it("FR-95: does not pass a Focus Concern outcome to post-commit Integration", async () => {

@@ -32,6 +32,22 @@ describe("FR-9: target identity and resolution", () => {
     expect(resolveEmotionTargetId(context, { targetKind: "activity", targetLabel: "同じ作業" })).toBeUndefined();
   });
 
+  it("FR-9: resolves a known non-current subject by its runtime alias", () => {
+    const aliasContext = { agentId: "agent-a", eventId: "event-1", subjectId: "user-main", subjectLabels: ["現在の相手"], subjectAliases: [{ subjectId: "user-aka", label: "アカ" }] };
+    expect(resolveEmotionTargetId(aliasContext, { targetKind: "subject", targetLabel: "現在の相手" })).toBe("user-main");
+    expect(resolveEmotionTargetId(aliasContext, { targetKind: "subject", targetLabel: "アカ" })).toBe("user-aka");
+    expect(resolveEmotionTargetId(aliasContext, { targetKind: "subject", targetLabel: "未知" })).toBeUndefined();
+    expect(resolveEmotionTargetId({ ...aliasContext, subjectAliases: [{ subjectId: "user-aka", label: "アカ" }, { subjectId: "user-shiro", label: "アカ" }] }, { targetKind: "subject", targetLabel: "アカ" })).toBeUndefined();
+    const resolved = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-2", occurredAt: at,
+      episodes: [episode({ id: "episode-aka", targetId: "user-aka", targetLabel: "アカ", intensity: 100 })],
+      resolutions: [{ emotion: "anger", targetKind: "subject", targetLabel: "アカ" }],
+      resolveTargetId: (target, phase) => phase === "resolution" ? resolveEmotionTargetId(aliasContext, target) : undefined,
+      newId: () => "unused"
+    });
+    expect(resolved.episodes[0]).toMatchObject({ status: "residual", intensity: 37 });
+  });
+
   it("matches resolutions by canonical target ID before the label", () => {
     const matching = applyEmotionEvent({
       agentId: "agent-a", eventId: "event-2", occurredAt: at,
