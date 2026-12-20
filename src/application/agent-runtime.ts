@@ -325,8 +325,9 @@ export class AgentRuntime {
         }
       }
     }
-    if (event.payload.targetKind === "idle" && typeof event.payload.subjectId !== "string") {
-      const subjectId = idleSubjectId ?? peerTarget?.agentId ?? userMainSubjectId;
+    const currentPeerSubjectId = idleSubjectId ?? peerTarget?.agentId;
+    const subjectId = event.payload.targetKind === "idle" ? currentPeerSubjectId ?? userMainSubjectId : currentPeerSubjectId;
+    if (subjectId !== undefined && typeof event.payload.subjectId !== "string") {
       const subjectEvent: DomainEvent = { ...event, payload: { ...event.payload, subjectId } };
       const reloaded = await this.options.persistence.loadInput(subjectEvent);
       const previousConversation = input.conversation;

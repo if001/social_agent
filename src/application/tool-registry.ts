@@ -8,6 +8,8 @@ export type ToolExecutionContext = {
   readonly agentId: string;
   readonly runId: string;
   readonly eventId?: string;
+  /** Runtime-bound current subject for context tools; never model-supplied. */
+  readonly subjectId?: string;
   readonly toolCallId?: string;
   readonly idempotencyKey: string;
   readonly transport?: { readonly expiresAt: string; readonly replyTo?: string };

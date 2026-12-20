@@ -174,6 +174,15 @@ describe("AgentHarness contract", () => {
     expect(JSON.stringify(calls[1]?.messages)).toContain("second-only"); expect(JSON.stringify(calls[1]?.messages)).not.toContain("first-only");
   });
 
+  it("FR-129: production invoker copies the runtime subject into the tool context", async () => {
+    let contextSubject: string | undefined;
+    const invoker = createOllamaDeepAgentInvoker({ baseUrl: "https://ollama.example", apiKey: "secret", model: "model", agentFactory: () => ({ invoke: (_input, invokeOptions) => { contextSubject = invokeOptions.context.subjectId; return Promise.resolve({ structuredResponse: output, messages: [] }); } }), modelFactory: () => ({}) as never });
+    const input = agentCoreInputFixture();
+    input.personKnowingProfile = { subjectId: "peer-aka", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 };
+    await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
+    expect(contextSubject).toBe("peer-aka");
+  });
+
   it("FR-6: passes presentation persona separately from experiential Self", async () => {
     let prompt = ""; const invoker: DeepAgentInvoker = { invoke: (input) => { prompt = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output }); } };
     const input = agentCoreInputFixture(); input.persona = { version: 1, identity: { displayName: "アオ" }, communication: { language: "ja", firstPerson: "僕", tone: ["明るい"], responseStyle: [], avoid: [] } };
@@ -338,6 +347,15 @@ describe("AgentHarness contract", () => {
     await expect(checkOllamaChatCapability({ baseUrl: "https://ollama.example", apiKey: "secret", model: "missing" }, fetcher)).rejects.toMatchObject({ code: "VALIDATION" });
     const cloudFetcher: typeof fetch = () => Promise.resolve(new Response(JSON.stringify({ models: [] }), { status: 200 }));
     await expect(checkOllamaChatCapability({ baseUrl: "https://ollama.example", apiKey: "secret", model: "kimi-k2.6:cloud" }, cloudFetcher)).resolves.toBeUndefined();
+  });
+
+  it("FR-129: passes the runtime-bound current subject to the invoker tool context", async () => {
+    const input = agentCoreInputFixture();
+    input.personKnowingProfile = { subjectId: "peer-aka", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 };
+    let subjectId: string | undefined;
+    const invoker: DeepAgentInvoker = { invoke: (_input, options) => { subjectId = options.subjectId; return Promise.resolve({ structuredResponse: output, toolExecutions: [] }); } };
+    await new DeepAgentHarness({ invoker, registeredToolNames: new Set() }).run(input, new AbortController().signal);
+    expect(subjectId).toBe("peer-aka");
   });
 
   it("FR-12, FR-22: describes Interaction decisions without duplicating the output schema", () => {

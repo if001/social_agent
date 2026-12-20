@@ -430,6 +430,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Relationship Reflectorの更新はReflection inputの`stateChanges`へ`relationships`として記録し、SelfChangeの判断入力にする。
 - Scheduler由来のinternal / system Eventは、Agent Coreのmodel observationへ`targetKind`だけを残し、transport ID・receipt・監査metadataを渡さない。これによりidle、concern-formation、concern-due、prediction-g3-result、scheduled-taskのskill routingとidleのrespond必須判定を成立させる。SelfChange Reflectorはsubstrateを参照でき、`substrate_get`で詳細を確認できる。
 - Agent CoreのRelationship / ConcernはTool取得を基本とする。現在のEventの相手とownerのRelationshipを対象にし、第三者を全件promptへ常時投入しない。評価やActionの対象がRelationship / Concernに関わる場合は、関連Toolで現在の事実を確認する。
+- Relationship ToolはAgent CoreのRuntime-bound subject（現在のEvent、idle再開、peer initiationの相手）を使う。actorが不明なときにowner userへfallbackせず、対象が解決できなければRelationshipなしを返す。
 - AttentionCandidateは、Memory・履歴、Selfの境界、現在の相手への否定的な感情から作るRelationship修復候補も扱う。Memory候補は内容を複写せず、Desire Selectorが従来どおりMemory本体を直接参照する経路を残す。
 - Event後のConcern ReviewとConcern作成は、Event反映後のEmotionEpisode snapshotを入力にする。Experience Integrationのpending再試行でも同じsnapshotを復元する。ReflectionのConcern更新もReflection開始時点のEmotionEpisode snapshotを使い、retryでは同じsnapshotを保持する。
 

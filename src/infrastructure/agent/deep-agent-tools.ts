@@ -45,6 +45,7 @@ export type DeepAgentToolRunContext = {
   readonly eventId: string;
   readonly eventKind?: AgentCoreInput["observation"]["kind"];
   readonly eventTargetKind?: string | undefined;
+  readonly subjectId?: string | undefined;
   readonly maxModelCalls: number;
   /** Model calls available for exploration. The remaining calls are reserved
    * for the Tool-free structured-output protocol and its one repair. */
@@ -63,6 +64,7 @@ export const DeepAgentToolRunContextSchema = z.object({
   eventId: z.string().min(1),
   eventKind: z.enum(["message-received", "user-message", "tool-result", "time", "external", "internal", "system"]).optional(),
   eventTargetKind: z.string().min(1).optional(),
+  subjectId: z.string().min(1).optional(),
   maxModelCalls: z.number().int().positive(),
   maxExplorationModelCalls: z.number().int().nonnegative(),
   maxToolCalls: z.number().int().nonnegative(),
@@ -146,7 +148,7 @@ async function executeDeepAgentTool(registry: ToolRegistry, name: string, rawInp
     }
     try {
       const transport = context.transport === undefined ? undefined : { expiresAt: context.transport.expiresAt, ...(context.transport.replyTo === undefined ? {} : { replyTo: context.transport.replyTo }) };
-      const result = await registry.execute(name, rawInput, { agentId: context.agentId, runId: context.runId, eventId: context.eventId, toolCallId: callId, idempotencyKey: `${context.runId}:${callId}`, ...(transport === undefined ? {} : { transport }), ...(context.eventTargetKind === "concern-due" && context.collector.concernDueFocusId !== undefined ? { concernDue: { focusConcernId: context.collector.concernDueFocusId, evidenceMemoryIds: context.collector.concernDueEvidenceMemoryIds ?? [] } } : {}) }, context.signal);
+      const result = await registry.execute(name, rawInput, { agentId: context.agentId, runId: context.runId, eventId: context.eventId, ...(context.subjectId === undefined ? {} : { subjectId: context.subjectId }), toolCallId: callId, idempotencyKey: `${context.runId}:${callId}`, ...(transport === undefined ? {} : { transport }), ...(context.eventTargetKind === "concern-due" && context.collector.concernDueFocusId !== undefined ? { concernDue: { focusConcernId: context.collector.concernDueFocusId, evidenceMemoryIds: context.collector.concernDueEvidenceMemoryIds ?? [] } } : {}) }, context.signal);
       const finishedAt = now().toISOString();
       if (result.ok) {
         if (policy?.kind === "content-read") context.collector.contentReadCharacters += contentTextCharacters(result.value);
