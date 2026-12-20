@@ -221,6 +221,11 @@ export class PostgresAgentContextLoader {
     const activeConcern = state.concerns.find(({ status }) => status === "active");
     const relationshipModel = personKnowing === undefined || personSubjectId === undefined ? undefined : await this.#personModels.find(event.agentId, personSubjectId);
     const personDepthLabels = personKnowing === undefined ? [] : unfilledPersonModelAspects(relationshipModel).map(({ label }) => label);
+    const selfModel = await this.#personModels.find(event.agentId, event.agentId);
+    const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary;
+    const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary;
+    const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
+    const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
     const toolFailureCount = recentRows.reduce((count, row) => count + (Array.isArray(row.tools) ? row.tools.filter((tool) => typeof tool === "object" && tool !== null && "error" in tool && (tool as { error?: unknown }).error != null).length : 0), 0);
     const rewardSignals = buildRewardSignals({
       progressChanged: recentRows.some((row) => row.progress_changed),
@@ -231,6 +236,7 @@ export class PostgresAgentContextLoader {
       ...(activeConcern === undefined ? {} : { currentActivityLabel: activeConcern.focus }),
       ...(processState.lastIntention === undefined ? {} : { currentIntention: processState.lastIntention })
     });
+    const attentionSubjectId = personKnowing?.profile.subjectId ?? (personSubjectId === event.agentId ? undefined : personSubjectId);
     const attentionCandidatePool = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
       nameDeficit: personKnowing?.nameDeficit ?? 0,
@@ -241,14 +247,13 @@ export class PostgresAgentContextLoader {
       ...(rewardSignals.length === 0 ? {} : { rewardSignals }),
       ...(predictionContext === undefined ? {} : { predictionContext }),
       metacognition,
+      memories: personMemories,
+      histories,
+      ...(selfBoundaries === undefined ? {} : { selfBoundaries }),
+      ...(attentionSubjectId === undefined ? {} : { subjectId: attentionSubjectId }),
       ...(this.options.attentionWeights === undefined ? {} : { weights: this.options.attentionWeights })
     }, 16);
     const attentionCandidates = attentionCandidatePool.slice(0, 3);
-    const selfModel = await this.#personModels.find(event.agentId, event.agentId);
-    const selfCharacter = selfModel?.aspects.find(({ aspect }) => aspect === "character")?.summary;
-    const selfValues = selfModel?.aspects.find(({ aspect }) => aspect === "values")?.summary;
-    const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
-    const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
     const built = AgentCoreInputSchema.parse(this.#builder.build({
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, histories, processState,

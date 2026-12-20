@@ -78,6 +78,10 @@ export type ContinuousDriveAttentionInput = {
   readonly rewardSignals?: readonly AttentionSignal[];
   readonly predictionContext?: PredictionContext;
   readonly metacognition?: MetaCognition;
+  readonly memories?: readonly { readonly content: string }[];
+  readonly histories?: readonly { readonly content: string }[];
+  readonly selfBoundaries?: string;
+  readonly subjectId?: string;
 };
 
 export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionInput, limit = 3): readonly AttentionCandidate[] {
@@ -102,6 +106,20 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   }
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
     candidates.push(AttentionCandidateSchema.parse({ source: "concern", kind: "concern", targetKind: "concern", targetLabel: input.concernFocus.slice(0, 240), label: input.concernFocus.slice(0, 240), reason: "現在のConcernを進められる", score: normalized(drive.concernScore) }));
+  }
+  if ((input.memories ?? []).some(({ content }) => content.trim() !== "")) {
+    candidates.push(AttentionCandidateSchema.parse({ source: "memory", kind: "memory", targetKind: "event", targetLabel: "関連する過去の経験", label: "関連する過去の経験", reason: "現在の判断に関連するMemoryがある", score: normalized(0.45) }));
+  }
+  if ((input.histories ?? []).some(({ content }) => content.trim() !== "")) {
+    candidates.push(AttentionCandidateSchema.parse({ source: "memory", kind: "history", targetKind: "event", targetLabel: "直近の会話", label: "直近の会話", reason: "直近の会話履歴がある", score: normalized(0.4) }));
+  }
+  if (input.selfBoundaries !== undefined && input.selfBoundaries.trim() !== "") {
+    candidates.push(AttentionCandidateSchema.parse({ source: "self", kind: "self-boundary", targetKind: "self", targetLabel: "自己の境界", label: "自己の境界", reason: "自己の境界を判断材料にする", score: normalized(0.45) }));
+  }
+  const negativeEmotions = new Set(["anger", "fear", "anxiety", "sadness", "jealousy", "guilt", "shame", "loneliness", "regret"]);
+  const repairSubjectId = input.subjectId ?? (input.profile.subjectId.trim() === "" ? undefined : input.profile.subjectId);
+  if (repairSubjectId !== undefined && (input.emotionEpisodes ?? []).some((episode) => episode.status === "active" && episode.targetKind === "subject" && episode.targetId === repairSubjectId && episode.targetId !== episode.agentId && negativeEmotions.has(episode.emotion))) {
+    candidates.push(AttentionCandidateSchema.parse({ source: "relationship", kind: "relationship-repair", targetKind: "subject", targetLabel: "現在の相手", label: "関係の緊張を確認", reason: "否定的な感情が現在の相手へ向いている", score: normalized(0.5) }));
   }
   if (input.metacognition?.selfChange !== undefined && input.metacognition.selfChange.trim() !== "") {
     candidates.push(AttentionCandidateSchema.parse({
@@ -133,7 +151,7 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   return candidates.sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, limit);
 }
 
-const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4, emotion: 5, reward: 6, prediction: 7, metacognition: 8 };
+const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4, emotion: 5, reward: 6, prediction: 7, metacognition: 8, memory: 9, history: 10, "self-boundary": 11, "relationship-repair": 12 };
 
 const normalized = (value: number): number => Number(value.toFixed(4));
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));

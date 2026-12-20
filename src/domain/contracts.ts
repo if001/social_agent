@@ -333,11 +333,11 @@ export function personBasicAskPolicy(field: PersonBasicField): PersonBasicAskPol
 }
 
 
-export const AttentionCandidateSourceSchema = z.enum(["concern", "emotion", "sociality", "reward", "prediction", "metacognition"]);
+export const AttentionCandidateSourceSchema = z.enum(["concern", "emotion", "sociality", "reward", "prediction", "metacognition", "memory", "self", "relationship"]);
 export type AttentionCandidateSource = z.infer<typeof AttentionCandidateSourceSchema>;
 export const AttentionCandidateSchema = z.object({
   source: AttentionCandidateSourceSchema,
-  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap", "emotion", "reward", "prediction", "metacognition"]),
+  kind: z.enum(["concern", "name-gap", "basic-gap", "person-depth", "memory-gap", "emotion", "reward", "prediction", "metacognition", "memory", "history", "self-boundary", "relationship-repair"]),
   targetKind: z.enum(EmotionTargetKindCodes),
   targetLabel: z.string().trim().min(1).max(240),
   label: z.string().trim().min(1).max(240),

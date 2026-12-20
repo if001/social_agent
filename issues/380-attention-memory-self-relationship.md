@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: change
 plan: []
 requirements: [FR-43, FR-90, FR-97]
@@ -41,13 +41,22 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: Memory・履歴由来の候補がAttentionCandidateに追加される。
-- [ ] AC-2: Selfの境界とRelationshipの緊張・修復が候補になる。
-- [ ] AC-3: Memory候補へIDや全文を複写しない。
-- [ ] AC-4: Desire SelectorはMemoryの事実確認経路を失わない。
-- [ ] AC-5: promptとtestが更新される。
+- [x] AC-1: Memory・履歴由来の候補がAttentionCandidateに追加される。
+- [x] AC-2: Selfの境界とRelationshipの緊張・修復が候補になる。
+- [x] AC-3: Memory候補へIDや全文を複写しない。
+- [x] AC-4: Desire SelectorはMemoryの事実確認経路を失わない。
+- [x] AC-5: promptとtestが更新される。
 
 ## Tests
 
 - FR-43: Memory・Self・Relationship由来の候補がDesire Selectorへ届く。
 - FR-97: 既存のsocial gap候補と新しい候補が同じAttentionCandidate集合で比較される。
+
+## 実装メモ
+
+- AttentionCandidateへ`memory`、`history`、`self-boundary`、`relationship-repair`の候補を追加した。
+- Memory / 履歴は非空の存在だけを候補にし、内容やIDを複写しない。Desire SelectorはMemory本体とhistoriesを直接読む経路を維持する。
+- Relationship修復は、現在の相手へ向いたactiveな否定的感情から作る。自己へ向いた感情は除外する。
+- 新しいsource/kindとkindOrderをschemaへ追加した。
+- Desire Selector promptへ、新しい候補の意味とMemory本体・historiesとの関係を明記した。
+- レビュー記録: [2026-12-20-issue-380](../docs/work/reviews/2026-12-20-issue-380.md)
