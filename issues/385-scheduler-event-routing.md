@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-43, FR-47]
@@ -38,13 +38,20 @@ Schedulerは内部Eventに`targetKind`を入れるが`sourceType`を入れない
 
 ## Acceptance criteria
 
-- [ ] AC-1: scheduler由来の内部Eventで`observation.content.targetKind`がAgent Coreへ届く。
-- [ ] AC-2: idle Eventで`isIdleEvent`がtrueになる。
-- [ ] AC-3: Event種別ごとのskillが解決される。
-- [ ] AC-4: transport ID、receipt、監査metadataはAgent Coreへ渡らない。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: scheduler由来の内部Eventで`observation.content.targetKind`がAgent Coreへ届く。
+- [x] AC-2: idle Eventで`isIdleEvent`がtrueになる。
+- [x] AC-3: Event種別ごとのskillが解決される。
+- [x] AC-4: transport ID、receipt、監査metadataはAgent Coreへ渡らない。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-9: scheduler idle Eventがidleのrespond必須条件を通る。
 - FR-47: scheduler由来の各Eventで対応skillが解決される。
+
+## 実装メモ
+
+- `modelObservationForAgentCore`はinternal/system Eventの`targetKind`だけを保持するようにした。
+- peer/human/observedのmessage-received projectionは変更していない。
+- 5種別（idle、concern-formation、concern-due、prediction-g3-result、scheduled-task）のrouting testと設計メモを追加した。
+- レビュー記録: [2026-12-20-issue-385](../docs/work/reviews/2026-12-20-issue-385.md)
