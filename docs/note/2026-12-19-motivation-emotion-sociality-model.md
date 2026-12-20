@@ -389,7 +389,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
    感情と社会性は、Desireを作る入力であり、Actionと表れ方にも直接作用する。感情の直接作用は注意、緊急性、行動傾向、表れ方であり、社会性の直接作用は解釈、許容範囲、行動の制約、表現の調整である。どちらも他の状態を直接書き換えない。優先順位は固定せず、実行可能性と境界で絞った候補を統合して決める。
 
 10. **時間モデル**  
-    感情の時間はEventを単位とする。Eventの間で感情を自律的に進化させない。発生、維持、強化はEventでのappraisal、反復、未解消の原因として表し、減衰と残響はEventごとに適用する。置換は新しいappraisalと解消の組み合わせで表す。未来の接近は、EventまたはPredictionに含まれる情報として扱う。
+    感情の時間はEventを単位とする。Eventの間で感情を自律的に進化させない。発生、維持、強化はEventでのappraisal、反復、未解消の原因として表し、減衰と残響はEventごとに適用する。置換は新しいappraisalと解消の組み合わせで表す。未来の接近は、Event、Prediction、Scheduled Taskに含まれる情報として扱う。
 
 11. **対象の同一性**  
     対象を既存のIDへ解決できる場合は、subject、self、concern、event、activityなどのcanonical IDを優先する。解決できない場合だけ自然言語のlabelを使う。解消の照合はIDを優先し、IDを推測して作らない。
@@ -421,6 +421,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntention、ProcessStateが現在の受け身状態から作る「現在の会話の進み方」と照合する。
 - Idle / Peer Gateの感情viewは、残響の元のtargetLabelを渡さない。
 - Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
+- 未来の接近は、次のScheduled Taskが現在のEventから24時間以内にある場合に`futureProximity.approaching=true`として扱う。この時、activeな`future`対象Episodeは減衰を保留する。Event間で自律的に強度を増やさず、未解消原因はEventの再appraisal、Concern Review、Reflectionで扱い、反復はProcessStateで扱う。
 - EmotionEpisodeのtargetIdは、self、event、現在のEventのsubject、active Concern、Relationship subjectが解決できる場合に付ける。activity、future、situationは対応する永続IDがない間labelを使う。
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
 - Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。Desire SelectorとAttentionCandidateには、最新のSelfChangeとsubstrateの連続性・知識境界をID-freeの`metacognition` viewとして渡す。このviewはAgent Coreのpromptへは入れない。

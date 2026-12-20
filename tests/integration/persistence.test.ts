@@ -962,6 +962,32 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-9: exposes an approaching Scheduled Task as future proximity", async () => {
+    const agentId = "future-proximity-agent";
+    const eventId = "future-proximity-event";
+    const runId = "future-proximity-run";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ($1,$2,'internal',$3,'test','completed',$4)", [eventId, agentId, { summary: "現在のEvent" }, fixtureInstant]);
+    const core = agentCoreInputFixture();
+    const input = { ...core, run: { ...core.run, agentId, eventId, runId, occurredAt: fixtureInstant }, observation: { ...core.observation, eventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
+    const result = { output: { desire: { focus: "予定", intention: "verify" }, action: { type: "no-external-action", reason: "予定を確認" } }, toolExecutions: [] };
+    await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,$6,$6)", [runId, agentId, eventId, input, result, fixtureInstant]);
+    await pool.query("INSERT INTO scheduled_tasks(id,agent_id,execute_at,instruction,status,idempotency_key,source_event_id,source_run_id) VALUES ('future-proximity-task',$1,'2026-01-02T04:04:05.000Z','予定を知らせる','scheduled','future-proximity-key',$2,$3)", [agentId, eventId, runId]);
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["future-proximity-context-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const loaded = await loader.load({ id: eventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} });
+    expect(loaded.futureProximity).toEqual({ nextScheduledAt: "2026-01-02T04:04:05.000Z", approaching: true });
+    await pool.query("DELETE FROM scheduled_tasks WHERE id='future-proximity-task'");
+    await pool.query("DELETE FROM agent_runs WHERE id=$1", [runId]);
+    await pool.query("DELETE FROM events WHERE id=$1", [eventId]);
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("FR-90: uses the active Concern focus for the Attention concern candidate", async () => {
     const agentId = "active-concern-context-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);

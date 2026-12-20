@@ -21,6 +21,8 @@ export type EmotionEventInput = {
   readonly processAppraisals?: readonly EmotionAppraisal[];
   /** Targets that this Event resolved. */
   readonly resolutions?: readonly EmotionResolution[];
+  /** A known future Event is approaching; active future-targeted emotions do not decay yet. */
+  readonly futureProximity?: { readonly approaching: boolean };
   /** Resolves the current Event target to a canonical ID when one exists. */
   readonly resolveTargetId?: (target: Pick<EmotionAppraisal, "targetKind" | "targetLabel">, phase: "appraisal" | "resolution") => string | undefined;
   readonly newId: () => string;
@@ -94,8 +96,11 @@ function matchesResolution(episode: EmotionEpisode, resolution: EmotionResolutio
   return resolution.causeLabel === undefined || episode.causeLabel === resolution.causeLabel;
 }
 
-function decay(episode: EmotionEpisode, occurredAt: string): EmotionEpisode {
+function decay(episode: EmotionEpisode, occurredAt: string, preserveFuture: boolean): EmotionEpisode {
   if (episode.status === "ended") return episode;
+  if (preserveFuture && episode.status === "active" && episode.targetKind === "future") {
+    return EmotionEpisodeSchema.parse({ ...episode, updatedAt: occurredAt });
+  }
   const nextIntensity = Math.floor(episode.intensity * emotionDecayFactor(episode.emotion));
   if (nextIntensity < 1) {
     return EmotionEpisodeSchema.parse({ ...episode, intensity: 0, status: "ended", updatedAt: occurredAt });
@@ -160,7 +165,7 @@ function appraisalKey(appraisal: Pick<EmotionAppraisal, "emotion" | "targetKind"
 export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult {
   const resolutions = (input.resolutions ?? []).map((resolution) => EmotionResolutionSchema.parse(resolution));
   const before = input.episodes.map((episode) => EmotionEpisodeSchema.parse(episode));
-  let next = before.map((episode) => decay(episode, input.occurredAt));
+  let next = before.map((episode) => decay(episode, input.occurredAt, input.futureProximity?.approaching === true));
   for (let index = 0; index < next.length; index += 1) {
     const episode = next[index];
     if (episode === undefined || !resolutions.some((resolution) => matchesResolution(episode, resolution, input.resolveTargetId?.(resolution, "resolution")))) continue;
