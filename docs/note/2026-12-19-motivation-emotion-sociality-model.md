@@ -413,6 +413,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 
 - Agent Coreは`processState`をpromptへ直接渡す。
 - `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。
+- Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。Experience Integration自体には現在明示的な進展fieldがないため、確定したExperienceの内容は別の入力として扱う。
 - `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
 - Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。

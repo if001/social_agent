@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-43]
@@ -38,13 +38,20 @@ LoaderはR_tの進展signalを`state_changes`の`target='concerns'`行から作�
 
 ## Acceptance criteria
 
-- [ ] AC-1: 本番の確定結果から進展signalが生成される。
-- [ ] AC-2: Concern Reviewの満足・未解消がR_tへ反映される。
-- [ ] AC-3: 古い結果や単なるEvent発生を進展として扱わない。
-- [ ] AC-4: 新しい保存tableや報酬モジュールを追加しない。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: 本番の確定結果から進展signalが生成される。
+- [x] AC-2: Concern Reviewの満足・未解消がR_tへ反映される。
+- [x] AC-3: 古い結果や単なるEvent発生を進展として扱わない。
+- [x] AC-4: 新しい保存tableや報酬モジュールを追加しない。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-9: 実際のConcern/Experienceの進展で`進展した経験`が生成される。
 - FR-43: R_tがAttentionCandidateとAgent Coreの入力へ届く。
+
+## 実装メモ
+
+- 確定済みConcern Activityの`derived`と、`deactivated` reason `satisfied`から進展signalを作る。
+- `reviewed` direction `keep`から未解消signalを作る。
+- 最新の完了Eventだけを参照し、古い進展を再利用しない。
+- レビュー記録: [2026-12-20-issue-387](../docs/work/reviews/2026-12-20-issue-387.md)

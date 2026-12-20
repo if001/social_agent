@@ -12,6 +12,7 @@ export type RewardSignalInput = {
   readonly predictionContext?: PredictionContext;
   readonly currentActivityLabel?: string;
   readonly currentIntention?: string;
+  readonly concernUnresolved?: boolean;
 };
 
 /** Replace the prediction-error part of R_t with the prediction evaluated for the current Event. */
@@ -47,6 +48,7 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
   if (input.progressChanged) signals.push({ targetKind: "event", targetLabel: "進展した経験", reason: "Concernまたは状態の進展があった", score: 0.65 });
   if (input.runFailure) signals.push({ targetKind: "activity", targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 });
   if (input.toolFailureCount > 0) signals.push({ targetKind: "activity", targetLabel: "失敗したTool実行", reason: "Tool実行に失敗またはエラーがある", score: 0.6 });
+  if (input.concernUnresolved === true) signals.push({ targetKind: "concern", targetLabel: "未解消のConcern", reason: "Concern Reviewで継続が選ばれた", score: 0.5 });
   const activityLabel = input.currentActivityLabel?.trim() || input.currentIntention?.trim() || "現在の活動";
   const process = input.processState;
   if (process !== undefined) {

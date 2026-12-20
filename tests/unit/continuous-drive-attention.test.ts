@@ -57,6 +57,7 @@ describe("continuous drive attention", () => {
       runFailure: true,
       toolFailureCount: 1,
       processState: { activityStreak: 2, recentActivityCount: 4, recentActivityShare: 0.7, interruptionCount: 1, continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 8 },
+      concernUnresolved: true,
       predictionContext: { agentId: "agent-a", previousPrediction: { id: "prediction-1", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g1", match: "unexpected", surprise: "high", interpretation: "予想と違った" }] } }, memoryCandidates: [] }
     });
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "進展した経験" }));
@@ -65,6 +66,7 @@ describe("continuous drive attention", () => {
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "反復した活動" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "受け身のやり取り" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "Tool実行量が多い" }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "未解消のConcern" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
   });
 
