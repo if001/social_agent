@@ -41,6 +41,7 @@ describe("structured Reflection model", () => {
     expect(concernReflectionModelInput({ ...input, emotionEpisodes })).toMatchObject({ emotionEpisodes });
     expect(targetedReflectionSystemPrompt("concern")).toContain("emotionEpisodes");
     expect(skill("reflection-concern")).toContain("emotionEpisodes");
+    expect(targetedReflectionSystemPrompt("self-change")).toContain("substrate");
   });
 
   it("FR-41, FR-60: supplies only the sole active Concern and excludes inactive history", () => {

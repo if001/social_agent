@@ -1,4 +1,4 @@
-import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, TargetedReflection, type ReflectionInput } from "../../src/application/reflection.js";
+import { ConcernReflectorOutputSchema, MemoryReconciliationOutputSchema, MemoryReflectorOutputSchema, RelationshipReflectorOutputSchema, PersonBasicReflectorOutputSchema, TargetedReflection, hasSelfChangeInput, type ReflectionInput } from "../../src/application/reflection.js";
 
 const input: ReflectionInput = {
   reflectionId: "reflection-1", agentId: "agent-a", expectedVersion: 2,
@@ -224,6 +224,20 @@ describe("Reflection", () => {
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(reflected).not.toContain("self-change");
     expect(committed).toContain("self-change");
+  });
+
+  it("FR-129: treats a Relationship state change as SelfChange input", async () => {
+    expect(hasSelfChangeInput({ stateChanges: [{ target: "relationships", operation: "upsert" }] })).toBe(true);
+    const reflected: string[] = [];
+    const withChanges = { ...input, stateChanges: [{ target: "relationships", operation: "upsert" }] };
+    const reflection = new TargetedReflection({
+      load: () => Promise.resolve(withChanges), refresh: (value) => Promise.resolve(value),
+      beginTarget: (_input, target) => Promise.resolve(target === "memory" || target === "relationship" || target === "self" || target === "concern" || target === "person-basic" ? "completed" : "pending"),
+      memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
+      commitTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
+    }, { reflect: (target) => { reflected.push(target); return Promise.resolve({ output: target === "self-change" ? { selfChange: { changed: "関係理解が変わった", preserved: "他の関係は残った", reason: "経験を照合した", uncertainty: "小さくない" } } : {}, toolExecutions: [] }); } });
+    await reflection.process("reflection-1", "agent-a", new AbortController().signal);
+    expect(reflected).toContain("self-change");
   });
 
   it("FR-129: invokes the model for the self-change target and commits its result", async () => {

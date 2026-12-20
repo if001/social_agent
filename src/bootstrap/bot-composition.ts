@@ -150,6 +150,7 @@ export function createBotComposition(options: BotCompositionOptions) {
     retrievalService,
     budget: { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 }, ...(config.attentionWeights === undefined ? {} : { attentionWeights: config.attentionWeights }),
     limits, logger, conversationTtlMs: config.peerConversation.resumeTtlMs, reconsiderationStaleMs: config.reconsiderationStaleMs,
+    substrateProfile, substrateCapabilities,
     ...(config.persona === undefined ? {} : { persona: config.persona })
   });
   const persistence = new PostgresRuntimePersistence(database, (event) => contextLoader.load(event), ids, () => clock.now(), config.botId, config.runtimeCorrelationTtlMs, config.runtimeRateWindowRetentionMs, memoryEmbedding, config.peerConversation, logger);

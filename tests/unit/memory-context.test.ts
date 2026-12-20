@@ -18,6 +18,12 @@ describe("embedding and context", () => {
     const built = new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 });
     expect(built.rewardSignals).toEqual(input.rewardSignals);
   });
+  it("FR-43: preserves the G_t view through ContextBuilder", () => {
+    const input = agentCoreInputFixture();
+    input.metacognition = { selfChange: "自己変化: 関係理解が深まった", substrate: "ソフトウェアエージェントの器" };
+    const built = new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 5, maxSocialContexts: 1 });
+    expect(built.metacognition).toEqual(input.metacognition);
+  });
   it("NFR-3: returns deterministic fake vectors and validates local dimensions", async () => {
     const fake = new FakeEmbeddingProvider({ hello: [1, 0] });
     await expect(fake.embed(["hello"], new AbortController().signal)).resolves.toEqual([[1, 0]]);

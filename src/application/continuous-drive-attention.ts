@@ -1,4 +1,4 @@
-import { AttentionCandidateSchema, type AttentionCandidate, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext, type ProcessState, type RewardSignal } from "../domain/contracts.js";
+import { AttentionCandidateSchema, type AttentionCandidate, type MetaCognition, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext, type ProcessState, type RewardSignal } from "../domain/contracts.js";
 import type { EmotionEpisode } from "../domain/emotion.js";
 import { computeContinuousDrive, type ContinuousDriveWeights } from "./continuous-drive.js";
 
@@ -77,6 +77,7 @@ export type ContinuousDriveAttentionInput = {
   readonly emotionEpisodes?: readonly EmotionEpisode[];
   readonly rewardSignals?: readonly AttentionSignal[];
   readonly predictionContext?: PredictionContext;
+  readonly metacognition?: MetaCognition;
 };
 
 export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionInput, limit = 3): readonly AttentionCandidate[] {
@@ -102,6 +103,12 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   if (input.concernFocus !== undefined && input.concernFocus.trim() !== "") {
     candidates.push(AttentionCandidateSchema.parse({ source: "concern", kind: "concern", targetKind: "concern", targetLabel: input.concernFocus.slice(0, 240), label: input.concernFocus.slice(0, 240), reason: "現在のConcernを進められる", score: normalized(drive.concernScore) }));
   }
+  if (input.metacognition?.selfChange !== undefined && input.metacognition.selfChange.trim() !== "") {
+    candidates.push(AttentionCandidateSchema.parse({
+      source: "metacognition", kind: "metacognition", targetKind: "self", targetLabel: "自己の変化", label: "自己の変化",
+      reason: input.metacognition.selfChange.slice(0, 400), score: normalized(0.45)
+    }));
+  }
   for (const episode of input.emotionEpisodes ?? []) {
     if (episode.status !== "active") continue;
     const targetLabel = episode.targetLabel.slice(0, 240);
@@ -126,7 +133,7 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   return candidates.sort((left, right) => right.score - left.score || kindOrder[left.kind] - kindOrder[right.kind] || left.label.localeCompare(right.label)).slice(0, limit);
 }
 
-const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4, emotion: 5, reward: 6, prediction: 7 };
+const kindOrder: Readonly<Record<AttentionCandidate["kind"], number>> = { "name-gap": 0, "basic-gap": 1, "person-depth": 2, "memory-gap": 3, concern: 4, emotion: 5, reward: 6, prediction: 7, metacognition: 8 };
 
 const normalized = (value: number): number => Number(value.toFixed(4));
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));

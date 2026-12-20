@@ -183,7 +183,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const original = stored[0] === undefined ? undefined : ReflectionInputSchema.safeParse(stored[0].input).data;
     const selfChanged = original !== undefined && JSON.stringify(original.self) !== JSON.stringify(self);
     const concernsChanged = original !== undefined && JSON.stringify(original.state.concerns) !== JSON.stringify(state.concerns);
-    const stateChanges = [...(input.stateChanges ?? [])];
+    const stateChanges = [...(original?.stateChanges ?? input.stateChanges ?? [])];
     if (selfChanged && !stateChanges.some(({ target }) => target === "self")) stateChanges.push({ target: "self", operation: "set" });
     if (concernsChanged && !stateChanges.some(({ target }) => target === "concerns")) stateChanges.push({ target: "concerns", operation: "upsert" });
     return ReflectionInputSchema.parse({
@@ -609,6 +609,12 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
+      const current = (await tx.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1))[0]?.input;
+      if (typeof current === "object" && current !== null && !Array.isArray(current)) {
+        const currentInput = current as Record<string, unknown>;
+        const prior = Array.isArray(currentInput.stateChanges) ? currentInput.stateChanges : [];
+        await tx.update(reflectionRuns).set({ input: { ...currentInput, stateChanges: [...prior, { target: "relationships", operation: "upsert" }] }, updatedAt: at }).where(eq(reflectionRuns.id, input.reflectionId));
+      }
     });
   }
 

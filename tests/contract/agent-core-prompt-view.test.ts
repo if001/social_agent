@@ -13,10 +13,12 @@ const promptFiles = [
 describe("Agent Core prompt view", () => {
   it("builds a strict model view from the actual AgentCoreInput", () => {
     const input = agentCoreInputFixture();
+    input.metacognition = { selfChange: "自己変化: 関係理解が深まった", substrate: "ソフトウェアエージェントの器" };
     const view = buildAgentCorePromptView(input);
     expect(AgentCorePromptViewSchema.parse(view)).toEqual(view);
     expect(JSON.stringify(view)).not.toContain("currentConcern");
     expect(JSON.stringify(view)).not.toContain("conversation");
+    expect(JSON.stringify(view)).not.toContain("metacognition");
   });
 
   it("FR-9: limits the model episode view to 12 while retaining all update episodes in the input", () => {

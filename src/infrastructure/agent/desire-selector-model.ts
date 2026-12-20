@@ -33,6 +33,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 ## 補助
 - predictionContext: 前回予測、previousAction、G3のfindings/hypotheses/evaluations、reconsideration、memoryCandidates。
+- metacognition: 最新のSelfChangeとsubstrateの連続性・知識境界の要約。Desireの補助材料にし、事実として断定しない。
 
 ## 調整
 - emotionEpisodes: 現在のactiveな対象付き感情とresidual。対象、原因、発生源、強さ、状態を持つ。
@@ -166,6 +167,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
     emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
+    ...(input.metacognition === undefined ? {} : { metacognition: input.metacognition }),
     substrateBoundary: softwareAgentActionBoundary,
     runtimeConstraints: input.runtimeConstraints
   };
