@@ -55,3 +55,10 @@ requires: agent
 - relationship_search/interaction_context_getはcontext.subjectIdを優先し、ownerへの誤fallbackをしない。
 - idle再開と非idle peer initiationの両方でsubjectIdを注入する。
 - レビュー記録: [2026-12-20-issue-388](../docs/work/reviews/2026-12-20-issue-388.md)
+
+## 実装メモ
+
+- Runtime-bound subjectをDeepAgentHarness、production invoker、DeepAgentToolRunContext、ToolRegistryへ通した。
+- relationship_searchは現在のsubjectだけを返し、interaction_context_getはsubjectIdをEvent actorより優先する。
+- idleに加え非idleのpeer initiationでもsubjectIdを注入する。
+- レビュー記録: [2026-12-20-issue-388](../docs/work/reviews/2026-12-20-issue-388.md)
