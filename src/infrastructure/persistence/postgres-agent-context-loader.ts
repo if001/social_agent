@@ -97,7 +97,7 @@ export function modelObservationForAgentCore(value: Observation): Observation {
         ...(typeof raw.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(raw.addressedTo) ? { addressedTo: raw.addressedTo } : {}),
         ...(typeof raw.replyTo === "object" && raw.replyTo !== null && typeof (raw.replyTo as Record<string, unknown>).speakerName === "string" && typeof (raw.replyTo as Record<string, unknown>).addressedTo === "string" ? { replyTo: { speakerName: (raw.replyTo as Record<string, unknown>).speakerName, addressedTo: (raw.replyTo as Record<string, unknown>).addressedTo } } : {})
       };
-      return value.source?.type === "scheduler" && typeof raw.targetKind === "string" ? { targetKind: raw.targetKind } : undefined;
+      return (value.kind === "internal" || value.kind === "system") && typeof raw.targetKind === "string" ? { targetKind: raw.targetKind } : undefined;
     })()
     : undefined;
   return ObservationSchema.parse({ eventId: value.eventId, summary: value.summary, facts: value.facts.filter((fact) => !fact.startsWith("送信元Agent:")), observedAt: value.observedAt,

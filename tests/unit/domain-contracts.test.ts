@@ -3,6 +3,7 @@ import { AgentActionSchema, AgentCoreInputSchema, AgentDesireSchema, AgentStateS
 import { ConcernReflectorOutputSchema } from "../../src/application/reflection.js";
 import { agentCoreInputFixture, messageFixture } from "../../src/testing/contract-fixtures.js";
 import { modelObservationForAgentCore, observationFromEvent } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
+import { resolveEventSkills } from "../../src/infrastructure/agent/deep-agent-prompt.js";
 
 describe("domain contracts", () => {
   it("FR-77: keeps transport actor identity only in the audit observation", () => {
@@ -12,6 +13,27 @@ describe("domain contracts", () => {
     expect(model).not.toHaveProperty("actor"); expect(model.source).toEqual({ type: "discord", direct: false });
     expect(model.content).toEqual({ senderKind: "peer", addressing: "observed", peerName: "アカ", addressedTo: "user", replyTo: { speakerName: "アカ", addressedTo: "user" } });
     expect(JSON.stringify(model)).not.toContain("discord-peer-id"); expect(JSON.stringify(model)).not.toContain("discord-channel-id"); expect(JSON.stringify(model)).not.toContain("aka");
+  });
+
+  it("FR-47: keeps scheduler internal Event targetKind without exposing internal metadata", () => {
+    const idle = observationFromEvent({ id: "scheduler-idle", agentId: "a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", schedulerGenerated: true, explorationCandidates: ["a"], targetId: "internal-id", reason: "定期起動" } });
+    expect(modelObservationForAgentCore(idle).content).toEqual({ targetKind: "idle" });
+    const g3 = observationFromEvent({ id: "scheduler-g3", agentId: "a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "prediction-g3-result", output: { hypotheses: ["x"] }, sourcePredictionId: "prediction-id", schedulerGenerated: true } });
+    const g3View = modelObservationForAgentCore(g3);
+    expect(g3View.content).toEqual({ targetKind: "prediction-g3-result" });
+    expect(JSON.stringify(g3View)).not.toContain("prediction-id");
+    expect(JSON.stringify(g3View)).not.toContain("hypotheses");
+    for (const [kind, targetKind, expected] of [
+      ["internal", "idle", "response"],
+      ["internal", "concern-formation", "concern-formation"],
+      ["internal", "concern-due", "concern-due"],
+      ["internal", "prediction-g3-result", "prediction-g3-result"],
+      ["system", "scheduled-task", "scheduled-task"]
+    ] as const) {
+      const view = modelObservationForAgentCore(observationFromEvent({ id: `route-${targetKind}`, agentId: "a", kind, occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind, schedulerGenerated: true } }));
+      expect(view.content).toEqual({ targetKind });
+      expect(resolveEventSkills(kind, targetKind)).toEqual([expected]);
+    }
   });
 
   it("FR-17, FR-18, FR-19, FR-21, FR-92: represents every single-recipient action", () => {
