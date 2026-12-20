@@ -159,9 +159,20 @@ function toolExecutionsFrom(error: unknown): readonly ToolExecutionRecord[] {
 
 /** Target-specific instructions stay small; the Self boundary is repeated
  * here because this Reflector is invoked independently. */
+/** Scope the Concern Reflector input; the snapshot is the only emotion source. */
+export function concernReflectionModelInput(input: Pick<ReflectionInput, "memories" | "state" | "emotionEpisodes">): unknown {
+  const context = reflectionConcernContext(input);
+  return {
+    memories: context.memories,
+    concerns: context.concerns,
+    concernContext: context.stats,
+    ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes })
+  };
+}
+
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
   if (target === "self-change") return "あなたはReflectionのSelfChange担当です。入力のstateChangesと現在のself / concernsから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / preserved / reason / uncertainty はそれぞれ1〜2文、200〜300文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
-  const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。" : "";
+  const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。emotionEpisodesは補助根拠として使い、単発の一時的な感情だけで終了しない。" : "";
   const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
   const selfBoundary = target === "self" ? "入力のcurrentSelfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。感情状態は出力しない。" : "";
   return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}${personBasicBoundary}${selfBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
@@ -192,7 +203,7 @@ export class OllamaTargetedReflectionModel implements TargetedReflectionModel {
       : target === "reconciliation"
         ? { anchor: memories[0] }
         : target === "concern"
-        ? (() => { const context = reflectionConcernContext(input); return { memories: context.memories, concerns: context.concerns, concernContext: context.stats }; })()
+        ? concernReflectionModelInput(input)
         : target === "relationship"
           ? { events: (relationship?.events ?? []).slice(-32).map(({ occurredAt, summary }) => ({ occurredAt, summary })), memories: (relationship?.memories ?? []).map(({ kind, summary, occurredAt }) => ({ kind, summary, occurredAt })), ...(input.relationshipTargets?.[0] === undefined ? {} : { relationshipTarget: { aspects: input.relationshipTargets[0].aspects } }) }
           : target === "person-basic"

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AgentStateSchema, ConcernChangeSchema, ConcernMotiveKindsSchema, CurrentConcernFocusSchema, EpisodicMemorySchema, MemoryIntentSchema, MemoryIntentTargetSchema, MemoryPerspectiveSchema, PersistedSelfSchema, PersonBasicFieldSchema, PersonModelChangeSchema, SelfSchema, DomainError, type ToolExecutionRecord } from "../domain/contracts.js";
+import { EmotionEpisodeViewSchema } from "../domain/emotion.js";
 import { parseNormalizedModelOutput } from "../domain/model-output-normalizer.js";
 import { SelfChangeReflectorOutputSchema, SelfChangeSchema } from "./self-change.js";
 import { AgentSubstrateSchema, SubstrateViewSchema } from "./substrate.js";
@@ -47,6 +48,8 @@ export const ReflectionInputSchema = z.object({
   stateChanges: z.array(z.object({ id: Id.optional(), target: Text, operation: Text })).optional(),
   substrate: z.union([SubstrateViewSchema, AgentSubstrateSchema]).optional(),
   recentSelfChange: SelfChangeSchema.optional(),
+  /** ID-free EmotionEpisode snapshot at Reflection start. */
+  emotionEpisodes: z.array(EmotionEpisodeViewSchema).max(12).optional(),
   /** Runtime-selected Reconciliation anchors are appended once to the
    * canonical Session snapshot so out-of-window anchors remain audited. */
   reconciliationAnchors: z.array(EpisodicMemorySchema).optional(),

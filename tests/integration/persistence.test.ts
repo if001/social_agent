@@ -716,7 +716,17 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(projection?.content_hash).toMatch(/^[a-f0-9]{64}$/u);
     expect(projection?.content).toContain("展示の予定を確かめた");
     expect(projection?.agent_id).toBe(agentId);
-    await expect((new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"))).load("experience-projection-reflection", agentId)).resolves.toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })] });
+    await pool.query("INSERT INTO emotion_episodes(id,agent_id,emotion,target_kind,target_label,source_kinds,intensity,status,origin,created_at,updated_at) VALUES ('reflection-emotion',$1,'boredom','activity','展示の比較',$2,80,'active','process',$3,$3)", [agentId, JSON.stringify(["stimulation"]), fixtureInstant]);
+    await pool.query("DELETE FROM reflection_runs WHERE id='experience-projection-reflection'");
+    const reflection = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-01-02T00:00:00Z"));
+    const first = await reflection.load("experience-projection-reflection", agentId);
+    expect(first).toMatchObject({ events: [expect.objectContaining({ id: eventId, summary: "展示の予定を確かめた" })], emotionEpisodes: [expect.objectContaining({ emotion: "boredom", targetLabel: "展示の比較", intensity: 4, status: "active" })] });
+    await expect(reflection.load("experience-projection-reflection", agentId)).resolves.toMatchObject({ emotionEpisodes: [expect.objectContaining({ emotion: "boredom" })] });
+    await expect(reflection.refresh(first!)).resolves.toMatchObject({ emotionEpisodes: [expect.objectContaining({ emotion: "boredom" })] });
+    await pool.query("UPDATE reflection_runs SET failure_reason='Reflection has retryable target failures' WHERE id='experience-projection-reflection'");
+    await pool.query("UPDATE emotion_episodes SET intensity=20 WHERE id='reflection-emotion'");
+    const retried = await reflection.load("experience-projection-retry-new", agentId);
+    expect(retried).toMatchObject({ reflectionId: "experience-projection-reflection", emotionEpisodes: [expect.objectContaining({ emotion: "boredom", intensity: 4 })] });
   });
 
   it("FR-24, FR-25, FR-95: leaves deactivate to ConcernLifecycle", async () => {

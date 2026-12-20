@@ -10,6 +10,7 @@ import {
   TargetStructuredReflectionModel,
   reflectionStructuredOutputRepairMessageFor,
   reflectionConcernContext,
+  concernReflectionModelInput,
   reflectionToolResultView,
   reflectionToolResultForModel,
   relationshipReflectionContext,
@@ -35,6 +36,13 @@ const input: ReflectionInput = {
 };
 
 describe("structured Reflection model", () => {
+  it("FR-9: gives the Concern Reflector the Reflection-start EmotionEpisode snapshot", () => {
+    const emotionEpisodes = [{ emotion: "boredom" as const, targetKind: "activity" as const, targetLabel: "展示の比較", sourceKinds: ["stimulation" as const], intensity: 4, status: "active" as const }];
+    expect(concernReflectionModelInput({ ...input, emotionEpisodes })).toMatchObject({ emotionEpisodes });
+    expect(targetedReflectionSystemPrompt("concern")).toContain("emotionEpisodes");
+    expect(skill("reflection-concern")).toContain("emotionEpisodes");
+  });
+
   it("FR-41, FR-60: supplies only the sole active Concern and excludes inactive history", () => {
     const context = reflectionConcernContext({ ...input, state: { ...input.state, concerns: [
       { id: "active", focus: "継続中のConcern", motiveKinds: ["curiosity"], status: "active" },
