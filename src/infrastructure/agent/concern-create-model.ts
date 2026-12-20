@@ -192,7 +192,7 @@ const ConcernUpdateCandidateSchema = z.object({ focus: CurrentConcernFocusSchema
 type ConcernUpdateCandidate = z.infer<typeof ConcernUpdateCandidateSchema>;
 
 const concernUpdateSystemPrompt = `あなたは既存のactive Concernを、指定された更新方針に従って具体化するReflectorです。
-入力のconcern、intent、reason、memories、concernFocusContextを使い、focusとmotiveKindsだけを返してください。
+入力のconcern、intent、reason、memories、concernFocusContext、emotionEpisodesを使い、focusとmotiveKindsだけを返してください。emotionEpisodesは補助根拠であり、単発の一時的な感情だけでfocusを変えない。
 - focusは現在の関心の核を維持し、入力にない固有名詞・事実を作らない。
 - intent=refineはより具体的に、shortenは短い核へ整理、correctは対象の誤りを訂正、reframeは別角度へ捉え直す。
 - motiveKindsは1〜3件。先頭を主motiveとし、curiosityを既定値にしない。
@@ -202,8 +202,8 @@ ${motiveKindDetermination}
 - 出力は指定されたfunction toolを1回だけ呼ぶ。
 ${personKnowingGuidance}`;
 
-export function concernUpdateModelInput(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernFocusContext?: ConcernFocusContext }) {
-  return { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16), ...concernFocusModelView(input.concernFocusContext) };
+export function concernUpdateModelInput(input: { readonly concern: Concern; readonly intent: ConcernUpdateIntent; readonly reason: string; readonly memories: readonly { readonly content: string }[]; readonly concernFocusContext?: ConcernFocusContext; readonly emotionEpisodes?: readonly import("../../domain/emotion.js").EmotionEpisodeView[] }) {
+  return { concern: { focus: input.concern.focus, motiveKinds: input.concern.motiveKinds }, intent: input.intent, reason: input.reason, memories: input.memories.slice(0, 16), ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes.slice(0, 12) }), ...concernFocusModelView(input.concernFocusContext) };
 }
 
 export function createOllamaConcernUpdateGenerator(config: OllamaChatConfig, logger: Logger = noopLogger): ConcernUpdateGenerator {

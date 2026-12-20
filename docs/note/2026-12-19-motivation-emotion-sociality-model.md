@@ -433,6 +433,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Relationship ToolはAgent CoreのRuntime-bound subject（現在のEvent、idle再開、peer initiationの相手）を使う。actorが不明なときにowner userへfallbackせず、対象が解決できなければRelationshipなしを返す。
 - AttentionCandidateは、Memory・履歴、Selfの境界、現在の相手への否定的な感情から作るRelationship修復候補も扱う。Memory候補は内容を複写せず、Desire Selectorが従来どおりMemory本体を直接参照する経路を残す。
 - Event後のConcern ReviewとConcern作成は、Event反映後のEmotionEpisode snapshotを入力にする。Experience Integrationのpending再試行でも同じsnapshotを復元する。ReflectionのConcern更新もReflection開始時点のEmotionEpisode snapshotを使い、retryでは同じsnapshotを保持する。
+- Concernのupdate生成も、Reflectorが見たEmotionEpisode snapshotを補助根拠にできる。post-eventでConcernをcloseした後の後継Concern作成は、close後のresidual状態を入力にする。Reflectionのdeactivate後の後継Concern作成は、Reflection開始時点のsnapshotを使う。
 
 ## 実装時に決めること
 

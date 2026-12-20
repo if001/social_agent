@@ -751,7 +751,9 @@ describeDatabase("PostgreSQL persistence", () => {
     const lifecycle = new ConcernLifecycle(new PostgresConcernDeactivationRepository(createRuntimeDatabase(pool)), {
       review: () => Promise.resolve({ decision: "close" as const, reason: "停滞している", closeReason: "stagnant" as const })
     });
-    await expect(lifecycle.deactivate({ agentId, trigger: "post-event", eventId, runId, now: fixtureInstant, experience: { summary: "比較を終えた", facts: [] } }, new AbortController().signal)).resolves.toEqual({ closed: true, concernId: "experience-focus-concern", reason: "stagnant" });
+    const closed = await lifecycle.deactivate({ agentId, trigger: "post-event", eventId, runId, now: fixtureInstant, experience: { summary: "比較を終えた", facts: [] } }, new AbortController().signal);
+    expect(closed).toMatchObject({ closed: true, concernId: "experience-focus-concern", reason: "stagnant" });
+    expect(closed.closed && closed.emotionEpisodes?.find(({ id }) => id === "concern-close-id")).toMatchObject({ status: "residual", intensity: 36 });
     expect((await pool.query("SELECT status FROM concerns WHERE id='experience-focus-concern'")).rows).toEqual([{ status: "inactive" }]);
     expect((await pool.query("SELECT kind,reason,event_id,run_id FROM concern_activities WHERE concern_id='experience-focus-concern'")).rows).toEqual([{ kind: "deactivated", reason: "stagnant", event_id: eventId, run_id: runId }]);
     expect((await pool.query<{ input: unknown }>("SELECT input FROM experience_integrations WHERE id='experience-focus-integration'")).rows[0]).toEqual({ input: {} });
@@ -1206,6 +1208,25 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query("SELECT target,concern_id FROM self_change_records WHERE self_change_id='self-change-concern-id'")).rows).toEqual([{ target: "concerns", concern_id: "self-change-concern" }]);
     await pool.query("DELETE FROM events WHERE agent_id=$1", [agentId]);
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
+  it("FR-129: Reflection successor Concern receives the Reflection-start EmotionEpisode snapshot", async () => {
+    const agentId = "reflection-concern-emotion-agent";
+    const reflectionId = "reflection-concern-emotion-session";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at) VALUES ('reflection-concern-emotion',$1,'比較を続ける','[\"curiosity\"]','active','2026-03-01T00:00:00Z')", [agentId]);
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('reflection-concern-emotion-event',$1,'internal',$2,'test','completed','2026-03-01T00:00:00Z')", [agentId, { summary: "比較を終えた" }]);
+    const input: ReflectionInput = { reflectionId, agentId, expectedVersion: 0, self: { character: "Careful", values: "Story" }, state: { concerns: [{ id: "reflection-concern-emotion", focus: "比較を続ける", motiveKinds: ["curiosity"], status: "active" }] }, eventWindowEnd: "2026-03-02T00:00:00Z", events: [{ id: "reflection-concern-emotion-event", occurredAt: "2026-03-01T00:00:00Z", summary: "比較を終えた" }], memories: [], emotionEpisodes: [{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 3, status: "active" }] };
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ($1,$2,0,'pending',$3)", [reflectionId, agentId, JSON.stringify(input)]);
+    const created: unknown[] = [];
+    const lifecycle = {
+      deactivate: () => Promise.resolve({ closed: true as const, concernId: "reflection-concern-emotion", reason: "stagnant" as const }),
+      create: (value: unknown) => { created.push(value); return Promise.resolve({ id: "new", focus: "次", motiveKinds: ["curiosity"], status: "active" }); }
+    };
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-03-02T00:00:00Z"), undefined, undefined, undefined, lifecycle as never);
+    await repository.commitTarget(input, "concern", { output: { concernChange: { operation: "deactivate", closeReason: "stagnant" } }, toolExecutions: [] });
+    expect(created).toEqual([expect.objectContaining({ emotionEpisodeViews: input.emotionEpisodes })]);
   });
 
   it("FR-73: excludes Memory formed by this Reflection Session from immediate Reconciliation anchors", async () => {

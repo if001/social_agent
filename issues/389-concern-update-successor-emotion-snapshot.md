@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-20
-status: created
+status: done
 type: bug
 plan: []
 requirements: [FR-9, FR-43, FR-129]
@@ -38,13 +38,22 @@ Concern ReflectorはEmotionEpisode snapshotを受け取るが、focus/motiveKind
 
 ## Acceptance criteria
 
-- [ ] AC-1: ConcernUpdateGeneratorがReflection snapshotのEmotionEpisodeを受け取る。
-- [ ] AC-2: Reflectionの後継Concern作成がReflection開始時点のsnapshotを使う。
-- [ ] AC-3: post-eventのclose後createがresidual化後のEpisode状態を使う。
-- [ ] AC-4: pending再試行でもsnapshotの整合が保たれる。
-- [ ] AC-5: testと設計メモが更新される。
+- [x] AC-1: ConcernUpdateGeneratorがReflection snapshotのEmotionEpisodeを受け取る。
+- [x] AC-2: Reflectionの後継Concern作成がReflection開始時点のsnapshotを使う。
+- [x] AC-3: post-eventのclose後createがresidual化後のEpisode状態を使う。
+- [x] AC-4: pending再試行でもsnapshotの整合が保たれる。
+- [x] AC-5: testと設計メモが更新される。
 
 ## Tests
 
 - FR-9: Concern updateがEmotionEpisodeを根拠にできる。
 - FR-129: close後の後継Concernがclose前のactive Episodeを見ない。
+
+## 実装メモ
+
+- ConcernUpdateGeneratorへReflection開始時点のEmotionEpisode viewを渡した。
+- Reflectionのdeactivate後後継作成へReflection開始時点のsnapshotを渡した。
+- post-eventのclose後作成はclose後のEpisode集合を使うようにした。
+- close結果へemotionEpisodesを追加し、Postgres実装がactive/residualを再読込みする。
+- close後のEpisodeがない場合はpre-close snapshotへ戻らずDBの現在状態へフォールバックする。
+- レビュー記録: [2026-12-20-issue-389](../docs/work/reviews/2026-12-20-issue-389.md)

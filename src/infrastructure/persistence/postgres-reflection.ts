@@ -450,6 +450,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           reason: change.reason,
           memories: input.memories.map(({ summary }) => ({ content: summary })),
           ...(profile === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
+          ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
           now: this.now().toISOString(),
           reflectionId: input.reflectionId
         }, AbortSignal.timeout(30_000)) ?? Promise.reject(new Error("Concern update generator is not configured")))
@@ -715,6 +716,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       trigger: "reflection",
       experience: { summary: input.events.slice(-4).map(({ summary }) => summary).join(" / ").slice(0, 800), facts: [] },
       ...(lastEventId === undefined ? {} : { eventId: lastEventId }),
+      ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodeViews: input.emotionEpisodes }),
       reflectionId: input.reflectionId,
       now: at.toISOString()
     }, AbortSignal.timeout(30_000));

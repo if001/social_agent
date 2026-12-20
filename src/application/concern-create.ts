@@ -126,6 +126,7 @@ export type CreateConcernInput = {
   readonly experience?: { readonly summary: string; readonly facts: readonly string[] };
   readonly currentDesire?: AgentDesire;
   readonly emotionEpisodes?: readonly EmotionEpisode[];
+  readonly emotionEpisodeViews?: readonly EmotionEpisodeView[];
   /** Memory already retrieved for this create call; avoids a second retrieval. */
   readonly contextMemories?: readonly { readonly content: string }[];
   readonly eventId?: string;

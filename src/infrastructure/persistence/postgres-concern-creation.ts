@@ -89,7 +89,8 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const recentMemories = [...(input.contextMemories ?? []), ...(matched.length >= 8 ? matched : [...matched, ...(await this.database.db.select({ content: memories.content }).from(memories).where(and(eq(memories.agentId, agentId), ne(memories.kind, "self-change"))).orderBy(desc(memories.occurredAt)).limit(8))])]
       .filter((row, index, values) => values.findIndex((value) => value.content === row.content) === index).slice(0, 8);
     const latestSelfChange = (await this.database.db.select({ changed: selfChanges.changed, preserved: selfChanges.preserved, reason: selfChanges.reason, uncertainty: selfChanges.uncertainty }).from(selfChanges).where(eq(selfChanges.agentId, agentId)).orderBy(desc(selfChanges.occurredAt), desc(selfChanges.id)).limit(1))[0];
-    const emotionEpisodes = (input.emotionEpisodes ?? await new PostgresEmotionEpisodeRepository({ db: this.database.db }).listAll(agentId, ["active", "residual"]))
+    const suppliedEpisodes = input.emotionEpisodeViews ?? (input.emotionEpisodes === undefined ? undefined : input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView));
+    const emotionEpisodes = suppliedEpisodes ?? (await new PostgresEmotionEpisodeRepository({ db: this.database.db }).listAll(agentId, ["active", "residual"]))
       .filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView);
     const substrate = substrateView(buildAgentSubstrate(this.options.substrateProfile ?? defaultStaticSubstrateProfile, this.options.tools ?? []));
     let parentDetails: ConcernCreationContext["parentDetails"];
