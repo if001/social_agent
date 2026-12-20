@@ -171,7 +171,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
   };
 }
 
-export function desireExpressionContext(input: AgentCoreInput): DesireExpressionContext {
+export function desireExpressionContext(input: AgentCoreInput, currentDesire?: AgentDesire): DesireExpressionContext {
   const content = typeof input.observation.content === "object" && input.observation.content !== null ? input.observation.content as Record<string, unknown> : {};
   const labels = new Set<string>();
   const ids = new Set<string>();
@@ -180,6 +180,10 @@ export function desireExpressionContext(input: AgentCoreInput): DesireExpression
     const trimmed = value.trim().slice(0, 240);
     if (trimmed !== "") labels.add(trimmed);
   };
+  for (const concern of input.state.concerns.filter(({ status }) => status === "active")) addLabel(concern.focus);
+  addLabel(input.processState?.lastIntention);
+  if (input.processState !== undefined && input.processState.continuousEngagement >= 3 && input.processState.selfInitiatedRatio <= 0.25) addLabel("現在の会話の進み方");
+  addLabel(currentDesire?.focus);
   const isSelfTarget = input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId;
   if (isSelfTarget) {
     addLabel("自分");
@@ -222,7 +226,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
-        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention, desireExpressionContext(input)) };
+        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention, desireExpressionContext(input, desire)) };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

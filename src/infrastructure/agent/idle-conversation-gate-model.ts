@@ -12,7 +12,7 @@ export function idleConversationGatePayload(input: AgentCoreInput, candidates: r
   return {
     event: input.observation.summary.slice(0, 800),
     self: { character: (input.currentSelf.character ?? "").slice(0, 320), values: (input.currentSelf.values ?? "").slice(0, 320), communicationStyle: (input.currentSelf.communicationStyle ?? "").slice(0, 240), boundaries: (input.currentSelf.boundaries ?? "").slice(0, 240) },
-    emotions: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 8).map((episode) => `${episode.emotion}:${episode.status}:${episode.intensity}:${episode.targetLabel}`),
+    emotions: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 8).map((episode) => `${episode.emotion}:${episode.status}:${episode.intensity}${episode.status === "residual" ? "" : `:${episode.targetLabel}`}`),
     concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
     otherPersonModels: input.otherPersonModels.slice(0, 6).map((model) => describePersonModel(model).slice(0, 400)),
     memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320)),
