@@ -948,6 +948,8 @@ describeDatabase("PostgreSQL persistence", () => {
     const input = { ...core, run: { ...core.run, agentId, eventId: recentEventId, runId: recentRunId, occurredAt: "2026-01-01T00:00:00.000Z" }, observation: { ...core.observation, eventId: recentEventId }, currentSelf: { ...core.currentSelf, agentId }, state: { ...core.state, agentId } };
     const result = { output: { desire: { focus: "比較", intention: "verify" }, action: { type: "no-external-action", reason: "失敗を記録" } }, toolExecutions: [] };
     await pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,input_snapshot,result,failure_reason,started_at,finished_at) VALUES ($1,$2,$3,0,$4,$5,'failed',$6,$6)", [recentRunId, agentId, recentEventId, input, result, "2026-01-01T00:00:00.000Z"]);
+    await pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at) VALUES ('reward-context-concern',$1,'比較','[\"curiosity\"]','inactive','2026-01-01T00:00:00Z')", [agentId]);
+    await pool.query("INSERT INTO concern_activities(id,concern_id,kind,reason,direction,event_id,occurred_at) VALUES ('reward-context-progress','reward-context-concern','deactivated','satisfied','close',$1,'2026-01-01T00:00:00Z'),('reward-context-unresolved','reward-context-concern','reviewed','継続する','keep',$1,'2026-01-01T00:00:00Z')", [recentEventId]);
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["reward-context-current-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
       retrievalService: { retrieve: () => Promise.resolve([]) },
@@ -956,7 +958,23 @@ describeDatabase("PostgreSQL persistence", () => {
     });
     const loaded = await loader.load({ id: currentEventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} });
     expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "失敗した実行" }));
+    expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "進展した経験" }));
+    expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "未解消のConcern" }));
     expect(loaded.attentionCandidates?.some(({ source, targetLabel }) => source === "reward" && targetLabel === "失敗した実行")).toBe(true);
+    const newerEventId = "reward-context-newer";
+    await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ($1,$2,'internal',$3,'test','completed','2026-01-02T02:04:05.000Z','2026-01-02T02:04:05.000Z')", [newerEventId, agentId, { summary: "より新しいEvent" }]);
+    const newerLoader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["reward-context-current-run-2"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const later = await newerLoader.load({ id: currentEventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} });
+    expect(later.rewardSignals).not.toContainEqual(expect.objectContaining({ targetLabel: "進展した経験" }));
+    expect(later.rewardSignals).not.toContainEqual(expect.objectContaining({ targetLabel: "未解消のConcern" }));
+    await pool.query("DELETE FROM events WHERE id=$1", [newerEventId]);
+    await pool.query("DELETE FROM concern_activities WHERE id IN ('reward-context-progress','reward-context-unresolved')");
+    await pool.query("DELETE FROM concerns WHERE id='reward-context-concern'");
     await pool.query("DELETE FROM agent_runs WHERE id=$1", [recentRunId]);
     await pool.query("DELETE FROM events WHERE id IN ($1,$2)", [currentEventId, recentEventId]);
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
