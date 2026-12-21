@@ -72,6 +72,16 @@ describeDatabase("Background Experience persistence and retrieval", () => {
     expect((result.value as { items: { source: string }[] }).items.map(({ source }) => source)).toEqual(expect.arrayContaining(["conversation", "background"]));
   });
 
+  it("FR-90: exposes a current Memory and its prior version together with provenance", async () => {
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,version) VALUES ('history-memory','a','semantic','東京の最新メモ',now(),now(),1)");
+    await pool.query("INSERT INTO memory_revisions(id,agent_id,memory_id,version,kind,content,perspective,occurred_at,operation,source_kind,changed_at) VALUES ('history-memory-v0','a','history-memory',0,'semantic','東京の古いメモ','self',now(),'create','memory-update',now())");
+    const service = new PostgresRetrievalService(pool);
+    const items = await service.retrieve({ agentId: "a", query: "東京", scope: "conversation", limit: 5, includeHistory: true, historyLimit: 2 });
+    expect(items).toContainEqual(expect.objectContaining({ id: "history-memory", version: 1, content: "東京の最新メモ" }));
+    expect(items).toContainEqual(expect.objectContaining({ id: "history-memory", version: 0, historical: true, content: "東京の古いメモ" }));
+    await pool.query("DELETE FROM memories WHERE id='history-memory'");
+  });
+
   it("FR-53, NFR-19: re-initialization replaces background experiences but preserves conversation memory", async () => {
     const config = {
       version: 1 as const,

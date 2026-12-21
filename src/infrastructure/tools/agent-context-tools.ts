@@ -57,13 +57,13 @@ export function createAgentContextTools(repository: AgentContextToolRepository, 
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const items = Array.isArray(item.items) ? item.items : [];
         return items.length === 0 ? "関連するMemoryまたは背景経験は見つからなかった" : `検索結果:\n${items.map((entry) => {
-          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
+          const current = record(entry); return `- ${current.historical === true ? "[旧版] " : ""}${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}${current.changedAt === undefined ? "" : ` / 変更: ${text(current.changedAt) ?? "不明"}`}`;
         }).join("\n")}`;
       } },
       execute: async ({ query, scope, kinds, subject, limit }: { query: string; scope: "conversation" | "background" | "all"; kinds?: ("episodic" | "semantic" | "self-related" | "common-ground" | "background")[]; subject?: "current-user"; limit: number }, context) => {
         const subjectId = subject === undefined ? undefined : userMainSubjectId;
-        const items = await repository.retrieve({ agentId: context.agentId, query, scope, ...(kinds === undefined ? {} : { kinds }), ...(subjectId === undefined ? {} : { subjectIds: [subjectId], subjectFilter: true }), limit });
-        return success({ items: items.map((item) => ({ source: item.source, id: item.id, kind: item.kind, summary: compact(item.content, 400), occurredAt: item.occurredAt, matchedBy: item.matchedBy })) });
+        const items = await repository.retrieve({ agentId: context.agentId, query, scope, ...(kinds === undefined ? {} : { kinds }), ...(subjectId === undefined ? {} : { subjectIds: [subjectId], subjectFilter: true }), limit, includeHistory: true, historyLimit: 2 });
+        return success({ items: items.map((item) => ({ source: item.source, id: item.id, kind: item.kind, summary: compact(item.content, 400), occurredAt: item.occurredAt, matchedBy: item.matchedBy, ...(item.version === undefined ? {} : { version: item.version }), ...(item.changedAt === undefined ? {} : { changedAt: item.changedAt }), ...(item.historical === true ? { historical: true } : {}) })) });
       }
     },
     {
@@ -146,12 +146,12 @@ ${items.map((entry) => { const current = record(entry); return `- ${text(current
       resultPolicy: { kind: "standard", modelView: (value) => {
         const item = record(value); const memories = Array.isArray(item.memories) ? item.memories : [];
         return memories.length === 0 ? "関連するMemoryは見つからなかった" : `Memory検索結果:\n${memories.map((entry) => {
-          const current = record(entry); return `- ${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}`;
+          const current = record(entry); return `- ${current.historical === true ? "[旧版] " : ""}${text(current.summary) ?? "要点なし"}\n  時点: ${text(current.occurredAt) ?? "不明"}${current.changedAt === undefined ? "" : ` / 変更: ${text(current.changedAt) ?? "不明"}`}`;
         }).join("\n")}`;
       } },
       execute: async ({ query, subject, limit }: { query: string; subject?: "current-user"; limit: number }, context) => {
-        const items = await repository.retrieve({ agentId: context.agentId, query, scope: "conversation", ...(subject === undefined ? {} : { subjectIds: [userMainSubjectId], subjectFilter: true }), limit });
-        return success({ memories: items.map((item) => ({ id: item.id, summary: compact(item.content, 320), occurredAt: item.occurredAt })) });
+        const items = await repository.retrieve({ agentId: context.agentId, query, scope: "conversation", ...(subject === undefined ? {} : { subjectIds: [userMainSubjectId], subjectFilter: true }), limit, includeHistory: true, historyLimit: 2 });
+        return success({ memories: items.map((item) => ({ id: item.id, summary: compact(item.content, 320), occurredAt: item.occurredAt, ...(item.version === undefined ? {} : { version: item.version }), ...(item.changedAt === undefined ? {} : { changedAt: item.changedAt }), ...(item.historical === true ? { historical: true } : {}) })) });
       }
     },
     {

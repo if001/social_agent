@@ -29,7 +29,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 ## 自分と根拠
 - self: character、values、communicationStyle、boundaries。
 - histories: 直近の会話。
-- memories: 今回のEventに関連するMemory。
+- memories: 今回のEventに関連するMemory。historical=trueは現在のMemoryの旧版で、versionとchangedAtを持つ。現在の内容と旧版を同時に比較できる。
 
 ## 補助
 - predictionContext: 前回予測、previousAction、G3のfindings/hypotheses/evaluations、reconsideration、memoryCandidates。
@@ -47,7 +47,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 5. Eventの事実と宛先は、事実の確認とActionの配送に使う。Desireの優先順位を決めない。
 6. personBasicKnowledgeとaskPolicyを確認し、basic-gapを選んだ場合は聞くfieldを一つ決める。
 7. personKnowingProfileとotherPersonModelsを確認する。person-depthとmemory-gapの候補は、profileの数値から作り直さず、候補のlabelとreasonを使う。
-8. historiesとmemoriesで事実を確認する。Eventの事実を事実として扱う。
+8. historiesとmemoriesで事実を確認する。Eventの事実を事実として扱う。historicalなMemoryは現在のMemoryと食い違うことがあるため、新旧を自動で正誤判定せず、時刻と根拠を確認する。
 9. predictionContextで不確実性、訂正、検証の必要性を調整する。
 10. emotionEpisodesは候補の選び方と語調を調整するために使い、事実やeventの解釈を変えない。
 
@@ -169,7 +169,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
       personModelCoverage: input.personKnowingProfile.personModelCoverage
     },
     attentionCandidates: input.attentionCandidates,
-    memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
+    memories: input.memories.slice(0, 7).map(({ content, occurredAt, kind, version, changedAt, historical }) => ({ content: content.slice(0, 600), occurredAt, kind, ...(version === undefined ? {} : { version }), ...(changedAt === undefined ? {} : { changedAt }), ...(historical === true ? { historical: true } : {}) })),
     emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
     ...(input.futureProximity === undefined ? {} : { futureProximity: input.futureProximity }),

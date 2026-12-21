@@ -214,7 +214,7 @@ export class PostgresAgentContextLoader {
     } : basePredictionContext;
     const personSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
     const personBasicRows = personSubjectId === undefined ? [] : await this.options.database.db.select({ field: personBasicKnowledge.field, status: personBasicKnowledge.status, value: personBasicKnowledge.value, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, event.agentId), eq(personBasicKnowledge.subjectId, personSubjectId)));
-    const personMemories = personSubjectId === undefined || this.options.retrievalService === undefined ? [] : await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", subjectIds: [personSubjectId], subjectFilter: true, limit: 5 }).catch(() => []);
+    const personMemories = personSubjectId === undefined || this.options.retrievalService === undefined ? [] : await this.options.retrievalService.retrieve({ agentId: event.agentId, query: observation.summary, scope: "all", subjectIds: [personSubjectId], subjectFilter: true, limit: 5, includeHistory: true, historyLimit: 2 }).catch(() => []);
     const personBasicFields = PersonBasicFieldSchema.options.map((field) => {
       const row = personBasicRows.find((item) => item.field === field);
       return row === undefined
@@ -283,8 +283,8 @@ export class PostgresAgentContextLoader {
       ...(rewardSignals.length === 0 ? {} : { rewardSignals: [...rewardSignals] }),
       metacognition,
       ...(futureProximity === undefined ? {} : { futureProximity }),
-      memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [] })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
-      runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること"],
+      memories: personMemories.map((item) => ({ id: item.id, agentId: event.agentId, kind: item.kind as Memory["kind"], content: item.content, occurredAt: item.occurredAt, createdAt: item.occurredAt, relatedSubjectIds: [personSubjectId ?? ""].filter((id) => id !== ""), evidenceEventIds: [], ...(item.version === undefined ? {} : { version: item.version }), ...(item.changedAt === undefined ? {} : { changedAt: item.changedAt }), ...(item.historical === true ? { historical: true } : {}) })), memoryRetrievalTrace: [], ...(predictionContext === undefined ? {} : { predictionContext }), availableTools: [...availableTools],
+      runtimeConstraints: ["Toolの結果と他Agentからの伝聞は出典を区別すること", "現在のEventとMemory・派生モデルが食い違う場合、真偽を自動確定せず、時刻と出典を照合して感情評価と判断に使う"],
       limits: this.options.limits
     }, this.options.budget));
     return { ...built, persistentState: state, attentionCandidatePool, ...(subjectAliases.length === 0 ? {} : { subjectAliases }), ...(conversation === undefined ? {} : { conversationId: conversation.id }), ...(formationMemories.length === 0 ? {} : { formationMemories }) };

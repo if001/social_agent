@@ -27,7 +27,9 @@ export class PostgresMemoryRetriever implements MemoryRepository {
       kinds: query.kinds,
       subjectIds: query.subjectIds,
       ...(filter.occurredAfter === undefined ? {} : { occurredAfter: filter.occurredAfter.toISOString() }),
-      limit: Math.max(limit * 4, 24)
+      limit: Math.max(limit * 4, 24),
+      includeHistory: true,
+      historyLimit: 2
     });
     if (candidates.length === 0) return { memories: [], trace: [] };
     const rows = await this.database.db.select({ id: memories.id, agentId: memories.agentId, kind: memories.kind, content: memories.content, occurredAt: memories.occurredAt, createdAt: memories.createdAt, evidenceEventIds: memories.evidenceEventIds }).from(memories).where(and(eq(memories.agentId, agentId), inArray(memories.id, candidates.map(({ id }) => id))));
@@ -37,19 +39,26 @@ export class PostgresMemoryRetriever implements MemoryRepository {
     for (const subject of subjectRows) subjectsByMemory.set(subject.memoryId, [...(subjectsByMemory.get(subject.memoryId) ?? []), subject.subjectId]);
     const ranked = candidates.flatMap((candidate) => {
       const row = byId.get(candidate.id);
+      const matchedBy: RetrievalSignal[] = candidate.matchedBy;
+      if (candidate.historical === true) {
+        const memory: Memory = { id: candidate.id, agentId, kind: candidate.kind as Memory["kind"], content: candidate.content, occurredAt: candidate.occurredAt, createdAt: row?.createdAt.toISOString() ?? candidate.occurredAt, relatedSubjectIds: subjectsByMemory.get(candidate.id) ?? [], evidenceEventIds: [], ...(candidate.version === undefined ? {} : { version: candidate.version }), ...(candidate.changedAt === undefined ? {} : { changedAt: candidate.changedAt }), historical: true };
+        return [{ memory, matchedBy, finalRank: candidate.finalRank }];
+      }
       if (row === undefined) return [];
       const memory: Memory = { id: row.id, agentId: row.agentId, kind: row.kind as Memory["kind"], content: row.content, occurredAt: row.occurredAt.toISOString(), createdAt: row.createdAt.toISOString(), relatedSubjectIds: subjectsByMemory.get(row.id) ?? [], evidenceEventIds: row.evidenceEventIds as string[] };
-      const matchedBy: RetrievalSignal[] = candidate.matchedBy;
       return [{ memory, matchedBy, finalRank: candidate.finalRank }];
     });
-    const selectedIds = new Set<string>();
+    const selectedKeys = new Set<string>();
+    const selectedCurrentIds = new Set<string>();
+    const keyOf = (memory: Memory): string => memory.historical === true ? `${memory.id}:${String(memory.version)}` : memory.id;
     for (const kind of query.kinds) {
-      const candidate = ranked.find(({ memory, matchedBy }) => memory.kind === kind && matchedBy.some((signal) => signal !== "recency"));
-      if (candidate !== undefined && selectedIds.size < limit) selectedIds.add(candidate.memory.id);
+      const candidate = ranked.find(({ memory, matchedBy }) => memory.historical !== true && memory.kind === kind && matchedBy.some((signal) => signal !== "recency"));
+      if (candidate !== undefined && selectedCurrentIds.size < limit) { selectedKeys.add(keyOf(candidate.memory)); selectedCurrentIds.add(candidate.memory.id); }
     }
-    for (const candidate of ranked) if (selectedIds.size < limit) selectedIds.add(candidate.memory.id);
-    const selectedMemories = ranked.filter(({ memory }) => selectedIds.has(memory.id)).map(({ memory }) => memory);
-    const trace = ranked.map(({ memory, matchedBy, finalRank }): MemoryRetrievalTrace => ({ memoryId: memory.id, finalRank, matchedBy, kind: memory.kind, selected: selectedIds.has(memory.id), ...(selectedIds.has(memory.id) ? {} : { exclusionReason: finalRank <= limit ? "category-diversity" : "rank-limit" }) }));
+    for (const candidate of ranked) if (candidate.memory.historical !== true && selectedCurrentIds.size < limit) { selectedKeys.add(keyOf(candidate.memory)); selectedCurrentIds.add(candidate.memory.id); }
+    for (const candidate of ranked) if (candidate.memory.historical === true) selectedKeys.add(keyOf(candidate.memory));
+    const selectedMemories = ranked.filter(({ memory }) => selectedKeys.has(keyOf(memory))).map(({ memory }) => memory);
+    const trace = ranked.map(({ memory, matchedBy, finalRank }): MemoryRetrievalTrace => ({ memoryId: memory.id, finalRank, matchedBy, kind: memory.kind, selected: selectedKeys.has(keyOf(memory)), ...(memory.historical === true ? { historical: true } : {}), ...(memory.version === undefined ? {} : { version: memory.version }), ...(selectedKeys.has(keyOf(memory)) ? {} : { exclusionReason: finalRank <= limit ? "category-diversity" : "rank-limit" }) }));
     return { memories: selectedMemories, trace };
   }
 }

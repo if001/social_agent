@@ -216,6 +216,17 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("concern候補は順位情報であり、currentConcernの完全なベクトルと二重に重み付けしない");
   });
 
+  it("FR-90: distinguishes historical Memory in the Desire payload", () => {
+    const input = agentCoreInputFixture();
+    input.memories = [{ id: "memory-current", agentId: input.run.agentId, kind: "semantic", content: "現在のMemory", occurredAt: input.run.occurredAt, createdAt: input.run.occurredAt, relatedSubjectIds: [], evidenceEventIds: [], version: 1 }, { id: "memory-current", agentId: input.run.agentId, kind: "semantic", content: "古いMemory", occurredAt: input.run.occurredAt, createdAt: input.run.occurredAt, relatedSubjectIds: [], evidenceEventIds: [], version: 0, historical: true, changedAt: input.run.occurredAt }];
+    const payload = desireSelectorPayload(input);
+    expect(payload.memories).toEqual([
+      expect.objectContaining({ content: "現在のMemory", version: 1 }),
+      expect.objectContaining({ content: "古いMemory", version: 0, historical: true, changedAt: input.run.occurredAt })
+    ]);
+    expect(desireSelectorSystemPrompt).toContain("historical=true");
+  });
+
   it("FR-77: passes profile metrics without subject IDs", () => {
     const input = agentCoreInputFixture();
     input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0.4, topicBreadth: 0.3, topicDepth: 0.2, personModelCoverage: 0.5 };

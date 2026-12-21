@@ -14,7 +14,10 @@ type Row = QueryResultRow & {
   keyword_rank: string | null;
   subject_rank: string | null;
   recency_rank: string;
+  version: number | null;
+  updated_at: Date | null;
 };
+type HistoryRow = QueryResultRow & { memory_id: string; version: number; kind: string; content: string; occurred_at: Date; changed_at: Date };
 
 const CONVERSATION_KINDS = ["episodic", "semantic", "self-related", "common-ground"] as const;
 const rank = (value: string | null): number | undefined => value === null ? undefined : Number(value);
@@ -49,11 +52,12 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
     const occurredAfter = input.occurredAfter ?? null;
     const result = await this.pool.query<Row>(`WITH base AS (
       SELECT 'conversation'::text AS source,m.id,m.kind,m.content,m.occurred_at,m.embedding,CASE WHEN m.embedding IS NULL THEN NULL ELSE 'ready' END AS embedding_status,
+        m.version,m.updated_at,
         (SELECT count(*)::int FROM memory_subjects ms WHERE ms.memory_id=m.id AND ms.subject_id=ANY($4::text[])) AS subject_hits
       FROM memories m
       WHERE m.agent_id=$1 AND $6::boolean AND m.kind=ANY($5::text[]) AND ($10::timestamptz IS NULL OR m.occurred_at >= $10) AND (NOT $11::boolean OR (SELECT count(*) FROM memory_subjects msz WHERE msz.memory_id=m.id)=1)
       UNION ALL
-      SELECT 'background'::text,b.id,'background'::text,concat_ws(' ',b.place,b.action,b.feeling,b.outcome,b.lesson),b.occurred_at,b.embedding,b.embedding_status,0
+      SELECT 'background'::text,b.id,'background'::text,concat_ws(' ',b.place,b.action,b.feeling,b.outcome,b.lesson),b.occurred_at,b.embedding,b.embedding_status,NULL::integer,b.updated_at,0
       FROM background_experiences b
       WHERE b.agent_id=$1 AND $7::boolean AND ($10::timestamptz IS NULL OR b.occurred_at >= $10)
     ), scored AS (
@@ -71,14 +75,51 @@ export class PostgresRetrievalService implements RetrievalService, EventRetrieva
     ) SELECT ranked.* FROM ranked WHERE (NOT $9::boolean OR subject_hits>0) ORDER BY
       COALESCE(1.0/(60+vector_rank),0)+COALESCE(1.0/(60+keyword_rank),0)+COALESCE(1.0/(60+subject_rank),0)+0.25/(60+recency_rank) DESC,
       occurred_at DESC,id ASC LIMIT $8`, [input.agentId, vectorValue, keywords, subjectIds, conversationKinds, includeConversation, includeBackground, limit, subjectFilter, occurredAfter, exactSubject]);
-    return result.rows.map((row, index) => {
+    const current = result.rows.map((row, index) => {
       const matchedBy: RetrievalSignal[] = [];
       if (rank(row.vector_rank) !== undefined) matchedBy.push("vector");
       if (rank(row.keyword_rank) !== undefined) matchedBy.push("keyword");
       if (rank(row.subject_rank) !== undefined) matchedBy.push("subject");
       matchedBy.push("recency");
-      return { source: row.source, id: row.id, kind: row.kind, content: row.content, occurredAt: row.occurred_at.toISOString(), matchedBy, finalRank: index + 1 };
+      return {
+        source: row.source,
+        id: row.id,
+        kind: row.kind,
+        content: row.content,
+        occurredAt: row.occurred_at.toISOString(),
+        matchedBy,
+        finalRank: index + 1,
+        ...(row.version === null || row.version === undefined ? {} : { version: row.version }),
+        ...(row.updated_at === null || row.updated_at === undefined ? {} : { changedAt: row.updated_at.toISOString() })
+      };
     });
+    if (input.includeHistory !== true) return current;
+    const historyLimit = Math.min(Math.max(input.historyLimit ?? 2, 0), 5);
+    const conversationIds = [...new Set(current.filter(({ source }) => source === "conversation").map(({ id }) => id))];
+    if (historyLimit === 0 || conversationIds.length === 0) return current;
+    const historyRows = await this.pool.query<HistoryRow>(`WITH ranked AS (
+      SELECT r.memory_id,r.version,r.kind,r.content,r.occurred_at,r.changed_at,
+        row_number() OVER (PARTITION BY r.memory_id ORDER BY r.version DESC) AS version_rank
+      FROM app.memory_revisions r JOIN app.memories m ON m.id=r.memory_id AND m.agent_id=r.agent_id
+      WHERE r.agent_id=$1 AND r.memory_id=ANY($2::text[]) AND r.version < m.version
+    ) SELECT memory_id,version,kind,content,occurred_at,changed_at FROM ranked WHERE version_rank=1
+      ORDER BY array_position($2::text[],memory_id),version DESC LIMIT $3`, [input.agentId, conversationIds, historyLimit]);
+    const currentById = new Map(current.map((item) => [item.id, item]));
+    return [...current, ...historyRows.rows.map((row, index) => {
+      const source = currentById.get(row.memory_id);
+      return {
+        source: "conversation" as const,
+        id: row.memory_id,
+        kind: row.kind,
+        content: row.content,
+        occurredAt: row.occurred_at.toISOString(),
+        matchedBy: source?.matchedBy ?? ["recency" as const],
+        finalRank: current.length + index + 1,
+        version: row.version,
+        changedAt: row.changed_at.toISOString(),
+        historical: true
+      };
+    })];
   }
 
   async retrieveEvents(input: EventRetrievalInput): Promise<readonly RetrievedEvent[]> {

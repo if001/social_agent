@@ -372,7 +372,10 @@ export const MemorySchema = z.object({
   occurredAt: Instant,
   createdAt: Instant,
   relatedSubjectIds: z.array(Id),
-  evidenceEventIds: z.array(Id)
+  evidenceEventIds: z.array(Id),
+  version: z.number().int().nonnegative().optional(),
+  changedAt: Instant.optional(),
+  historical: z.boolean().optional()
 });
 export type Memory = z.infer<typeof MemorySchema>;
 
@@ -427,7 +430,10 @@ export const RetrievedItemSchema = z.object({
   content: NaturalLanguage,
   occurredAt: Instant,
   matchedBy: z.array(RetrievalSignalSchema),
-  finalRank: z.number().int().positive()
+  finalRank: z.number().int().positive(),
+  version: z.number().int().nonnegative().optional(),
+  changedAt: Instant.optional(),
+  historical: z.boolean().optional()
 });
 export type RetrievedItem = z.infer<typeof RetrievedItemSchema>;
 
@@ -437,7 +443,9 @@ export const MemoryRetrievalTraceSchema = z.object({
   matchedBy: z.array(z.enum(["vector", "keyword", "subject", "recency"])),
   kind: MemorySchema.shape.kind,
   selected: z.boolean(),
-  exclusionReason: z.enum(["rank-limit", "category-diversity", "context-budget"]).optional()
+  exclusionReason: z.enum(["rank-limit", "category-diversity", "context-budget"]).optional(),
+  version: z.number().int().nonnegative().optional(),
+  historical: z.boolean().optional()
 });
 export type MemoryRetrievalTrace = z.infer<typeof MemoryRetrievalTraceSchema>;
 
