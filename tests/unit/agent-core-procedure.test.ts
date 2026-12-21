@@ -29,6 +29,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
     expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量からboredom、受け身の会話からanger");
     expect(agentCoreSystemPrompt).toContain("futureProximity");
+    expect(agentCoreSystemPrompt).toContain("relationship_search");
+    expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
     expect(agentCoreSystemPrompt).toContain("callName");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
