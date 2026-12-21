@@ -170,9 +170,10 @@ export class PostgresAgentContextLoader {
       const concernActivityRows = await this.options.database.db.select({ kind: concernActivities.kind, reason: concernActivities.reason, direction: concernActivities.direction }).from(concernActivities).where(eq(concernActivities.eventId, recentEvent.id));
       const concernProgress = concernActivityRows.some(({ kind, reason }) => kind === "derived" || (kind === "deactivated" && reason === "satisfied"));
       const concernUnresolved = concernActivityRows.some(({ kind, direction }) => kind === "reviewed" && direction === "keep");
-      const integration = (await this.options.database.db.select({ applied: experienceIntegrations.applied }).from(experienceIntegrations).where(eq(experienceIntegrations.sourceEventId, recentEvent.id)).limit(1))[0];
+      const integration = (await this.options.database.db.select({ status: experienceIntegrations.status, applied: experienceIntegrations.applied }).from(experienceIntegrations).where(eq(experienceIntegrations.sourceEventId, recentEvent.id)).limit(1))[0];
       const applied = typeof integration?.applied === "object" && integration.applied !== null ? integration.applied as Record<string, unknown> : undefined;
-      const experienceMemoryCount = typeof applied?.memoryCount === "number" ? applied.memoryCount : 0;
+      const memoryIds = Array.isArray(applied?.memoryIds) ? applied.memoryIds.filter((id): id is string => typeof id === "string") : [];
+      const experienceMemoryCount = integration?.status === "completed" ? memoryIds.length : 0;
       recentRows.push({ event_id: recentEvent.id, agent_id: recentEvent.agentId, event_kind: recentEvent.kind as DomainEvent["kind"], observation: recentEvent.observation, occurred_at: recentEvent.occurredAt, run_id: run?.id ?? null, result: run?.result ?? null, failure_reason: run?.failureReason ?? null, tools, progress_changed: progress.length > 0 || concernProgress, concern_unresolved: concernUnresolved, experience_memory_count: experienceMemoryCount });
     }
     const processState = buildProcessState({

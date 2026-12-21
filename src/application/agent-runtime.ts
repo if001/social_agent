@@ -363,7 +363,7 @@ export class AgentRuntime {
       } else if (event.payload.targetKind === "concern-formation") {
         result = { output: { desire: { focus: "既存の関心を続ける", intention: "rest" }, action: { type: "no-external-action", reason: "active Concernがあるため形成しない" } }, toolExecutions: [] };
       } else {
-        if (this.options.prediction?.beforeResponse !== undefined) {
+        if (event.kind === "message-received" && event.payload.addressing === "direct" && this.options.prediction?.beforeResponse !== undefined) {
           try {
             const prepared = await this.options.prediction.beforeResponse({ event, input }, signal);
             if (prepared !== undefined) {

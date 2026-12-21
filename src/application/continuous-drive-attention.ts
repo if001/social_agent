@@ -23,7 +23,7 @@ export type RewardSignalInput = {
 export function applyCurrentPredictionRewardSignals(existing: readonly AttentionSignal[] | undefined, predictionContext: PredictionContext | undefined): readonly AttentionSignal[] {
   const signals = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, ...(predictionContext === undefined ? {} : { predictionContext }) });
   const base = (existing ?? []).filter(({ targetLabel }) => targetLabel !== "予測と違った出来事");
-  return [...base, ...signals].slice(0, 8);
+  return [...signals, ...base].slice(0, 8);
 }
 
 function predictionAttentionCandidate(prediction: PredictionContext | undefined): AttentionCandidate | undefined {
@@ -37,8 +37,9 @@ function predictionAttentionCandidate(prediction: PredictionContext | undefined)
 
 /** Rebuild prediction-derived AttentionCandidates from the current R_t and prediction context. */
 export function refreshPredictionAttentionCandidate(candidates: readonly AttentionCandidate[] | undefined, rewardSignals: readonly AttentionSignal[], predictionContext?: PredictionContext): readonly AttentionCandidate[] {
-  const base = (candidates ?? []).filter(({ source, targetLabel }) => source !== "prediction" && !(source === "reward" && targetLabel === "予測と違った出来事"));
-  const prediction = rewardSignals.filter(({ targetLabel }) => targetLabel === "予測と違った出来事").map((signal) => AttentionCandidateSchema.parse({
+  const predictionLabels = new Set(["予測と違った出来事", "G3の調査結果"]);
+  const base = (candidates ?? []).filter(({ source, targetLabel }) => source !== "prediction" && !(source === "reward" && predictionLabels.has(targetLabel)));
+  const prediction = rewardSignals.filter(({ targetLabel }) => predictionLabels.has(targetLabel)).map((signal) => AttentionCandidateSchema.parse({
     source: "reward", kind: "reward", targetKind: signal.targetKind, targetLabel: signal.targetLabel, label: signal.targetLabel,
     reason: signal.reason, score: normalized(clamp01(signal.score))
   }));
@@ -48,6 +49,7 @@ export function refreshPredictionAttentionCandidate(candidates: readonly Attenti
 
 /** R_t: a transient view over existing signals. It is not persisted. */
 export function buildRewardSignals(input: RewardSignalInput): readonly AttentionSignal[] {
+  const currentEventSignals: AttentionSignal[] = [];
   const signals: AttentionSignal[] = [];
   if (input.progressChanged) signals.push({ targetKind: "event", targetLabel: "進展した経験", reason: "Concernまたは状態の進展があった", score: 0.65 });
   if (input.runFailure) signals.push({ targetKind: "activity", targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 });
@@ -71,14 +73,14 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
     ...g3.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`),
     ...g3.evaluations.map((evaluation) => `evaluation: ${evaluation.hypothesis} -> ${evaluation.verdict} (${evaluation.uncertainty})`)
   ];
-  if (g3Items.length > 0) signals.push({ targetKind: "event", targetLabel: "G3の調査結果", reason: g3Items.join(" / ").slice(0, 400), score: 0.5 });
+  if (g3Items.length > 0) currentEventSignals.push({ targetKind: "event", targetLabel: "G3の調査結果", reason: g3Items.join(" / ").slice(0, 400), score: 0.5 });
   const evaluations = input.includePredictionError === false ? [] : input.predictionContext?.previousPrediction?.output.predictionEvaluations ?? [];
   const predictionError = evaluations.some(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
   if (predictionError) {
     const evaluation = evaluations.find(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
-    signals.push({ targetKind: "event", targetLabel: "予測と違った出来事", reason: `前回予測との差: ${evaluation?.group ?? "g1"} ${evaluation?.match ?? "unexpected"} / ${evaluation?.surprise ?? "unknown"}`, score: 0.7 });
+    currentEventSignals.push({ targetKind: "event", targetLabel: "予測と違った出来事", reason: `前回予測との差: ${evaluation?.group ?? "g1"} ${evaluation?.match ?? "unexpected"} / ${evaluation?.surprise ?? "unknown"}`, score: 0.7 });
   }
-  return signals.slice(0, 8);
+  return [...currentEventSignals, ...signals].slice(0, 8);
 }
 
 export type ContinuousDriveAttentionInput = {
