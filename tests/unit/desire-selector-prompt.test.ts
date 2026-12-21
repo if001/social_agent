@@ -23,6 +23,7 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("personBasicKnowledge");
     expect(desireSelectorSystemPrompt).toContain("memories");
     expect(desireSelectorSystemPrompt).toContain("emotionEpisodes");
+    expect(desireSelectorSystemPrompt).toContain("residualは対象・原因を持たない");
     expect(desireSelectorSystemPrompt).not.toContain("Mood");
     expect(desireSelectorSystemPrompt).toContain("predictionContext");
     expect(desireSelectorSystemPrompt).toContain("attentionCandidates");

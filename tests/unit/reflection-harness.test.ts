@@ -41,6 +41,7 @@ describe("structured Reflection model", () => {
     expect(concernReflectionModelInput({ ...input, emotionEpisodes })).toMatchObject({ emotionEpisodes });
     expect(targetedReflectionSystemPrompt("concern")).toContain("emotionEpisodes");
     expect(skill("reflection-concern")).toContain("emotionEpisodes");
+    expect(skill("reflection-concern")).toContain("residualは対象・原因を持たない");
     expect(targetedReflectionSystemPrompt("self-change")).toContain("substrate");
   });
 

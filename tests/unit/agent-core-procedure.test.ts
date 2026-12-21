@@ -26,6 +26,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("未解消原因は再評価可");
     expect(agentCoreSystemPrompt).toContain("次Eventから効く");
     expect(agentCoreSystemPrompt).toContain("入力済み感情とEvent評価");
+    expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量からboredom、受け身の会話からanger");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
     expect(agentCoreSystemPrompt).toContain("callName");
     expect(agentCoreSystemPrompt).toContain("no-external-action");
@@ -37,7 +39,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("emotionResolutions");
     expect(agentCoreSystemPrompt).toContain("targetKind");
     expect(agentCoreSystemPrompt).toContain("sourceKinds");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateの反復や刺激の不足から作るboredomはRuntimeがEpisodeを作る");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量からboredom、受け身の会話からangerを作る");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });
