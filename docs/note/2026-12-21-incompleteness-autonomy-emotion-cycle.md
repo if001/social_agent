@@ -223,11 +223,77 @@ Memory・派生モデル・Relationship・Self・Concernの更新
 - 身体的な疲労・空腹・恐怖を導入する
 - 生の実行環境やメモリ内部をモデルへそのまま渡す
 
-## 未決事項
+## 未決事項への推奨
 
-- person_model、Relationship、Selfの形成元をどの単位で保持するか
-- 派生モデルの更新履歴をどこまで保存するか
-- 矛盾するMemory・派生モデルをどのように検索・提示するか
-- 現在の不確かさをConcern、EmotionEpisode、Reflectionのどれへ載せるか
-- 既存のperson_model confidenceとSelfChange uncertaintyを、形成状態として維持するか再整理するか
-- メタ認知用に追加する自己観測の範囲と、そこから生じる新しいネガティブ感情の扱い
+本稿の目的から次の判断を推奨する。
+
+### 1. 形成元の単位
+
+`person_model` と Self は **aspect単位**で形成元を保持する。Relationshipはperson_modelのaspectから作られる現在のviewとして扱い、別のRelationship専用モデルは作らない。
+
+- person_model aspect: 形成元のMemory・Event・Reflection ID、形成時刻、更新時刻
+- Self: self person_modelのaspectと同じ
+- Relationship: 対象subjectのaspect群から現在の関係viewを作る
+- Concern / SelfChange / person_basic_knowledge: 既存のevidence・activity・recordを拡張して使う
+
+### 2. 更新履歴
+
+現在値を最新のAgentの事実モデルとし、その下に**append-onlyの意味変更履歴**を残す。
+
+- Memory: 更新前の内容、根拠Event、更新元、更新時刻を残す
+- person_model aspect: before / after、形成元、更新時刻、更新理由を残す
+- Self / Relationship: person_model aspectの履歴から辿る
+- SelfChange / Concern: 既存のSelfChange record / Concern activityを監査履歴として維持する
+
+当面は履歴を削除せず保持する。保存量が問題になった場合は、削除ではなく保持期間・要約の設計を別途検討する。
+
+### 3. 矛盾の提示
+
+矛盾の真偽を自動判定したり、感情・派生モデルを一つの真実へ自動収束させたりしない。
+
+- 同じsubject・topicに関係するMemoryや派生モデルの候補を、上限付きで同時に想起する
+- 古い版と新しい版が異なる場合は、現在のEventを優先しつつ古い版も時間付きで参照可能にする
+- 矛盾候補は通常の文脈予算を圧迫しないよう、上限と取得条件を設ける
+- 必要ならAgentが`memory_search` / `retrieval_search` / `event_search`で追加確認する
+- 現在のEvent・Tool結果・Reflectionの結果を使って、どの層をどのように更新するかを判断する
+
+### 4. 現在の不確かさの置き場所
+
+- 一時的な不確かさ: 現在のappraisal・Desire・Action選択（確認する、質問する、保留する）で扱う
+- Eventを越えて残る未解消の問い: 既存のConcernとして扱う
+- Self / Relationshipに影響する長期的な不確かさ: ReflectionとSelfChangeの`uncertainty`で扱う
+- 感情としての不安・驚き: EmotionEpisodeで扱う
+
+不確かさ専用の新しい永続テーブルは作らない。
+
+### 5. 既存のconfidenceの扱い
+
+- Memoryにはconfidence / uncertaintyを保存しない
+- `MemoryIntent.confidence`は、Memoryの真実度ではなく**書き込み判断のための入力**として扱う
+- person_model aspectの`confirmed / inferred / uncertain`は、真実の確率ではなく**形成状態**として扱う
+- SelfChangeの`uncertainty`はReflectionの叙述として維持する
+- これらを将来的に廃止・改名するかは、形成元・更新履歴の実装後に再判断する
+
+### 6. メタ認知
+
+まずは既存の`self_get`、`self_change_search`、`substrate_get`、`relationship_search`、`interaction_context_get`で得られる範囲を使う。追加する場合も、次のように限定する。
+
+- 現在の能力・制約
+- 直近のAction・Toolの結果
+- Memory検索の成否や根拠の不足
+- 自己変化・Relationship・Concernの要約
+- 取得できなかったことの明示
+
+生のプロセス、Memory内部、実行環境の負荷・故障は渡さない。メタ認知から新しいネガティブ感情が生じる場合も、検証可能な事実に基づくものとし、実行可能な確認・修復・休止の経路を持つ。
+
+## ユーザー判断が必要な点
+
+以下は目的だけでは一意に決まらないため、ユーザーの判断を仰ぐ。
+
+1. `MemoryIntent.confidence`を書き込みゲートとして残すか、Memoryからconfidence概念を完全に外すか
+2. person_model aspectの`confirmed / inferred / uncertain`を形成状態として残すか、形成元・履歴へ置き換えて廃止するか
+3. メタ認知用の追加観測を導入する範囲。既存のself / substrate / relationshipで足りるか、Tool結果・Memory検索結果なども追加するか
+4. 矛盾候補の想起を自動で行うか、Tool・現在のEventを起点に必要なときだけ行うか
+5. 履歴の保持期間。全履歴を保持するか、件数・期間で制限するか
+
+推奨は、1は「内部の書き込み判断に限定して残す」、2は「形成状態として当面維持し、形成元・履歴の実装後に再判断」、3は「既存の範囲から始める」、4は「上限付きで自動想起し、追加確認はToolで行う」、5は「当面は全履歴を保持する」である。
