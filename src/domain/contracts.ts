@@ -486,7 +486,6 @@ export const MemoryIntentTargetSchema = z.enum(["episodic", "semantic", "self-re
 export const MemoryIntentSchema = z.object({
   content: NaturalLanguage.describe("出来事・得たこと・今後の意味が分かる、次回以降の検索と判断で再利用する具体的で短い経験テキスト"),
   evidenceEventIds: z.array(Id).max(16).describe("このMemoryIntentの根拠となるEvent ID。入力に存在するIDだけを使う"),
-  confidence: z.enum(["high", "medium", "low"]).describe("更新してよい確信度。確率値ではなく離散値"),
   target: MemoryIntentTargetSchema,
   perspective: MemoryPerspectiveSchema.default("self")
 }).strict().describe("予測誤差や観測から作成・更新したいMemoryの意図。視点を明示し、operationや候補Indexは持たない");

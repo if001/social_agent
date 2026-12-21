@@ -95,7 +95,6 @@ export class MemoryWriteService {
       await this.#record(agentId, candidate.id, "no-op", candidate.id, intent.evidenceEventIds, options);
       return { operation: "no-op", memoryId: candidate.id };
     }
-    if (intent.confidence === "low") { await this.#record(agentId, undefined, "no-op", undefined, intent.evidenceEventIds, options); return { operation: "no-op" }; }
     const id = this.ids.next(); const occurredAt = this.now().toISOString();
     await this.client.insert(memories).values({ id, agentId, kind: intent.target, content: intent.content, occurredAt: new Date(occurredAt), createdAt: new Date(occurredAt), evidenceEventIds: intent.evidenceEventIds, version: 0, ...embedding, perspective: intent.perspective });
     if ((options.subjectIds?.length ?? 0) > 0) await this.client.insert(memorySubjects).values((options.subjectIds ?? []).map((subjectId) => ({ memoryId: id, subjectId }))).onConflictDoNothing();
@@ -128,7 +127,7 @@ export class MemoryWriteService {
     if (retained === undefined || derived === undefined) throw new Error("Memory reconciliation split requires two parts");
     await this.client.update(memories).set({ content: retained.content, evidenceEventIds: mergeMemoryEvidence(row.evidence_event_ids, change.evidenceEventIds), ...embeddingColumns(options.embedding), version: sql`${memories.version}+1`, updatedAt: new Date() }).where(and(eq(memories.agentId, agentId), eq(memories.id, row.id)));
     await this.#record(agentId, row.id, "update", row.id, change.evidenceEventIds, options);
-    const result = await this.apply(agentId, { content: derived.content, evidenceEventIds: [...change.evidenceEventIds], confidence: "medium", target: row.kind as MemoryIntent["target"], perspective: row.perspective as MemoryIntent["perspective"] }, { ...options, ...(options.splitEmbedding === undefined ? {} : { embedding: options.splitEmbedding }), intentIndex: -((options.intentIndex ?? 0) + 1), subjectIds: [...row.subjects], candidates: [] });
+    const result = await this.apply(agentId, { content: derived.content, evidenceEventIds: [...change.evidenceEventIds], target: row.kind as MemoryIntent["target"], perspective: row.perspective as MemoryIntent["perspective"] }, { ...options, ...(options.splitEmbedding === undefined ? {} : { embedding: options.splitEmbedding }), intentIndex: -((options.intentIndex ?? 0) + 1), subjectIds: [...row.subjects], candidates: [] });
     if (result.memoryId !== undefined) await this.client.update(memories).set({ evidenceMemoryIds: [row.id], updatedAt: new Date() }).where(and(eq(memories.agentId, agentId), eq(memories.id, result.memoryId)));
   }
 
