@@ -98,10 +98,10 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agent_families WHERE id='drizzle-commit'");
   });
 
-  it("FR-97, NFR-11: self_change_records excludes legacy relationships targets and self fields", async () => {
+  it("FR-97, NFR-11: self_change_records allows relationships while excluding legacy targets and self fields", async () => {
     const rows = (await pool.query<{ conname: string; definition: string }>("SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='app.self_change_records'::regclass AND conname IN ('self_change_records_target_check','self_change_records_self_field_check')")).rows;
     const definitions = rows.map(({ definition }) => definition).join("\n");
-    expect(definitions).not.toContain("relationships");
+    expect(definitions).toContain("relationships");
     expect(definitions).not.toContain("identity");
     expect(definitions).not.toContain("disposition");
     expect(definitions).not.toContain("selfStory");
