@@ -591,7 +591,8 @@ export const ProcessStateSchema = z.object({
   lastIntention: z.string().trim().min(1).max(64).optional(),
   continuousEngagement: z.number().int().nonnegative().max(100),
   selfInitiatedRatio: z.number().min(0).max(1),
-  toolCallLoad: z.number().int().nonnegative().max(1_000)
+  toolCallLoad: z.number().int().nonnegative().max(1_000),
+  repeatedToolCount: z.number().int().nonnegative().max(1_000).optional()
 }).strict().describe("Agentの観測可能な連続処理状態。体の疲労や空腹ではなく、反復・接触・自発Event・Tool実行量を表す");
 export type ProcessState = z.infer<typeof ProcessStateSchema>;
 export const FutureProximitySchema = z.object({

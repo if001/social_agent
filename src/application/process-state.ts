@@ -20,6 +20,29 @@ function toolCount(tools: unknown): number {
   return Array.isArray(tools) ? tools.length : 0;
 }
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (typeof value === "object" && value !== null) return `{${Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right)).map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
+function repeatedToolCount(recent: ProcessStateInput["recent"]): number {
+  const seen = new Set<string>();
+  let repeated = 0;
+  for (const row of recent) {
+    if (!Array.isArray(row.tools)) continue;
+    for (const value of row.tools) {
+      if (typeof value !== "object" || value === null) continue;
+      const tool = value as { readonly tool?: unknown; readonly input?: unknown; readonly result?: unknown; readonly error?: unknown };
+      if (typeof tool.tool !== "string" || tool.error !== null && tool.error !== undefined) continue;
+      const signature = [tool.tool, stableJson(tool.input), stableJson(tool.result)].join("\u0000");
+      if (seen.has(signature)) repeated += 1;
+      else seen.add(signature);
+    }
+  }
+  return repeated;
+}
+
 /** Builds the observable process state used for saturation and affect. */
 export function buildProcessState(input: ProcessStateInput): ProcessState {
   const window: string[] = [];
@@ -51,7 +74,8 @@ export function buildProcessState(input: ProcessStateInput): ProcessState {
     ...(lastIntention === undefined ? {} : { lastIntention }),
     continuousEngagement,
     selfInitiatedRatio: total === 0 ? 0 : selfInitiated / total,
-    toolCallLoad: input.recent.reduce((sum, row) => sum + toolCount(row.tools), 0)
+    toolCallLoad: input.recent.reduce((sum, row) => sum + toolCount(row.tools), 0),
+    repeatedToolCount: repeatedToolCount(input.recent)
   };
 }
 
@@ -75,6 +99,6 @@ export function processStateEmotionAppraisals(state: ProcessState | undefined, c
   if (state.continuousEngagement >= 3 && state.selfInitiatedRatio <= 0.25) {
     appraisals.push({ emotion: "anger", targetKind: "situation", targetLabel: "現在の会話の進み方", causeLabel: "受け身のやり取りが続いている", sourceKinds: ["relationship"], intensity: state.continuousEngagement >= 5 ? 2 : 1 });
   }
-  if (state.toolCallLoad >= 8) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "Tool実行の多さ", sourceKinds: ["stimulation"], intensity: 1 });
+  if ((state.repeatedToolCount ?? 0) >= 2) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "同じTool実行の反復", sourceKinds: ["stimulation"], intensity: 1 });
   return appraisals;
 }
