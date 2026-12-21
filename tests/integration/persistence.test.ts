@@ -1156,16 +1156,17 @@ describeDatabase("PostgreSQL persistence", () => {
     const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator(["self-change-id", "self-change-record-relationship", "self-change-record-self", "self-change-record-extra"]), () => new Date("2026-03-02T00:00:00Z"));
     await pool.query("UPDATE person_model_aspects SET summary='Changed Story' WHERE person_model_id='self:self-change-agent' AND aspect='values'");
     const refreshed = await repository.refresh(session);
-    await pool.query("UPDATE person_model_aspects SET summary='New relationship' WHERE person_model_id='other:self-change-agent:user-main' AND aspect='character'");
+    await pool.query("UPDATE person_model_aspects SET summary='New relationship', confidence='confirmed' WHERE person_model_id='other:self-change-agent:user-main' AND aspect='character'");
     expect(refreshed.stateChanges).toContainEqual({ target: "self", operation: "set" });
-    await repository.beginTarget(refreshed, "self-change");
-    await repository.commitTarget(refreshed, "self-change", { output: { selfChange: { changed: "Relationshipと自己理解が更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } }, toolExecutions: [] });
+    const refreshedAfterRelationship = await repository.refresh(refreshed);
+    await repository.beginTarget(refreshedAfterRelationship, "self-change");
+    await repository.commitTarget(refreshedAfterRelationship, "self-change", { output: { selfChange: { changed: "Relationshipと自己理解が更新された", preserved: "他の関係は維持された", reason: "経験を照合した", uncertainty: "変化の程度は不明" } }, toolExecutions: [] });
     const change = (await pool.query<{ changed: string }>("SELECT changed FROM self_changes WHERE agent_id=$1", [agentId])).rows[0];
     expect(change?.changed).toContain("Relationshipと自己理解が更新された");
     expect((await pool.query("SELECT target,field,subject_id FROM self_change_records WHERE self_change_id='self-change-id' ORDER BY target,field NULLS FIRST")).rows).toEqual([{ target: "relationships", field: null, subject_id: "user-main" }, { target: "self", field: "values", subject_id: null }]);
     expect((await pool.query("SELECT id FROM memories WHERE agent_id=$1 AND kind='self-change'", [agentId])).rowCount).toBe(0);
     await expect(repository.searchSelfChanges(agentId, "Relationship", 5)).resolves.toEqual([expect.objectContaining({ changed: "Relationshipと自己理解が更新された" })]);
-    const after = await repository.refresh(refreshed);
+    const after = await repository.refresh(refreshedAfterRelationship);
     expect(after.recentSelfChange?.changed).toBe("Relationshipと自己理解が更新された");
     const loader = new PostgresAgentContextLoader({
       database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["self-change-loader-run"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
