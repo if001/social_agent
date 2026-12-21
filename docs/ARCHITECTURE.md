@@ -150,7 +150,7 @@ Domain上の最終Actionは次の2種類である。
 
 Tool利用とユーザーへの発話判断は独立する。自律探索はAgent自身のDesireを満たすために行い、発話は独り言、仮説、感情、反論、途中経過、またはAgentが知りたい具体的な事実への問いとして`respond`できる。Toolを使わなくても発話でき、退屈・面倒・期待外れ・別の関心を理由に探索を先送り、中断、脱線、方法変更してよい。ただし完了・予約・根拠を偽らない。Scheduled Taskは自由な探索ではなく、役割・約束として処理する。反対に、Actionを生成しない内部Eventは`no-external-action`で完了できる。ただしidleでは選択できず、情報が不十分なら`respond`でその旨を伝える。ユーザーからの返信待ちは発話を控える理由にしない。夜間は設定された時間帯にidle Eventを発生させず、次の許可時刻へ再スケジュールする。
 
-Agent CoreはAssessmentとActionだけを返す。RuntimeがAssessmentからEmotionEpisodeを、Event transactionがMemory意図を確定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / deactivate / progressは、`ConcernLifecycle`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。
+Agent CoreはAssessmentとActionだけを返す。RuntimeがAssessmentからEmotionEpisodeを、Event transactionがMemory意図を確定する。通常Agent CoreはConcernを提案・選択しない。Concernのcreate / deactivate / progressは、`ConcernLifecycle`と共通lifecycle commitを通じて確定する。RuntimeがAgent所有権、状態遷移、versionを検証し、DB metadataやIDは通常コードが付与する。G1/G2/ReflectionのMemoryIntentはmemory-update Eventで適用する。Agent CoreはMemory・person_model・Relationshipを現在の事実モデルとして扱い、現在Eventとのずれを感情評価へ渡す。真偽を自動確定せず、既存Toolで確認する。
 
 G3結果のMainAgent再判断は通常のAgent Loopに通す。`prediction-g3-result` Eventは、Agent自身に共有する動機がある場合だけ発話し、`no-external-action`を正常系として許容する。`prediction-g3`と`memory-update` EventはActionを生成しない。
 

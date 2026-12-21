@@ -15,7 +15,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("現在の事実:");
     expect(agentCoreSystemPrompt).toContain("desirePolicy");
     expect(agentCoreSystemPrompt).toContain("concern_get");
-    expect(agentCoreSystemPrompt).toContain("同じ質問・説明の繰り返しを避け");
+    expect(agentCoreSystemPrompt).toContain("同じ質問・説明の反復を避け");
     expect(agentCoreSystemPrompt).toContain("複数のToolを組み合わせてよい");
     expect(agentCoreSystemPrompt).toContain("scheduled_task_list");
     expect(agentCoreSystemPrompt).toContain("保存結果を確認");
@@ -23,7 +23,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("発話の有無はDesire");
     expect(agentCoreSystemPrompt).toContain("他の許可Eventはschema条件");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
-    expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
+    expect(agentCoreSystemPrompt).toContain("物理的身体");
     expect(agentCoreSystemPrompt).toContain("再評価してよい");
     expect(agentCoreSystemPrompt).toContain("次Eventから効く");
     expect(agentCoreSystemPrompt).toContain("入力済みemotionEpisodesとrewardSignalsを使い、今回返す評価は使わない");
@@ -52,6 +52,13 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("受け身の会話でsituationへのanger");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
+    expect(agentCoreSystemPrompt).toContain("現在の事実モデル");
+    expect(agentCoreSystemPrompt).toContain("古さ・誤認・食い違い");
+    expect(agentCoreSystemPrompt).toContain("真偽を自動確定せず");
+    expect(agentCoreSystemPrompt).toContain("確認・質問・保留・Reflection");
+    expect(agentCoreSystemPrompt).toContain("誤認・誤解に基づく感情も許容");
+    expect(agentCoreSystemPrompt).toContain("事実主張と感情評価を分ける");
+    for (const modelTool of ["self_get", "self_change_search", "substrate_get", "relationship_search", "interaction_context_get", "event_search", "memory_search", "retrieval_search", "concern_get"]) expect(agentCoreSystemPrompt).toContain(modelTool);
   });
 
   it("aligns the action range in response and concern-formation skills", () => {
@@ -67,6 +74,12 @@ describe("Agent Core procedure", () => {
     expect(skill("concern-due")).toContain("Agent Coreを呼ばず");
     expect(skill("concern-formation")).toContain("Agent Coreを経由しないruntime経路");
     expect(response).toContain("interaction_context_get");
+    expect(response).toContain("現在の事実モデル");
+    expect(response).toContain("真偽を自動確定しない");
+    expect(response).toContain("確認する・質問する・保留する・Reflectionへ渡す");
+    expect(response).toContain("誤認・誤解に基づく感情は許容");
+    expect(response).toContain("事実主張と感情評価を分け");
+    expect(response).toContain("追加の観測Toolは導入しない");
   });
 
   it("FR-9: model-facing schema describes unresolved re-appraisal consistently", () => {
