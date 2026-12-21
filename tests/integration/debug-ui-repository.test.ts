@@ -62,6 +62,7 @@ describeDatabase("Debug UI repository", () => {
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('debug-person-model','character','落ち着いて判断する') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-multi-person-model','debug-agent','debug-multi','1') ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('debug-multi-person-model','character','傾向'),('debug-multi-person-model','values','価値') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
+    await database.pool.query("UPDATE person_model_aspects SET source_kind='initial-self' WHERE person_model_id IN ('debug-self-model','debug-person-model','debug-multi-person-model')");
     await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','user-main','debug-cluster',1) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('debug-concern','debug-agent','展示の比較','[\"curiosity\"]','active')");
     await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,direction,occurred_at) VALUES ('debug-keep-activity','debug-concern','reviewed','keep',$1)", [at]);

@@ -10,8 +10,8 @@ const view = (aspects: PersonModelView["aspects"]) => PersonModelViewSchema.pars
 describe("person model unfilled aspects", () => {
   it("FR-90: includes missing and empty aspects and excludes named aspects", () => {
     const model = view([
-      { aspect: "character", summary: "落ち着いて判断する", updatedAt: "2026-12-14T00:00:00.000Z" },
-      { aspect: "values", summary: "根拠を重視する", updatedAt: "2026-12-14T00:00:00.000Z" }
+      { aspect: "character", summary: "落ち着いて判断する", sourceKind: "initial-self", updatedAt: "2026-12-14T00:00:00.000Z" },
+      { aspect: "values", summary: "根拠を重視する", sourceKind: "initial-self", updatedAt: "2026-12-14T00:00:00.000Z" }
     ]);
     const gaps = unfilledPersonModelAspects(model);
     expect(gaps.map(({ aspect }) => aspect)).toEqual(["communicationStyle", "boundaries", "stance"]);
@@ -29,7 +29,12 @@ describe("person model unfilled aspects", () => {
   });
 
   it("FR-90: treats an empty summary as unfilled", () => {
-    const model = { ...view([]), aspects: [{ aspect: "character", summary: "   ", updatedAt: "2026-12-14T00:00:00.000Z" }] } as PersonModelView;
+    const model = { ...view([]), aspects: [{ aspect: "character", summary: "   ", sourceKind: "initial-self", updatedAt: "2026-12-14T00:00:00.000Z" }] } as PersonModelView;
+    expect(unfilledPersonModelAspects(model).map(({ aspect }) => aspect)).toEqual(["character", "values", "communicationStyle", "boundaries", "stance"]);
+  });
+
+  it("FR-90: treats an aspect without a formation source as unfilled", () => {
+    const model = { ...view([]), aspects: [{ aspect: "character", summary: "形成元なし", updatedAt: "2026-12-14T00:00:00.000Z" }] } as PersonModelView;
     expect(unfilledPersonModelAspects(model).map(({ aspect }) => aspect)).toEqual(["character", "values", "communicationStyle", "boundaries", "stance"]);
   });
 });

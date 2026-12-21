@@ -82,9 +82,13 @@ export function aspectCoverage(model: PersonModelView): number {
     const weight = personAspectWeights[aspect];
     denominator += weight;
     const record = model.aspects.find((item) => item.aspect === aspect);
-    if (record !== undefined && record.summary.trim() !== "") numerator += weight;
+    if (record !== undefined && record.summary.trim() !== "" && aspectHasFormationSource(record)) numerator += weight;
   }
   return denominator === 0 ? 0 : numerator / denominator;
+}
+
+function aspectHasFormationSource(record: PersonModelView["aspects"][number]): boolean {
+  return (record.sourceKind !== undefined && record.sourceKind !== "unknown") || (record.evidenceMemoryIds?.length ?? 0) > 0 || (record.evidenceEventIds?.length ?? 0) > 0 || record.sourceReflectionId !== undefined;
 }
 
 function median(values: readonly number[]): number {

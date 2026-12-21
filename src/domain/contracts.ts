@@ -269,10 +269,16 @@ export const PersonModelRecordSchema = z.object({
   updatedAt: z.string()
 }).strict();
 export type PersonModelRecord = z.infer<typeof PersonModelRecordSchema>;
+export const PersonModelAspectSourceKindSchema = z.enum(["initial-self", "reflection", "runtime", "backfill", "unknown"]);
+export type PersonModelAspectSourceKind = z.infer<typeof PersonModelAspectSourceKindSchema>;
 export const PersonModelAspectRecordSchema = z.object({
   aspect: PersonModelAspectSchema,
   summary: z.string().trim().min(1).max(1000),
-  updatedAt: z.string()
+  updatedAt: z.string(),
+  sourceKind: PersonModelAspectSourceKindSchema.optional(),
+  evidenceMemoryIds: z.array(Id).max(16).optional(),
+  evidenceEventIds: z.array(Id).max(16).optional(),
+  sourceReflectionId: Id.optional()
 }).strict();
 export type PersonModelAspectRecord = z.infer<typeof PersonModelAspectRecordSchema>;
 export const PersonModelViewSchema = z.object({
