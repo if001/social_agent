@@ -162,8 +162,13 @@ function addAppraisal(episodes: EmotionEpisode[], appraisal: EmotionAppraisal, o
  * The function is independent of storage. The caller persists the returned
  * changed rows with the Event and Action in the same transaction.
  */
-function appraisalKey(appraisal: Pick<EmotionAppraisal, "emotion" | "targetKind" | "targetLabel" | "causeLabel">): string {
-  return `${appraisal.emotion}\u0000${appraisal.targetKind}\u0000${appraisal.targetLabel}\u0000${appraisal.causeLabel ?? ""}`;
+function appraisalTargetId(appraisal: EmotionAppraisal, input: EmotionEventInput): string | undefined {
+  return input.resolveTargetId?.(appraisal, "appraisal") ?? (appraisal.targetKind === "self" ? input.agentId : appraisal.targetKind === "event" ? input.eventId : undefined);
+}
+
+function appraisalKey(appraisal: Pick<EmotionAppraisal, "emotion" | "targetKind" | "targetLabel" | "causeLabel">, targetId: string | undefined): string {
+  const target = targetId === undefined ? `label:${appraisal.targetLabel}` : `id:${targetId}`;
+  return `${appraisal.emotion}\u0000${appraisal.targetKind}\u0000${target}\u0000${appraisal.causeLabel ?? ""}`;
 }
 
 export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult {
@@ -177,10 +182,10 @@ export function applyEmotionEvent(input: EmotionEventInput): EmotionEventResult 
   }
   const agentAppraisals = (input.appraisals ?? []).map((appraisal) => EmotionAppraisalSchema.parse(appraisal));
   const processAppraisals = (input.processAppraisals ?? []).map((appraisal) => EmotionAppraisalSchema.parse(appraisal));
-  const agentKeys = new Set(agentAppraisals.map(appraisalKey));
+  const agentKeys = new Set(agentAppraisals.map((appraisal) => appraisalKey(appraisal, appraisalTargetId(appraisal, input))));
   for (const appraisal of agentAppraisals) addAppraisal(next, appraisal, "agent", input);
   for (const appraisal of processAppraisals) {
-    if (!agentKeys.has(appraisalKey(appraisal))) addAppraisal(next, appraisal, "process", input);
+    if (!agentKeys.has(appraisalKey(appraisal, appraisalTargetId(appraisal, input)))) addAppraisal(next, appraisal, "process", input);
   }
   const changed = next.filter((episode) => {
     const previous = before.find(({ id }) => id === episode.id);

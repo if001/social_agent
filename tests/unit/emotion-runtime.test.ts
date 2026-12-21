@@ -178,6 +178,25 @@ describe("FR-9: target-directed emotion episodes", () => {
     expect(result.episodes[0]).toMatchObject({ intensity: 40, sourceKinds: ["stimulation"] });
   });
 
+  it("FR-9: canonical target IDs prevent duplicate ProcessState appraisals despite different labels", () => {
+    const agent = { emotion: "boredom" as const, targetKind: "subject" as const, targetLabel: "アオ", causeLabel: "同じ原因", sourceKinds: ["stimulation" as const], intensity: 2 };
+    const process = { ...agent, targetLabel: "Aオ" };
+    const resolved = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-canonical", occurredAt: at, episodes: [],
+      appraisals: [agent], processAppraisals: [process],
+      resolveTargetId: () => "user-main", newId: () => "episode-canonical"
+    });
+    expect(resolved.episodes).toHaveLength(1);
+    expect(resolved.episodes[0]).toMatchObject({ targetId: "user-main", intensity: 40 });
+
+    const different = applyEmotionEvent({
+      agentId: "agent-a", eventId: "event-canonical-2", occurredAt: at, episodes: [],
+      appraisals: [agent], processAppraisals: [process],
+      resolveTargetId: (target) => target.targetLabel === "アオ" ? "user-aka" : "user-shiro", newId: () => "unused"
+    });
+    expect(different.episodes).toHaveLength(2);
+  });
+
   it("FR-9: preserves an active future-targeted emotion while the known future Event approaches", () => {
     const future = episode({ emotion: "anxiety", targetKind: "future", targetLabel: "明日の予定", causeLabel: "結果が未確定", intensity: 80 });
     const preserved = applyEmotionEvent({ agentId: "agent-a", eventId: "event-future", occurredAt: at, episodes: [future], futureProximity: { approaching: true }, newId: () => "unused" });

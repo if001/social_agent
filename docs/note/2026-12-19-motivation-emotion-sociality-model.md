@@ -415,7 +415,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、G3のfindings/hypotheses/evaluations、Experience Integrationが形成したMemory、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
 - Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。Experience IntegrationはMemoryを形成した場合だけ独立signalにし、Experience内容そのものはEvent Experience・Memory・Observationから扱う。
 - `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
-- Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。
+- Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。対象同一性はcanonical target IDを優先し、IDがない場合だけlabel比較する。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
 - AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
 - expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。対象一致の主感情がある場合も対象外の残響を落とさず、直接の行動指示にせず語調の漏れとして残す。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
