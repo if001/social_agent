@@ -121,7 +121,7 @@ export type EpisodicMemory = z.infer<typeof EpisodicMemorySchema>;
 export const EventAssessmentSchema = z.object({
   emotions: z.array(EmotionAppraisalSchema).max(3).optional(),
   emotionResolutions: z.array(EmotionResolutionSchema).max(5).optional()
-}).strict().describe("今回のEventで生じた対象付き感情評価と、対象が解消した感情の指定");
+}).strict().describe("今回のEventで生じた、または未解消の原因・対象を再評価した対象付き感情評価と、対象が解消した感情の指定");
 export type EventAssessment = z.infer<typeof EventAssessmentSchema>;
 
 
