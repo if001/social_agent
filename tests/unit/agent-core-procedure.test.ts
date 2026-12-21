@@ -48,7 +48,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("emotionResolutions");
     expect(agentCoreSystemPrompt).toContain("targetKind");
     expect(agentCoreSystemPrompt).toContain("sourceKinds");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量でboredom（activity／同じ意図の反復・Tool実行の多さ）、受け身の会話でsituationへのanger");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは同じ意図・Tool結果の反復でboredom");
+    expect(agentCoreSystemPrompt).toContain("受け身の会話でsituationへのanger");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });
