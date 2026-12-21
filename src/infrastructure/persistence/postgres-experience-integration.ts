@@ -55,8 +55,7 @@ export class PostgresExperienceIntegrationRepository implements ExperienceIntegr
           content: candidate.content,
           target: candidate.target,
           perspective: candidate.perspective,
-          evidenceEventIds: [input.sourceEvent.id],
-          confidence: "medium"
+          evidenceEventIds: [input.sourceEvent.id]
         };
         const options: MemoryWriteOptions = { sourceEventId: input.sourceEvent.id, sourceRunId: input.sourceRunId, sourceKind: "experience-integration", sourceId: input.integrationId, intentIndex: 10_000 + index, subjectIds: subjects[index] ?? [], ...(embeddings[index] === undefined ? {} : { embedding: embeddings[index] }) };
         failedIntent = intent; failedOptions = options;

@@ -5,9 +5,9 @@ import { mergeMemoryEvidence } from "../../src/infrastructure/persistence/memory
 
 describe("FR-57, NFR-15, AC-12, AC-17: MemoryWriteService", () => {
   it("AC-17: rejects Relationship and Concern as MemoryIntent targets", () => {
-    expect(MemoryIntentSchema.safeParse({ content: "関係", evidenceEventIds: [], confidence: "medium", target: "relationship" }).success).toBe(false);
-    expect(MemoryIntentSchema.safeParse({ content: "関係", evidenceEventIds: [], confidence: "medium", target: "semantic" }).success).toBe(true);
-    expect(MemoryIntentSchema.safeParse({ content: "自分の探索経験", reason: "次の方法を選ぶ", evidenceEventIds: ["event-1"], confidence: "medium", target: "episodic", perspective: "self", purpose: "user-context" }).success).toBe(false);
+    expect(MemoryIntentSchema.safeParse({ content: "関係", evidenceEventIds: [], target: "relationship" }).success).toBe(false);
+    expect(MemoryIntentSchema.safeParse({ content: "関係", evidenceEventIds: [], target: "semantic" }).success).toBe(true);
+    expect(MemoryIntentSchema.safeParse({ content: "自分の探索経験", reason: "次の方法を選ぶ", evidenceEventIds: ["event-1"], target: "episodic", perspective: "self", purpose: "user-context" }).success).toBe(false);
   });
 
   it("NFR-7: keeps evidence within sixteen IDs and prioritizes new evidence", () => {

@@ -8,7 +8,7 @@ import { createIntegrationDatabase, integrationDatabaseConfigured } from "../sup
 
 const describeDatabase = integrationDatabaseConfigured() ? describe : describe.skip;
 
-const intent = (overrides: Partial<MemoryIntent> = {}): MemoryIntent => ({ content: "ユーザーAは技術の話を好む。次の対話で再利用する。", evidenceEventIds: ["event-1"], confidence: "medium", target: "semantic", perspective: "user", ...overrides });
+const intent = (overrides: Partial<MemoryIntent> = {}): MemoryIntent => ({ content: "ユーザーAは技術の話を好む。次の対話で再利用する。", evidenceEventIds: ["event-1"], target: "semantic", perspective: "user", ...overrides });
 
 describeDatabase("MemoryWriteService", () => {
   let database: ReturnType<typeof createIntegrationDatabase>;
@@ -59,12 +59,6 @@ describeDatabase("MemoryWriteService", () => {
       await writer.reconcile("a", { memoryId: "reconcile-embedding", operation: "update", content: "更新後の内容", evidenceEventIds: ["event-1"] }, { sourceEventId: "event-1", intentIndex: 0, embedding: { status: "ready", vector, model: "fake", dimension: 768 } });
     });
     expect((await pool.query<{ content: string; embedding_model: string; has_embedding: boolean }>("SELECT content,embedding_model,embedding IS NOT NULL AS has_embedding FROM memories WHERE id='reconcile-embedding'")).rows[0]).toEqual({ content: "更新後の内容", embedding_model: "fake", has_embedding: true });
-  });
-
-  it("FR-56, FR-57, AC-12: does not create a low-confidence unmatched intent and records no-op", async () => {
-    await service(async (_client, writer) => { await expect(writer.apply("a", intent({ content: "低確度の推測", confidence: "low" }))).resolves.toEqual({ operation: "no-op" }); });
-    expect((await pool.query("SELECT id FROM memories WHERE content='低確度の推測'")).rowCount).toBe(0);
-    expect((await pool.query("SELECT operation FROM memory_mutations WHERE agent_id='a' ORDER BY created_at DESC LIMIT 1")).rows[0]).toEqual({ operation: "no-op" });
   });
 
   it("FR-116, NFR-15, AC-12: is idempotent for the same sourceEventId and intentIndex", async () => {
