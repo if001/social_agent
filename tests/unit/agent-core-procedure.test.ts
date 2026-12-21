@@ -26,14 +26,15 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
     expect(agentCoreSystemPrompt).toContain("再評価してよい");
     expect(agentCoreSystemPrompt).toContain("次Eventから効く");
-    expect(agentCoreSystemPrompt).toContain("入力済みemotionEpisodesとrewardSignalsだけを使う");
+    expect(agentCoreSystemPrompt).toContain("入力済みemotionEpisodesとrewardSignalsを使い、今回返す評価は使わない");
     expect(agentCoreSystemPrompt).not.toContain("Event評価");
     expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
     expect(agentCoreSystemPrompt).toContain("situationへのanger");
     expect(agentCoreSystemPrompt).toContain("現在の会話の進み方");
     expect(agentCoreSystemPrompt).toContain("原因は既知時のみ");
     expect(agentCoreSystemPrompt).toContain("futureProximity");
-    expect(agentCoreSystemPrompt).toContain("approaching=trueならactiveなfuture感情は減衰しない");
+    expect(agentCoreSystemPrompt).toContain("approaching=trueならactiveなfuture感情は減衰せず");
+    expect(agentCoreSystemPrompt).toContain("未来の予定は感情評価の判断材料");
     expect(agentCoreSystemPrompt).toContain("relationship_search");
     expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
@@ -47,7 +48,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("emotionResolutions");
     expect(agentCoreSystemPrompt).toContain("targetKind");
     expect(agentCoreSystemPrompt).toContain("sourceKinds");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量でboredom、受け身の会話でsituationへのanger");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量でboredom（activity／同じ意図の反復・Tool実行の多さ）、受け身の会話でsituationへのanger");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });

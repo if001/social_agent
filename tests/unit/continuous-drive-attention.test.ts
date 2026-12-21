@@ -75,6 +75,7 @@ describe("continuous drive attention", () => {
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "G3の調査結果", reason: expect.stringContaining("finding: 確認済み") }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "G3の調査結果", reason: expect.stringContaining("evaluation: 未確定 -> supported") }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "経験が記憶として固定された", reason: expect.stringContaining("2件") }));
+    expect(buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, experienceMemoryCount: 0 })).not.toContainEqual(expect.objectContaining({ targetLabel: "経験が記憶として固定された" }));
   });
 
   it("FR-9: prioritizes G3 and current prediction signals over aggregate R_t signals", () => {
@@ -95,6 +96,18 @@ describe("continuous drive attention", () => {
   it("FR-9: replaces the stale prediction signal with the current prediction evaluation", () => {
     const signals = applyCurrentPredictionRewardSignals([{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "古い予測誤差", score: 0.7 }], { agentId: "agent-a", previousPrediction: { id: "prediction-2", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2", match: "unexpected", surprise: "medium", interpretation: "新しい観測との差" }] } }, memoryCandidates: [] });
     expect(signals).toEqual([expect.objectContaining({ targetLabel: "予測と違った出来事", reason: expect.stringContaining("g2 unexpected / medium") })]);
+  });
+
+  it("FR-9: refreshes G3 and prediction reward candidates with current R_t", () => {
+    const candidates = refreshPredictionAttentionCandidate([], [{ targetKind: "event", targetLabel: "G3の調査結果", reason: "G3", score: 0.5 }, { targetKind: "event", targetLabel: "予測と違った出来事", reason: "現在", score: 0.7 }]);
+    expect(candidates).toContainEqual(expect.objectContaining({ source: "reward", targetLabel: "G3の調査結果" }));
+    expect(candidates).toContainEqual(expect.objectContaining({ source: "reward", targetLabel: "予測と違った出来事" }));
+  });
+
+  it("FR-9: keeps current prediction signal when the base R_t is full", () => {
+    const base = Array.from({ length: 8 }, (_, index) => ({ targetKind: "activity" as const, targetLabel: `signal-${String(index)}`, reason: "集約", score: 0.5 }));
+    const signals = applyCurrentPredictionRewardSignals(base, { agentId: "agent-a", previousPrediction: { id: "p", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2", match: "unexpected", surprise: "high", interpretation: "差" }] } }, memoryCandidates: [] });
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
   });
 
   it("FR-9: refreshes the prediction reward candidate with current R_t", () => {

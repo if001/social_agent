@@ -965,6 +965,15 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "未解消のConcern" }));
     expect(loaded.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "経験が記憶として固定された" }));
     expect(loaded.attentionCandidates?.some(({ source, targetLabel }) => source === "reward" && targetLabel === "失敗した実行")).toBe(true);
+    await pool.query("UPDATE experience_integrations SET applied='{\"memoryCount\":2,\"memoryIds\":[]}' WHERE id='reward-context-integration'");
+    const noMemoryLoader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["reward-context-current-run-empty"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const noMemory = await noMemoryLoader.load({ id: currentEventId, agentId, kind: "internal", occurredAt: fixtureInstant, payload: {} });
+    expect(noMemory.rewardSignals ?? []).not.toContainEqual(expect.objectContaining({ targetLabel: "経験が記憶として固定された" }));
     const newerEventId = "reward-context-newer";
     await pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at,created_at) VALUES ($1,$2,'internal',$3,'test','completed','2026-01-02T02:04:05.000Z','2026-01-02T02:04:05.000Z')", [newerEventId, agentId, { summary: "より新しいEvent" }]);
     const newerLoader = new PostgresAgentContextLoader({
@@ -991,14 +1000,24 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
     const predictionContext = { agentId, previousPrediction: { id: "prediction-old", createdAt: "2026-01-01T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2" as const, match: "unexpected" as const, surprise: "high" as const, interpretation: "古い誤差" }] } }, memoryCandidates: [] };
     const loader = new PostgresAgentContextLoader({
-      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["prediction-direct-run-1", "prediction-direct-run-2"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["prediction-direct-run-1", "prediction-direct-run-2", "prediction-direct-run-3", "prediction-direct-run-4", "prediction-direct-run-5", "prediction-direct-run-6"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
       predictionRepository: { save: () => Promise.resolve(), latest: () => Promise.resolve(undefined), context: () => Promise.resolve(predictionContext) },
       retrievalService: { retrieve: () => Promise.resolve([]) },
       budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
       limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
     });
-    const internal = await loader.load({ id: "prediction-direct-internal", agentId, kind: "internal", occurredAt: fixtureInstant, payload: { subjectId: "user-main" } });
-    expect(internal.rewardSignals ?? []).not.toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+    const nonDirectEvents = [
+      { id: "prediction-direct-internal", kind: "internal" as const, payload: { subjectId: "user-main" } },
+      { id: "prediction-direct-idle", kind: "internal" as const, payload: { subjectId: "user-main", targetKind: "idle" } },
+      { id: "prediction-direct-observed", kind: "message-received" as const, payload: { text: "observed", senderKind: "peer", addressing: "observed", subjectId: "user-main" } },
+      { id: "prediction-direct-scheduled", kind: "system" as const, payload: { subjectId: "user-main", targetKind: "scheduled-task" } },
+      { id: "prediction-direct-g3", kind: "internal" as const, payload: { subjectId: "user-main", targetKind: "prediction-g3-result", output: { findings: ["G3 finding"], hypotheses: [], evaluations: [] } } }
+    ];
+    for (const event of nonDirectEvents) {
+      const result = await loader.load({ id: event.id, agentId, kind: event.kind, occurredAt: fixtureInstant, payload: event.payload });
+      expect(result.rewardSignals ?? []).not.toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+      if (event.id === "prediction-direct-g3") expect(result.rewardSignals ?? []).toContainEqual(expect.objectContaining({ targetLabel: "G3の調査結果" }));
+    }
     const direct = await loader.load({ id: "prediction-direct-message", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
     expect(direct.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
@@ -1183,6 +1202,7 @@ describeDatabase("PostgreSQL persistence", () => {
     const change = (await pool.query<{ changed: string }>("SELECT changed FROM self_changes WHERE agent_id=$1", [agentId])).rows[0];
     expect(change?.changed).toContain("Relationshipと自己理解が更新された");
     expect((await pool.query("SELECT target,field,subject_id FROM self_change_records WHERE self_change_id='self-change-id' ORDER BY target,field NULLS FIRST")).rows).toEqual([{ target: "relationships", field: null, subject_id: "user-main" }, { target: "self", field: "values", subject_id: null }]);
+    expect((await pool.query("SELECT before,after FROM self_change_records WHERE self_change_id='self-change-id' AND target='relationships'")).rows).toEqual([{ before: { character: { summary: "Old relationship", confidence: "inferred" } }, after: { character: { summary: "New relationship", confidence: "confirmed" } } }]);
     expect((await pool.query("SELECT id FROM memories WHERE agent_id=$1 AND kind='self-change'", [agentId])).rowCount).toBe(0);
     await expect(repository.searchSelfChanges(agentId, "Relationship", 5)).resolves.toEqual([expect.objectContaining({ changed: "Relationshipと自己理解が更新された" })]);
     const after = await repository.refresh(refreshedAfterRelationship);
