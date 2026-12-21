@@ -39,12 +39,12 @@ describeDatabase("reset runtime", () => {
     expect((await pool.query<{ version: number }>("SELECT version FROM agent_states")).rows[0]?.version).toBe(99);
     await access(`${root}/message.json`);
     await lock.query("SELECT pg_advisory_unlock_all()");
-    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,confidence) SELECT id,'communicationStyle','learned','inferred' FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1", [config.agent.id]);
-    await pool.query("UPDATE person_model_aspects SET summary='changed', confidence='uncertain' WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1)", [config.agent.id]);
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) SELECT id,'communicationStyle','learned' FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1", [config.agent.id]);
+    await pool.query("UPDATE person_model_aspects SET summary='changed' WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1)", [config.agent.id]);
     const result = await resetRuntime(pool, [config], [root]);
     archived = result.archivedDirectories;
-    const resetSelf = await pool.query<{ aspect: string; summary: string; confidence: string }>("SELECT pa.aspect,pa.summary,pa.confidence FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id]);
-    expect(resetSelf.rows).toMatchObject([{ aspect: "character", confidence: "confirmed" }, { aspect: "values", confidence: "inferred" }]);
+    const resetSelf = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id]);
+    expect(resetSelf.rows).toMatchObject([{ aspect: "character" }, { aspect: "values" }]);
     expect(resetSelf.rows).toHaveLength(2);
     expect(resetSelf.rows[0]?.summary).not.toBe("changed");
     const resetState = (await pool.query<{ version: number }>("SELECT version FROM agent_states")).rows[0];

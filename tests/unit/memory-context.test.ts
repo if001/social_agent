@@ -66,7 +66,7 @@ describe("embedding and context", () => {
   it("NFR-3: builds a bounded deterministic query from observation and canonical state", () => {
     const input = agentCoreInputFixture();
     input.state = { ...input.state };
-    input.otherPersonModels = [{ id: "pm-user", observerAgentId: input.run.agentId, subjectId: "user", version: 0, aspects: [{ aspect: "character", summary: "発表準備を率直に相談する関係", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
+    input.otherPersonModels = [{ id: "pm-user", observerAgentId: input.run.agentId, subjectId: "user", version: 0, aspects: [{ aspect: "character", summary: "発表準備を率直に相談する関係", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
     const query = buildRelevantMemoryQuery({ observation: input.observation, state: input.state, otherPersonModels: input.otherPersonModels });
     expect(query.text).toContain("curiosity");
     expect(query.subjectIds).toEqual(["user"]);
@@ -76,7 +76,7 @@ describe("embedding and context", () => {
 
   it("FR-7, NFR-3: bounds other person model count and aspect text in canonical state", () => {
     const input = agentCoreInputFixture();
-    input.otherPersonModels = Array.from({ length: 14 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "s".repeat(2_000), confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }));
+    input.otherPersonModels = Array.from({ length: 14 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "s".repeat(2_000), updatedAt: "2026-01-01T00:00:00.000Z" }] }));
     const result = new ContextBuilder().build(input, { maxTokens: 20_000, maxMemories: 2, maxSocialContexts: 24 });
     expect(result.otherPersonModels).toHaveLength(12);
     expect(result.otherPersonModels.every(({ aspects }) => aspects.every(({ summary }) => summary.length <= 1_000))).toBe(true);
@@ -119,7 +119,7 @@ describe("embedding and context", () => {
 
   it("NFR-3: charges only model-facing state against the Agent Core prompt budget", () => {
     const input = agentCoreInputFixture();
-    input.otherPersonModels = Array.from({ length: 12 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "あ".repeat(1_000), confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }));
+    input.otherPersonModels = Array.from({ length: 12 }, (_, index) => ({ id: `pm-${String(index)}`, observerAgentId: input.run.agentId, subjectId: `subject-${String(index)}`, version: 0, aspects: [{ aspect: "character", summary: "あ".repeat(1_000), updatedAt: "2026-01-01T00:00:00.000Z" }] }));
     expect(() => new ContextBuilder().build(input, { maxTokens: 4_500, maxMemories: 1, maxSocialContexts: 1 })).not.toThrow();
   });
 });

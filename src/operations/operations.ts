@@ -51,8 +51,8 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       const now = new Date();
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
-        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: now, updatedAt: now })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: now } });
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: now } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
     }
@@ -65,7 +65,7 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, modelId));
       for (const [aspect, value] of Object.entries(configured.aspects)) {
         if (value === undefined) continue;
-        await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, confidence: value.confidence, createdAt: now, updatedAt: now });
+        await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, createdAt: now, updatedAt: now });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, modelId));
     }

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { PersonModelViewSchema } from "../../src/domain/contracts.js";
 import { aspectCoverage, basicFieldCoverage, computePersonKnowingProfile } from "../../src/application/person-knowing-profile.js";
 
-const model = (overrides: { subjectId?: string; aspects?: readonly { aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance"; summary: string; confidence: "confirmed" | "inferred" | "uncertain" }[] } = {}) => PersonModelViewSchema.parse({
+const model = (overrides: { subjectId?: string; aspects?: readonly { aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance"; summary: string }[] } = {}) => PersonModelViewSchema.parse({
   id: "model-1", observerAgentId: "aka", subjectId: overrides.subjectId ?? "user-main", version: 1,
-  aspects: (overrides.aspects ?? [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed" }]).map((aspect) => ({ ...aspect, updatedAt: "2026-12-14T00:00:00.000Z" }))
+  aspects: (overrides.aspects ?? [{ aspect: "character", summary: "落ち着いて判断する" }]).map((aspect) => ({ ...aspect, updatedAt: "2026-12-14T00:00:00.000Z" }))
 });
 
 describe("person knowing profile", () => {
@@ -37,11 +37,11 @@ describe("person knowing profile", () => {
   });
 
   it("FR-90: calculates personModelCoverage and excludes self", () => {
-    const other = model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed" }, { aspect: "values", summary: "根拠を重視する", confidence: "inferred" }] });
-    expect(aspectCoverage(other)).toBeCloseTo((1 + 0.5) / 4.8, 6);
-    expect(aspectCoverage(model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する", confidence: "uncertain" }] }))).toBe(0);
+    const other = model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する" }, { aspect: "values", summary: "根拠を重視する" }] });
+    expect(aspectCoverage(other)).toBeCloseTo((1 + 1) / 4.8, 6);
+    expect(aspectCoverage(model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する" }] }))).toBeCloseTo(1 / 4.8, 6);
     const result = computePersonKnowingProfile({ subjectId: "user-main", basicFields: [], clusters: [], personModel: other });
-    expect(result.profile.personModelCoverage).toBeCloseTo((1 + 0.5) / 4.8, 6);
+    expect(result.profile.personModelCoverage).toBeCloseTo((1 + 1) / 4.8, 6);
     const self = computePersonKnowingProfile({ subjectId: "aka", basicFields: [], clusters: [], personModel: model({ subjectId: "aka" }) });
     expect(self.profile.personModelCoverage).toBe(0);
   });

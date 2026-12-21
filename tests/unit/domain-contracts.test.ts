@@ -87,10 +87,10 @@ describe("domain contracts", () => {
       version: 1,
       family: { id: "family", name: "family" },
       agent: { id: "agent" },
-      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "自己理解\n継続性", confidence: "inferred" } } }]
+      personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向" }, values: { summary: "自己理解\n継続性" } } }]
     });
     expect(initialSelfFromConfig(config)).toMatchObject({ character: "共通の傾向\n初期傾向", values: "自己理解\n継続性" });
-    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向", confidence: "confirmed" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501), confidence: "inferred" } } }] }))).toThrow();
+    expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501) } } }] }))).toThrow();
   });
 
   it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {
@@ -133,7 +133,7 @@ describe("domain contracts", () => {
   });
 
   it("FR-9: does not give new Agents a global Mood vector", () => {
-    const config = InitialSelfConfigSchema.parse({ version: 1, family: { id: "family", name: "family" }, agent: { id: "agent" }, personModels: [{ subjectId: "agent", aspects: { character: { summary: "考える", confidence: "confirmed" } } }] });
+    const config = InitialSelfConfigSchema.parse({ version: 1, family: { id: "family", name: "family" }, agent: { id: "agent" }, personModels: [{ subjectId: "agent", aspects: { character: { summary: "考える" } } }] });
     expect(config.initialState).toEqual({ concerns: [] });
     expect(config).not.toHaveProperty("affectDynamics");
   });
@@ -162,7 +162,7 @@ describe("domain contracts", () => {
 
   it("FR-77: rejects other person models from another observer or with the self subject", () => {
     const input = agentCoreInputFixture();
-    const model = { id: "pm-1", observerAgentId: "other-agent", subjectId: "user-main", version: 0, aspects: [{ aspect: "character", summary: "傾向", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] };
+    const model = { id: "pm-1", observerAgentId: "other-agent", subjectId: "user-main", version: 0, aspects: [{ aspect: "character", summary: "傾向", updatedAt: "2026-01-01T00:00:00.000Z" }] };
     expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [model] }).success).toBe(false);
     expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [{ ...model, observerAgentId: input.run.agentId, subjectId: input.run.agentId }] }).success).toBe(false);
   });

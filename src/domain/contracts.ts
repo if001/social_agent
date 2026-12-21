@@ -166,8 +166,7 @@ export const AttentionWeightsSchema = z.object({
 export type AttentionWeights = z.infer<typeof AttentionWeightsSchema>;
 
 export const InitialPersonModelAspectConfigSchema = z.object({
-  summary: z.string().trim().min(1).max(1000),
-  confidence: z.enum(["confirmed", "inferred", "uncertain"]).default("confirmed")
+  summary: z.string().trim().min(1).max(1000)
 }).strict();
 export const InitialPersonModelConfigSchema = z.object({
   subjectId: Id,
@@ -261,8 +260,6 @@ export type Observation = z.infer<typeof ObservationSchema>;
 
 export const PersonModelAspectSchema = z.enum(["character", "values", "communicationStyle", "boundaries", "stance"]);
 export type PersonModelAspect = z.infer<typeof PersonModelAspectSchema>;
-export const PersonModelConfidenceSchema = z.enum(["confirmed", "inferred", "uncertain"]);
-export type PersonModelConfidence = z.infer<typeof PersonModelConfidenceSchema>;
 export const PersonModelRecordSchema = z.object({
   id: z.string().min(1),
   observerAgentId: z.string().min(1),
@@ -275,7 +272,6 @@ export type PersonModelRecord = z.infer<typeof PersonModelRecordSchema>;
 export const PersonModelAspectRecordSchema = z.object({
   aspect: PersonModelAspectSchema,
   summary: z.string().trim().min(1).max(1000),
-  confidence: PersonModelConfidenceSchema,
   updatedAt: z.string()
 }).strict();
 export type PersonModelAspectRecord = z.infer<typeof PersonModelAspectRecordSchema>;
@@ -290,7 +286,6 @@ export type PersonModelView = z.infer<typeof PersonModelViewSchema>;
 export const PersonModelChangeSchema = z.object({
   aspect: PersonModelAspectSchema,
   summary: z.string().trim().min(1).max(1000),
-  confidence: PersonModelConfidenceSchema,
   operation: z.enum(["upsert", "remove"])
 }).strict();
 export type PersonModelChange = z.infer<typeof PersonModelChangeSchema>;

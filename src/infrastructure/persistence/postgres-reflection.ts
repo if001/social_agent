@@ -91,8 +91,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const models = await this.database.db.select({ id: personModels.id, subjectId: personModels.subjectId }).from(personModels).where(and(eq(personModels.observerAgentId, agentId), ne(personModels.subjectId, agentId)));
     const targets = [];
     for (const model of models) {
-      const aspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary, confidence: personModelAspects.confidence }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
-      const values = Object.fromEntries(aspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence }]));
+      const aspects = await this.database.db.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, model.id));
+      const values = Object.fromEntries(aspects.map(({ aspect, summary }) => [aspect, { summary }]));
       targets.push({ subjectId: model.subjectId, aspects: values });
     }
     return targets;
@@ -606,8 +606,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId, version: 0, createdAt: at, updatedAt: at });
       for (const change of output.personModelChanges) {
         if (change.operation === "remove") await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
-        else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });
+        else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, createdAt: at, updatedAt: at })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: at } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
       const current = (await tx.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1))[0]?.input;
@@ -666,10 +666,10 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
         const relationshipTargets = original.relationshipTargets ?? input.relationshipTargets ?? [];
         for (const target of relationshipTargets) {
           const relationshipModel = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, target.subjectId))).limit(1))[0];
-          const currentAspects = relationshipModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary, confidence: personModelAspects.confidence }).from(personModelAspects).where(eq(personModelAspects.personModelId, relationshipModel.id));
-          const canonicalAspects = (entries: readonly (readonly [string, { readonly summary: string; readonly confidence: string }])[]) => Object.fromEntries([...entries].sort(([left], [right]) => left.localeCompare(right)).map(([aspect, value]) => [aspect, { summary: value.summary, confidence: value.confidence }] as const));
-          const before = canonicalAspects(Object.entries(target.aspects).flatMap(([aspect, value]) => value === undefined ? [] : [[aspect, { summary: value.summary, confidence: value.confidence }] as const]));
-          const after = canonicalAspects(currentAspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence }] as const));
+          const currentAspects = relationshipModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, relationshipModel.id));
+          const canonicalAspects = (entries: readonly (readonly [string, { readonly summary: string }])[]) => Object.fromEntries([...entries].sort(([left], [right]) => left.localeCompare(right)).map(([aspect, value]) => [aspect, { summary: value.summary }] as const));
+          const before = canonicalAspects(Object.entries(target.aspects).flatMap(([aspect, value]) => value === undefined ? [] : [[aspect, { summary: value.summary }] as const]));
+          const after = canonicalAspects(currentAspects.map(({ aspect, summary }) => [aspect, { summary }] as const));
           if (JSON.stringify(before) === JSON.stringify(after)) continue;
           const sourceStateChangeId = sourceIds.get("relationships");
           records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "relationships", subjectId: target.subjectId, operation: "upsert", before, after, evidenceIds, ...(sourceStateChangeId === undefined ? {} : { sourceStateChangeId }), createdAt: at });
@@ -694,8 +694,8 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       for (const aspect of ["character", "values", "communicationStyle", "boundaries"] as const) {
         const summary = self[aspect];
         if (summary === undefined) continue;
-        await client.insert(personModelAspects).values({ personModelId: modelId, aspect, summary, confidence: "inferred", createdAt: at, updatedAt: at })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary, confidence: "inferred", updatedAt: at } });
+        await client.insert(personModelAspects).values({ personModelId: modelId, aspect, summary, createdAt: at, updatedAt: at })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary, updatedAt: at } });
       }
       await client.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
     });

@@ -16,8 +16,7 @@ const ReflectionTargetSnapshotSchema = z.object({
 });
 
 const RelationshipModelAspectSchema = z.object({
-  summary: z.string().trim().min(1).max(1000),
-  confidence: z.enum(["confirmed", "inferred", "uncertain"])
+  summary: z.string().trim().min(1).max(1000)
 }).strict();
 export const RelationshipTargetSchema = z.object({
   subjectId: Id,
@@ -91,7 +90,7 @@ const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "p
 
 /**
  * A Memory Reflector chooses reusable experience and its direct evidence.
- * Storage policy (confidence / purpose) is intentionally derived by the
+ * Storage policy (purpose) is intentionally derived by the
  * commit layer rather than asking the model to repeat it.
  */
 export const ReflectionMemoryIntentSchema = z.object({

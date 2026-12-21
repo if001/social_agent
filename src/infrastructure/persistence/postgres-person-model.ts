@@ -33,8 +33,8 @@ export class PostgresPersonModelRepository implements PersonModelRepository {
         if (change.operation === "remove") {
           await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
         } else {
-          await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: at, updatedAt: at })
-            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt: at } });
+          await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, createdAt: at, updatedAt: at })
+            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: at } });
         }
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
@@ -57,7 +57,7 @@ export class PostgresPersonModelRepository implements PersonModelRepository {
       observerAgentId: row.observerAgentId,
       subjectId: row.subjectId,
       version: row.version,
-      aspects: aspects.filter(({ summary }) => summary.trim() !== "").map(({ aspect, summary, confidence, updatedAt }) => ({ aspect: aspect as PersonModelAspect, summary, confidence: confidence as "confirmed" | "inferred" | "uncertain", updatedAt: updatedAt.toISOString() }))
+      aspects: aspects.filter(({ summary }) => summary.trim() !== "").map(({ aspect, summary, updatedAt }) => ({ aspect: aspect as PersonModelAspect, summary, updatedAt: updatedAt.toISOString() }))
     });
   }
 }
