@@ -77,6 +77,17 @@ describeDatabase("Debug UI repository", () => {
     expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
   });
 
+  it("NFR-12: exposes current active/residual Emotion episodes in the state overview", async () => {
+    const at = new Date("2026-12-04T01:00:00.000Z");
+    await database.pool.query("INSERT INTO emotion_episodes(id,agent_id,emotion,target_kind,target_label,source_kinds,intensity,status,origin,created_at,updated_at) VALUES ('debug-emotion-active','debug-agent','curiosity','concern','展示の比較',$1,64,'active','agent',$2,$2),('debug-emotion-residual','debug-agent','boredom','activity','比較',$1,20,'residual','process',$2,$2),('debug-emotion-ended','debug-agent','joy','event','挨拶',$1,0,'ended','runtime',$2,$2)", [JSON.stringify(["external"]), at]);
+    const overview = await repository.getOverview("debug-agent");
+    expect(overview?.emotionEpisodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "debug-emotion-active", emotion: "curiosity", status: "active", intensity: 64, targetKind: "concern", targetLabel: "展示の比較" }),
+      expect.objectContaining({ id: "debug-emotion-residual", emotion: "boredom", status: "residual", intensity: 20 })
+    ]));
+    expect(overview?.emotionEpisodes).not.toContainEqual(expect.objectContaining({ id: "debug-emotion-ended" }));
+  });
+
   it("FR-116, NFR-11: reads overview and Event trace against the current database schema", async () => {
     const overview = await repository.getOverview("debug-agent");
     const trace = await repository.getEventTrace("debug-agent", "debug-event");
