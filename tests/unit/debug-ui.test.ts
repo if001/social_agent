@@ -65,6 +65,12 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("conversationTree");
   });
 
+  it("NFR-12: generates a syntactically valid client script", () => {
+    const script = /<script>([\s\S]*)<\/script>/u.exec(debugPage)?.[1];
+    expect(script).toBeDefined();
+    expect(() => new Function(script ?? "")).not.toThrow();
+  });
+
   it("NFR-12: removes PersonBasicKnowledge from Conversations and shows current Emotion in State", () => {
     const pageSource = readFileSync(resolve(process.cwd(), "src/debug-ui/page.ts"), "utf8");
     expect(pageSource).not.toContain("hpanel('PersonBasicKnowledge',basic.length");
