@@ -23,6 +23,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("他の許可Eventはschema条件");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
     expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
+    expect(agentCoreSystemPrompt).toContain("未解消原因は再評価可");
+    expect(agentCoreSystemPrompt).toContain("次Eventから効く");
+    expect(agentCoreSystemPrompt).toContain("入力済み感情とEvent評価");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
     expect(agentCoreSystemPrompt).toContain("callName");
     expect(agentCoreSystemPrompt).toContain("no-external-action");

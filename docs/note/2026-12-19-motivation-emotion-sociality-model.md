@@ -120,7 +120,7 @@ S_{t+1} = F_S(S_t, Memory_t, Reflection_t)
 G_{t+1} = F_G(S_t, C_t, B_t, SelfChange_t)
 ```
 
-`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。
+`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。 Agent Core promptは、未解消の原因・対象を今回Eventで再評価してよいこと、今回返す評価がAction決定後に保存され次Eventから効くこと、現在のActionは入力済みのEmotionとEvent評価を使うことを明記する。
 
 重要な点は次の3つである。
 
