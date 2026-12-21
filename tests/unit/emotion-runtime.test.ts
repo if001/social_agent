@@ -189,10 +189,12 @@ describe("FR-9: target-directed emotion episodes", () => {
     expect(resolved.episodes).toHaveLength(1);
     expect(resolved.episodes[0]).toMatchObject({ targetId: "user-main", intensity: 40 });
 
+    const sameLabel = { ...agent, targetLabel: "同じ" };
+    let calls = 0;
     const different = applyEmotionEvent({
       agentId: "agent-a", eventId: "event-canonical-2", occurredAt: at, episodes: [],
-      appraisals: [agent], processAppraisals: [process],
-      resolveTargetId: (target) => target.targetLabel === "アオ" ? "user-aka" : "user-shiro", newId: () => "unused"
+      appraisals: [sameLabel], processAppraisals: [{ ...sameLabel }],
+      resolveTargetId: () => (calls += 1) <= 2 ? "user-aka" : "user-shiro", newId: () => "unused"
     });
     expect(different.episodes).toHaveLength(2);
   });

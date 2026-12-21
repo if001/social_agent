@@ -663,11 +663,13 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
           const sourceStateChangeId = sourceIds.get("concerns");
           records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "concerns", concernId, operation: before === undefined ? "create" : after === undefined ? "deactivate" : "upsert", ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }), evidenceIds, ...(sourceStateChangeId === undefined ? {} : { sourceStateChangeId }), createdAt: at });
         }
-        for (const target of input.relationshipTargets ?? []) {
+        const relationshipTargets = original.relationshipTargets ?? input.relationshipTargets ?? [];
+        for (const target of relationshipTargets) {
           const relationshipModel = (await client.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, input.agentId), eq(personModels.subjectId, target.subjectId))).limit(1))[0];
-          const currentAspects = relationshipModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, relationshipModel.id));
-          const before = Object.fromEntries(Object.entries(target.aspects).flatMap(([aspect, value]) => value === undefined ? [] : [[aspect, value.summary] as const]));
-          const after = Object.fromEntries(currentAspects.map(({ aspect, summary }) => [aspect, summary] as const));
+          const currentAspects = relationshipModel === undefined ? [] : await client.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary, confidence: personModelAspects.confidence }).from(personModelAspects).where(eq(personModelAspects.personModelId, relationshipModel.id));
+          const canonicalAspects = (entries: readonly (readonly [string, { readonly summary: string; readonly confidence: string }])[]) => Object.fromEntries([...entries].sort(([left], [right]) => left.localeCompare(right)).map(([aspect, value]) => [aspect, { summary: value.summary, confidence: value.confidence }] as const));
+          const before = canonicalAspects(Object.entries(target.aspects).flatMap(([aspect, value]) => value === undefined ? [] : [[aspect, { summary: value.summary, confidence: value.confidence }] as const]));
+          const after = canonicalAspects(currentAspects.map(({ aspect, summary, confidence }) => [aspect, { summary, confidence }] as const));
           if (JSON.stringify(before) === JSON.stringify(after)) continue;
           const sourceStateChangeId = sourceIds.get("relationships");
           records.push({ id: this.ids.next(), selfChangeId: selfChange.id, target: "relationships", subjectId: target.subjectId, operation: "upsert", before, after, evidenceIds, ...(sourceStateChangeId === undefined ? {} : { sourceStateChangeId }), createdAt: at });
