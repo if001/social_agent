@@ -1679,7 +1679,7 @@ describeDatabase("PostgreSQL persistence", () => {
 
   it("FR-28: uses the sampled exploration candidates for their concrete details", async () => {
     await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('other:b:user-main','b','user-main',0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
-    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('other:b:user-main','character','ユーザーとは記録を照合する') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
+    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary,source_kind) VALUES ('other:b:user-main','character','ユーザーとは記録を照合する','initial-self') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary,source_kind='initial-self'");
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('concern-self-change-run','b',0,'completed','{}')");
     await pool.query("INSERT INTO self_changes(id,agent_id,reflection_id,changed,preserved,reason,uncertainty,occurred_at) VALUES ('concern-self-change','b','concern-self-change-run','Selfが更新された','その他は維持','経験を照合','程度は不明','2026-11-20T00:00:00Z')");
     const repository = new PostgresConcernCreationRepository(createRuntimeDatabase(pool), { explorationDomains: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], random: () => 0 });

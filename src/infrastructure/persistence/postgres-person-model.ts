@@ -61,7 +61,7 @@ export class PostgresPersonModelRepository implements PersonModelRepository {
       observerAgentId: row.observerAgentId,
       subjectId: row.subjectId,
       version: row.version,
-      aspects: aspects.filter(({ summary }) => summary.trim() !== "").map(({ aspect, summary, updatedAt }) => ({ aspect: aspect as PersonModelAspect, summary, updatedAt: updatedAt.toISOString() }))
+      aspects: aspects.filter(({ summary }) => summary.trim() !== "").map(({ aspect, summary, updatedAt, sourceKind, evidenceMemoryIds, evidenceEventIds, sourceReflectionId }) => ({ aspect: aspect as PersonModelAspect, summary, updatedAt: updatedAt.toISOString(), sourceKind: sourceKind as "initial-self" | "reflection" | "runtime" | "backfill" | "unknown", evidenceMemoryIds: (evidenceMemoryIds as string[] | null) ?? [], evidenceEventIds: (evidenceEventIds as string[] | null) ?? [], ...(sourceReflectionId === null ? {} : { sourceReflectionId }) }))
     });
   }
 }

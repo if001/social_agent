@@ -5,7 +5,7 @@ import { aspectCoverage, basicFieldCoverage, computePersonKnowingProfile } from 
 
 const model = (overrides: { subjectId?: string; aspects?: readonly { aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance"; summary: string }[] } = {}) => PersonModelViewSchema.parse({
   id: "model-1", observerAgentId: "aka", subjectId: overrides.subjectId ?? "user-main", version: 1,
-  aspects: (overrides.aspects ?? [{ aspect: "character", summary: "落ち着いて判断する" }]).map((aspect) => ({ ...aspect, updatedAt: "2026-12-14T00:00:00.000Z" }))
+  aspects: (overrides.aspects ?? [{ aspect: "character", summary: "落ち着いて判断する" }]).map((aspect) => ({ ...aspect, sourceKind: "initial-self" as const, updatedAt: "2026-12-14T00:00:00.000Z" }))
 });
 
 describe("person knowing profile", () => {
@@ -40,6 +40,7 @@ describe("person knowing profile", () => {
     const other = model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する" }, { aspect: "values", summary: "根拠を重視する" }] });
     expect(aspectCoverage(other)).toBeCloseTo((1 + 1) / 4.8, 6);
     expect(aspectCoverage(model({ aspects: [{ aspect: "character", summary: "落ち着いて判断する" }] }))).toBeCloseTo(1 / 4.8, 6);
+    expect(aspectCoverage(PersonModelViewSchema.parse({ id: "model-1", observerAgentId: "aka", subjectId: "user-main", version: 1, aspects: [{ aspect: "character", summary: "形成元なし", updatedAt: "2026-12-14T00:00:00.000Z" }] }))).toBe(0);
     const result = computePersonKnowingProfile({ subjectId: "user-main", basicFields: [], clusters: [], personModel: other });
     expect(result.profile.personModelCoverage).toBeCloseTo((1 + 1) / 4.8, 6);
     const self = computePersonKnowingProfile({ subjectId: "aka", basicFields: [], clusters: [], personModel: model({ subjectId: "aka" }) });

@@ -195,7 +195,7 @@ Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の
 
 > 現行の正本：以下の旧説明例に `importance`、`priority`、`purpose`、`sourceAgentId` が残っていても、Conversation Memory の正本ではない。Memoryは`kind`、短い検索可能な`content`、`perspective`、時刻、subject、Event / Memory evidence、versionだけを保持する。Agent Coreの完全Runtime入力もモデルpromptへ複写せず、直近感情評価・Desire・最大2 Eventの事実と結果からなる`recentView`だけを渡す。
 
-Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`を持つ。person_modelのaspectは形成元のMemory・Event・Reflectionと更新履歴を保持し、現在viewは最新aspectから作る。Stateは`concerns`を持つ。現在の感情はAgent Core入力の`emotionEpisodes`として別に渡す。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。通常想起は現在上位のMemoryに、同じMemoryの上限付き旧版を併記し、現在Eventと食い違う場合は自動で真偽を確定せず感情評価の入力にする。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
+Selfは自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`を持つ。person_modelのaspectは形成元のMemory・Event・Reflectionと更新履歴を保持し、現在viewは最新aspectから作る。PersonKnowingProfileのaspect充足は、summaryと形成元の両方を持つ場合だけ数える。Stateは`concerns`を持つ。現在の感情はAgent Core入力の`emotionEpisodes`として別に渡す。Relationship概念は相手に対するperson_modelで表す。Conversation Memoryは単一Storeで、`kind`、`content`、`importance`、`occurredAt`、`createdAt`、`subject`、`evidenceEventIds`、`version`などを保持し、`kind`には`common-ground`を含む。通常想起は現在上位のMemoryに、同じMemoryの上限付き旧版を併記し、現在Eventと食い違う場合は自動で真偽を確定せず感情評価の入力にする。Background ExperienceはConversation Memoryとは別Storeで、起動前に生成した経験を保持し、起動前に初期化してプロセス起動中は更新しない。詳細な項目はREQUIREMENTSのFR-6、FR-7、FR-8、FR-10、FR-53、FR-54に従う。
 
 変更権限は次の通り。
 

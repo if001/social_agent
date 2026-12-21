@@ -35,7 +35,7 @@ export type PersonModelAspectGap = {
 export function unfilledPersonModelAspects(model: PersonModelView | undefined): readonly PersonModelAspectGap[] {
   return PersonModelAspectSchema.options.flatMap((aspect) => {
     const row = model?.aspects.find((entry) => entry.aspect === aspect);
-    if (row !== undefined && row.summary.trim() !== "") return [];
+    if (row !== undefined && row.summary.trim() !== "" && ((row.sourceKind !== undefined && row.sourceKind !== "unknown") || (row.evidenceMemoryIds?.length ?? 0) > 0 || (row.evidenceEventIds?.length ?? 0) > 0 || row.sourceReflectionId !== undefined)) return [];
     return [{ aspect, label: aspectLabels[aspect] }];
   });
 }
