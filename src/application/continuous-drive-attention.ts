@@ -12,6 +12,8 @@ export type RewardSignalInput = {
   readonly predictionContext?: PredictionContext;
   /** False for non-direct Events: their R_t must not reuse an older direct-message prediction error. */
   readonly includePredictionError?: boolean;
+  /** Number of Memories formed by the latest Experience Integration. */
+  readonly experienceMemoryCount?: number;
   readonly currentActivityLabel?: string;
   readonly currentIntention?: string;
   readonly concernUnresolved?: boolean;
@@ -51,6 +53,7 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
   if (input.runFailure) signals.push({ targetKind: "activity", targetLabel: "失敗した実行", reason: "失敗または未完了の実行がある", score: 0.55 });
   if (input.toolFailureCount > 0) signals.push({ targetKind: "activity", targetLabel: "失敗したTool実行", reason: "Tool実行に失敗またはエラーがある", score: 0.6 });
   if (input.concernUnresolved === true) signals.push({ targetKind: "concern", targetLabel: "未解消のConcern", reason: "Concern Reviewで継続が選ばれた", score: 0.5 });
+  if ((input.experienceMemoryCount ?? 0) > 0) signals.push({ targetKind: "activity", targetLabel: "経験が記憶として固定された", reason: `Experience Integrationが${String(input.experienceMemoryCount)}件のMemoryを形成した`, score: 0.45 });
   const activityLabel = input.currentActivityLabel?.trim() || input.currentIntention?.trim() || "現在の活動";
   const process = input.processState;
   if (process !== undefined) {
@@ -62,6 +65,13 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
     }
     if (process.toolCallLoad >= 8) signals.push({ targetKind: "activity", targetLabel: "Tool実行量が多い", reason: "直近のTool実行量が多い", score: 0.5 });
   }
+  const g3 = input.predictionContext?.g3;
+  const g3Items = g3 === undefined ? [] : [
+    ...g3.findings.map((finding) => `finding: ${finding}`),
+    ...g3.hypotheses.map((hypothesis) => `hypothesis: ${hypothesis}`),
+    ...g3.evaluations.map((evaluation) => `evaluation: ${evaluation.hypothesis} -> ${evaluation.verdict} (${evaluation.uncertainty})`)
+  ];
+  if (g3Items.length > 0) signals.push({ targetKind: "event", targetLabel: "G3の調査結果", reason: g3Items.join(" / ").slice(0, 400), score: 0.5 });
   const evaluations = input.includePredictionError === false ? [] : input.predictionContext?.previousPrediction?.output.predictionEvaluations ?? [];
   const predictionError = evaluations.some(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
   if (predictionError) {

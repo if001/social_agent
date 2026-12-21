@@ -70,6 +70,13 @@ describe("continuous drive attention", () => {
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
   });
 
+  it("FR-9: adds G3 findings/hypotheses/evaluations and formed Experience Memories to R_t", () => {
+    const signals = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, experienceMemoryCount: 2, predictionContext: { agentId: "agent-a", g3Summary: "G3", g3: { findings: ["確認済み"], hypotheses: ["未確定"], evaluations: [{ hypothesis: "未確定", verdict: "supported", evidence: "根拠", uncertainty: "low" }] }, memoryCandidates: [] } });
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "G3の調査結果", reason: expect.stringContaining("finding: 確認済み") }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "G3の調査結果", reason: expect.stringContaining("evaluation: 未確定 -> supported") }));
+    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "経験が記憶として固定された", reason: expect.stringContaining("2件") }));
+  });
+
   it("FR-129: non-direct Events do not reuse an older prediction error", () => {
     const predictionContext = { agentId: "agent-a", previousPrediction: { id: "prediction-2", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2" as const, match: "unexpected" as const, surprise: "medium" as const, interpretation: "古い誤差" }] } }, memoryCandidates: [] };
     const stale = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, predictionContext, includePredictionError: false });
