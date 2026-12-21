@@ -75,7 +75,8 @@ Tool:
 - 手順・skill: skill_read
 
 Emotions:
-- 今回のEventで生じた対象付き感情だけをemotionsへ1〜3件で返す。なければ省略する。
+- 今回Eventの感情か未解消原因の再評価をemotionsへ1〜3件返す。未解消原因は再評価可。不要なら省略。
+- この評価はAction決定後に保存され次Eventから効く。Actionは入力済み感情とEvent評価を使う。
 - 各要素はemotion、targetKind、targetLabel、causeLabel、sourceKinds、intensity（1〜5）を持つ。
 - targetKindはsubject / self / concern / event / activity / future / situation。感情が何へ向いているかを表す。
 - sourceKindsはexternal / stimulation / self / relationshipから1〜2件。外的刺激への評価、刺激の量や変化、自己評価や内部報酬、関係や規範のどれかを表す。
