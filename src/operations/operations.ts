@@ -11,6 +11,7 @@ import { redactSecrets } from "../observability/redaction.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { agentFamilies, agents, agentStates, autonomousSchedules, personModelAspects, personModels } from "../infrastructure/persistence/schema.js";
+import { recordPersonModelAspectHistory } from "../infrastructure/persistence/postgres-person-model-history.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 
 
@@ -49,10 +50,13 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, agent.id), eq(personModels.subjectId, agent.id))).limit(1))[0];
       if (selfModel === undefined) throw new Error("self person model was not created");
       const now = new Date();
+      const previousSelfAspects = await tx.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
+      for (const previous of previousSelfAspects) await recordPersonModelAspectHistory(tx, { agentId: agent.id, personModelId: selfModel.id, subjectId: agent.id, aspect: previous.aspect, operation: "remove", beforeSummary: previous.summary, sourceKind: "initial-self", changedAt: now });
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
-        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, createdAt: now, updatedAt: now })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: now } });
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "initial-self", createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceReflectionId: null, sourceKind: "initial-self", updatedAt: now } });
+        await recordPersonModelAspectHistory(tx, { agentId: agent.id, personModelId: selfModel.id, subjectId: agent.id, aspect: change.aspect, operation: "initial", afterSummary: change.summary, sourceKind: "initial-self", changedAt: now });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, selfModel.id));
     }
@@ -62,10 +66,13 @@ export async function initializeAgent(pool: Pool, config: InitialSelfConfig, tim
       const modelId = stored?.id ?? `other:${agent.id}:${configured.subjectId}`;
       const now = new Date();
       if (stored === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: agent.id, subjectId: configured.subjectId, version: 0, createdAt: now, updatedAt: now });
+      const previousAspects = await tx.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, modelId));
+      for (const previous of previousAspects) await recordPersonModelAspectHistory(tx, { agentId: agent.id, personModelId: modelId, subjectId: configured.subjectId, aspect: previous.aspect, operation: "remove", beforeSummary: previous.summary, sourceKind: "initial-self", changedAt: now });
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, modelId));
       for (const [aspect, value] of Object.entries(configured.aspects)) {
         if (value === undefined) continue;
-        await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, createdAt: now, updatedAt: now });
+        await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "initial-self", createdAt: now, updatedAt: now });
+        await recordPersonModelAspectHistory(tx, { agentId: agent.id, personModelId: modelId, subjectId: configured.subjectId, aspect, operation: "initial", afterSummary: value.summary, sourceKind: "initial-self", changedAt: now });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: now }).where(eq(personModels.id, modelId));
     }

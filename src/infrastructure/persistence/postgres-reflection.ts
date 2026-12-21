@@ -28,6 +28,7 @@ import { SequenceIdGenerator } from "../system.js";
 import { PostgresMemoryTopicAssignmentService } from "./postgres-memory-topic-assignment.js";
 import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.js";
 import { PostgresConcernDeactivationRepository } from "./postgres-concern-deactivation.js";
+import { recordPersonModelAspectHistory } from "./postgres-person-model-history.js";
 
 type ConcernChange = z.infer<typeof ConcernChangeSchema>;
 type EventProjectionRow = QueryResultRow & { id: string; content: string; subjects: unknown; occurred_at: Date; vector_score: number | null };
@@ -605,9 +606,15 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       const modelId = existing?.id ?? this.ids.next();
       if (existing === undefined) await tx.insert(personModels).values({ id: modelId, observerAgentId: input.agentId, subjectId, version: 0, createdAt: at, updatedAt: at });
       for (const change of output.personModelChanges) {
-        if (change.operation === "remove") await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
-        else await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, createdAt: at, updatedAt: at })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: at } });
+        const before = (await tx.select({ summary: personModelAspects.summary }).from(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect))).limit(1))[0];
+        if (change.operation === "remove") {
+          await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
+          await recordPersonModelAspectHistory(tx, { agentId: input.agentId, personModelId: modelId, subjectId, aspect: change.aspect, operation: "remove", ...(before === undefined ? {} : { beforeSummary: before.summary }), evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", changedAt: at });
+        } else {
+          await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", createdAt: at, updatedAt: at })
+            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", updatedAt: at } });
+          await recordPersonModelAspectHistory(tx, { agentId: input.agentId, personModelId: modelId, subjectId, aspect: change.aspect, operation: "upsert", ...(before === undefined ? {} : { beforeSummary: before.summary }), afterSummary: change.summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", changedAt: at });
+        }
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
       const current = (await tx.select({ input: reflectionRuns.input }).from(reflectionRuns).where(eq(reflectionRuns.id, input.reflectionId)).limit(1))[0]?.input;
@@ -694,8 +701,10 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
       for (const aspect of ["character", "values", "communicationStyle", "boundaries"] as const) {
         const summary = self[aspect];
         if (summary === undefined) continue;
-        await client.insert(personModelAspects).values({ personModelId: modelId, aspect, summary, createdAt: at, updatedAt: at })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary, updatedAt: at } });
+        const before = (await client.select({ summary: personModelAspects.summary }).from(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, aspect))).limit(1))[0];
+        await client.insert(personModelAspects).values({ personModelId: modelId, aspect, summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", createdAt: at, updatedAt: at })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", updatedAt: at } });
+        await recordPersonModelAspectHistory(client, { agentId: input.agentId, personModelId: modelId, subjectId: input.agentId, aspect, operation: "upsert", ...(before === undefined ? {} : { beforeSummary: before.summary }), afterSummary: summary, evidenceMemoryIds: input.memories.map(({ id }) => id).slice(0, 16), evidenceEventIds: input.events.map(({ id }) => id).slice(0, 16), sourceReflectionId: input.reflectionId, sourceKind: "reflection", changedAt: at });
       }
       await client.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
     });

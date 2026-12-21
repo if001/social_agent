@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DomainError } from "../../src/domain/contracts.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { PostgresPersonModelRepository } from "../../src/infrastructure/persistence/postgres-person-model.js";
+import { PostgresPersonModelHistoryRepository } from "../../src/infrastructure/persistence/postgres-person-model-history.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
 import { createIntegrationDatabase, integrationDatabaseConfigured } from "../support/integration-database.js";
 
@@ -30,6 +31,11 @@ describeDatabase("person model repository", () => {
     expect(updated.version).toBe(2);
     expect(updated.aspects.map(({ aspect }) => aspect)).toEqual(["values"]);
     expect(await repository.find("pm-observer", "pm-observer")).toEqual(updated);
+    expect(await new PostgresPersonModelHistoryRepository(createRuntimeDatabase(database.pool)).list("pm-observer", "pm-observer")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ aspect: "character", operation: "upsert", afterSummary: "落ち着いて判断する", sourceKind: "runtime" }),
+      expect.objectContaining({ aspect: "values", operation: "upsert", afterSummary: "根拠を重視する", sourceKind: "runtime" }),
+      expect.objectContaining({ aspect: "character", operation: "remove", beforeSummary: "落ち着いて判断する", sourceKind: "runtime" })
+    ]));
   });
 
   it("FR-94, NFR-11: accepts user-main without an agents row and rejects unknown subjects", async () => {

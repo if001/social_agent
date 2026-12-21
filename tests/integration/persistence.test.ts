@@ -23,6 +23,7 @@ import { PostgresReflectionRepository } from "../../src/infrastructure/persisten
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
 import { PostgresAgentContextLoader } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
+import { PostgresPersonModelHistoryRepository } from "../../src/infrastructure/persistence/postgres-person-model-history.js";
 import { PostgresAgentLeaseRepository } from "../../src/infrastructure/persistence/postgres-agent-lease-repository.js";
 import { FakeEmbeddingProvider } from "../../src/infrastructure/embedding/ollama-embedding.js";
 import { ToolRegistry } from "../../src/application/tool-registry.js";
@@ -122,6 +123,7 @@ describeDatabase("PostgreSQL persistence", () => {
     };
     const initialTimings = { autonomyReviewIntervalMs: 2_000, stateReviewIntervalMs: 3_000 };
     await initializeAgent(pool, config, initialTimings);
+    expect(await new PostgresPersonModelHistoryRepository(createRuntimeDatabase(pool)).list(config.agent.id, config.agent.id)).toContainEqual(expect.objectContaining({ aspect: "character", operation: "initial", sourceKind: "initial-self", afterSummary: expect.stringContaining("共通傾向") }));
     expect((await pool.query<{ kind: string }>("SELECT kind FROM autonomous_schedules WHERE agent_id=$1 AND kind='idle'", [config.agent.id])).rows).toEqual([{ kind: "idle" }]);
     expect((await pool.query<{ subject_id: string; observer_agent_id: string }>("SELECT subject_id,observer_agent_id FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1", [config.agent.id])).rows).toEqual([{ subject_id: "user-main", observer_agent_id: config.agent.id }]);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id])).rows).toMatchObject([{ aspect: "character", summary: expect.stringContaining("共通傾向") }, { aspect: "values", summary: expect.stringContaining("始まったばかり") }]);
@@ -1176,6 +1178,9 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ summary: string }>("SELECT summary FROM person_model_aspects WHERE person_model_id='other:a:user-main' AND aspect='character'")).rows[0]).toEqual({ summary: "率直な訂正を受け止め、確かめ合える"});
     expect((await pool.query<{ version: number }>("SELECT version FROM person_models WHERE id='other:a:user-main'")).rows[0]?.version).toBe(1);
     expect((await pool.query<{ aspect: string; summary: string }>("SELECT aspect,summary FROM person_model_aspects WHERE person_model_id='other:a:user-main' ORDER BY aspect")).rows).toEqual([{ aspect: "character", summary: "率直な訂正を受け止め、確かめ合える" }, { aspect: "communicationStyle", summary: "簡潔に話す" }]);
+    const personModelHistory = await new PostgresPersonModelHistoryRepository(createRuntimeDatabase(pool)).list("a", "user-main");
+    expect(personModelHistory).toContainEqual(expect.objectContaining({ aspect: "character", operation: "upsert", beforeSummary: "率直に話せる", afterSummary: "率直な訂正を受け止め、確かめ合える", sourceKind: "reflection", sourceReflectionId: "reflection-relationship", evidenceEventIds: expect.arrayContaining(["reflection-relationship-event"]) }));
+    expect(personModelHistory).toContainEqual(expect.objectContaining({ aspect: "values", operation: "remove", beforeSummary: "根拠を確かめたい", sourceKind: "reflection" }));
     const refreshed = await repository.refresh(input);
     expect(refreshed.stateChanges).toContainEqual({ target: "relationships", operation: "upsert" });
   });

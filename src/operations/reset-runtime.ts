@@ -9,6 +9,7 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, backgroundExperiences, concernActivities, concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concerns, conversationMessages, conversationRouteDecisions, conversations, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, g3Tasks, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageReceipts, observationGateDecisions, outboxMessages, personBasicKnowledge, personModelAspects, personModels, personTopicAssignments, personTopicClusters, predictionRecords, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, runtimeCorrelations, runtimeRateWindows, scheduledTasks, selfChangeRecords, selfChanges, stateChanges, toolExecutions } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
+import { recordPersonModelAspectHistory } from "../infrastructure/persistence/postgres-person-model-history.js";
 
 // Move runtime-owned data out of the active roots; never recursively delete a configured path.
 type ResetTimings = Pick<SchedulerTimings, "autonomyReviewIntervalMs" | "stateReviewIntervalMs"> & Partial<Pick<SchedulerTimings, "concernFormationIntervalMs" | "personReviewQuietMs">>;
@@ -76,10 +77,13 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       const insertedSelfModel = await tx.insert(personModels).values({ id: `self:${id}`, observerAgentId: id, subjectId: id, version: 0 }).onConflictDoNothing({ target: [personModels.observerAgentId, personModels.subjectId] }).returning({ id: personModels.id });
       const selfModel = insertedSelfModel[0] ?? (await tx.select({ id: personModels.id }).from(personModels).where(and(eq(personModels.observerAgentId, id), eq(personModels.subjectId, id))).limit(1))[0];
       if (selfModel === undefined) throw new Error(`self person model was not found: ${id}`);
+      const previousSelfAspects = await tx.select({ aspect: personModelAspects.aspect, summary: personModelAspects.summary }).from(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
+      for (const previous of previousSelfAspects) await recordPersonModelAspectHistory(tx, { agentId: id, personModelId: selfModel.id, subjectId: id, aspect: previous.aspect, operation: "remove", beforeSummary: previous.summary, sourceKind: "initial-self", changedAt: updatedAt });
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
-        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, createdAt: updatedAt, updatedAt })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt } });
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "initial-self", createdAt: updatedAt, updatedAt })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceReflectionId: null, sourceKind: "initial-self", updatedAt } });
+        await recordPersonModelAspectHistory(tx, { agentId: id, personModelId: selfModel.id, subjectId: id, aspect: change.aspect, operation: "initial", afterSummary: change.summary, sourceKind: "initial-self", changedAt: updatedAt });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, selfModel.id));
       await tx.delete(personModels).where(and(eq(personModels.observerAgentId, id), ne(personModels.subjectId, id)));
@@ -91,7 +95,8 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, stored.id));
         for (const [aspect, value] of Object.entries(configured.aspects)) {
           if (value === undefined) continue;
-          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, createdAt: updatedAt, updatedAt });
+          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "initial-self", createdAt: updatedAt, updatedAt });
+          await recordPersonModelAspectHistory(tx, { agentId: id, personModelId: stored.id, subjectId: configured.subjectId, aspect, operation: "initial", afterSummary: value.summary, sourceKind: "initial-self", changedAt: updatedAt });
         }
         await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, stored.id));
       }
