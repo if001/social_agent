@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -38,12 +38,17 @@ Agent Core appraisalとProcessState appraisalの重複防止はtargetKind/target
 
 ## Acceptance criteria
 
-- [ ] AC-1: canonical targetIdが同じappraisalは別名labelでも重複しない。
-- [ ] AC-2: canonical targetIdが異なるappraisalは同じlabelでも統合されない。
-- [ ] AC-3: IDを持たない対象はlabel fallbackする。
-- [ ] AC-4: unit testが追加され、既存の加算規則が維持される。
+- [x] AC-1: canonical targetIdが同じappraisalは別名labelでも重複しない。
+- [x] AC-2: canonical targetIdが異なるappraisalは同じlabelでも統合されない。
+- [x] AC-3: IDを持たない対象はlabel fallbackする。
+- [x] AC-4: unit testが追加され、既存の加算規則が維持される。
 
 ## Tests
 
 - FR-9: 同じcanonical targetへの別名appraisalが二重加算されない。
 - FR-129: 既存EpisodeのtargetId統合と重複判定が一致する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-393](../docs/work/reviews/2026-12-21-issue-393.md)

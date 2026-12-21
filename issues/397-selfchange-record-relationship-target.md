@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -38,12 +38,17 @@ Relationship Reflectorの変更はReflectionInput.stateChangesへrelationships�
 
 ## Acceptance criteria
 
-- [ ] AC-1: SelfChange recordがRelationship変更を保存できる。
-- [ ] AC-2: 既存のself/concerns recordの制約が維持される。
-- [ ] AC-3: ReflectionのRelationship stateChangesからrecordが作られる。
-- [ ] AC-4: migrationとintegration testが追加される。
+- [x] AC-1: SelfChange recordがRelationship変更を保存できる。
+- [x] AC-2: 既存のself/concerns recordの制約が維持される。
+- [x] AC-3: ReflectionのRelationship stateChangesからrecordが作られる。
+- [x] AC-4: migrationとintegration testが追加される。
 
 ## Tests
 
 - FR-129: Relationship変更がSelfChangeの監査recordに残る。
 - FR-9: SelfChange本文と監査recordの対象が一致する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-397](../docs/work/reviews/2026-12-21-issue-397.md)
