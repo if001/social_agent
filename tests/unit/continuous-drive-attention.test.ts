@@ -70,6 +70,14 @@ describe("continuous drive attention", () => {
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
   });
 
+  it("FR-129: non-direct Events do not reuse an older prediction error", () => {
+    const predictionContext = { agentId: "agent-a", previousPrediction: { id: "prediction-2", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2" as const, match: "unexpected" as const, surprise: "medium" as const, interpretation: "古い誤差" }] } }, memoryCandidates: [] };
+    const stale = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, predictionContext, includePredictionError: false });
+    expect(stale).not.toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+    const direct = buildRewardSignals({ progressChanged: false, runFailure: false, toolFailureCount: 0, predictionContext });
+    expect(direct).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+  });
+
   it("FR-9: replaces the stale prediction signal with the current prediction evaluation", () => {
     const signals = applyCurrentPredictionRewardSignals([{ targetKind: "event", targetLabel: "予測と違った出来事", reason: "古い予測誤差", score: 0.7 }], { agentId: "agent-a", previousPrediction: { id: "prediction-2", createdAt: "2026-12-20T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2", match: "unexpected", surprise: "medium", interpretation: "新しい観測との差" }] } }, memoryCandidates: [] });
     expect(signals).toEqual([expect.objectContaining({ targetLabel: "予測と違った出来事", reason: expect.stringContaining("g2 unexpected / medium") })]);

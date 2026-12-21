@@ -10,6 +10,8 @@ export type RewardSignalInput = {
   readonly toolFailureCount: number;
   readonly processState?: ProcessState;
   readonly predictionContext?: PredictionContext;
+  /** False for non-direct Events: their R_t must not reuse an older direct-message prediction error. */
+  readonly includePredictionError?: boolean;
   readonly currentActivityLabel?: string;
   readonly currentIntention?: string;
   readonly concernUnresolved?: boolean;
@@ -60,7 +62,7 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
     }
     if (process.toolCallLoad >= 8) signals.push({ targetKind: "activity", targetLabel: "Tool実行量が多い", reason: "直近のTool実行量が多い", score: 0.5 });
   }
-  const evaluations = input.predictionContext?.previousPrediction?.output.predictionEvaluations ?? [];
+  const evaluations = input.includePredictionError === false ? [] : input.predictionContext?.previousPrediction?.output.predictionEvaluations ?? [];
   const predictionError = evaluations.some(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
   if (predictionError) {
     const evaluation = evaluations.find(({ match, surprise }) => match === "unexpected" || (surprise !== "none" && surprise !== "unknown"));
