@@ -429,7 +429,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
 - subject対象のEmotionResolutionは、現在のEventのsubjectを最優先し、別の既知Relationship subjectへ向く場合は、Runtimeが保持するperson_basic_knowledge.callNameとcanonical IDのaliasで解決する。aliasはAgent Coreへ渡さず、未知のlabelからIDを推測しない。
 - Agent Coreの`selfChange`と`substrate`はToolで取得する。AgentCoreInput、ContextBuilder、Context loaderに直接入力を持たせない。Desire SelectorとAttentionCandidateには、最新のSelfChangeとsubstrateの連続性・知識境界をID-freeの`metacognition` viewとして渡す。このviewはAgent Coreのpromptへは入れない。
-- Relationship Reflectorの更新はReflection inputの`stateChanges`へ`relationships`として記録し、SelfChangeの判断入力にする。
+- Relationship Reflectorの更新はReflection inputの`stateChanges`へ`relationships`として記録し、SelfChangeの判断入力にする。SelfChangeの監査recordも、self / concernsに加えてrelationships（subjectId付き）を保存する。
 - Scheduler由来のinternal / system Eventは、Agent Coreのmodel observationへ`targetKind`だけを残し、transport ID・receipt・監査metadataを渡さない。これによりidle、concern-formation、concern-due、prediction-g3-result、scheduled-taskのskill routingとidleのrespond必須判定を成立させる。SelfChange Reflectorはsubstrateを参照でき、`substrate_get`で詳細を確認できる。
 - Agent CoreのRelationship / ConcernはTool取得を基本とする。現在のEventの相手とownerのRelationshipを対象にし、第三者を全件promptへ常時投入しない。評価やActionの対象がRelationship / Concernに関わる場合は、関連Toolで現在の事実を確認する。
 - Relationship ToolはAgent CoreのRuntime-bound subject（現在のEvent、idle再開、peer initiationの相手）を使う。actorが不明なときにowner userへfallbackせず、対象が解決できなければRelationshipなしを返す。

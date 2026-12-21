@@ -1,0 +1,2 @@
+ALTER TABLE "app"."self_change_records" DROP CONSTRAINT "self_change_records_target_check";--> statement-breakpoint
+ALTER TABLE "app"."self_change_records" ADD CONSTRAINT "self_change_records_target_check" CHECK ("app"."self_change_records"."target" IN ('self', 'concerns', 'relationships'));
