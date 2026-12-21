@@ -3,6 +3,8 @@ import type { Pool, PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MemoryWriteService, recordMemoryMutationFailure } from "../../src/infrastructure/persistence/memory-write-repository.js";
+import { PostgresMemoryHistoryRepository } from "../../src/infrastructure/persistence/postgres-memory-history.js";
+import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
 import type { MemoryIntent } from "../../src/domain/contracts.js";
 import { createIntegrationDatabase, integrationDatabaseConfigured } from "../support/integration-database.js";
 
@@ -108,6 +110,37 @@ describeDatabase("MemoryWriteService", () => {
     if (memoryId === undefined) throw new Error("self-guidance memory was not created");
     expect((await pool.query<{ perspective: string }>("SELECT perspective FROM memories WHERE id=$1", [memoryId])).rows[0]).toEqual({ perspective: "self" });
     expect((await pool.query("SELECT subject_id FROM memory_subjects WHERE memory_id=$1", [memoryId])).rowCount).toBe(0);
+  });
+
+  it("NFR-17: keeps append-only Memory revisions for create and update", async () => {
+    let memoryId: string | undefined;
+    await service(async (_client, writer) => {
+      memoryId = (await writer.apply("a", intent({ content: "履歴テストのMemory", target: "semantic" }), { sourceEventId: "history-create", sourceKind: "memory-update", sourceId: "history-create", intentIndex: 0 })).memoryId;
+      await writer.apply("a", intent({ content: "履歴テストのMemory（更新）", target: "semantic" }), { sourceEventId: "history-update", sourceKind: "memory-update", sourceId: "history-update", intentIndex: 0 });
+    });
+    if (memoryId === undefined) throw new Error("history test Memory was not created");
+    const history = await new PostgresMemoryHistoryRepository(createRuntimeDatabase(pool)).list("a", memoryId);
+    expect(history).toEqual([
+      expect.objectContaining({ version: 0, content: "履歴テストのMemory", operation: "create", sourceId: "history-create" }),
+      expect.objectContaining({ version: 1, content: "履歴テストのMemory（更新）", operation: "update", sourceId: "history-update" })
+    ]);
+  });
+
+  it("NFR-17: records reconciliation updates in Memory history", async () => {
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version) VALUES ('history-reconcile-memory','a','semantic','履歴更新前',now(),now(),'[]',0)");
+    await service(async (_client, writer) => { await writer.reconcile("a", { memoryId: "history-reconcile-memory", operation: "update", content: "履歴更新後", evidenceEventIds: ["event-1"] }, { sourceEventId: "history-reconcile-event", sourceId: "history-reconcile", intentIndex: 0 }); });
+    const history = await new PostgresMemoryHistoryRepository(createRuntimeDatabase(pool)).list("a", "history-reconcile-memory");
+    expect(history).toContainEqual(expect.objectContaining({ version: 1, content: "履歴更新後", operation: "update" }));
+  });
+
+  it("NFR-17: records source and derived revisions for Memory split", async () => {
+    await pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at,created_at,evidence_event_ids,version) VALUES ('history-split-source','a','semantic','履歴分割前',now(),now(),'[]',0)");
+    await service(async (_client, writer) => { await writer.reconcile("a", { memoryId: "history-split-source", operation: "split", content: "履歴分割後A", split: [{ content: "履歴分割後A" }, { content: "履歴分割後B" }], evidenceEventIds: ["event-1"] }, { sourceEventId: "history-split-event", sourceId: "history-split", intentIndex: 0 }); });
+    const derived = (await pool.query<{ id: string }>("SELECT id FROM memories WHERE agent_id='a' AND content='履歴分割後B'")).rows[0];
+    if (derived === undefined) throw new Error("split derived Memory was not created");
+    const history = new PostgresMemoryHistoryRepository(createRuntimeDatabase(pool));
+    expect(await history.list("a", "history-split-source")).toContainEqual(expect.objectContaining({ version: 1, content: "履歴分割後A", operation: "split" }));
+    expect(await history.list("a", derived.id)).toEqual([expect.objectContaining({ version: 0, content: "履歴分割後B", operation: "create", evidenceMemoryIds: ["history-split-source"] })]);
   });
 
   it("NFR-15, AC-12: does not deadlock with the bot-host process lock", async () => {
