@@ -83,7 +83,7 @@ export const EmotionAppraisalSchema = z.object({
   causeLabel: Text.optional().describe("感情を生んだ原因の自然言語ラベル。Event自体でよい"),
   sourceKinds: z.array(z.enum(EmotionSourceCodes)).min(1).max(2).describe("感情の発生源。複数を持つ場合は最大2つ"),
   intensity: z.number().int().min(1).max(5).describe("感情の強さ。1は弱く、5は強い")
-}).strict().describe("今回のEventで生じた対象付きの感情評価");
+}).strict().describe("今回のEventで生じた、または未解消の原因・対象を再評価した対象付きの感情評価");
 export type EmotionAppraisal = z.infer<typeof EmotionAppraisalSchema>;
 
 export const EmotionResolutionSchema = z.object({

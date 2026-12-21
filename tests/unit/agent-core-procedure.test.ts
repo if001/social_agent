@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { agentCoreSystemPrompt, resolveEventSkills } from "../../src/infrastructure/agent/deep-agent-prompt.js";
+import { AgentCoreModelOutputJsonSchema, agentCoreStructuredOutputRepairMessage } from "../../src/infrastructure/agent/deep-agent-harness.js";
 
 const skill = (name: string) => readFileSync(join(process.cwd(), "skills", name, "SKILL.md"), "utf8");
 
@@ -23,12 +24,16 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("他の許可Eventはschema条件");
     expect(agentCoreSystemPrompt).toContain("prediction-g3-result");
     expect(agentCoreSystemPrompt).toContain("物理的な体は持たない");
-    expect(agentCoreSystemPrompt).toContain("未解消原因は再評価可");
+    expect(agentCoreSystemPrompt).toContain("再評価してよい");
     expect(agentCoreSystemPrompt).toContain("次Eventから効く");
-    expect(agentCoreSystemPrompt).toContain("入力済み感情とEvent評価");
+    expect(agentCoreSystemPrompt).toContain("入力済みemotionEpisodesとrewardSignalsだけを使う");
+    expect(agentCoreSystemPrompt).not.toContain("Event評価");
     expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量からboredom、受け身の会話からanger");
+    expect(agentCoreSystemPrompt).toContain("situationへのanger");
+    expect(agentCoreSystemPrompt).toContain("現在の会話の進み方");
+    expect(agentCoreSystemPrompt).toContain("原因は既知時のみ");
     expect(agentCoreSystemPrompt).toContain("futureProximity");
+    expect(agentCoreSystemPrompt).toContain("approaching=trueならactiveなfuture感情は減衰しない");
     expect(agentCoreSystemPrompt).toContain("relationship_search");
     expect(agentCoreSystemPrompt).toContain("concern_get");
     expect(agentCoreSystemPrompt).toContain("personBasicValues");
@@ -42,7 +47,7 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("emotionResolutions");
     expect(agentCoreSystemPrompt).toContain("targetKind");
     expect(agentCoreSystemPrompt).toContain("sourceKinds");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量からboredom、受け身の会話からangerを作る");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復・Tool量でboredom、受け身の会話でsituationへのanger");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
   });
@@ -55,8 +60,18 @@ describe("Agent Core procedure", () => {
     expect(response).toContain("idle");
     expect(response).toContain("no-external-action")
     expect(response).toContain("Concern又は約束の次行為")
+    expect(response).toContain("今回返す評価は使わない")
+    expect(response).toContain("入力済みのemotionEpisodesとrewardSignals")
     expect(skill("concern-due")).toContain("Agent Coreを呼ばず");
     expect(skill("concern-formation")).toContain("Agent Coreを経由しないruntime経路");
+    expect(response).toContain("interaction_context_get");
+  });
+
+  it("FR-9: model-facing schema describes unresolved re-appraisal consistently", () => {
+    const schema = JSON.stringify(AgentCoreModelOutputJsonSchema);
+    expect(schema).toContain("未解消の原因・対象を再評価");
+    expect(schema).not.toContain("今回のEventで生じた対象付き感情評価");
+    expect(agentCoreStructuredOutputRepairMessage).toContain("未解消の原因・対象を再評価");
   });
 
   it("FR-128: defines ghost as background vocabulary without forcing fixed themes", () => {
