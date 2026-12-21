@@ -10,7 +10,7 @@ import { AgentCoreInputSchema, AgentStateSchema, DomainError, FinalActionSchema,
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentFamilies, agentRuns, agents, agentStates, concernActivities, conversations, eventExperiences, events, memories, observationGateDecisions, personBasicKnowledge, scheduledTasks, selfChanges, stateChanges, toolExecutions } from "./schema.js";
+import { agentFamilies, agentRuns, agents, agentStates, concernActivities, conversations, eventExperiences, events, experienceIntegrations, memories, observationGateDecisions, personBasicKnowledge, scheduledTasks, selfChanges, stateChanges, toolExecutions } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 import { conversationKey } from "./conversation-key.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
@@ -28,7 +28,7 @@ type AgentRow = {
   id: string; family_id: string; active: boolean;
   version: number; state_updated_at: Date;
 };
-type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean; concern_unresolved: boolean };
+type RecentExperienceRow = { event_id: string; agent_id: string; event_kind: DomainEvent["kind"]; observation: unknown; occurred_at: Date; run_id: string | null; result: unknown; failure_reason: string | null; tools: unknown; progress_changed: boolean; concern_unresolved: boolean; experience_memory_count: number };
 
 export type PostgresAgentContextLoaderOptions = {
   readonly database: RuntimeDatabase;
@@ -170,7 +170,10 @@ export class PostgresAgentContextLoader {
       const concernActivityRows = await this.options.database.db.select({ kind: concernActivities.kind, reason: concernActivities.reason, direction: concernActivities.direction }).from(concernActivities).where(eq(concernActivities.eventId, recentEvent.id));
       const concernProgress = concernActivityRows.some(({ kind, reason }) => kind === "derived" || (kind === "deactivated" && reason === "satisfied"));
       const concernUnresolved = concernActivityRows.some(({ kind, direction }) => kind === "reviewed" && direction === "keep");
-      recentRows.push({ event_id: recentEvent.id, agent_id: recentEvent.agentId, event_kind: recentEvent.kind as DomainEvent["kind"], observation: recentEvent.observation, occurred_at: recentEvent.occurredAt, run_id: run?.id ?? null, result: run?.result ?? null, failure_reason: run?.failureReason ?? null, tools, progress_changed: progress.length > 0 || concernProgress, concern_unresolved: concernUnresolved });
+      const integration = (await this.options.database.db.select({ applied: experienceIntegrations.applied }).from(experienceIntegrations).where(eq(experienceIntegrations.sourceEventId, recentEvent.id)).limit(1))[0];
+      const applied = typeof integration?.applied === "object" && integration.applied !== null ? integration.applied as Record<string, unknown> : undefined;
+      const experienceMemoryCount = typeof applied?.memoryCount === "number" ? applied.memoryCount : 0;
+      recentRows.push({ event_id: recentEvent.id, agent_id: recentEvent.agentId, event_kind: recentEvent.kind as DomainEvent["kind"], observation: recentEvent.observation, occurred_at: recentEvent.occurredAt, run_id: run?.id ?? null, result: run?.result ?? null, failure_reason: run?.failureReason ?? null, tools, progress_changed: progress.length > 0 || concernProgress, concern_unresolved: concernUnresolved, experience_memory_count: experienceMemoryCount });
     }
     const processState = buildProcessState({
       eventKind: event.kind,
@@ -235,6 +238,7 @@ export class PostgresAgentContextLoader {
     const isDirectMessage = event.kind === "message-received" && event.payload.addressing === "direct";
     const rewardSignals = buildRewardSignals({
       includePredictionError: isDirectMessage,
+      experienceMemoryCount: recentRows.at(-1)?.experience_memory_count ?? 0,
       progressChanged: recentRows.at(-1)?.progress_changed === true,
       runFailure: recentRows.some((row) => row.failure_reason !== null),
       toolFailureCount,

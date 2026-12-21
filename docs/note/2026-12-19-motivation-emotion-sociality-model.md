@@ -383,7 +383,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
    Desireはsubstrateと矛盾したまま存在してよい。実現不能な場合は、Actionを依頼、代替案、保留へ変換する。実行したように扱わない。未充足のDesireは感情Episodeになり得るが、自動的に削除しない。
 
 8. **`R_t`と`M_t`の扱い**  
-   `R_t`はPrediction、ProcessState、Experience Integration、Concern Review、Tool結果から作る一時的な信号viewとする。`M_t`は今回の動機候補の集合であり、永続状態にしない。新しい報酬モジュール、報酬table、`M_t`専用tableは作らない。
+   `R_t`はPrediction（directな現在Event評価とG3結果）、ProcessState、Experience Integrationが形成したMemory、Concern Activity、Tool結果から作る一時的な信号viewとする。`M_t`は今回の動機候補の集合であり、永続状態にしない。新しい報酬モジュール、報酬table、`M_t`専用tableは作らない。
 
 9. **Desire経由と直接作用**  
    感情と社会性は、Desireを作る入力であり、Actionと表れ方にも直接作用する。感情の直接作用は注意、緊急性、行動傾向、表れ方であり、社会性の直接作用は解釈、許容範囲、行動の制約、表現の調整である。どちらも他の状態を直接書き換えない。優先順位は固定せず、実行可能性と境界で絞った候補を統合して決める。
@@ -412,8 +412,8 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `R_t` | Prediction、ProcessState、Experience Integration、Concern Review、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的なviewとして扱う |
 
 - Agent Coreは`processState`をpromptへ直接渡す。
-- `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
-- Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。Experience Integration自体には現在明示的な進展fieldがないため、確定したExperienceの内容は別の入力として扱う。
+- `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、G3のfindings/hypotheses/evaluations、Experience Integrationが形成したMemory、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
+- Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。Experience IntegrationはMemoryを形成した場合だけ独立signalにし、Experience内容そのものはEvent Experience・Memory・Observationから扱う。
 - `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
 - Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。
