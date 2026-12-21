@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: docs
 plan: []
 requirements: [FR-9, FR-129]
@@ -37,12 +37,18 @@ Issue 388で実装済み。
 
 ## Acceptance criteria
 
-- [ ] AC-1: 設計メモがTool取得を設計判断として明記する。
-- [ ] AC-2: promptとresponse skillが現在の相手のRelationship確認手順と一致する。
-- [ ] AC-3: 第三者のRelationshipを自動入力しない理由が記録される。
-- [ ] AC-4: 実装変更がない場合はその理由をIssueへ記録する。
+- [x] AC-1: 設計メモがTool取得を設計判断として明記する。
+- [x] AC-2: promptとresponse skillが現在の相手のRelationship確認手順と一致する。
+- [x] AC-3: 第三者のRelationshipを自動入力しない理由が記録される。
+- [x] AC-4: 実装変更がない場合はその理由をIssueへ記録する。
 
 ## Tests
 
 - FR-9: 設計とprompt/skillのRelationship入力説明が一致する。
 - FR-129: Tool取得の前提がH5のsubject解決と一致する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- 実装変更なし: H5（Issue 388）のruntime-bound subjectで現在の相手解決は成立しているため、Relationship Tool本体やpromptの挙動は変更せず、設計メモとresponse skillの契約を揃えた。
+- レビュー記録: [2026-12-21-issue-396](../docs/work/reviews/2026-12-21-issue-396.md)

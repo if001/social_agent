@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -38,13 +38,18 @@ promptはProcessStateがboredomを作るとは説明するが、受け身の会�
 
 ## Acceptance criteria
 
-- [ ] AC-1: promptがboredomとanger（situation）のProcessState所有を説明する。
-- [ ] AC-2: residualがtargetKind/targetLabel/causeLabelを持たないことを入力説明に明記する。
-- [ ] AC-3: Agent Core、Desire Selector、reflection-concern skillが矛盾しない。
-- [ ] AC-4: prompt長が上限以内で、unit testが追加される。
+- [x] AC-1: promptがboredomとanger（situation）のProcessState所有を説明する。
+- [x] AC-2: residualがtargetKind/targetLabel/causeLabelを持たないことを入力説明に明記する。
+- [x] AC-3: Agent Core、Desire Selector、reflection-concern skillが矛盾しない。
+- [x] AC-4: prompt長が上限以内で、unit testが追加される。
 
 
 ## Tests
 
 - FR-9: ProcessState所有感情をAgent Coreが重複生成しない説明がある。
 - FR-129: residual viewの説明が実際のID-free viewと一致する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-394](../docs/work/reviews/2026-12-21-issue-394.md)

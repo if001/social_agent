@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -39,13 +39,18 @@ Runtimeは同じ感情・対象・原因の再appraisalを加算し、今回のA
 
 ## Acceptance criteria
 
-- [ ] AC-1: promptに未解消原因の再評価可否が明記される。
-- [ ] AC-2: 今回の評価がAction後に反映され次Eventから効くことが明記される。
-- [ ] AC-3: 現在のActionの根拠となるEmotion入力が明記される。
-- [ ] AC-4: prompt長が上限以内で、response skillが矛盾しない。
-- [ ] AC-5: prompt契約のunit testが追加される。
+- [x] AC-1: promptに未解消原因の再評価可否が明記される。
+- [x] AC-2: 今回の評価がAction後に反映され次Eventから効くことが明記される。
+- [x] AC-3: 現在のActionの根拠となるEmotion入力が明記される。
+- [x] AC-4: prompt長が上限以内で、response skillが矛盾しない。
+- [x] AC-5: prompt契約のunit testが追加される。
 
 ## Tests
 
 - FR-9: promptに未解消原因と次Event反映の契約がある。
 - FR-129: Action決定とAssessment保存の順序にpromptが一致する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-391](../docs/work/reviews/2026-12-21-issue-391.md)

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -38,12 +38,17 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-1: Agent CoreとDesire SelectorがFutureProximityのID-free viewを受け取る。
-- [ ] AC-2: 未来接近が感情・Desireの判断材料になることをprompt/skillが説明する。
-- [ ] AC-3: 既存の減衰保留testが維持される。
-- [ ] AC-4: 入力viewのunit/contract testが追加される。
+- [x] AC-1: Agent CoreとDesire SelectorがFutureProximityのID-free viewを受け取る。
+- [x] AC-2: 未来接近が感情・Desireの判断材料になることをprompt/skillが説明する。
+- [x] AC-3: 既存の減衰保留testが維持される。
+- [x] AC-4: 入力viewのunit/contract testが追加される。
 
 ## Tests
 
 - FR-9: 未来接近がAgent Coreの感情評価へ届く。
 - FR-129: 未来接近が減衰保留とmodel入力の両方で同じ状態を使う。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-395](../docs/work/reviews/2026-12-21-issue-395.md)

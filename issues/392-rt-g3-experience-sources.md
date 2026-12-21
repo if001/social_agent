@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -39,13 +39,18 @@ Issue 390。
 
 ## Acceptance criteria
 
-- [ ] AC-1: G3 findings/hypotheses/evaluationsからR_t signalが作られる。
-- [ ] AC-2: G3 Eventのskill入力が壊れない。
-- [ ] AC-3: Experience IntegrationとConcern ReviewのR_t入力元が設計と実装で一致する。
-- [ ] AC-4: stale prediction errorとG3 signalが混同されない。
-- [ ] AC-5: unit testと設計メモが更新される。
+- [x] AC-1: G3 findings/hypotheses/evaluationsからR_t signalが作られる。
+- [x] AC-2: G3 Eventのskill入力が壊れない。
+- [x] AC-3: Experience IntegrationとConcern ReviewのR_t入力元が設計と実装で一致する。
+- [x] AC-4: stale prediction errorとG3 signalが混同されない。
+- [x] AC-5: unit testと設計メモが更新される。
 
 ## Tests
 
 - FR-9: G3結果がR_tへ入り、非direct Eventのstale prediction errorと分離される。
 - FR-129: G3 skill入力とR_t viewが同じ確定結果を参照する。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-392](../docs/work/reviews/2026-12-21-issue-392.md)

@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-21
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-9, FR-129]
@@ -38,12 +38,17 @@ LoaderはPrediction Contextから常に`予測と違った出来事`をR_tへ作
 
 ## Acceptance criteria
 
-- [ ] AC-1: 非direct EventのR_tに前回のpredictionEvaluationsが入らない。
-- [ ] AC-2: direct message-receivedでは今回Eventの予測評価が従来どおりR_tへ入る。
-- [ ] AC-3: idleness/peer/observed/scheduled/G3 Eventsのテストでstale signalがない。
-- [ ] AC-4: 設計メモのPrediction誤差の適用範囲が実装と一致する。
+- [x] AC-1: 非direct EventのR_tに前回のpredictionEvaluationsが入らない。
+- [x] AC-2: direct message-receivedでは今回Eventの予測評価が従来どおりR_tへ入る。
+- [x] AC-3: idleness/peer/observed/scheduled/G3 Eventsのテストでstale signalがない。
+- [x] AC-4: 設計メモのPrediction誤差の適用範囲が実装と一致する。
 
 ## Tests
 
 - FR-9: 非direct Eventで古いPrediction誤差がR_tに入らない。
 - FR-129: direct Eventのprediction更新が維持される。
+
+## 実装メモ
+
+- レビューで指摘された実装・テスト・資料を修正し、再レビューで残る正しさの問題がないことを確認した。
+- レビュー記録: [2026-12-21-issue-390](../docs/work/reviews/2026-12-21-issue-390.md)
