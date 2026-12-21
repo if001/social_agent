@@ -422,6 +422,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect(input.memoryRetrievalTrace).toEqual([]);
     expect(input.runtimeConstraints.every((value) => value.length > 0)).toBe(true);
     expect(input.runtimeConstraints.join(" ")).not.toContain("Curious");
+    expect(input.runtimeConstraints).toContain("現在のEventとMemory・派生モデルが食い違う場合、真偽を自動確定せず、時刻と出典を照合して感情評価と判断に使う");
     expect(input.availableTools.map(({ name }) => name)).toEqual(["retrieval_search", "self_change_search", "substrate_get", "concern_get", "concern_due_focus", "interaction_context_get", "memory_search", "event_search", "relationship_search", "self_get", "web_list", "web_page", "file_read"]);
     const formationInput = await loader.load({ id: "formation-context-event", agentId: "a", kind: "internal", occurredAt: fixtureInstant, payload: { targetKind: "concern-formation", reason: "現在の関心を形成する" } });
     expect(formationInput.formationMemories).toEqual([{ content: "以前、展示記録の変質を気にしていた。" }]);

@@ -63,7 +63,10 @@ export class ContextBuilder {
     if (used > budget.maxTokens) throw new Error(`Context budget is too small for required state: required=${String(used)}, max=${String(budget.maxTokens)}`);
     used += estimateTokens(histories);
     const selectedMemories: Memory[] = [];
-    for (const item of source.memories.filter((item) => item.agentId === source.run.agentId).slice(0, Math.min(5, budget.maxMemories))) {
+    const scopedMemories = source.memories.filter((item) => item.agentId === source.run.agentId);
+    const currentLimit = Math.min(5, budget.maxMemories);
+    const orderedMemories = [...scopedMemories.filter((item) => item.historical !== true).slice(0, currentLimit), ...scopedMemories.filter((item) => item.historical === true).slice(0, Math.max(0, budget.maxMemories - currentLimit))];
+    for (const item of orderedMemories) {
       const bounded = { ...item, content: text(item.content, 1_200) };
       const cost = estimateTokens(bounded);
       if (used + cost <= budget.maxTokens) { selectedMemories.push(bounded); used += cost; }

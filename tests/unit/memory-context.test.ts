@@ -94,6 +94,16 @@ describe("embedding and context", () => {
     expect(result.memories.length).toBeLessThanOrEqual(5);
   });
 
+  it("FR-90: keeps current top memories and adds bounded historical versions", () => {
+    const input = agentCoreInputFixture();
+    const memory = (id: string, historical?: boolean): Memory => ({ id, agentId: input.run.agentId, kind: "episodic", content: `内容 ${id}`, occurredAt: input.run.occurredAt, createdAt: input.run.occurredAt, relatedSubjectIds: [], evidenceEventIds: [], ...(historical === true ? { historical: true, version: 0 } : {}) });
+    input.memories = [...Array.from({ length: 5 }, (_, index) => memory(`current-${String(index)}`)), memory("old-0", true), memory("old-1", true)];
+    const withHistory = new ContextBuilder().build(input, { maxTokens: 20_000, maxMemories: 7, maxSocialContexts: 1 });
+    expect(withHistory.memories.map(({ id }) => id)).toEqual(["current-0", "current-1", "current-2", "current-3", "current-4", "old-0", "old-1"]);
+    const withoutHistory = new ContextBuilder().build(input, { maxTokens: 20_000, maxMemories: 5, maxSocialContexts: 1 });
+    expect(withoutHistory.memories.map(({ id }) => id)).toEqual(["current-0", "current-1", "current-2", "current-3", "current-4"]);
+  });
+
   it("FR-62, NFR-14, AC-18: includes prediction context under the same owner and budget", () => {
     const input = agentCoreInputFixture();
     const predictionOutput = { predictions: { g1: { candidates: [{ feature: "語彙", content: "次は技術の話", expectation: "medium" as const, contextSummary: "技術", rationale: "直前" }] }, g2: { candidates: [] } }, predictionEvaluations: [] };

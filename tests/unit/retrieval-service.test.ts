@@ -31,6 +31,17 @@ describe("FR-55, NFR-14: common RetrievalService", () => {
     expect(items[1]).toMatchObject({ source: "background", matchedBy: ["vector", "keyword", "recency"] });
   });
 
+  it("FR-90: adds a bounded prior version for current conversation memories when history is requested", async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [row({ version: 1, updated_at: new Date("2026-02-01T00:00:00.000Z") })] })
+      .mockResolvedValueOnce({ rows: [{ memory_id: "m1", version: 0, kind: "episodic", content: "東京で友人と話した旧版", occurred_at: new Date("2026-01-01T00:00:00.000Z"), changed_at: new Date("2026-01-02T00:00:00.000Z") }] });
+    const service = new PostgresRetrievalService({ query } as unknown as Pool);
+    const items = await service.retrieve({ agentId: "a", query: "東京", scope: "conversation", limit: 5, includeHistory: true, historyLimit: 2 });
+    expect(items).toContainEqual(expect.objectContaining({ id: "m1", version: 1 }));
+    expect(items).toContainEqual(expect.objectContaining({ id: "m1", version: 0, historical: true, content: "東京で友人と話した旧版" }));
+    expect(query.mock.calls[1]?.[1]).toEqual(["a", ["m1"], 2]);
+  });
+
   it("FR-55: scopes background by kind and applies subject filtering parameters", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [row({})] });
     const service = new PostgresRetrievalService({ query } as unknown as Pool);
