@@ -304,7 +304,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-54：背景経験は、AIである自身と作成者if001のプロフィール、曖昧な段階、状況、複数ユーザーやif001との対話・探索、感じたこと、結果、学びを持ち、今回のユーザーとの共有経験を含めない。年齢、出身地、家族構成を持たない。（C-44, C-47）
 - FR-55：Conversation Memoryと背景経験は、単一RetrievalServiceでvector、keyword、subject、recencyを共通順位付けにして検索する。（C-46, C-56）
 - FR-56：MemoryIntentのtargetはMemory kindに限定し、RelationshipはReflection、ConcernはConcern lifecycleへ渡す。（C-66）
-- FR-57：Conversation Memoryの書込みはMemoryWriteServiceだけが行い、RAG候補と種別規則からcreate、update、no-op、splitを決め、Memory versionを照合する。splitは元Memoryを狭い内容へ更新し、分離した内容を元Memoryへの根拠を持つ新規Memoryとして同一transactionで作る複合操作である。（C-55, C-57, C-58, C-63, C-67、追加：Reconciliationで意味を失わず分離するため）
+- FR-57：Conversation Memoryの書込みはMemoryWriteServiceだけが行い、RAG候補と種別規則からcreate、update、no-op、splitを決め、Memory versionを照合する。splitは元Memoryを狭い内容へ更新し、分離した内容を元Memoryへの根拠を持つ新規Memoryとして同一transactionで作る複合操作である。create、update、split、seedの各変更は、変更前後の内容・版・根拠・処理元をappend-onlyのMemory revisionとして全履歴保持する。（C-55, C-57, C-58, C-63, C-67、追加：Reconciliationで意味を失わず分離するため）
 - FR-58：G1/G2/ReflectionのMemoryIntentはmemory-update Eventで専用MemoryUpdateHandlerが適用し、LLMを呼ばない。Reflection Memory Reflectorは経験の解釈、理由、種別、視点、検索主体だけを出力する。根拠Event、関連Memory、更新対象はcommit層が固定Session範囲とHybrid Retrievalから解決する。G3結果は通常Agent Loop後のExperience Integrationがsource EventとRuntime evidenceから長期経験を統合し、G3又はMainAgentがMemoryIntentを直接指定しない。（C-59, C-60, C-63, C-66, C-69、更新）
 - FR-59：Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とし、direct入力を待たせず、実行中の下位処理を強制中断しない。（C-61, C-69）
 - FR-60：ReflectionはMemory、Self、Relationship、Concernごとのstatusを持ち、Memory確定後にConcern / Relationship、最後にSelfを更新する。感情Episodeは更新しない。Memory batchと失敗対象だけを再試行し、完了batchを重複確定しない。選択Contextと完全commit基準Stateは分離する。（C-64, C-68）
@@ -321,7 +321,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - NFR-14：predictionContextと背景経験はAgent所有権とContext budgetの対象にする。（C-51）
 - NFR-15：MemoryWriteServiceはAgent単位で直列化し、Memory versionの楽観ロックと冪等性を保証する。（C-67）
 - NFR-16：G1/G2の追加callはdeadline、最大試行回数、call予算を持ち、失敗しても通常会話を継続する。（C-52, C-70）
-- NFR-17：Prediction Evaluation、MemoryIntent、memory-update Event、Reflection Session / Reflector status、Concern Activityと決定論的closeを監査可能にし、再試行に耐える。（C-50, C-64, C-69）
+- NFR-17：Prediction Evaluation、MemoryIntent、Memory revision、memory-update Event、Reflection Session / Reflector status、Concern Activityと決定論的closeを監査可能にし、再試行に耐える。（C-50, C-64, C-69）
 - NFR-18：directな`message-received`が待っている間はmemory-update、G3、reflectionを開始しない。（C-61, C-69）
 - NFR-19：背景経験のYAMLはSchema、段階と日時の順序、AI・作成者if001・経験範囲のプロフィール矛盾、現在のユーザーとの共有経験の不在、実在人物の特定可能性、タグ・感情・テーマ・段階の分布を検証する。起動前の初期化時だけ置換し、会話Memoryを上書きしない。（C-45, C-47）
 - FR-86：Background Experience YAMLは`background:load <path>`で対象AgentのBackground Experience Storeへ単独で置換投入できる。YAMLのagentIdと対象を一致させ、会話Memory、Self、Stateを変更しない。Embedding設定が有効なら投入後にBackground ExperienceのEmbeddingを作成する。（C-45, C-46）
