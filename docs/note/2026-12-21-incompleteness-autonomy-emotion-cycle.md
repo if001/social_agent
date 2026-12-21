@@ -17,7 +17,7 @@
 - Agentは体を持たない。Discordを通じて入出力し、Toolを通じて外界へ触れる。
 - Agentは生のプロセス、Memoryの内部構造、実行環境の状態を直接取得できない。
 - `processState`、`emotionEpisodes`、`self`、Relationshipなどは、Runtimeから渡される自己状態の投影であり、直接の自己観測ではない。
-- メタ認知用の取得経路を追加することは許容する。ただし、生の内部情報をそのまま渡すのではなく、検証可能で行動可能な自己的能力・制約・履歴に限定する。
+- メタ認知用の追加観測は導入しない。既存の`self_get`、`self_change_search`、`substrate_get`、`relationship_search`、`event_search`などの使い分けをpromptとskillで整理する。
 - 誤認・誤解は、意図的に注入するものではない。限られた観測、要約、形成、一般化、時間経過、他者の内部状態を直接見られないことから自然に生じる。
 - 同じコードのAgent同士でも、config、関係、記憶、履歴、役割、現在の状態によって個体差が生まれる。両者は同じ能力を持つが、同じ判断になるとは限らない。
 
@@ -199,20 +199,21 @@ Memory・派生モデル・Relationship・Self・Concernの更新
    - 後続のEventで再評価・解消・残響化できる
    - 事実主張の慎重さと感情appraisalの許容を分ける
 
-8. **メタ認知は限定された自己観測にする**
-   - 能力・制約・操作結果・Memory検索の成否など、検証可能で行動可能な範囲だけを追加する
-   - 生のプロセス・内部メモリ・環境負荷をそのまま渡さない
-   - プロセス停止や障害への恐怖を無根拠に増やさない
+8. **メタ認知は既存Toolの使い分けで行う**
+   - 新しい自己観測経路を追加せず、`self_get`、`self_change_search`、`substrate_get`、`relationship_search`、`event_search`などを目的別に使う
+   - 生のプロセス・内部メモリ・環境負荷を取得しようとしない
+   - メタ認知の結果を完全な自己理解として扱わず、現在のEventと照合する
 
 ## 実装上の方向
 
-- Memoryは現在の事実として扱い、根拠Event・時刻・更新履歴を保持する。`MemoryIntent.confidence`は書き込み判断に使う場合も、記憶内容の真実度として扱わない。
+- Memoryは現在の事実として扱い、根拠Event・時刻・更新履歴を保持する。`MemoryIntent.confidence`は削除する。
 - person_model、Relationship、Self、Concern、SelfChangeなどに、形成元のMemory・Event・Reflectionと更新履歴を持たせる。
 - 現在のEventと矛盾するMemory・派生モデルを検出し、検証・保留・更新の候補として扱う。
 - 矛盾の検出や更新を一つの層へ決め打ちせず、観測・Memory・形成・時間・Action解釈のどれがずれたか、後続の観測で更新できるようにする。
 - Agent Core promptと関連skillで、Memoryや派生モデルが不完全であり得ること、現在のEventと照合すること、誤解に基づく感情を許容することを明記する。
+- メタ認知は追加の自己観測ではなく、既存Toolの目的別の使い分けとしてpromptとskillで整理する。
 - EmotionEpisodeの再評価・解消・残響、Reflection、Experience Integrationの既存経路を使い、誤認から修正までのサイクルを成立させる。
-- person_modelなど既存のconfidenceがある場合は、真実の確率ではなく、形成経路・推定状態として扱うかを今後整理する。
+- person_model aspectの`confidence`を削除する。person_model confidenceを充足判定に使っていた`PersonKnowingProfile`は、aspectの存在・形成元・更新時刻で充足を判定するよう再定義する。
 
 ## 非目標
 
@@ -269,31 +270,37 @@ Memory・派生モデル・Relationship・Self・Concernの更新
 ### 5. 既存のconfidenceの扱い
 
 - Memoryにはconfidence / uncertaintyを保存しない
-- `MemoryIntent.confidence`は、Memoryの真実度ではなく**書き込み判断のための入力**として扱う
-- person_model aspectの`confirmed / inferred / uncertain`は、真実の確率ではなく**形成状態**として扱う
+- `MemoryIntent.confidence`は削除する。Memoryの書き込み可否は、根拠Event・重複・再利用価値などconfidence以外の基準で扱う
+- person_model aspectの`confirmed / inferred / uncertain`も削除する。aspectの存在、形成元、更新時刻で現在のモデルを扱う
+- `PersonKnowingProfile`のaspectCoverageと未充足判定は、confidenceの重み付けではなく、aspectが存在するか、形成元を持つかを基準に再定義する
 - SelfChangeの`uncertainty`はReflectionの叙述として維持する
-- これらを将来的に廃止・改名するかは、形成元・更新履歴の実装後に再判断する
+- person_basic_knowledgeの`known / stale / unknown`は、現在の知識状態として別に扱う
 
 ### 6. メタ認知
 
-まずは既存の`self_get`、`self_change_search`、`substrate_get`、`relationship_search`、`interaction_context_get`で得られる範囲を使う。追加する場合も、次のように限定する。
+追加の自己観測経路は導入しない。既存の`self_get`、`self_change_search`、`substrate_get`、`relationship_search`、`interaction_context_get`、`event_search`、`memory_search`、`retrieval_search`、`concern_get`の使い分けをpromptとskillで整理する。
 
-- 現在の能力・制約
-- 直近のAction・Toolの結果
-- Memory検索の成否や根拠の不足
-- 自己変化・Relationship・Concernの要約
-- 取得できなかったことの明示
+- 現在の自己・価値・境界: `self_get`
+- 過去の自己変化: `self_change_search`
+- 能力・制約・substrate: `substrate_get`
+- 現在の相手との関係: `relationship_search` / `interaction_context_get`
+- 過去の出来事・記憶・根拠: `event_search` / `memory_search` / `retrieval_search`
+- 現在のConcern: `concern_get`
 
-生のプロセス、Memory内部、実行環境の負荷・故障は渡さない。メタ認知から新しいネガティブ感情が生じる場合も、検証可能な事実に基づくものとし、実行可能な確認・修復・休止の経路を持つ。
+生のプロセス、Memory内部、実行環境の負荷・故障は取得対象にしない。既存Toolの結果も完全な自己理解ではなく、現在のEventと照合して使う。
 
-## ユーザー判断が必要な点
+## 今回確定した判断
 
-以下は目的だけでは一意に決まらないため、ユーザーの判断を仰ぐ。
+- `MemoryIntent.confidence`は削除する
+- person_model aspectの`confidence`は削除する
+- メタ認知用の追加観測は導入しない。既存Toolの使い分けをpromptとskillで整理する
 
-1. `MemoryIntent.confidence`を書き込みゲートとして残すか、Memoryからconfidence概念を完全に外すか
-2. person_model aspectの`confirmed / inferred / uncertain`を形成状態として残すか、形成元・履歴へ置き換えて廃止するか
-3. メタ認知用の追加観測を導入する範囲。既存のself / substrate / relationshipで足りるか、Tool結果・Memory検索結果なども追加するか
-4. 矛盾候補の想起を自動で行うか、Tool・現在のEventを起点に必要なときだけ行うか
-5. 履歴の保持期間。全履歴を保持するか、件数・期間で制限するか
+person_model confidenceの削除に伴い、`PersonKnowingProfile`の充足判定は「`confirmed`だけを充足とする」から「aspectが存在し、形成元を持つか」へ変更する。
 
-推奨は、1は「内部の書き込み判断に限定して残す」、2は「形成状態として当面維持し、形成元・履歴の実装後に再判断」、3は「既存の範囲から始める」、4は「上限付きで自動想起し、追加確認はToolで行う」、5は「当面は全履歴を保持する」である。
+## 残る確認事項
+
+- 矛盾候補の想起を自動で行うか、Tool・現在のEventを起点に必要なときだけ行うか
+  - 推奨: 上限付きで自動想起し、追加確認はToolで行う
+- 履歴の保持期間。全履歴を保持するか、件数・期間で制限するか
+  - 推奨: 当面は全履歴を保持する
+
