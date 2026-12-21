@@ -48,8 +48,8 @@ describe("Tachikoma-like initial configuration", () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
       const peer = agent === "aka" ? "shiro" : "aka";
-      expect(value.personModels.find(({ subjectId }) => subjectId === peer)?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない"), confidence: "uncertain" });
-      expect(value.personModels.find(({ subjectId }) => subjectId === "user-main")?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない"), confidence: "uncertain" });
+      expect(value.personModels.find(({ subjectId }) => subjectId === peer)?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない") });
+      expect(value.personModels.find(({ subjectId }) => subjectId === "user-main")?.aspects.character).toMatchObject({ summary: expect.stringContaining("まだよく知らない") });
     }
   });
 

@@ -102,11 +102,6 @@ person_modelsのaspectの充実度。
 
 ```text
 filled: summaryが空でない
-
-confidence:
-  confirmed = 1.0
-  inferred  = 0.5
-  uncertain = 0
 ```
 
 ```text
@@ -213,7 +208,7 @@ scoreが高くてもEventと無関係なら採用しない。
 
 ```text
 source:
-  confidenceが低い / 未充足のperson_model aspect
+  未充足のperson_model aspect
 ```
 
 未充足の判定:
@@ -221,7 +216,6 @@ source:
 ```text
 aspect rowがない
 summaryが空
-confidenceがconfirmedではない
 ```
 
 ```text
@@ -337,7 +331,6 @@ person_model_aspects
   person_model_id
   aspect
   summary
-  confidence
   created_at
   updated_at
 ```
@@ -423,7 +416,6 @@ identity       → personaとaspectで表現
 type PersonModelChange = {
   aspect: "character" | "values" | "communicationStyle" | "boundaries" | "stance";
   summary: string;
-  confidence: "confirmed" | "inferred" | "uncertain";
   operation: "upsert" | "remove";
 };
 ```
@@ -639,16 +631,12 @@ personModels:
     aspects:
       character:
         summary: ...
-        confidence: confirmed
       values:
         summary: ...
-        confidence: confirmed
       communicationStyle:
         summary: ...
-        confidence: inferred
       boundaries:
         summary: ...
-        confidence: inferred
 
   - subjectId: user-main
     aspects: ...

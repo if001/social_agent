@@ -21,11 +21,11 @@ describeDatabase("person model repository", () => {
   afterAll(async () => { await database.close(); });
 
   it("FR-90, NFR-11: creates self person model and updates aspects", async () => {
-    const created = await repository.upsert("pm-observer", "pm-observer", [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed", operation: "upsert" }]);
-    expect(created).toMatchObject({ observerAgentId: "pm-observer", subjectId: "pm-observer", version: 1, aspects: [{ aspect: "character", summary: "落ち着いて判断する", confidence: "confirmed" }] });
+    const created = await repository.upsert("pm-observer", "pm-observer", [{ aspect: "character", summary: "落ち着いて判断する", operation: "upsert" }]);
+    expect(created).toMatchObject({ observerAgentId: "pm-observer", subjectId: "pm-observer", version: 1, aspects: [{ aspect: "character", summary: "落ち着いて判断する" }] });
     const updated = await repository.upsert("pm-observer", "pm-observer", [
-      { aspect: "values", summary: "根拠を重視する", confidence: "inferred", operation: "upsert" },
-      { aspect: "character", summary: "落ち着いて判断する", confidence: "inferred", operation: "remove" }
+      { aspect: "values", summary: "根拠を重視する", operation: "upsert" },
+      { aspect: "character", summary: "落ち着いて判断する", operation: "remove" }
     ]);
     expect(updated.version).toBe(2);
     expect(updated.aspects.map(({ aspect }) => aspect)).toEqual(["values"]);
@@ -33,7 +33,7 @@ describeDatabase("person model repository", () => {
   });
 
   it("FR-94, NFR-11: accepts user-main without an agents row and rejects unknown subjects", async () => {
-    const userModel = await repository.upsert("pm-observer", "user-main", [{ aspect: "values", summary: "根拠を重視する", confidence: "inferred", operation: "upsert" }]);
+    const userModel = await repository.upsert("pm-observer", "user-main", [{ aspect: "values", summary: "根拠を重視する", operation: "upsert" }]);
     expect(userModel.subjectId).toBe("user-main");
     await expect(repository.upsert("pm-observer", "unknown-agent", [])).rejects.toThrow(DomainError);
   });

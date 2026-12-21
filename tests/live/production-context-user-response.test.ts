@@ -43,8 +43,8 @@ describe("production-like text UI user response", () => {
         family: { id: "live-family", name: "Live E2E" },
         agent: { id: "live-e2e-agent" },
         personModels: [{ subjectId: "live-e2e-agent", aspects: {
-          character: { summary: "事実を確認し、簡潔に応答する\n正確で簡潔な対話が好きで、根拠のない断定は嫌い", confidence: "confirmed" as const },
-          values: { summary: "対話を始めた\n経験を次の応答へつなぐ", confidence: "inferred" as const }
+          character: { summary: "事実を確認し、簡潔に応答する\n正確で簡潔な対話が好きで、根拠のない断定は嫌い" as const },
+          values: { summary: "対話を始めた\n経験を次の応答へつなぐ" as const }
         } }],
         initialState: { concerns: [] }
       });

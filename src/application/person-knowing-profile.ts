@@ -23,7 +23,6 @@ const personAspectWeights = {
   stance: 0.8
 } as const;
 
-const confidenceWeights = { confirmed: 1, inferred: 0.5, uncertain: 0 } as const;
 
 export type PersonKnowingProfileInput = {
   readonly subjectId: string;
@@ -83,7 +82,7 @@ export function aspectCoverage(model: PersonModelView): number {
     const weight = personAspectWeights[aspect];
     denominator += weight;
     const record = model.aspects.find((item) => item.aspect === aspect);
-    if (record !== undefined && record.summary.trim() !== "") numerator += weight * confidenceWeights[record.confidence];
+    if (record !== undefined && record.summary.trim() !== "") numerator += weight;
   }
   return denominator === 0 ? 0 : numerator / denominator;
 }

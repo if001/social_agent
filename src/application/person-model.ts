@@ -29,14 +29,13 @@ const aspectLabels: Readonly<Record<PersonModelAspect, string>> = {
 export type PersonModelAspectGap = {
   readonly aspect: PersonModelAspect;
   readonly label: string;
-  readonly confidence: PersonModelView["aspects"][number]["confidence"] | "missing";
 };
 
 /** PersonModel aspects that are not yet confirmed, including rows not present. */
 export function unfilledPersonModelAspects(model: PersonModelView | undefined): readonly PersonModelAspectGap[] {
   return PersonModelAspectSchema.options.flatMap((aspect) => {
     const row = model?.aspects.find((entry) => entry.aspect === aspect);
-    if (row !== undefined && row.summary.trim() !== "" && row.confidence === "confirmed") return [];
-    return [{ aspect, label: aspectLabels[aspect], confidence: row?.confidence ?? "missing" }];
+    if (row !== undefined && row.summary.trim() !== "") return [];
+    return [{ aspect, label: aspectLabels[aspect] }];
   });
 }

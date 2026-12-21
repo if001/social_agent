@@ -78,8 +78,8 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
       if (selfModel === undefined) throw new Error(`self person model was not found: ${id}`);
       await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, selfModel.id));
       for (const change of initialSelfPersonModelChanges(config)) {
-        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, confidence: change.confidence, createdAt: updatedAt, updatedAt })
-          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, confidence: change.confidence, updatedAt } });
+        await tx.insert(personModelAspects).values({ personModelId: selfModel.id, aspect: change.aspect, summary: change.summary, createdAt: updatedAt, updatedAt })
+          .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt } });
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, selfModel.id));
       await tx.delete(personModels).where(and(eq(personModels.observerAgentId, id), ne(personModels.subjectId, id)));
@@ -91,7 +91,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         await tx.delete(personModelAspects).where(eq(personModelAspects.personModelId, stored.id));
         for (const [aspect, value] of Object.entries(configured.aspects)) {
           if (value === undefined) continue;
-          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, confidence: value.confidence, createdAt: updatedAt, updatedAt });
+          await tx.insert(personModelAspects).values({ personModelId: stored.id, aspect: aspect as "character" | "values" | "communicationStyle" | "boundaries" | "stance", summary: value.summary, createdAt: updatedAt, updatedAt });
         }
         await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt }).where(eq(personModels.id, stored.id));
       }

@@ -34,8 +34,8 @@ describe("live Ollama G3", () => {
         family: { id: "live-g3-family", name: "Live G3" },
         agent: { id: "live-g3-agent" },
         personModels: [{ subjectId: "live-g3-agent", aspects: {
-          character: { summary: "観察を言語化する\n観察を確かめる", confidence: "confirmed" as const },
-          values: { summary: "検証中\n経験を次へつなぐ", confidence: "inferred" as const }
+          character: { summary: "観察を言語化する\n観察を確かめる" as const },
+          values: { summary: "検証中\n経験を次へつなぐ" as const }
         } }],
         initialState: { concerns: [] }
       });

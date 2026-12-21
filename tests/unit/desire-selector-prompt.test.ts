@@ -140,7 +140,7 @@ describe("Desire Selector prompt", () => {
     input.currentSelf = { ...input.currentSelf, boundaries: "事実を守る" };
     input.personBasicKnowledge = { subjectKind: "peer", stable: false, fields: [{ field: "callName", status: "known", askPolicy: "natural", value: "アカ" }] };
     input.personKnowingProfile = { subjectId: "aka", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 };
-    input.otherPersonModels = [{ id: "pm-aka", observerAgentId: input.run.agentId, subjectId: "aka", version: 0, aspects: [{ aspect: "boundaries", summary: "呼び方を尊重する", confidence: "inferred", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
+    input.otherPersonModels = [{ id: "pm-aka", observerAgentId: input.run.agentId, subjectId: "aka", version: 0, aspects: [{ aspect: "boundaries", summary: "呼び方を尊重する", updatedAt: "2026-01-01T00:00:00.000Z" }] }];
     const context = desireExpressionContext(input);
     expect(context.targetLabels).toContain("アカ");
     expect(context.targetIds).toContain("aka");

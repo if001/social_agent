@@ -18,7 +18,7 @@ describe("configuration and lifecycle", () => {
   it("FR-6: validates versioned Initial Self YAML separately from Persona", async () => {
     const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
     const valid = `${cwd}/initial-self.yaml`;
-    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      character:\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n        confidence: confirmed\n      values:\n        summary: |\n          経験を始めた\n          経験をつなぐ\n        confidence: inferred\n`);
+    await writeFile(valid, `version: 1\nfamily:\n  id: family\n  name: Family\nagent:\n  id: ao\npersonModels:\n  - subjectId: ao\n    aspects:\n      character:\n        summary: |\n          共通の傾向\n          技術を試すことが好きで、根拠のない断定は嫌い\n      values:\n        summary: |\n          経験を始めた\n          経験をつなぐ\n`);
     const loaded = await loadInitialSelfFile(valid);
     expect(loaded).toMatchObject({ family: { id: "family" }, agent: { id: "ao" }, initialState: { concerns: [],  } });
     expect(loaded.personModels[0]?.aspects.character?.summary).toContain("技術を試す");

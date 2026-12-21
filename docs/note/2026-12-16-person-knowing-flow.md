@@ -168,14 +168,12 @@ flowchart LR
 
 - aspectはcharacter、values、communicationStyle、boundaries、stance
 - aspectの重みはstanceを0.8、その他を1.0とする
-- confidenceはconfirmedを1、inferredを0.5、uncertainを0とする
 - self person_modelはprofileの対象から外す
 
 未充足aspectは次のいずれかに当てはまるaspectである。
 
 - aspect rowがない
 - summaryが空
-- confidenceが`confirmed`ではない
 
 未充足aspectは`person-depth`候補のsourceになる。現在の実装では、1 aspectにつき1候補を作り、全体の上位3件に入る候補だけをDesire Selectorへ渡す。
 
