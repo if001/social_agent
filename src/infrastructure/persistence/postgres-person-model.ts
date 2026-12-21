@@ -5,6 +5,7 @@ import { DomainError, PersonModelViewSchema, type PersonModelAspect, type Person
 import type { IdGenerator } from "../../application/ports.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { agents, personModelAspects, personModels } from "./schema.js";
+import { recordPersonModelAspectHistory } from "./postgres-person-model-history.js";
 
 export class PostgresPersonModelRepository implements PersonModelRepository {
   constructor(private readonly database: RuntimeDatabase, private readonly ids: IdGenerator, private readonly now: () => Date) {}
@@ -30,11 +31,14 @@ export class PostgresPersonModelRepository implements PersonModelRepository {
         await tx.insert(personModels).values({ id: modelId, observerAgentId, subjectId, version: 0, createdAt: at, updatedAt: at });
       }
       for (const change of changes) {
+        const before = (await tx.select({ summary: personModelAspects.summary }).from(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect))).limit(1))[0];
         if (change.operation === "remove") {
           await tx.delete(personModelAspects).where(and(eq(personModelAspects.personModelId, modelId), eq(personModelAspects.aspect, change.aspect)));
+          await recordPersonModelAspectHistory(tx, { agentId: observerAgentId, personModelId: modelId, subjectId, aspect: change.aspect, operation: "remove", ...(before === undefined ? {} : { beforeSummary: before.summary }), sourceKind: "runtime", changedAt: at });
         } else {
-          await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, createdAt: at, updatedAt: at })
-            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, updatedAt: at } });
+          await tx.insert(personModelAspects).values({ personModelId: modelId, aspect: change.aspect, summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "runtime", createdAt: at, updatedAt: at })
+            .onConflictDoUpdate({ target: [personModelAspects.personModelId, personModelAspects.aspect], set: { summary: change.summary, evidenceMemoryIds: [], evidenceEventIds: [], sourceKind: "runtime", updatedAt: at } });
+          await recordPersonModelAspectHistory(tx, { agentId: observerAgentId, personModelId: modelId, subjectId, aspect: change.aspect, operation: "upsert", ...(before === undefined ? {} : { beforeSummary: before.summary }), afterSummary: change.summary, sourceKind: "runtime", changedAt: at });
         }
       }
       await tx.update(personModels).set({ version: sql`${personModels.version}+1`, updatedAt: at }).where(eq(personModels.id, modelId));
