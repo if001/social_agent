@@ -232,7 +232,9 @@ export class PostgresAgentContextLoader {
     const selfCommunication = selfModel?.aspects.find(({ aspect }) => aspect === "communicationStyle")?.summary;
     const selfBoundaries = selfModel?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
     const toolFailureCount = recentRows.reduce((count, row) => count + (Array.isArray(row.tools) ? row.tools.filter((tool) => typeof tool === "object" && tool !== null && "error" in tool && (tool as { error?: unknown }).error != null).length : 0), 0);
+    const isDirectMessage = event.kind === "message-received" && event.payload.addressing === "direct";
     const rewardSignals = buildRewardSignals({
+      includePredictionError: isDirectMessage,
       progressChanged: recentRows.at(-1)?.progress_changed === true,
       runFailure: recentRows.some((row) => row.failure_reason !== null),
       toolFailureCount,
