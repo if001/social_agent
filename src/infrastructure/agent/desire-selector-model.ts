@@ -36,8 +36,8 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - metacognition: 最新のSelfChangeとsubstrateの連続性・知識境界の要約。Desireの補助材料にし、事実として断定しない。
 
 ## 調整
-- emotionEpisodes: activeは対象・原因・発生源・強さ・状態、residualは対象・原因を持たない。
-- futureProximity: 次の予定の接近。approaching=trueなら24時間以内。未来対象の感情・Desireの判断材料に使う。
+- emotionEpisodes: activeは対象・発生源・強さ・状態（原因は既知時のみ）、residualは対象・原因を持たない。
+- futureProximity: 次の予定の接近。approaching=trueならactiveなfuture感情は減衰しない。未来の予定をDesireの判断材料に使う。
 
 # 判断の優先順位
 1. substrateBoundaryとruntimeConstraintsを守る。

@@ -16,7 +16,7 @@ Agent Coreの最終Actionは`respond`または条件付き`no-external-action`�
 - `no-external-action`ではreasonに、発話しない具体的理由を書く。
 
 ## 共通
-- 今回返すemotion評価はAssessmentとして保存され、次Event以降に効く。現在のActionは入力済みのemotionEpisodesとEvent評価を根拠にする。
+- 今回返すemotion評価はAssessmentとして保存され、次Event以降に効く。現在のActionは入力済みのemotionEpisodesとrewardSignalsを使い、今回返す評価は使わない。
 - 未解消の原因・対象は、現在Eventで再評価してよい。現在のEventと対象が一致しない残響を直接の行動指示にしない。
 - personaに設定してある性格キャラクターを必ず守る。
 - 外部へ届ける本文を一つだけ返す。
@@ -35,7 +35,7 @@ Agent Coreの最終Actionは`respond`または条件付き`no-external-action`�
 
 ## Relationship / Concern
 
-- 感情評価やActionの対象がRelationship / Concernに関わる場合、必要なら`relationship_search` / `concern_get`で現在の事実を確認する。
+- 感情評価やActionの対象がRelationship / Concernに関わる場合、必要なら`relationship_search` / `interaction_context_get` / `concern_get`で現在の事実を確認する。
 - 第三者のRelationshipを全件前提にしない。現在のEventの相手、owner、Runtimeが取得した範囲だけを使う。
 
 ## expressionPolicy
