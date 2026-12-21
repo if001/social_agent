@@ -423,7 +423,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntention、ProcessStateが現在の受け身状態から作る「現在の会話の進み方」と照合する。
 - Idle / Peer Gateの感情viewは、残響の元のtargetLabelを渡さない。
 - Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
-- 未来の接近は、次のScheduled Taskが現在のEventから24時間以内にある場合に`futureProximity.approaching=true`として扱う。この時、activeな`future`対象Episodeは減衰を保留する。Event間で自律的に強度を増やさず、未解消原因はEventの再appraisal、Concern Review、Reflectionで扱い、反復はProcessStateで扱う。
+- 未来の接近は、次のScheduled Taskが現在のEventから24時間以内にある場合に`futureProximity.approaching=true`として扱う。この時、activeな`future`対象Episodeは減衰を保留する。`futureProximity`はAgent Core promptとDesire Selectorの入力にも含め、未来の予定を現在の感情・Desireの判断材料にできるようにする。Event間で自律的に強度を増やさず、未解消原因はEventの再appraisal、Concern Review、Reflectionで扱い、反復はProcessStateで扱う。
 - EmotionEpisodeのtargetIdは、self、event、現在のEventのsubject、active Concern、Relationship subjectが解決できる場合に付ける。activity、future、situationは対応する永続IDがない間labelを使う。
 - EmotionResolutionはtargetIdがあるEpisodeではIDを優先する。Eventを対象にしたEpisodeは解消側にEvent IDがないためlabelで照合する。Concernを閉じるとき、そのConcernを対象にしたactive Episodeをresidualへ移す。
 - subject対象のEmotionResolutionは、現在のEventのsubjectを最優先し、別の既知Relationship subjectへ向く場合は、Runtimeが保持するperson_basic_knowledge.callNameとcanonical IDのaliasで解決する。aliasはAgent Coreへ渡さず、未知のlabelからIDを推測しない。
