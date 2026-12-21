@@ -411,6 +411,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `F_G` | SelfChange、Reflection、ghostのprompt | 新設不要。MetaSelfは作らない |
 | `R_t` | Prediction（directな現在評価とG3結果）、ProcessState、Experience Integrationが形成したMemory、Concern Activity、Tool結果 | 新しい報酬モジュールは作らない。既存信号の一時的なviewとして扱う |
 
+- Relationship / Concernの社会性入力は、Agent Core promptへ全件を常時投入せず、必要なときに`relationship_search` / `concern_get`で取得する。対象は現在のEventの相手とownerに限定し、第三者のRelationshipは自動評価しない。現在の相手はIssue 388のruntime-bound subjectで解決し、actorが不明でもownerへはfallbackしない。
 - Agent Coreは`processState`をpromptへ直接渡す。
 - `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量、G3のfindings/hypotheses/evaluations、Experience Integrationが形成したMemory、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
 - Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。Experience IntegrationはMemoryを形成した場合だけ独立signalにし、Experience内容そのものはEvent Experience・Memory・Observationから扱う。
