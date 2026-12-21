@@ -65,6 +65,15 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("conversationTree");
   });
 
+  it("NFR-12: removes PersonBasicKnowledge from Conversations and shows current Emotion in State", () => {
+    const pageSource = readFileSync(resolve(process.cwd(), "src/debug-ui/page.ts"), "utf8");
+    expect(pageSource).not.toContain("hpanel('PersonBasicKnowledge',basic.length");
+    expect(pageSource).not.toContain("const basic=overview.personBasicKnowledge||[];");
+    expect(pageSource).toContain("const emotionRows=overview.emotionEpisodes||[]");
+    expect(pageSource).toContain("hpanel('Emotion',emotionHtml,emotionRows,true)");
+    expect(pageSource).toContain("Emotion なし");
+  });
+
   it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
     expect(debugPage).not.toContain("whyItMatters");
     expect(debugPage).not.toContain("reconsiderAt");
@@ -118,8 +127,9 @@ describe("Agent Debug UI", () => {
     await repository.listRuns("ao", 999);
     await repository.listMemories("ao", 0);
     expect(calls.every(({ sql }) => /^(?:SELECT|WITH RECURSIVE)\b/u.test(sql.trim()))).toBe(true);
-    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(23);
+    expect(calls.filter(({ values }) => values[0] === "ao")).toHaveLength(24);
     expect(calls.find(({ sql }) => sql.includes("FROM concerns"))?.values).toEqual(["ao"]);
+    expect(calls.find(({ sql }) => sql.includes("FROM emotion_episodes"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_attempts a"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_memory_batches b"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM reflection_tool_executions t"))?.values).toEqual(["ao"]);

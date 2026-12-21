@@ -29,6 +29,8 @@ export type AgentOverview = {
   readonly conversationRouteDecisions: readonly Record<string, unknown>[];
   readonly personBasicKnowledge: readonly Record<string, unknown>[];
   readonly personKnowingProfiles: readonly Record<string, unknown>[];
+  /** Current active/residual EmotionEpisodes persisted in state. */
+  readonly emotionEpisodes: readonly Record<string, unknown>[];
 };
 
 export type RunListItem = {
@@ -174,7 +176,7 @@ export class DebugUiRepository {
       FROM agents a JOIN agent_families f ON f.id=a.family_id LEFT JOIN agent_states s ON s.agent_id=a.id WHERE a.id=$1`, [agentId]);
     const agent = agents[0];
     if (agent === undefined) return undefined;
-    const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversationRouteDecisions, conversations, conversationMessages, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
+    const [states, currentConcerns, scheduledTasks, schedules, reflections, rawReflectionAttempts, rawReflectionMemoryBatches, reflectionToolExecutions, reflectionResolutions, concernActivities, concernReevaluationBatches, conversationRouteDecisions, emotionEpisodes, conversations, conversationMessages, lifecycleTotals, dormantConcerns, similarConcerns] = await Promise.all([
       this.query<QueryResultRow>(`SELECT version,updated_at AS "updatedAt" FROM agent_states WHERE agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,focus,motive_kinds AS "motiveKinds",status,version,created_at AS "createdAt",updated_at AS "updatedAt" FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,execute_at AS "executeAt",instruction,status,attempt,source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",execution_event_id AS "executionEventId",failure_reason AS "failureReason",updated_at AS "updatedAt" FROM scheduled_tasks WHERE agent_id=$1 ORDER BY execute_at DESC,id LIMIT 100`, [agentId]),
@@ -194,6 +196,7 @@ export class DebugUiRepository {
         WHERE c.agent_id=$1 ORDER BY ca.occurred_at DESC,ca.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT b.id,b.status,b.impact_reason AS "impactReason",b.failure_reason AS "failureReason",b.next_due_at AS "nextDueAt",b.claimed_at AS "claimedAt",b.consumed_at AS "consumedAt",b.created_at AS "createdAt",b.updated_at AS "updatedAt",c.focus AS "focusConcern",COUNT(m.memory_id)::integer AS "memoryCount" FROM concern_reevaluation_batches b LEFT JOIN concerns c ON c.id=b.focus_concern_id LEFT JOIN concern_reevaluation_batch_memories m ON m.batch_id=b.id WHERE b.agent_id=$1 GROUP BY b.id,c.focus ORDER BY b.updated_at DESC,b.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT event_id AS "eventId",decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE agent_id=$1 ORDER BY created_at DESC LIMIT 20`, [agentId]),
+      this.query<QueryResultRow>(`SELECT id,emotion,target_kind AS "targetKind",target_label AS "targetLabel",target_id AS "targetId",cause_label AS "causeLabel",cause_event_id AS "causeEventId",source_kinds AS "sourceKinds",intensity,status,origin,resolved_at AS "resolvedAt",created_at AS "createdAt",updated_at AS "updatedAt" FROM emotion_episodes WHERE agent_id=$1 AND status IN ('active','residual') ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,intensity DESC,updated_at DESC,id LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT c.id,c.status,c.counterpart_subject_id AS "counterpart",c.outbound_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.external_message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id AND cm.agent_id=c.agent_id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`WITH RECURSIVE seed_messages AS (
           SELECT external_message_id AS message_id
@@ -255,7 +258,7 @@ export class DebugUiRepository {
       const computed = computePersonKnowingProfile({ subjectId, basicFields, clusters, ...(personModel === undefined ? {} : { personModel }) });
       return personKnowingProfileView(computed);
     });
-    return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns, relationships: relationshipViews }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
+    return { agent: agentWithSelf, conversationRouteDecisions, state: { ...(states[0] ?? {}), concerns: currentConcerns, relationships: relationshipViews }, scheduledTasks, schedules, reflections, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, concernActivities, concernReevaluationBatches, conversations, conversationMessages, personBasicKnowledge, personKnowingProfiles, emotionEpisodes, concernLifecycle: { current: lifecycle.current, activities: lifecycleTotals[0] ?? {}, dormant: dormantConcerns, similar: similarConcerns } };
   }
 
   async listRuns(agentId: string, limit = 30): Promise<readonly RunListItem[]> {
