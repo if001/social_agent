@@ -985,6 +985,25 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
+  it("FR-9: loader exposes prediction error R_t only for direct message events", async () => {
+    const agentId = "prediction-direct-agent";
+    await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
+    await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);
+    const predictionContext = { agentId, previousPrediction: { id: "prediction-old", createdAt: "2026-01-01T00:00:00.000Z", output: { predictions: { g1: { candidates: [] }, g2: { candidates: [] } }, predictionEvaluations: [{ group: "g2" as const, match: "unexpected" as const, surprise: "high" as const, interpretation: "古い誤差" }] } }, memoryCandidates: [] };
+    const loader = new PostgresAgentContextLoader({
+      database: createRuntimeDatabase(pool), ids: new SequenceIdGenerator(["prediction-direct-run-1", "prediction-direct-run-2"]), embedding: { embed: () => Promise.resolve({ vectors: [], model: "test", dimension: 768 }) } as never, tools: new ToolRegistry([]),
+      predictionRepository: { save: () => Promise.resolve(), latest: () => Promise.resolve(undefined), context: () => Promise.resolve(predictionContext) },
+      retrievalService: { retrieve: () => Promise.resolve([]) },
+      budget: { maxTokens: 10_000, maxMemories: 10, maxSocialContexts: 10 },
+      limits: { deadlineMs: 1_000, maxSteps: 4, maxToolCalls: 0, maxAttempts: 3 }
+    });
+    const internal = await loader.load({ id: "prediction-direct-internal", agentId, kind: "internal", occurredAt: fixtureInstant, payload: { subjectId: "user-main" } });
+    expect(internal.rewardSignals ?? []).not.toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+    const direct = await loader.load({ id: "prediction-direct-message", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "hello", senderKind: "human", addressing: "direct", subjectId: "user-main" } });
+    expect(direct.rewardSignals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));
+    await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
+  });
+
   it("FR-9: exposes an approaching Scheduled Task as future proximity", async () => {
     const agentId = "future-proximity-agent";
     const eventId = "future-proximity-event";
