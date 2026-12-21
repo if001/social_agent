@@ -32,6 +32,12 @@ describe("Agent Core prompt view", () => {
     expect(view.emotionEpisodes).toHaveLength(12);
   });
 
+  it("FR-9: includes FutureProximity in Agent Core prompt view", () => {
+    const input = agentCoreInputFixture();
+    input.futureProximity = { nextScheduledAt: "2026-01-02T00:00:00.000Z", approaching: true };
+    expect(buildAgentCorePromptView(input).futureProximity).toEqual(input.futureProximity);
+  });
+
   it("FR-90: passes processState to Agent Core without adding predictionContext to the prompt", () => {
     const input = agentCoreInputFixture();
     input.processState = { activityStreak: 3, recentActivityCount: 4, recentActivityShare: 0.5, interruptionCount: 1, continuousEngagement: 2, selfInitiatedRatio: 0.25, toolCallLoad: 2 };

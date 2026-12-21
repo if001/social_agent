@@ -37,6 +37,7 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 
 ## 調整
 - emotionEpisodes: activeは対象・原因・発生源・強さ・状態、residualは対象・原因を持たない。
+- futureProximity: 次の予定の接近。approaching=trueなら24時間以内。未来対象の感情・Desireの判断材料に使う。
 
 # 判断の優先順位
 1. substrateBoundaryとruntimeConstraintsを守る。
@@ -171,6 +172,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     memories: input.memories.slice(0, 6).map(({ content, occurredAt, kind }) => ({ content: content.slice(0, 600), occurredAt, kind })),
     emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
+    ...(input.futureProximity === undefined ? {} : { futureProximity: input.futureProximity }),
     ...(input.metacognition === undefined ? {} : { metacognition: input.metacognition }),
     substrateBoundary: softwareAgentActionBoundary,
     runtimeConstraints: input.runtimeConstraints

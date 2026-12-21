@@ -195,6 +195,12 @@ describe("Desire Selector prompt", () => {
     expect(payload.emotionEpisodes).toHaveLength(12);
   });
 
+  it("FR-9: passes FutureProximity to the Desire Selector", () => {
+    const input = { ...agentCoreInputFixture(), futureProximity: { nextScheduledAt: "2026-01-02T00:00:00.000Z", approaching: true } };
+    const payload = desireSelectorPayload(input);
+    expect(payload.futureProximity).toEqual({ nextScheduledAt: "2026-01-02T00:00:00.000Z", approaching: true });
+  });
+
   it("FR-43, FR-97: keeps source-specific candidates and separates Concern rank from the full Concern vector", () => {
     const input = agentCoreInputFixture();
     input.attentionCandidates = [

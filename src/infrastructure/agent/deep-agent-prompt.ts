@@ -32,6 +32,7 @@ export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶
 - histories: 直近の会話履歴。roleはuser / assistant / peer。交互を前提としない。Tool結果は含まない。同じ質問・説明の繰り返しを避け、現在のEventの事実を優先する。
 - processState: 連続処理。activityStreak / recentActivityCount / recentActivityShare / interruptionCount / continuousEngagement / selfInitiatedRatio / toolCallLoad。体の疲労・空腹ではない
 - rewardSignals: 進展・失敗・予測誤差・反復・Tool量の信号。
+- futureProximity: 次の予定の接近。未来対象の感情を減衰させず、感情・Desireに使う。
 - self: 現在の自己の人物像。character / values / communicationStyle / boundaries。
 - emotionEpisodes: activeは対象・原因・発生源・強さ・状態、residualは対象・原因を持たない。IDは含まない。
 - personBasicValues: 相手の既知の基本情報の値。callNameは呼び方、occupation / affiliationは仕事・所属、locationは生活場所。値がない項目を推測しない。
