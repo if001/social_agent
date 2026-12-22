@@ -7,7 +7,7 @@ import { initialSelfPersonModelChanges } from "../application/initial-self-perso
 import type { SchedulerTimings } from "../config/config.js";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { createRuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
-import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, backgroundExperiences, concernActivities, concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concerns, conversationMessages, conversationRouteDecisions, conversations, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, g3Tasks, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageProcessing, messageReceipts, messageRelations, messages, observationGateDecisions, outboxMessages, personBasicKnowledge, personModelAspects, personModels, personTopicAssignments, personTopicClusters, predictionRecords, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, runtimeCorrelations, runtimeRateWindows, scheduledTasks, selfChangeRecords, selfChanges, stateChanges, toolExecutions } from "../infrastructure/persistence/schema.js";
+import { advisoryLocks, agentRuns, agents, agentStates, autonomousSchedules, backgroundExperiences, concernActivities, concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concerns, conversationMessages, conversationRouteDecisions, conversations, emotionEpisodes, eventExperiences, eventProjections, eventSubjects, events, experienceIntegrations, g3Tasks, memories, memoryMutations, memorySubjects, memoryWebEvidence, messageProcessing, messageReceipts, messageRelations, messages, observationGateDecisions, outboxMessages, personBasicKnowledge, personModelAspects, personModels, personTopicAssignments, personTopicClusters, predictionRecords, reflectionAttempts, reflectionMemoryBatches, reflectionResolutions, reflectionRuns, reflectionToolExecutions, runtimeCorrelations, runtimeRateWindows, scheduledTasks, selfChangeRecords, selfChanges, stateChanges, toolExecutions } from "../infrastructure/persistence/schema.js";
 import { ConcernRepository } from "../infrastructure/persistence/concern-repository.js";
 import { recordPersonModelAspectHistory } from "../infrastructure/persistence/postgres-person-model-history.js";
 
@@ -51,7 +51,7 @@ export async function resetRuntime(pool: Pool, configs: readonly InitialSelfConf
         concernReevaluationBatchMemories, concernReevaluationBatches, concernWebEvidence, concernActivities, concerns,
         conversationRouteDecisions, conversationMessages, conversations,
         messageProcessing, messageRelations, messages,
-        observationGateDecisions, eventProjections, eventExperiences, eventSubjects, experienceIntegrations, agentRuns, events,
+        observationGateDecisions, emotionEpisodes, eventProjections, eventExperiences, eventSubjects, experienceIntegrations, agentRuns, events,
         memoryWebEvidence, memorySubjects, memoryMutations, personTopicAssignments, personTopicClusters, memories,
         backgroundExperiences, personBasicKnowledge, predictionRecords, g3Tasks, scheduledTasks, autonomousSchedules,
         outboxMessages, messageReceipts, runtimeCorrelations, runtimeRateWindows
