@@ -31,7 +31,7 @@ Issue 406、407に依存する。Issue 408と統合テストで接続する。
 
 - Runtimeの会話分岐ロジック（Issue 408）。
 - 保存モデルのmigration（Issue 407）。
-- 要件・設計文書（Issue 406）。
+- 要件・設計文書（Issue 406）。ただし実装中に判明した既存記述との不整合は「上流への反映」に記録する。
 
 ## Implementation notes
 
