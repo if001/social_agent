@@ -38,7 +38,7 @@ Issue 324〜338で、PersonBasicKnowledge、person_models、PersonKnowingProfile
 
 ## 実装メモ
 
-- `docs/work/notes/2026-12-16-person-knowing-flow.md`を作成。
+- `../docs/D2/detailed-design/person-knowing.md`を作成。
 - 保存先、全体フロー、不足から行動と収集までの循環、Continuous Drive、AttentionCandidate、各モジュールの入出力、更新経路を整理。
 - レビューで次の誤りと不足を修正した。
   - MemoryはContextLoaderが読み、profile serviceは読まない

@@ -9,7 +9,7 @@ requires: agent
 
 # 287 Conversation Goal / modeを削除し、Conversationをactive/inactiveの文脈へ整理する
 
-起点: [ConversationとConcernのレイヤー整理](../docs/work/notes/2026-12-12-conversation-concern-layers.md)
+起点: [ConversationとConcernのレイヤー整理](../docs/D2/design/conversation.md)
 
 ## Background
 

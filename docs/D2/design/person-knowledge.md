@@ -1,10 +1,12 @@
-# RelationshipとPersonBasicKnowledgeの設計メモ
+# RelationshipとPersonBasicKnowledgeの設計
 
-日付: 2026-12-13  
-状態: 設計メモ（コード変更なし）  
-関連: [ConversationとConcernのレイヤー整理](2026-12-12-conversation-concern-layers.md)
+- D-55：Relationshipは相手に対するperson_modelとして保持し、PersonBasicKnowledgeは基本情報のcoverageとaskPolicyを表す。
 
-## 目的
+## 要件との関係
+
+- FR-7、FR-43、FR-90、FR-91、FR-94、FR-97、NFR-1
+
+## 位置づけ
 
 ユーザーや別のbotに対する関心が弱く、
 「旅行は楽しめた？」「仕事の方はどう？」のような

@@ -1,4 +1,10 @@
-# Agent Context Coordination
+# Agent Context Coordinationの設計
+
+- DD-03（FR-2, FR-43, FR-77, FR-91）：長期状態、Event、Desire、Tool chain、Action、経験更新の間で、Contextが受け渡す項目と処理順序を定める。
+
+## 要件との関係
+
+- FR-2、FR-43、FR-77、FR-91、NFR-1、NFR-3、NFR-4、NFR-22
 
 Agentの長期状態・今回のEvent・Desire・Tool chain・Action・経験更新が、
 どこで協調し、どこで途切れているかを確認するための図。

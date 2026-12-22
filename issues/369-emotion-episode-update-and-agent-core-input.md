@@ -9,7 +9,7 @@ requires: agent
 
 # 369 EmotionEpisodeの更新対象とAgent Core入力経路を設計に合わせる
 
-起点: [動機・感情・社会性・substrateのモデル](../docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md)
+起点: [動機・感情・社会性・substrateのモデル](../docs/D2/design/emotion-motivation/motivation.md)
 
 ## Background
 

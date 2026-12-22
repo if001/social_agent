@@ -1,12 +1,14 @@
-# 感情の概念整理
+# 感情の設計
 
-日付: 2026-12-19  
-状態: 実装済み（Issue 366, 367, 368）
-関連: [AGENT_MOTIVATION_MODEL](../../D2/AGENT_MOTIVATION_MODEL.md)、[REQUIREMENTS](../../D2/REQUIREMENTS.md)、[ARCHITECTURE](../../D2/ARCHITECTURE.md)
+- D-56：感情は対象付きのEmotionEpisodeとして扱い、発生源、原因、強度、解消と残響を持つ。
+
+## 要件との関係
+
+- FR-3、FR-9、FR-66、FR-87、OV-07、OV-15
 
 ## 目的
 
-現在の`Feeling`と`Mood`の構造を前提にせず、Agentの感情を概念として整理する。
+Agentの感情を概念から整理し、何が感情を生み、どこへ向かい、どう変化するかを記述する。
 
 対象は実装方法や保存形式ではない。次の問いに答えられる概念を持つことを目的とする。
 

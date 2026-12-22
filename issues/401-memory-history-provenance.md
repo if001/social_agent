@@ -9,7 +9,7 @@ requires: agent
 
 # 401 Memoryの履歴と来歴を保持する
 
-起点: [不完全さ・曖昧さを低減する感情・自律サイクル](../docs/work/notes/2026-12-21-incompleteness-autonomy-emotion-cycle.md)
+起点: [不完全さ・曖昧さを低減する感情・自律サイクル](../docs/D2/design/emotion-motivation/autonomy-cycle.md)
 
 ## Background
 

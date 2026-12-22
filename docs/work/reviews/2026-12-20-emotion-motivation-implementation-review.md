@@ -4,8 +4,8 @@
 
 対象:
 
-- [感情の概念整理](../notes/2026-12-19-emotion-concept.md)
-- [動機・感情・社会性・substrateのモデル](../notes/2026-12-19-motivation-emotion-sociality-model.md)
+- [感情の概念整理](../../D2/design/emotion-motivation/emotion.md)
+- [動機・感情・社会性・substrateのモデル](../../D2/design/emotion-motivation/motivation.md)
 
 ## 結論
 

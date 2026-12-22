@@ -25,6 +25,27 @@
 
 領域内に複数の独立した設計がある場合だけ、その領域の下にファイルを分ける。
 
+## 現在の設計文書
+
+| 文書 | ID | 内容 |
+|---|---|---|
+| `docs/D2/design/system-implementation.md` | D-01〜D-10 | Agentの実装構造 |
+| `docs/D2/design/prediction.md` | D-11〜D-52 | 予測、予測誤差、背景経験 |
+| `docs/D2/design/agent-layers.md` | D-53 | Agentのレイヤー構造と接続 |
+| `docs/D2/design/conversation.md` | D-54 | ConversationとConcernの層、継続 |
+| `docs/D2/design/person-knowledge.md` | D-55 | RelationshipとPersonBasicKnowledge |
+| `docs/D2/design/emotion-motivation/emotion.md` | D-56 | 感情の概念と変化 |
+| `docs/D2/design/emotion-motivation/motivation.md` | D-57 | 動機、社会性、substrate |
+| `docs/D2/design/emotion-motivation/autonomy-cycle.md` | D-58 | 不完全さ、自律、感情の循環 |
+
+## 現在の詳細設計文書
+
+| 文書 | ID | 内容 |
+|---|---|---|
+| `docs/D2/detailed-design/conversation-message-model.md` | DD-01 | Conversation Message、保存構造、Tree、counter |
+| `docs/D2/detailed-design/person-knowing.md` | DD-02 | 相手を知る段階、flow、情報不足の計算 |
+| `docs/D2/detailed-design/context-coordination.md` | DD-03 | Contextの時間軸、ToolとActionへの接続 |
+
 ## ID
 
 | 種類 | 定義する場所 | ID |
@@ -58,6 +79,22 @@ Issue 411で、次の文書を移した。
 | `docs/D1/prediction-error-design.md` | `docs/D2/design/prediction.md` |
 
 `docs/work/notes/prediction_error.md`は古い記述であり、現行文書から参照しない。
+
+## Issue 412で移動した設計メモ
+
+| 旧位置 | 新位置 |
+|---|---|
+| `docs/work/notes/2026-12-11-layer-structure.md` | `docs/D2/design/agent-layers.md` |
+| `docs/work/notes/2026-12-12-conversation-concern-layers.md` | `docs/D2/design/conversation.md` |
+| `docs/work/notes/2026-12-13-person-knowledge-model.md` | `docs/D2/design/person-knowledge.md` |
+| `docs/work/notes/2026-12-19-emotion-concept.md` | `docs/D2/design/emotion-motivation/emotion.md` |
+| `docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md` | `docs/D2/design/emotion-motivation/motivation.md` |
+| `docs/work/notes/2026-12-21-incompleteness-autonomy-emotion-cycle.md` | `docs/D2/design/emotion-motivation/autonomy-cycle.md` |
+| `docs/work/notes/2026-12-22-conversation-message-model-simplification.md` | `docs/D2/detailed-design/conversation-message-model.md` |
+| `docs/work/notes/2026-12-14-knowing-stage-layers.md` | `docs/D2/detailed-design/person-knowing.md` |
+| `docs/work/notes/2026-12-16-person-knowing-flow.md` | `docs/D2/detailed-design/person-knowing.md` |
+| `docs/work/notes/agent-context-coordination.md` | `docs/D2/detailed-design/context-coordination.md` |
+| `docs/work/notes/2026-12-19-emotion-concept-implementation-review.md` | `docs/work/reviews/2026-12-19-emotion-concept-implementation-review.md` |
 
 ## 廃止したC-ID
 
