@@ -36,33 +36,39 @@ describe("Agent Debug UI", () => {
     });
   });
 
-  it("NFR-12, AC-27: renders only reply rallies as a Conversation Tree, newest root first", () => {
+  it("NFR-12, AC-27: renders every message root and joins Agent processing records", () => {
     const forest = conversationTree([
-      { messageId: "root", parentKnown: true, direction: "inbound", eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "aka", processingAgent: "shiro", conversationStatus: "active", startedEventId: "event-root" },
-      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", runId: "run-a", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "shiro", text: "それ、どこが気になった？" },
-      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", direction: "outbound", sourceEventId: "event-a-peer", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "aka", text: "それ、どこが気になった？" },
-      { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", direction: "inbound", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "aka", processingAgent: "shiro", text: "結論の飛び方。" },
-      { messageId: "older", parentKnown: false, parentMessageId: "deleted-parent", direction: "inbound", eventId: "event-old", createdAt: "2026-11-29T00:03:00.000Z", processingAgent: "shiro" },
-      { messageId: "legacy", direction: "inbound", eventId: "event-legacy", createdAt: "2026-11-29T00:04:00.000Z", processingAgent: "shiro" },
-      { messageId: "cycle-a", parentKnown: true, parentMessageId: "cycle-b", createdAt: "2026-11-29T00:05:00.000Z" },
-      { messageId: "cycle-b", parentKnown: true, parentMessageId: "cycle-a", createdAt: "2026-11-29T00:06:00.000Z" },
-      { messageId: "newer-root", parentKnown: true, direction: "inbound", createdAt: "2026-11-29T00:10:00.000Z" },
-      { messageId: "newer-reply", parentKnown: true, parentMessageId: "newer-root", direction: "outbound", createdAt: "2026-11-29T00:11:00.000Z" }
+      { messageId: "root", parentKnown: true, eventId: "event-root", createdAt: "2026-11-29T00:00:00.000Z", speakerId: "aka", processingAgent: "shiro", conversationId: "shiro:root", conversationStatus: "active", conversationRootMessageId: "root", startedEventId: "event-root" },
+      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", runId: "run-a", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "shiro", text: "それ、どこが気になった？" },
+      { messageId: "reply-a", parentKnown: true, parentMessageId: "root", sourceEventId: "event-a-peer", createdAt: "2026-11-29T00:01:00.000Z", processingAgent: "aka", text: "それ、どこが気になった？" },
+      { messageId: "reply-b", parentKnown: true, parentMessageId: "reply-a", eventId: "event-b", createdAt: "2026-11-29T00:02:00.000Z", speakerId: "aka", processingAgent: "shiro", text: "結論の飛び方。" },
+      { messageId: "older", parentKnown: false, parentMessageId: "deleted-parent", eventId: "event-old", createdAt: "2026-11-29T00:03:00.000Z", processingAgent: "shiro" },
+      { messageId: "legacy", eventId: "event-legacy", createdAt: "2026-11-29T00:04:00.000Z", processingAgent: "shiro" },
+      { messageId: "cycle-a", parentKnown: false, parentMessageId: "cycle-b", createdAt: "2026-11-29T00:05:00.000Z" },
+      { messageId: "cycle-b", parentKnown: false, parentMessageId: "cycle-a", createdAt: "2026-11-29T00:06:00.000Z" },
+      { messageId: "newer-root", parentKnown: true, createdAt: "2026-11-29T00:10:00.000Z" },
+      { messageId: "newer-reply", parentKnown: true, parentMessageId: "newer-root", createdAt: "2026-11-29T00:11:00.000Z" }
     ]);
-    expect(forest).toHaveLength(2);
-    expect(forest[0]).toMatchObject({ messageId: "newer-root" });
-    expect(forest[1]).toMatchObject({ messageId: "root", parentKnown: true });
-    expect(forest[1]?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
-    expect(forest[1]?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
-    expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: true, parentMessageId: "missing" }])).toEqual({ roots: 1, messages: 2, parentUnknownRoots: 0 });
+    expect(forest.map((root) => root.messageId)).toEqual(["newer-root", "cycle-b", "cycle-a", "legacy", "older", "root"]);
+    expect(forest.find((root) => root.messageId === "root")).toMatchObject({ parentKnown: true });
+    expect(forest.find((root) => root.messageId === "older")).toMatchObject({ parentKnown: false });
+    expect(forest.find((root) => root.messageId === "root")?.children[0]?.children[0]).toMatchObject({ messageId: "reply-b", eventId: "event-b" });
+    expect(forest.find((root) => root.messageId === "root")?.children[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ processingAgent: "shiro", runId: "run-a" }), expect.objectContaining({ processingAgent: "aka", sourceEventId: "event-a-peer" })]));
+    expect(conversationTreeSummary([{ messageId: "root", parentKnown: true }, { messageId: "reply", parentKnown: true, parentMessageId: "root" }, { messageId: "older", parentKnown: false, parentMessageId: "missing" }])).toEqual({ roots: 2, messages: 3, parentUnknownRoots: 1 });
     expect(debugPage).toContain("Conversation Tree");
     expect(debugPage).toContain("data-tree-page");
     expect(debugPage).not.toContain("tree-goal");
     expect(debugPage).not.toContain("goalsForNode(records)");
     expect(debugPage).toContain("histories.map(history=>");
     expect(debugPage).not.toContain("histories.map(h=>");
-    expect(debugPage).toContain("active peer");
+    expect(debugPage).toContain("active Conversation（bot-bot）");
     expect(debugPage).toContain("conversationTree");
+    expect(debugPage).not.toContain("primary.direction");
+    expect(debugPage).not.toContain("primary.parentKnown");
+    expect(debugPage).toContain("node.parentKnown");
+    expect(debugPage).toContain("recordLinks");
+    expect(debugPage).toContain("record.runId");
+    expect(debugPage).toContain("Conversation root");
   });
 
   it("NFR-12: generates a syntactically valid client script", () => {
@@ -266,7 +272,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("Runtime専用分岐");
     expect(page).toContain("active conversation");
     expect(page).toContain("conversationBadge");
-    expect(page).toContain("direction");
+    expect(page).not.toContain("primary.direction");
     expect(page).toContain("実行なし");
     expect(page).toContain("kvHtml");
     expect(page).toContain("class=\"chip\"");

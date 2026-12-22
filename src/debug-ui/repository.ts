@@ -197,7 +197,7 @@ export class DebugUiRepository {
       this.query<QueryResultRow>(`SELECT b.id,b.status,b.impact_reason AS "impactReason",b.failure_reason AS "failureReason",b.next_due_at AS "nextDueAt",b.claimed_at AS "claimedAt",b.consumed_at AS "consumedAt",b.created_at AS "createdAt",b.updated_at AS "updatedAt",c.focus AS "focusConcern",COUNT(m.memory_id)::integer AS "memoryCount" FROM concern_reevaluation_batches b LEFT JOIN concerns c ON c.id=b.focus_concern_id LEFT JOIN concern_reevaluation_batch_memories m ON m.batch_id=b.id WHERE b.agent_id=$1 GROUP BY b.id,c.focus ORDER BY b.updated_at DESC,b.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`SELECT event_id AS "eventId",decision,candidate_index AS "candidateIndex",peer_name AS "peerName",reason,model_calls AS "modelCalls",retrieval_count AS "retrievalCount",failure_reason AS "failureReason",created_at AS "createdAt" FROM conversation_route_decisions WHERE agent_id=$1 ORDER BY created_at DESC LIMIT 20`, [agentId]),
       this.query<QueryResultRow>(`SELECT id,emotion,target_kind AS "targetKind",target_label AS "targetLabel",target_id AS "targetId",cause_label AS "causeLabel",cause_event_id AS "causeEventId",source_kinds AS "sourceKinds",intensity,status,origin,resolved_at AS "resolvedAt",created_at AS "createdAt",updated_at AS "updatedAt" FROM emotion_episodes WHERE agent_id=$1 AND status IN ('active','residual') ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,intensity DESC,updated_at DESC,id LIMIT 100`, [agentId]),
-      this.query<QueryResultRow>(`SELECT c.id,c.status,c.counterpart_subject_id AS "counterpart",c.response_turn_count AS "outboundTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
+      this.query<QueryResultRow>(`SELECT c.id,c.status,c.counterpart_subject_id AS "counterpart",c.response_turn_count AS "responseTurns",c.burst_turn_count AS "burstTurns",c.reply_cooldown_until AS "replyCooldownUntil",c.burst_cooldown_until AS "burstCooldownUntil",c.last_activity_at AS "lastActivityAt",c.started_event_id AS "startedEventId",c.last_event_id AS "lastEventId",c.created_at AS "createdAt",c.updated_at AS "updatedAt",COUNT(cm.message_id)::integer AS "messageCount" FROM conversations c LEFT JOIN conversation_messages cm ON cm.conversation_id=c.id WHERE c.agent_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC,c.id DESC LIMIT 100`, [agentId]),
       this.query<QueryResultRow>(`WITH RECURSIVE seed_messages AS (
           SELECT cm.message_id,MAX(m.created_at) AS created_at
           FROM conversation_messages cm
@@ -219,20 +219,20 @@ export class DebugUiRepository {
         SELECT m.message_id AS "messageId",r.parent_message_id AS "parentMessageId",
         (r.parent_message_id IS NULL OR parent.message_id IS NOT NULL) AS "parentKnown",
         cm.conversation_id AS "conversationId",mp.correlation_id AS "correlationId",
-        CASE WHEN m.sender_id=$1 THEN 'outbound' ELSE 'inbound' END AS direction,
         mp.event_id AS "eventId",mp.run_id AS "runId",run.event_id AS "sourceEventId",
         m.created_at AS "createdAt",mp.agent_id AS "processingAgent",
         m.sender_id AS "speakerId",COALESCE(e.observation->>'summary',run.result#>>'{output,action,content}','') AS text,
-        c.status AS "conversationStatus",c.started_event_id AS "startedEventId"
+        c.status AS "conversationStatus",c.started_event_id AS "startedEventId",c.root_message_id AS "conversationRootMessageId"
         FROM (SELECT message_id FROM reply_thread LIMIT 500) tree
         JOIN messages m ON m.message_id=tree.message_id
         LEFT JOIN message_relations r ON r.child_message_id=m.message_id
         LEFT JOIN messages parent ON parent.message_id=r.parent_message_id
         LEFT JOIN conversation_messages cm ON cm.message_id=m.message_id AND cm.conversation_id IN (SELECT id FROM conversations WHERE agent_id=$1)
-        LEFT JOIN conversations c ON c.id=cm.conversation_id
-        LEFT JOIN message_processing mp ON mp.message_id=m.message_id
+        LEFT JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=$1
+        LEFT JOIN message_processing mp ON mp.message_id=m.message_id AND mp.agent_id=$1
         LEFT JOIN events e ON e.id=mp.event_id AND e.agent_id=mp.agent_id
         LEFT JOIN agent_runs run ON run.id=mp.run_id AND run.agent_id=mp.agent_id
+        WHERE cm.conversation_id IS NOT NULL
         ORDER BY m.created_at DESC,m.message_id DESC LIMIT 500`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* lifecycle activity totals */ COUNT(*) FILTER (WHERE ca.kind='created')::integer AS created,COUNT(*) FILTER (WHERE ca.kind='derived')::integer AS derived,COUNT(*) FILTER (WHERE ca.kind='focused')::integer AS focused,COUNT(*) FILTER (WHERE ca.kind='reviewed')::integer AS reviewed FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* dormant active Concerns */ c.id,c.focus,c.motive_kinds AS "motiveKinds",c.created_at AS "createdAt",MAX(ca.occurred_at) FILTER (WHERE ca.kind IN ('focused','reviewed')) AS "lastMeaningfulAt",MAX(ca.occurred_at) AS "lastActivityAt" FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.status='active' GROUP BY c.id ORDER BY "lastMeaningfulAt" NULLS FIRST,c.created_at,c.id LIMIT 50`, [agentId]),

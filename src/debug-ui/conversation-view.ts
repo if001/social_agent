@@ -13,7 +13,7 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
       status: text(conversation.status),
       ...(optionalText(conversation.counterpart) === undefined ? {} : { counterpart: optionalText(conversation.counterpart) }),
       ...(optionalText(conversation.lastActivityAt) === undefined ? {} : { lastActivityAt: optionalText(conversation.lastActivityAt) }),
-      ...(conversation.outboundTurns === undefined ? {} : { outboundTurns: count(conversation.outboundTurns) }),
+      ...(conversation.responseTurns === undefined ? {} : { responseTurns: count(conversation.responseTurns) }),
       ...(conversation.burstTurns === undefined ? {} : { burstTurns: count(conversation.burstTurns) }),
       ...(optionalText(conversation.replyCooldownUntil) === undefined ? {} : { replyCooldownUntil: optionalText(conversation.replyCooldownUntil) }),
       ...(optionalText(conversation.burstCooldownUntil) === undefined ? {} : { burstCooldownUntil: optionalText(conversation.burstCooldownUntil) }),
@@ -24,8 +24,36 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
   };
 }
 
-/** Builds an audit-only reply forest from persisted Discord message parents.
- * A lone root is not a conversation rally, so only roots with a reply are shown. */
+
+/** Counts active Conversations. Only bot-bot Conversations are the active
+ * Conversation limit; user-bot Conversations are reported separately. */
+export function conversationActiveCounts(conversations: readonly ConversationRow[]) {
+  const active = conversations.filter((conversation) => conversation.status === "active");
+  const userBot = active.filter((conversation) => conversation.counterpart === "user-main").length;
+  const botBot = active.filter((conversation) => typeof conversation.counterpart === "string" && conversation.counterpart.trim() !== "" && conversation.counterpart !== "user-main").length;
+  return { botBot, userBot, other: active.length - botBot - userBot };
+}
+
+
+/** Returns one Event/Run trace per distinct processing record. */
+export function conversationRecordTraces(records: readonly ConversationRow[]) {
+  const seen = new Set<string>();
+  const traces: { readonly agentId?: string; readonly eventId?: string; readonly runId?: string }[] = [];
+  for (const record of records) {
+    const agentId = typeof record.processingAgent === "string" && record.processingAgent.trim() !== "" ? record.processingAgent : undefined;
+    const eventId = typeof record.eventId === "string" && record.eventId.trim() !== "" ? record.eventId : typeof record.sourceEventId === "string" && record.sourceEventId.trim() !== "" ? record.sourceEventId : undefined;
+    const runId = typeof record.runId === "string" && record.runId.trim() !== "" ? record.runId : undefined;
+    if (eventId === undefined && runId === undefined) continue;
+    const key = `${agentId ?? ""}|${eventId ?? ""}|${runId ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    traces.push({ ...(agentId === undefined ? {} : { agentId }), ...(eventId === undefined ? {} : { eventId }), ...(runId === undefined ? {} : { runId }) });
+  }
+  return traces;
+}
+
+/** Builds an audit-only reply forest from persisted Discord message relations.
+ * Every message root is shown, including lone roots and parent-unknown roots. */
 export function conversationTree(messages: readonly ConversationRow[]): readonly ConversationTreeNode[] {
   const text = (value: unknown, fallback = ""): string => typeof value === "string" ? value : fallback;
   const known = (value: unknown): boolean => value === true;
@@ -53,7 +81,6 @@ export function conversationTree(messages: readonly ConversationRow[]): readonly
   // Keep each rally readable from its first post to later replies, while putting
   // the newest rally at the top of the page.
   return roots
-    .filter((root) => root.children.length > 0)
     .sort((left, right) => text(right.createdAt).localeCompare(text(left.createdAt)) || text(right.messageId).localeCompare(text(left.messageId)))
     .map((root) => ({ ...root, children: chronological([...root.children]) }));
 }

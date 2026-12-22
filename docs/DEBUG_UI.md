@@ -293,7 +293,7 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 - Conversation rootと返信ツリー全体のrootを区別する。
 - 送受信方向の表示は持たず、senderを表示する。
 - inactive Conversationのメッセージも履歴として表示できる。
-- 返信が続いた rally だけを表示する。
+- すべてのメッセージrootと返信relationを表示する。
 - active Conversation数はbot-botのみを数え、user-botは含めない。
 - Idle Conversation Gate の `ignore | initiate | resume` を表示する。
 
@@ -313,9 +313,13 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
   - Agent ownership filter
   - HTML escape
   - Event の decision / commit / post-process
-  - Conversation Tree / CT-1〜CT-12 / Idle Gate / 親不明root
+  - Conversation Tree / Idle Gate / 親不明root
   - 4ページ shell と routing
   - summary helper の定義
+- `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts`
+  - Conversation TreeのCT-1〜CT-12
+  - message_relations / conversation_messages / message_processingのjoin
+  - Conversation rootと返信ツリーrootの区別
 - page script の構文チェック
 - `tsc` / `eslint`
 

@@ -13,7 +13,7 @@ describeDatabase("peer conversation branch guard", () => {
   const database = createIntegrationDatabase();
   afterAll(async () => { await database.close(); });
 
-  it("AC-33, FR-125: blocks a participant from branching at an earlier Conversation message", async () => {
+  it("CT-8, AC-33, FR-125: blocks a participant from branching at an earlier Conversation message", async () => {
     await database.prepare();
     const pool = database.pool;
     await pool.query("DELETE FROM app.outbox_messages WHERE agent_id='branch-a'");
