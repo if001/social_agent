@@ -13,20 +13,20 @@ describeDatabase("peer conversation branch guard", () => {
   const database = createIntegrationDatabase();
   afterAll(async () => { await database.close(); });
 
-  it("does not reply to a parent outside the active peer conversation", async () => {
+  it("AC-33, FR-125: blocks a participant from branching at an earlier Conversation message", async () => {
     await database.prepare();
     const pool = database.pool;
     await pool.query("DELETE FROM app.outbox_messages WHERE agent_id='branch-a'");
     await pool.query("DELETE FROM app.conversation_messages WHERE conversation_id IN (SELECT id FROM app.conversations WHERE agent_id='branch-a')");
     await pool.query("DELETE FROM app.message_processing WHERE agent_id='branch-a'");
-    await pool.query("DELETE FROM app.messages WHERE message_id='4'");
+    await pool.query("DELETE FROM app.messages WHERE message_id IN ('4','5')");
     await pool.query("DELETE FROM app.conversations WHERE agent_id='branch-a'");
     await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('branch-family','Branch') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('branch-a','branch-family') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('branch-a',1) ON CONFLICT (agent_id) DO UPDATE SET version=1");
     await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('branch-a:active-peer','branch-a','active','discord:channel','b',$1,$1)", [fixtureInstant]);
-    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('4','b',$1) ON CONFLICT DO NOTHING", [fixtureInstant]);
-    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('branch-a:active-peer','4') ON CONFLICT DO NOTHING");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('4','b',$1),('5','b',$2) ON CONFLICT DO NOTHING", [fixtureInstant, new Date(new Date(fixtureInstant).getTime() + 1_000)]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('branch-a:active-peer','4'),('branch-a:active-peer','5') ON CONFLICT DO NOTHING");
 
     const input = agentCoreInputFixture();
     input.run = { runId: "branch-run", eventId: "branch-event", agentId: "branch-a", occurredAt: fixtureInstant };
@@ -36,7 +36,7 @@ describeDatabase("peer conversation branch guard", () => {
     const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
     const runtime = new AgentRuntime({ destination: "branch-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["branch-event", "branch-outbox"]), now: () => new Date(fixtureInstant), peerConversationMaxActive: 1 });
 
-    const action = await runtime.process({ id: "branch-message", agentId: "branch-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "8番への返信", senderKind: "peer", addressing: "observed", peerName: "b", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "8", referencedMessageId: "8" } } }, new AbortController().signal);
+    const action = await runtime.process({ id: "branch-message", agentId: "branch-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "8番への返信", senderKind: "peer", addressing: "observed", peerName: "b", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "8", referencedMessageId: "4" } } }, new AbortController().signal);
 
     expect(action).toMatchObject({ type: "no-external-action" });
     expect(run).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describeDatabase("peer conversation branch guard", () => {
     expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='branch-a'")).rowCount).toBe(0);
   });
 
-  it("does not count user-bot conversations toward PEER_CONVERSATION_MAX_ACTIVE", async () => {
+  it("AC-31, FR-125: does not count user-bot conversations toward PEER_CONVERSATION_MAX_ACTIVE", async () => {
     await database.prepare();
     const pool = database.pool;
     await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('count-family','Count') ON CONFLICT DO NOTHING");

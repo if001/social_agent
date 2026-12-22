@@ -4,7 +4,7 @@ import { IdleConversationGate, type IdleConversationModel } from "../../src/appl
 import { idleConversationGatePayload } from "../../src/infrastructure/agent/idle-conversation-gate-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 
-const candidate = { peerName: "aka", lastInbound: "どう思う？", lastOutbound: "まだ考える", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
+const candidate = { peerName: "aka", lastMessage: { sender: "counterpart" as const, content: "どう思う？" }, lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4 };
 const peers = [{ agentId: "aka", displayName: "aka", discordUserId: "discord-aka", channelId: "channel" }];
 const model = (decision: unknown): IdleConversationModel => ({ decide: () => Promise.resolve(decision as never) });
 const readers = (candidates: readonly (typeof candidate)[]) => ({ resumableConversations: () => Promise.resolve(candidates), activePeerAgentIds: () => Promise.resolve([]) });
@@ -30,17 +30,24 @@ describe("IdleConversationGate", () => {
     expect(emotions.emotions.join(" ")).not.toContain("古い対象");
   });
 
-  it("FR-126: resolves a resume candidate by index", async () => {
+  it("AC-32, FR-126: resolves a resume candidate by index", async () => {
     const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 1, reason: "続きがある" }), undefined, readers([candidate]));
     await expect(gate.decide(agentCoreInputFixture(), peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "resume" }, candidate });
   });
 
-  it("FR-126: rejects an out-of-range resume index", async () => {
+  it("AC-32, FR-126: rejects an out-of-range resume index", async () => {
     const gate = new IdleConversationGate(model({ decision: "resume", candidateIndex: 2, reason: "続きがある" }), undefined, readers([candidate]));
     await expect(gate.decide(agentCoreInputFixture(), peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "ignore" } });
   });
 
-  it("FR-126: resolves an initiate peer by display name", async () => {
+  it("AC-32, FR-126: sends the last message sender and content without legacy inbound/outbound fields", () => {
+    const payload = idleConversationGatePayload(agentCoreInputFixture(), [candidate], peers, []);
+    expect(payload.resumableConversations).toEqual([candidate]);
+    expect(payload.resumableConversations[0]).not.toHaveProperty("lastInbound");
+    expect(payload.resumableConversations[0]).not.toHaveProperty("lastOutbound");
+  });
+
+  it("AC-32, FR-126: resolves an initiate peer by display name", async () => {
     const gate = new IdleConversationGate(model({ decision: "initiate", peerName: "aka", reason: "話したい" }), undefined, readers([]));
     await expect(gate.decide(agentCoreInputFixture(), peers, new AbortController().signal)).resolves.toMatchObject({ decision: { decision: "initiate" }, peer: peers[0] });
   });

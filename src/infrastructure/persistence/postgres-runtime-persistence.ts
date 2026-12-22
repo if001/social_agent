@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNotNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, lte, lt, ne, sql } from "drizzle-orm";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
@@ -8,7 +8,7 @@ import { DomainError, type AgentCoreInput, type AgentRunResult, type DomainEvent
 import { PostgresEventTransaction } from "./event-transaction.js";
 import { PostgresUnitOfWork } from "./postgres.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, conversationMessages, conversations, events, messageProcessing, messages, messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
+import { conversationMessages, conversations, events, messageProcessing, messages, messageReceipts, outboxMessages, runtimeCorrelations, runtimeRateWindows } from "./schema.js";
 import type { ObservationGateAudit } from "../../application/observation-gate.js";
 import { observationFromEvent } from "./postgres-agent-context-loader.js";
 import { conversationKey, conversationThreadKey } from "./conversation-key.js";
@@ -51,23 +51,25 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
   loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
-  async activeConversation(event: DomainEvent): Promise<{ readonly id: string } | undefined> {
-    const subjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined;
-    if (subjectId === undefined) return undefined;
-    const threadKey = conversationThreadKey(event);
-    const row = (await this.database.db.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId), or(eq(conversations.threadKey, threadKey), eq(conversations.threadKey, "unknown")))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
-    return row === undefined ? undefined : { id: row.id };
-  }
-
   async activePeerConversationCount(agentId: string): Promise<number> {
     const row = (await this.database.db.select({ count: sql<number>`count(*)::int` }).from(conversations).where(and(eq(conversations.agentId, agentId), eq(conversations.status, "active"), and(isNotNull(conversations.counterpartSubjectId), ne(conversations.counterpartSubjectId, userMainSubjectId)))))[0];
     return Number(row?.count ?? 0);
   }
 
-  async conversationByExternalMessage(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly status: "active" | "inactive" } | undefined> {
-    const row = (await this.database.db.select({ id: conversations.id, status: conversations.status }).from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId)).where(and(eq(conversations.agentId, agentId), eq(conversationMessages.messageId, externalMessageId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
-    if (row === undefined) return undefined;
-    return { id: row.id, status: row.status === "active" ? "active" as const : "inactive" as const };
+  async conversationByExternalMessage(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null } | undefined> {
+    const rows = await this.database.db.select({ id: conversations.id, status: conversations.status, counterpartSubjectId: conversations.counterpartSubjectId, updatedAt: conversations.updatedAt })
+      .from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
+      .where(and(eq(conversations.agentId, agentId), eq(conversationMessages.messageId, externalMessageId))).orderBy(desc(conversations.updatedAt));
+    if (rows.length === 0) return undefined;
+    const targets = await Promise.all(rows.map(async (row) => {
+      const last = (await this.database.db.select({ id: messages.id }).from(conversationMessages).innerJoin(messages, eq(messages.id, conversationMessages.messageId))
+        .where(eq(conversationMessages.conversationId, row.id)).orderBy(desc(messages.createdAt), desc(messages.id)).limit(1))[0];
+      return { ...row, lastMessageId: last?.id ?? null };
+    }));
+    const participant = senderSubjectId === undefined ? undefined : targets.find((row) => row.counterpartSubjectId === senderSubjectId && row.status === "active") ?? targets.find((row) => row.counterpartSubjectId === senderSubjectId);
+    const chosen = participant ?? targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? targets.find((row) => row.status === "active") ?? targets[0];
+    if (chosen === undefined) return undefined;
+    return { id: chosen.id, status: chosen.status === "active" ? "active" as const : "inactive" as const, counterpartSubjectId: chosen.counterpartSubjectId, lastMessageId: chosen.lastMessageId };
   }
 
   async conversationContainsExternalMessage(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean> {
@@ -88,24 +90,20 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       .from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), and(isNotNull(conversations.counterpartSubjectId), ne(conversations.counterpartSubjectId, userMainSubjectId)), gt(conversations.lastActivityAt, cutoff), lt(conversations.responseTurnCount, this.peerConversation.maxTurns))).orderBy(desc(conversations.lastActivityAt)).limit(12);
     const candidates: ResumableConversation[] = [];
     for (const row of rows) {
-      const recent = await this.database.db.select({ senderId: messages.senderId, messageId: messages.id, createdAt: messages.createdAt, eventId: messageProcessing.eventId, runId: messageProcessing.runId })
+      const recent = await this.database.db.select({ senderId: messages.senderId, messageId: messages.id, eventId: messageProcessing.eventId })
         .from(conversationMessages)
         .innerJoin(messages, eq(messages.id, conversationMessages.messageId))
         .leftJoin(messageProcessing, and(eq(messageProcessing.messageId, messages.id), eq(messageProcessing.agentId, event.agentId)))
         .where(eq(conversationMessages.conversationId, row.id))
-        .orderBy(desc(messages.createdAt), desc(messages.id)).limit(2);
+        .orderBy(desc(messages.createdAt), desc(messages.id)).limit(1);
       const last = recent[0];
-      if (last === undefined || last.senderId === event.agentId) continue;
+      const counterpart = row.counterpart ?? "";
+      if (last === undefined || counterpart === "" || last.senderId !== counterpart) continue;
       const cooldown = [row.reply, row.burstCooldown].filter((value): value is Date => value instanceof Date && value.getTime() > now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0];
       if (cooldown !== undefined) continue;
       const inboundHistory = last.eventId === null ? undefined : (await this.database.db.select({ observation: events.observation }).from(events).where(eq(events.id, last.eventId)).limit(1))[0];
-      const previous = recent[1];
-      const outboundHistory = previous !== undefined && previous.senderId === event.agentId && previous.runId !== null ? (await this.database.db.select({ result: agentRuns.result }).from(agentRuns).where(eq(agentRuns.id, previous.runId)).limit(1))[0] : undefined;
-      const extractText = (value: unknown): string => JSON.stringify(value ?? null).match(/"(?:text|content)":"((?:[^"\\]|\\.)*)"/u)?.[1]?.replace(/\\n/gu, "\n").slice(0, 400) ?? "";
-      const lastInbound = extractText(inboundHistory);
-      const lastOutbound = extractText(outboundHistory);
-      const counterpart = row.counterpart ?? "";
-      candidates.push({ peerName: counterpart === "" ? "peer" : counterpart, lastInbound, lastOutbound, lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.response, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst), ...(counterpart === "" ? {} : { peerAgentId: counterpart }), replyTo: last.messageId, conversationId: row.id });
+      const extractText = (value: unknown): string => JSON.stringify(value ?? null).match(/"(?:text|content|summary)":"((?:[^"\\]|\\.)*)"/u)?.[1]?.replace(/\\n/gu, "\n").slice(0, 400) ?? "";
+      candidates.push({ peerName: counterpart, lastMessage: { sender: "counterpart", content: extractText(inboundHistory) }, lastActivityAt: (row.lastActivityAt ?? now).toISOString(), remainingTurns: this.peerConversation.maxTurns - row.response, burstRemaining: Math.max(0, this.peerConversation.burstTurns - row.burst), peerAgentId: counterpart, replyTo: last.messageId, conversationId: row.id });
       if (candidates.length >= 3) break;
     }
     return candidates;
@@ -188,9 +186,9 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     const threadKey = conversationThreadKey(event);
     const now = this.now();
     let reusedPeerConversation: { readonly id: string } | undefined;
-    if (input.conversation !== undefined && !existingConversation && peerConversation) {
+    if (input.conversation !== undefined && !existingConversation && peerConversation && response) {
       const active = await this.database.db.select({ id: conversations.id, counterpart: conversations.counterpartSubjectId, threadKey: conversations.threadKey }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), and(isNotNull(conversations.counterpartSubjectId), ne(conversations.counterpartSubjectId, userMainSubjectId))));
-      const samePeer = counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId && (row.threadKey === threadKey || row.threadKey === "unknown"));
+      const samePeer = event.kind === "message-received" || counterpartSubjectId === undefined ? undefined : active.find((row) => row.counterpart === counterpartSubjectId && (row.threadKey === threadKey || row.threadKey === "unknown"));
       // A scheduled task can address a peer that already has an active
       // Conversation. Reuse that Conversation instead of rejecting the
       // execution merely because the Event kind is not message-received.

@@ -5,8 +5,7 @@ import type { PeerCandidate } from "./peer-initiation-gate.js";
 
 export const ResumableConversationSchema = z.object({
   peerName: z.string().trim().min(1).max(120),
-  lastInbound: z.string().max(400),
-  lastOutbound: z.string().max(400),
+  lastMessage: z.object({ sender: z.enum(["self", "counterpart"]), content: z.string().max(400) }).strict(),
   lastActivityAt: z.string(),
   remainingTurns: z.number().int().nonnegative(),
   burstRemaining: z.number().int().nonnegative(),
@@ -58,7 +57,7 @@ export class IdleConversationGate {
   async decide(input: AgentCoreInput, peers: readonly PeerCandidate[], signal: AbortSignal): Promise<IdleConversationGateResult> {
     const [recentSummaries, candidates, activePeerIds] = await Promise.all([this.summaries.recent(input.run.agentId, input.run.eventId, 4), this.conversations.resumableConversations({ agentId: input.run.agentId }), this.conversations.activePeerAgentIds({ agentId: input.run.agentId })]);
     const availablePeers = peers.filter(({ agentId }) => !activePeerIds.includes(agentId));
-    const views = candidates.map((candidate) => ({ peerName: peers.find(({ agentId }) => agentId === candidate.peerAgentId)?.displayName ?? candidate.peerName, lastInbound: candidate.lastInbound, lastOutbound: candidate.lastOutbound, lastActivityAt: candidate.lastActivityAt, remainingTurns: candidate.remainingTurns, burstRemaining: candidate.burstRemaining, ...(candidate.cooldownUntil === undefined ? {} : { cooldownUntil: candidate.cooldownUntil }), ...(candidate.burstCooldownUntil === undefined ? {} : { burstCooldownUntil: candidate.burstCooldownUntil }) }));
+    const views = candidates.map((candidate) => ({ peerName: peers.find(({ agentId }) => agentId === candidate.peerAgentId)?.displayName ?? candidate.peerName, lastMessage: candidate.lastMessage, lastActivityAt: candidate.lastActivityAt, remainingTurns: candidate.remainingTurns, burstRemaining: candidate.burstRemaining, ...(candidate.cooldownUntil === undefined ? {} : { cooldownUntil: candidate.cooldownUntil }), ...(candidate.burstCooldownUntil === undefined ? {} : { burstCooldownUntil: candidate.burstCooldownUntil }) }));
     const decision = IdleConversationDecisionSchema.parse(await this.model.decide(input, views, availablePeers.map(({ displayName }) => ({ displayName })), recentSummaries, signal));
     if (decision.decision === "resume") {
       const candidate = candidates[decision.candidateIndex - 1];
