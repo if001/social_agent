@@ -5,7 +5,7 @@ import type { IdGenerator, MemoryEmbedding } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { AgentStateRepository } from "./postgres.js";
 import type { PostgresUnitOfWork } from "./postgres.js";
-import { and, eq, like, ne, sql } from "drizzle-orm";
+import { and, asc, eq, like, ne, sql } from "drizzle-orm";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { agentRuns, concernActivities, conversationMessages, conversationRouteDecisions, conversations, events, eventSubjects, memoryWebEvidence, messageProcessing, messageRelations, messageReceipts, messages, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
 
@@ -72,13 +72,12 @@ export class PostgresEventTransaction {
         }
         if (input.conversation.rootMessageId !== undefined) {
           const root = (await client.select({ id: messages.id }).from(messages).where(eq(messages.id, input.conversation.rootMessageId)).limit(1))[0];
-          if (root !== undefined) {
-            await client.update(conversations).set({ rootMessageId: sql`coalesce(${conversations.rootMessageId}, ${input.conversation.rootMessageId})` }).where(eq(conversations.id, input.conversation.id));
-            await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: input.conversation.rootMessageId }).onConflictDoNothing();
-          }
+          if (root !== undefined) await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: input.conversation.rootMessageId }).onConflictDoNothing();
         }
         const processed = await client.select({ messageId: messageProcessing.messageId }).from(messageProcessing).where(and(eq(messageProcessing.agentId, input.event.agentId), eq(messageProcessing.correlationId, input.conversation.correlationId)));
         for (const row of processed) await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: row.messageId }).onConflictDoNothing();
+        const earliest = (await client.select({ id: messages.id }).from(conversationMessages).innerJoin(messages, eq(messages.id, conversationMessages.messageId)).where(eq(conversationMessages.conversationId, input.conversation.id)).orderBy(asc(messages.createdAt), asc(messages.id)).limit(1))[0];
+        if (earliest !== undefined) await client.update(conversations).set({ rootMessageId: sql`coalesce(${conversations.rootMessageId}, ${earliest.id})` }).where(eq(conversations.id, input.conversation.id));
       }
       const repository = new AgentStateRepository(client);
       await repository.update(input.event.agentId, input.run.inputStateVersion, input.stateValues);

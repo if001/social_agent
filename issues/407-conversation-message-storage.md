@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-22
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-94, FR-125, NFR-12]
@@ -49,13 +49,13 @@ Issue 406の要件・設計更新に依存する。
 
 ## Acceptance criteria
 
-- [ ] AC-407-1: `messages`、`message_relations`、`conversation_messages`、`message_processing`が作成されている。
-- [ ] AC-407-2: `conversations.root_message_id`が存在し、既存Conversationのrootがbackfillされている。
-- [ ] AC-407-3: 同じ外部メッセージが`messages`に1行、返信relationが`message_relations`に1行保存される。
-- [ ] AC-407-4: AgentごとのConversation所属と処理Event/Runが分離されている。
-- [ ] AC-407-5: 旧`direction`、`parent_known`、`parent_external_message_id`と旧保存形が削除されている。
-- [ ] AC-407-6: Conversationの読み書きとreset-runtimeが新しいtableを使用している。
-- [ ] AC-407-7: migration、backfill、schema testが通る。
+- [x] AC-407-1: `messages`、`message_relations`、`conversation_messages`、`message_processing`が作成されている。
+- [x] AC-407-2: `conversations.root_message_id`が存在し、既存Conversationのrootがbackfillされている。
+- [x] AC-407-3: 同じ外部メッセージが`messages`に1行、返信relationが`message_relations`に1行保存される。
+- [x] AC-407-4: AgentごとのConversation所属と処理Event/Runが分離されている。
+- [x] AC-407-5: 旧`direction`、`parent_known`、`parent_external_message_id`と旧保存形が削除されている。
+- [x] AC-407-6: Conversationの読み書きとreset-runtimeが新しいtableを使用している。
+- [x] AC-407-7: migration、backfill、schema testが通る。
 
 ## Tests
 
@@ -63,3 +63,13 @@ Issue 406の要件・設計更新に依存する。
 - FR-125: Conversation rootと所属メッセージを保存できる。
 - NFR-12: 同一メッセージが複数Agentのrecordとして重複nodeにならず、返信relationが1つだけ保存される。
 - AC-407: schema、migration backfill、既存データ変換、reset-runtime。
+
+## 実装メモ
+
+- `messages` / `message_relations` / 多対多`conversation_messages` / `message_processing`を追加し、旧`conversation_messages`をlegacy tableへ退避してbackfill後に削除した。
+- `conversations.outbound_turn_count`を`response_turn_count`へrenameし、`root_message_id`を追加した。既存Conversationのrootは最も古い所属メッセージからbackfillする。
+- `message_processing`にはAgentごとのEvent / Runに加えてcorrelationを保持し、旧message rowの解決に使う。メッセージ本文は複製しない。
+- 新規Conversationのrootは、属するメッセージのうち最も古いものから決める。返信先の親rowが存在しない場合は受信messageがrootになる。outbound登録はnull rootの事後補完に使う。
+- `scripts/grant-conversation-privileges.ts`へ新tableを追加した。
+- テスト: `tests/integration/conversation-message-schema.test.ts`, `tests/integration/conversation-message-migration.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/reset-runtime.test.ts`, `tests/integration/debug-ui-repository.test.ts`。
+- レビュー記録: `docs/work/reviews/2026-12-22-issue-407.md`。

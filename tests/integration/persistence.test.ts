@@ -1437,6 +1437,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await expect(persistence.commit(message, event, input, result, { episodes: input.emotionEpisodes, changed: [], concernActivities: [] }, [messageFixture({ id: "conversation-outbox", destination: "discord", payload: { type: "agent-response", text: "実行者の差は切り分けた？", replyContext: { channelId: "channel", messageId: "discord-inbound-1" } } })], [], { decision: "engage", reason: "原因の帰属が気になった", modelCalls: 1, retrievalCount: 1 }, false)).resolves.toBe("committed");
     const counters = (await pool.query<{ response_turn_count: number; burst_turn_count: number; reply_cooldown_until: Date | null; last_activity_at: Date | null }>("SELECT response_turn_count,burst_turn_count,reply_cooldown_until,last_activity_at FROM conversations WHERE id='a:conversation-1'")).rows[0];
     expect(counters).toMatchObject({ response_turn_count: 1, burst_turn_count: 1 });
+    expect((await pool.query<{ root_message_id: string | null }>("SELECT root_message_id FROM conversations WHERE id='a:conversation-1'")).rows[0]?.root_message_id).toBe("discord-inbound-1");
     expect(counters?.reply_cooldown_until).toBeInstanceOf(Date);
     expect(counters?.last_activity_at).toBeInstanceOf(Date);
     await expect(persistence.conversationCooldown(event)).resolves.toBeInstanceOf(Date);

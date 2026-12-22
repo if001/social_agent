@@ -151,7 +151,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).toContain('AS "parentMessageId"');
     expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).not.toContain("cm.correlation_id IN");
-    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).toContain("ORDER BY MAX(created_at) DESC");
+    expect(calls.find(({ sql }) => sql.includes("WITH RECURSIVE seed_messages"))?.sql).toContain("ORDER BY MAX(m.created_at) DESC");
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.values).toEqual(["ao"]);
     expect(calls.find(({ sql }) => sql.includes("FROM scheduled_tasks"))?.sql).toContain('source_event_id AS "sourceEventId"');
     expect(calls.filter(({ sql }) => sql.includes("FROM scheduled_tasks")).every(({ sql }) => !/\breason\b|\bdestination\b/u.test(sql))).toBe(true);

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 
 import type { ConversationTransportRepository } from "../ui/discord-adapter.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -44,7 +44,8 @@ export class PostgresConversationRepository implements ConversationTransportRepo
     const conversationId = parent?.conversationId ?? existing?.id;
     if (conversationId !== undefined) {
       await this.database.db.insert(conversationMessages).values({ conversationId, messageId: externalMessageId }).onConflictDoNothing();
-      await this.database.db.update(conversations).set({ rootMessageId: externalMessageId }).where(and(eq(conversations.id, conversationId), isNull(conversations.rootMessageId)));
+      const earliest = (await this.database.db.select({ id: messages.id }).from(conversationMessages).innerJoin(messages, eq(messages.id, conversationMessages.messageId)).where(eq(conversationMessages.conversationId, conversationId)).orderBy(asc(messages.createdAt), asc(messages.id)).limit(1))[0];
+      if (earliest !== undefined) await this.database.db.update(conversations).set({ rootMessageId: sql`coalesce(${conversations.rootMessageId}, ${earliest.id})` }).where(eq(conversations.id, conversationId));
     }
   }
 }
