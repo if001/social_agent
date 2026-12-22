@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-22
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-94, FR-125, FR-126, FR-127]
@@ -50,14 +50,14 @@ Issue 406、407に依存する。
 
 ## Acceptance criteria
 
-- [ ] AC-408-1: 2人会話のroot、参与者、交互発言から次発言者が決まる。
-- [ ] AC-408-2: Idle Gateはactive Conversationのうち次発言者が自分のものだけをresume候補にする。
-- [ ] AC-408-3: 別Conversationの最新メッセージが対象Conversationのresume可否に影響しない。
-- [ ] AC-408-4: 同じConversationの参与者は途中のメッセージへ返信して分岐できない。
-- [ ] AC-408-5: 参与者でない第三者は最後のメッセージへ返信して新しいConversationを開始でき、元Conversationは継続できる。
-- [ ] AC-408-6: active Conversation数はbot-botのみを数え、user-botを含めない。
-- [ ] AC-408-7: `response_turn_count`と`burst_turn_count`がdirectionなしで計算される。
-- [ ] AC-408-8: Runtime、Idle Gate、persistenceのunit / system / integration testが通る。
+- [x] AC-408-1: 2人会話のroot、参与者、交互発言から次発言者が決まる。
+- [x] AC-408-2: Idle Gateはactive Conversationのうち次発言者が自分のものだけをresume候補にする。
+- [x] AC-408-3: 別Conversationの最新メッセージが対象Conversationのresume可否に影響しない。
+- [x] AC-408-4: 同じConversationの参与者は途中のメッセージへ返信して分岐できない。
+- [x] AC-408-5: 参与者でない第三者は最後のメッセージへ返信して新しいConversationを開始でき、元Conversationは継続できる。
+- [x] AC-408-6: active Conversation数はbot-botのみを数え、user-botを含めない。
+- [x] AC-408-7: `response_turn_count`と`burst_turn_count`がdirectionなしで計算される。
+- [x] AC-408-8: Runtime、Idle Gate、persistenceのunit / system / integration testが通る。
 
 ## Tests
 
@@ -65,3 +65,14 @@ Issue 406、407に依存する。
 - FR-125: root、交互発言、途中分岐禁止、第三者の開始、active数の対象範囲。
 - FR-126: 次発言者が自分のConversationだけがresume候補になる。
 - FR-127: cooldownとTTLが新しい会話モデルでも適用される。
+
+## 実装メモ
+
+- 返信先messageから対象Conversationを解決し、参与者は最後のmessageだけ継続できるようにした。途中messageへの返信は拒否する。
+- 参与者でない第三者は、対象Conversationの最後のmessageから新しい2人会話を開始できる。新しいConversationは返信先messageをrootとして共有し、元Conversationはinactiveにしない。
+- 参加者でない返信先がどのConversationにも属さない場合は、active上限に空きがあっても応答しない。
+- 新規Conversationのcorrelationは返信元Conversationから継承せず、受信messageのidentityを使う。継続時は対象Conversationのcorrelationを使う。
+- Conversationごとの最後messageから次発言者を判定し、Idle Gateの候補は次発言者が自分の場合だけにした。候補payloadは`lastMessage: { sender, content }`へ変更し、旧`lastInbound` / `lastOutbound`を削除した。
+- active Conversation数はbot-botだけを数え、user-botを含めない。同一peerの複数activeを許し、旧「newest active conversation」選択経路を削除した。
+- テスト: `tests/unit/peer-conversation-branch.test.ts`, `tests/unit/idle-conversation-gate.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/system/idle-resume.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/conversation-runtime-model.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/persistence.test.ts`。
+- レビュー記録: `docs/work/reviews/2026-12-22-issue-408.md`。

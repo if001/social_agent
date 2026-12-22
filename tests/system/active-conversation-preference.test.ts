@@ -60,6 +60,18 @@ describe("Conversation branch preference", () => {
     expect(persistence.events[0]?.correlationId).not.toBe("target-correlation");
   });
 
+  it("FR-125: does not start a new Conversation when the reply parent is outside every Conversation", async () => {
+    const input = agentCoreInputFixture();
+    const persistence = new InMemoryRuntimePersistence(() => input);
+    let ran = false;
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve(undefined), activePeerConversationCount: () => Promise.resolve(0) });
+    const runtime = runtimeFor(persistence, ["outside-parent-event", "outside-parent-output"], () => { ran = true; });
+    const action = await runtime.process({ id: "outside-parent-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "未登録メッセージへの返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "outside-parent-message", referencedMessageId: "outside-parent" } } }, new AbortController().signal);
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(ran).toBe(false);
+    expect(await persistence.pendingOutbox(10)).toEqual([]);
+  });
+
   it("FR-94: does not start a new Conversation when replying to an inactive Conversation", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);

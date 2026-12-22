@@ -216,6 +216,11 @@ export class AgentRuntime {
       const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
       const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
       const replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
+      if (repliedTo !== undefined && replied === undefined) {
+        eventLogger.log("info", "peer_conversation.reply_parent_outside_conversations", { repliedTo });
+        const blockedInput = { ...input, conversation: undefined };
+        return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, "返信先messageがactive Conversationに含まれないため、新しい会話を開始しない");
+      }
       const targetConversationStatus = replied?.status;
       const senderIsParticipant = replied !== undefined && senderSubjectId !== undefined && replied.counterpartSubjectId === senderSubjectId;
       const targetIsLastMessage = replied !== undefined && replied.lastMessageId === repliedTo;
