@@ -78,10 +78,10 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | FR-47 | Event種別ごとのruntime skillを読み、Tool・Flow・出力方針を切り替える | docs/REQUIREMENTS.md |
-| ADDED | AC-10 | Event種別ごとのskill読み込みとルーティングをUnit testで確認する | docs/REQUIREMENTS.md |
-| ADDED | Tool skill_read | Registry管理のskill読み込みTool。組み込みread_fileは公開しない | docs/ARCHITECTURE.md |
-| MODIFIED | AC-9 | 実効system prompt 4,500文字以下（skill catalogはモデルへ渡す前に除去） | docs/REQUIREMENTS.md |
+| ADDED | FR-47 | Event種別ごとのruntime skillを読み、Tool・Flow・出力方針を切り替える | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-10 | Event種別ごとのskill読み込みとルーティングをUnit testで確認する | docs/D2/REQUIREMENTS.md |
+| ADDED | Tool skill_read | Registry管理のskill読み込みTool。組み込みread_fileは公開しない | docs/D2/ARCHITECTURE.md |
+| MODIFIED | AC-9 | 実効system prompt 4,500文字以下（skill catalogはモデルへ渡す前に除去） | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -95,10 +95,10 @@ requires: agent
 | skills/*/SKILL.md | Event種別ごとの指示 | 追加する |
 | tests/unit/agent-prompts.test.ts | skill読み込み・ルーティング | 更新する |
 | tests/contract/agent-harness.contract.test.ts | idle固有文言の参照先 | 更新する |
-| docs/REQUIREMENTS.md | FR-47、AC-10 | 更新する |
-| docs/ARCHITECTURE.md | system promptとskillの構成 | 更新する |
-| docs/TEST_STRATEGY.md | FR-47、AC-10の検証対応 | 更新する |
-| docs/AGENT_MOTIVATION_MODEL.md | 振る舞いの変更なし | 変更しない |
+| docs/D2/REQUIREMENTS.md | FR-47、AC-10 | 更新する |
+| docs/D2/ARCHITECTURE.md | system promptとskillの構成 | 更新する |
+| docs/D2/TEST_STRATEGY.md | FR-47、AC-10の検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 振る舞いの変更なし | 変更しない |
 | spec/ | 決定変更なし | 変更しない |
 
 ## 上流への反映
@@ -107,10 +107,10 @@ requires: agent
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-02 | 個性を固定行動にしない範囲でskillを使う | 不要 |
 | spec/personal-agent-implementation-design-v2.md §11 | Eventごとのprompt構成は実装判断 | 不要 |
-| docs/ARCHITECTURE.md | system promptとskillの構成 | 反映済み |
-| docs/REQUIREMENTS.md | FR-47、AC-10、AC-9 | 反映済み |
-| docs/TEST_STRATEGY.md | FR-47、AC-10、AC-9 | 反映済み |
-| docs/AGENT_MOTIVATION_MODEL.md | 振る舞いの変更なし | 不要 |
+| docs/D2/ARCHITECTURE.md | system promptとskillの構成 | 反映済み |
+| docs/D2/REQUIREMENTS.md | FR-47、AC-10、AC-9 | 反映済み |
+| docs/D2/TEST_STRATEGY.md | FR-47、AC-10、AC-9 | 反映済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 振る舞いの変更なし | 不要 |
 
 ## 実装メモ
 

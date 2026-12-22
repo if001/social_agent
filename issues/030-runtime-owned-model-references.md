@@ -27,9 +27,9 @@ Reflection targetがretryable failureになった。
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | 実装境界の追加方針であり、概念仕様の変更なし | 不要 |
-| `docs/REQUIREMENTS.md` | FR-77を追加 | 反映済み |
-| `docs/ARCHITECTURE.md` | Runtime所有の局所参照解決を追加 | 反映済み |
-| `docs/TEST_STRATEGY.md` | 局所参照の変換・拒否試験を追加 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-77を追加 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Runtime所有の局所参照解決を追加 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | 局所参照の変換・拒否試験を追加 | 反映済み |
 
 ## Implementation notes
 

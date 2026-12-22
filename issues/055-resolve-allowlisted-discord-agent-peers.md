@@ -86,5 +86,5 @@ owner humanは`user-main`へ正規化済みだが、Bot actorはsubjectに解決
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | FR-77 / FR-82 / FR-88 | 反映済み（055） |
-| `docs/ARCHITECTURE.md` | ADR-20 / ADR-21 | 反映済み（055） |
+| `docs/D2/REQUIREMENTS.md` | FR-77 / FR-82 / FR-88 | 反映済み（055） |
+| `docs/D2/ARCHITECTURE.md` | ADR-20 / ADR-21 | 反映済み（055） |

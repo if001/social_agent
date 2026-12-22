@@ -28,12 +28,12 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-07 | Feelingを感情カテゴリと強度、Moodを減衰累積ベクトルとして定義する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | FR-3 | Agent CoreのFeeling出力を構造化affect配列へ変更する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-7 | Current StateのMoodを時刻付き感情ベクトルに変更する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-9 | MoodをRuntimeが減衰・加算して更新する規則へ変更する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-41 | ReflectionはMoodを直接更新しない | docs/REQUIREMENTS.md |
-| MODIFIED | FR-82 | Experience IntegrationはMood候補を出力しない | docs/REQUIREMENTS.md |
-| MODIFIED | FR-85 | Agent CoreはAssessmentとしてFeelingだけを出力し、Moodを出力しない | docs/REQUIREMENTS.md |
+| MODIFIED | FR-3 | Agent CoreのFeeling出力を構造化affect配列へ変更する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-7 | Current StateのMoodを時刻付き感情ベクトルに変更する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-9 | MoodをRuntimeが減衰・加算して更新する規則へ変更する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-41 | ReflectionはMoodを直接更新しない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-82 | Experience IntegrationはMood候補を出力しない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-85 | Agent CoreはAssessmentとしてFeelingだけを出力し、Moodを出力しない | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -44,11 +44,11 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md | C-07の概念定義 | 更新する |
 | spec/personal-agent-implementation-design-v2.md | 状態、Assessment、Integration、Reflectionの詳細設計 | 更新する |
-| docs/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 更新する |
-| docs/ARCHITECTURE.md | Runtime / Integration / Reflection境界 | 更新する |
-| docs/AGENT_MOTIVATION_MODEL.md | 感情から状態への関係図 | 更新する |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Event後の更新フロー | 更新する |
-| docs/TEST_STRATEGY.md | 感情ベクトル・減衰・設定の検証 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 更新する |
+| docs/D2/ARCHITECTURE.md | Runtime / Integration / Reflection境界 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 感情から状態への関係図 | 更新する |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Event後の更新フロー | 更新する |
+| docs/D2/TEST_STRATEGY.md | 感情ベクトル・減衰・設定の検証 | 更新する |
 | config/initial-self/*.yaml | 初期MoodとAgentごとのDynamics | 更新する |
 | src/domain/contracts.ts | Affect / Feeling / Mood契約 | 更新する |
 | src/application/agent-runtime.ts | commit後のAffect Integrator起動 | 更新する |
@@ -65,11 +65,11 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-07 | Feeling / Moodの構造・責務 | 本会話で承認済み |
 | spec/personal-agent-implementation-design-v2.md | 詳細契約と更新順序 | 本会話で承認済み |
-| docs/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 本会話で承認済み |
-| docs/ARCHITECTURE.md | Runtime境界 | 本会話で承認済み |
-| docs/AGENT_MOTIVATION_MODEL.md | 関係図 | 本会話で承認済み |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventフロー | 本会話で承認済み |
-| docs/TEST_STRATEGY.md | テスト対応 | 本会話で承認済み |
+| docs/D2/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 本会話で承認済み |
+| docs/D2/ARCHITECTURE.md | Runtime境界 | 本会話で承認済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 関係図 | 本会話で承認済み |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventフロー | 本会話で承認済み |
+| docs/D2/TEST_STRATEGY.md | テスト対応 | 本会話で承認済み |
 
 ## Dependencies
 

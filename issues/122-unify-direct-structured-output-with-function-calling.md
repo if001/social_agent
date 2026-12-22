@@ -23,9 +23,9 @@ Conversation Goal Composerは実aka設定で、`format`によるJSON Schema指�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-65 | 通常Ollamaの構造出力をfunction callingへ一本化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-23 | 本文JSON parseではなくfunction argumentsだけを構造候補として受理する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-20 | function callingでもdescription付きschemaを渡す | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-65 | 通常Ollamaの構造出力をfunction callingへ一本化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-23 | 本文JSON parseではなくfunction argumentsだけを構造候補として受理する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-20 | function callingでもdescription付きschemaを渡す | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -56,8 +56,8 @@ Conversation Goal Composerは実aka設定で、`format`によるJSON Schema指�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-65 / NFR-20 / NFR-23 | function callingの統一契約 | 反映済み |
-| `docs/ARCHITECTURE.md` ADR-20 | 通常Ollamaの構造出力経路 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` FR-65 / NFR-20 / NFR-23 | function callingの統一契約 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` ADR-20 | 通常Ollamaの構造出力経路 | 反映済み |
 | `spec/personal-agent-implementation-design-v2.md` | Agent Core構造化出力の経路 | 反映済み |
 
 ## Acceptance criteria

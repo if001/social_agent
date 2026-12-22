@@ -63,8 +63,8 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-42, FR-65 | target別repairの入力再送・Tool制限、Memory Reflectorの縮小structured outputを実装詳細として明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-41, FR-57, FR-58, FR-60 | Memory Reflectorの選択責務とcommit層の導出責務を明確化する | `docs/ARCHITECTURE.md` |
+| MODIFIED | FR-42, FR-65 | target別repairの入力再送・Tool制限、Memory Reflectorの縮小structured outputを実装詳細として明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-41, FR-57, FR-58, FR-60 | Memory Reflectorの選択責務とcommit層の導出責務を明確化する | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -77,15 +77,15 @@ requires: agent
 | `src/infrastructure/persistence/postgres-reflection.ts` | 縮小出力からMemoryIntentを導出するcommit | 更新する |
 | `skills/reflection-memory/SKILL.md` | final structured outputと空出力の指示 | 更新する |
 | `src/domain/contracts.ts` | 共通MemoryIntentの変更有無 | 更新しない（Reflection以外も使う共通契約のため） |
-| `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` | 既存要件の実装詳細の明確化 | 更新する |
+| `docs/D2/REQUIREMENTS.md`, `docs/D2/ARCHITECTURE.md` | 既存要件の実装詳細の明確化 | 更新する |
 | `tests/**` | schema、repair、commitの回帰 | 更新する |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | target別repairとMemory Reflector出力の責務分離 | 反映済み |
-| `docs/ARCHITECTURE.md` | Reflector選択とcommit導出の境界 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | target別repairとMemory Reflector出力の責務分離 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Reflector選択とcommit導出の境界 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更ではなく既存Reflection責務の実装詳細 | 不要 |
 
 ## 実装メモ

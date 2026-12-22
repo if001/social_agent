@@ -79,9 +79,9 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| UNCHANGED | FR-25 | 既存のConcern終了条件を実装・運用データで満たす | `docs/REQUIREMENTS.md` |
-| UNCHANGED | NFR-17 | 終了判断とActivityを監査・再試行可能にする | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-22 | 特定語・正規表現・単純な文字列一致で意味上の分類・除外・状態変更・Actionを確定しない共通原則を明記する | `docs/REQUIREMENTS.md` |
+| UNCHANGED | FR-25 | 既存のConcern終了条件を実装・運用データで満たす | `docs/D2/REQUIREMENTS.md` |
+| UNCHANGED | NFR-17 | 終了判断とActivityを監査・再試行可能にする | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-22 | 特定語・正規表現・単純な文字列一致で意味上の分類・除外・状態変更・Actionを確定しない共通原則を明記する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -89,9 +89,9 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-25 / NFR-17 | 終了条件と監査契約 | 原則変更しない。要件変更が必要なら実装前に確認する |
-| `docs/REQUIREMENTS.md` NFR-22 | 自然言語判断と機械判定の共通境界 | 特定語フィルターによる意味判定の禁止を追記する |
-| `docs/AGENT_MOTIVATION_MODEL.md` Concernのライフサイクル | 人が把握する状態遷移 | 実装が既存図とずれていた場合だけ簡潔に修正する |
+| `docs/D2/REQUIREMENTS.md` FR-25 / NFR-17 | 終了条件と監査契約 | 原則変更しない。要件変更が必要なら実装前に確認する |
+| `docs/D2/REQUIREMENTS.md` NFR-22 | 自然言語判断と機械判定の共通境界 | 特定語フィルターによる意味判定の禁止を追記する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` Concernのライフサイクル | 人が把握する状態遷移 | 実装が既存図とずれていた場合だけ簡潔に修正する |
 | `src/infrastructure/persistence/postgres-reflection.ts` | Reflection commit、target retry、stale close、Activity | 原因を修正し、判定の共通化を検討する |
 | `src/application/reflection-concern-context.ts` | Reflectorへ提示するConcern選択 | 取りこぼしが終了を阻害する場合に修正する |
 | `src/infrastructure/persistence/concern-repository.ts` | 現在Concernのreader / writer | table分離後の集合・論理削除条件を確認する |
@@ -104,8 +104,8 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | 既存のConcernライフサイクルを機能させる修正であり変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` FR-25 / NFR-17 | 現行要件を変更しない | 不要 |
-| `docs/REQUIREMENTS.md` NFR-22 | プロジェクト共通の意味判定原則を明確化 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` FR-25 / NFR-17 | 現行要件を変更しない | 不要 |
+| `docs/D2/REQUIREMENTS.md` NFR-22 | プロジェクト共通の意味判定原則を明確化 | 反映済み |
 
 ## Acceptance criteria
 

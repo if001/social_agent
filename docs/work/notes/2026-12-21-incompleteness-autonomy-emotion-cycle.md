@@ -2,7 +2,7 @@
 
 日付: 2026-12-21  
 状態: 設計整理（方針。実装詳細は別途）  
-関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[動機・感情・社会性・substrateのモデル](2026-12-19-motivation-emotion-sociality-model.md)、[REQUIREMENTS](../REQUIREMENTS.md)
+関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[動機・感情・社会性・substrateのモデル](2026-12-19-motivation-emotion-sociality-model.md)、[REQUIREMENTS](../../D2/REQUIREMENTS.md)
 
 ## 目的
 

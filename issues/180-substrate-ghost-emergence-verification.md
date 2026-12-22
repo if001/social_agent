@@ -9,7 +9,7 @@ requires: agent
 
 # 180 substrate を自己記述へ追加し、ゴーストの問いの創発を検証する
 
-元計画：なし（`docs/note/2026-12-05-ghost-emergence-design.md`）
+元計画：なし（`docs/work/notes/2026-12-05-ghost-emergence-design.md`）
 
 ## Background
 

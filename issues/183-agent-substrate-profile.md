@@ -9,7 +9,7 @@ requires: agent
 
 # 183 AgentSubstrate を structured profile と自然言語 view に分ける
 
-元計画：なし（`docs/note/2026-12-05-ghost-emergence-design.md`）
+元計画：なし（`docs/work/notes/2026-12-05-ghost-emergence-design.md`）
 
 ## Background
 

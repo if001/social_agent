@@ -85,8 +85,8 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | FR-46 | 共通の社会基盤を持ち、その上でDispositionにより対人関心の深さ・頻度・方向を個体差にする | docs/REQUIREMENTS.md |
-| ADDED | AC-8 | 共通の社会基盤を満たしつつ、質問しない選択と個体差を許容する | docs/REQUIREMENTS.md |
+| ADDED | FR-46 | 共通の社会基盤を持ち、その上でDispositionにより対人関心の深さ・頻度・方向を個体差にする | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-8 | 共通の社会基盤を満たしつつ、質問しない選択と個体差を許容する | docs/D2/REQUIREMENTS.md |
 
 
 ## 影響範囲
@@ -100,10 +100,10 @@ requires: agent
 | src/infrastructure/tools/agent-context-tools.ts | `user_context_get`の説明 | 変更しない（既存説明で足りる） |
 | tests/unit/agent-prompts.test.ts | 質問・関心のprompt test | 更新する |
 | tests/evaluation/scenarios.ts | 対人関心のpair scenario | 変更しない（prompt testで確認） |
-| docs/AGENT_MOTIVATION_MODEL.md | ユーザーへの関心、関係形成 | 更新する |
-| docs/REQUIREMENTS.md | FR-46、AC-8 | 更新する |
-| docs/ARCHITECTURE.md | prompt構成 | 変更しない（構造変更なし） |
-| docs/TEST_STRATEGY.md | 対人関心の検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | ユーザーへの関心、関係形成 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-46、AC-8 | 更新する |
+| docs/D2/ARCHITECTURE.md | prompt構成 | 変更しない（構造変更なし） |
+| docs/D2/TEST_STRATEGY.md | 対人関心の検証対応 | 更新する |
 | spec/personal-agent-concept-design-restructured-v2.md | C-01、C-02、C-11、C-12 | 更新しない（個体差の考え方と整合） |
 | spec/personal-agent-implementation-design-v2.md | §11、§12、§15 | 更新しない（実装上の会話作法として扱う） |
 
@@ -117,10 +117,10 @@ requires: agent
 | spec/personal-agent-concept-design-restructured-v2.md C-12 | 承認・所属・役割 | 不要 |
 | spec/personal-agent-implementation-design-v2.md §11 | Feeling / Mood | 不要 |
 | spec/personal-agent-implementation-design-v2.md §15 | Relationship | 不要 |
-| docs/AGENT_MOTIVATION_MODEL.md | 共通の社会基盤と深さ制御 | 反映済み |
-| docs/REQUIREMENTS.md | FR-46、AC-8 | 反映済み |
-| docs/ARCHITECTURE.md | prompt構成 | 不要（prompt内の規則追加で構造変更なし） |
-| docs/TEST_STRATEGY.md | 検証対応 | 反映済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 共通の社会基盤と深さ制御 | 反映済み |
+| docs/D2/REQUIREMENTS.md | FR-46、AC-8 | 反映済み |
+| docs/D2/ARCHITECTURE.md | prompt構成 | 不要（prompt内の規則追加で構造変更なし） |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 反映済み |
 
 ## 実装メモ
 
@@ -130,6 +130,6 @@ requires: agent
 - Dispositionの個体差（関心の強さ・方向・頻度）を自然言語で追加し、数値パラメータは追加していない。
 - composite promptに含まれる`concernLifecyclePrompt`の「質問も1件だけ」を「最大1件。0件も選べる」へ変更し、agentCore側の規則と矛盾しないようにした。
 - テスト: `tests/unit/agent-prompts.test.ts`。
-- 正の文書`docs/AGENT_MOTIVATION_MODEL.md`、`docs/REQUIREMENTS.md`、`docs/TEST_STRATEGY.md`を更新した。`docs/ARCHITECTURE.md`は構造変更がないため変更しない。
+- 正の文書`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/TEST_STRATEGY.md`を更新した。`docs/D2/ARCHITECTURE.md`は構造変更がないため変更しない。
 - 検証: typecheck、lint、unit 151件、system 42件が通過。
 - レビュー記録: [docs/work/reviews/2026-10-21-issue-004.md](../docs/work/reviews/2026-10-21-issue-004.md)

@@ -9,7 +9,7 @@ requires: agent
 
 # 287 Conversation Goal / modeを削除し、Conversationをactive/inactiveの文脈へ整理する
 
-起点: [ConversationとConcernのレイヤー整理](../docs/note/2026-12-12-conversation-concern-layers.md)
+起点: [ConversationとConcernのレイヤー整理](../docs/work/notes/2026-12-12-conversation-concern-layers.md)
 
 ## Background
 
@@ -42,8 +42,8 @@ Conversationを複数Eventを束ねる並行文脈とし、statusをactive/inact
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| REMOVED | FR-94のGoal/mode | Conversation Goal Composer、Goal/mode、Goal Composition | docs/REQUIREMENTS.md |
-| MODIFIED | FR-125 | completed/abandonedを廃止し、active/inactiveへ変更 | docs/REQUIREMENTS.md |
+| REMOVED | FR-94のGoal/mode | Conversation Goal Composer、Goal/mode、Goal Composition | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-125 | completed/abandonedを廃止し、active/inactiveへ変更 | docs/D2/REQUIREMENTS.md |
 | REMOVED | ConversationGoal | Conversation Goal/mode schemas and prompts | spec/personal-agent-implementation-design-v2.md |
 
 ## 影響範囲

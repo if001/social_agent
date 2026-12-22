@@ -55,11 +55,11 @@ requires: agent
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-17 | peer/observed は具体的な自発的動機がある時だけ発話し、任意観測の Gate 失敗は発話を始めない | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | FR-21 | 会話終了としての `no-external-action` を peer/observed に明示する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-76 | `engage` は発話義務ではなく、peer/observed の発話・沈黙条件を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-90 | peer/observed の Desire と会話終了を具体的動機へ限定する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-91 | Gate 入力に直近自己発話を加え、失敗時を fail-closed にする | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-21 | 任意観測の provider 失敗が不要な Agent Core / 発話連鎖を作らない | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-21 | 会話終了としての `no-external-action` を peer/observed に明示する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-76 | `engage` は発話義務ではなく、peer/observed の発話・沈黙条件を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-90 | peer/observed の Desire と会話終了を具体的動機へ限定する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-91 | Gate 入力に直近自己発話を加え、失敗時を fail-closed にする | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-21 | 任意観測の provider 失敗が不要な Agent Core / 発話連鎖を作らない | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -69,10 +69,10 @@ requires: agent
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-17 の peer 会話終了契約 | 更新する |
 | `spec/personal-agent-implementation-design-v2.md` | Desire / Action の詳細設計 | 更新する |
-| `docs/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 更新する |
-| `docs/ARCHITECTURE.md` | ADR-5, ADR-21 の social ingress / Action 境界 | 更新する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gate と通常 Loop の流れ | 更新する |
-| `docs/TEST_STRATEGY.md` | Gate失敗と会話終端の検証 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | ADR-5, ADR-21 の social ingress / Action 境界 | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gate と通常 Loop の流れ | 更新する |
+| `docs/D2/TEST_STRATEGY.md` | Gate失敗と会話終端の検証 | 更新する |
 | `src/application/observation-gate.ts` | Gate の失敗時判断 | 更新する |
 | `src/infrastructure/agent/observation-gate-model.ts` | Gate prompt と bounded model view | 更新する |
 | `src/infrastructure/persistence/postgres-observation-gate-context.ts` | 直近自己発話の ID-free view | 更新する |
@@ -90,10 +90,10 @@ requires: agent
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-17 の peer/observed 発話契約 | 反映済み（本 Issue の承認） |
 | `spec/personal-agent-implementation-design-v2.md` | peer/observed Desire / Action 詳細 | 反映済み（本 Issue の承認） |
-| `docs/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-5, ADR-21 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event flow | 反映済み |
-| `docs/TEST_STRATEGY.md` | regression strategy | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-5, ADR-21 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event flow | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | regression strategy | 反映済み |
 
 ## Implementation notes
 

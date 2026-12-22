@@ -328,11 +328,11 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 - NFR-12
 - AC-27
 - ADR-9
-- [Issue 145](issues/145-debug-ui-event-decision-changes-following.md)
-- [Issue 146](issues/146-debug-ui-event-flow-alignment.md)
-- [Issue 147](issues/147-debug-ui-redesign.md)
-- [Issue 148](issues/148-debug-ui-commit-vs-post-process.md)
-- [Issue 149](issues/149-debug-ui-merge-commit-step.md)
-- [Issue 150](issues/150-debug-ui-human-readable-summaries.md)
-- [Issue 151](issues/151-debug-ui-summary-helpers.md)
-- [Issue 152](issues/152-debug-ui-event-purpose-helper.md)
+- [Issue 145](../../issues/145-debug-ui-event-decision-changes-following.md)
+- [Issue 146](../../issues/146-debug-ui-event-flow-alignment.md)
+- [Issue 147](../../issues/147-debug-ui-redesign.md)
+- [Issue 148](../../issues/148-debug-ui-commit-vs-post-process.md)
+- [Issue 149](../../issues/149-debug-ui-merge-commit-step.md)
+- [Issue 150](../../issues/150-debug-ui-human-readable-summaries.md)
+- [Issue 151](../../issues/151-debug-ui-summary-helpers.md)
+- [Issue 152](../../issues/152-debug-ui-event-purpose-helper.md)

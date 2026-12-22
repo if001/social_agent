@@ -47,7 +47,7 @@ G1/G2 と G3 は、予測誤差を Agent の経験・判断の補助信号にす
 
 1. 一次仕様 `spec/prediction-error-design.md` の G1/G2・G3節には、削除済みの
    `remember`、`observationCandidates`、MemoryIntent、詳細なG3仮説形式が残る。
-   `docs/REQUIREMENTS.md` の FR-49 / FR-51 / FR-83 / FR-84 と矛盾する。
+   `docs/D2/REQUIREMENTS.md` の FR-49 / FR-51 / FR-83 / FR-84 と矛盾する。
    一次仕様を先に現行方針へ直す必要がある。
 2. `PredictionRepository.context(agentId)` は subject を受けず、同じ Agent の
    直近 prediction を相手をまたいで Agent Core へ渡す。peer を持つ設計では

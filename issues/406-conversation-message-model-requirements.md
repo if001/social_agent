@@ -11,7 +11,7 @@ requires: agent
 
 ## Background
 
-[Conversation Messageモデルの簡素化](../docs/note/2026-12-22-conversation-message-model-simplification.md)で、メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分離し、`inbound` / `outbound`の方向概念を削除する方針を決めた。
+[Conversation Messageモデルの簡素化](../docs/work/notes/2026-12-22-conversation-message-model-simplification.md)で、メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分離し、`inbound` / `outbound`の方向概念を削除する方針を決めた。
 
 現在の要件には、方向概念を前提にした記述、Agentごとのメッセージ複製、`outbound_turn_count`、最後の相手発話を条件とするIdle resumeなどが残っている。実装前に、正の文書とテストケースを新しいモデルへ合わせる。
 
@@ -19,16 +19,16 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-94 | 送信方向の対応ではなく、メッセージIDと返信relationからConversationを解決する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-125 | Conversationを2人の参与者の交互発言とし、root、途中分岐不可、第三者の新規Conversation開始を定義する。active Conversation数はbot-botのみ数え、user-botを含めない。`outbound_turn_count`をAgent応答turnの`response_turn_count`へ整理する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-126 | resume条件を「次発言者が自分」に変更し、最後のメッセージの送信者をConversation rootと交互性から導出する。候補はConversation単位とし、`candidateIndex`を維持する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-127 | cooldownの説明から会話メッセージの方向概念への依存を除去する | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-12 | Conversation Treeの返信relationを`message_relations`、Conversation所属を多対多association、Agent処理を別relationへ分離する | docs/REQUIREMENTS.md |
-| MODIFIED | AC-27 | Conversation Treeのnodeは外部メッセージ単位とし、Agentごとに複製しない。Conversation rootと返信ツリーrootを区別する | docs/REQUIREMENTS.md |
-| ADDED | AC-38 | Conversation TreeのCT-1〜CT-12をUnit / Integration / System testで検証する | docs/REQUIREMENTS.md |
-| MODIFIED | ADR-26 | Conversation所有、メッセージ、返信relation、association、処理Event/Run、rootの関係を新しいモデルへ更新する | docs/ARCHITECTURE.md |
-| MODIFIED | TEST_STRATEGY | Conversation Treeのテストケースmatrix（CT-1〜CT-12）を追加する | docs/TEST_STRATEGY.md |
-| MODIFIED | DEBUG_UI | Conversation Treeをmessages/message_relationsから構成し、Directionを表示しない | docs/DEBUG_UI.md |
+| MODIFIED | FR-94 | 送信方向の対応ではなく、メッセージIDと返信relationからConversationを解決する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-125 | Conversationを2人の参与者の交互発言とし、root、途中分岐不可、第三者の新規Conversation開始を定義する。active Conversation数はbot-botのみ数え、user-botを含めない。`outbound_turn_count`をAgent応答turnの`response_turn_count`へ整理する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-126 | resume条件を「次発言者が自分」に変更し、最後のメッセージの送信者をConversation rootと交互性から導出する。候補はConversation単位とし、`candidateIndex`を維持する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-127 | cooldownの説明から会話メッセージの方向概念への依存を除去する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-12 | Conversation Treeの返信relationを`message_relations`、Conversation所属を多対多association、Agent処理を別relationへ分離する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | AC-27 | Conversation Treeのnodeは外部メッセージ単位とし、Agentごとに複製しない。Conversation rootと返信ツリーrootを区別する | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-38 | Conversation TreeのCT-1〜CT-12をUnit / Integration / System testで検証する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | ADR-26 | Conversation所有、メッセージ、返信relation、association、処理Event/Run、rootの関係を新しいモデルへ更新する | docs/D2/ARCHITECTURE.md |
+| MODIFIED | TEST_STRATEGY | Conversation Treeのテストケースmatrix（CT-1〜CT-12）を追加する | docs/D2/TEST_STRATEGY.md |
+| MODIFIED | DEBUG_UI | Conversation Treeをmessages/message_relationsから構成し、Directionを表示しない | docs/D2/DEBUG_UI.md |
 
 ## 影響範囲
 
@@ -36,11 +36,11 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| docs/REQUIREMENTS.md | FR-94 / FR-125 / FR-126 / FR-127 / NFR-12 / AC-27 | 更新する |
-| docs/ARCHITECTURE.md | ADR-26、Conversation table、Conversation Tree、Idle Gate | 更新する |
-| docs/TEST_STRATEGY.md | FR-94 / FR-125 / FR-126 / NFR-12 / AC-27 | 更新する |
-| docs/DEBUG_UI.md | Conversation Treeの表示とDirection | 更新する |
-| docs/note/2026-12-22-conversation-message-model-simplification.md | 起点の設計メモ | 維持する |
+| docs/D2/REQUIREMENTS.md | FR-94 / FR-125 / FR-126 / FR-127 / NFR-12 / AC-27 | 更新する |
+| docs/D2/ARCHITECTURE.md | ADR-26、Conversation table、Conversation Tree、Idle Gate | 更新する |
+| docs/D2/TEST_STRATEGY.md | FR-94 / FR-125 / FR-126 / NFR-12 / AC-27 | 更新する |
+| docs/D2/DEBUG_UI.md | Conversation Treeの表示とDirection | 更新する |
+| docs/work/notes/2026-12-22-conversation-message-model-simplification.md | 起点の設計メモ | 維持する |
 | src/infrastructure/persistence/schema.ts | 旧conversation_messages | Issue 407で更新する |
 | src/infrastructure/persistence/postgres-runtime-persistence.ts | directionを使う候補作成 | Issue 408で更新する |
 | src/debug-ui/ | Conversation Tree queryと表示 | Issue 409で更新する |
@@ -52,10 +52,10 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | spec/ | このリポジトリには該当する一次ドキュメントがない | 不要 |
-| docs/REQUIREMENTS.md | Conversation Messageモデル、active数、resume条件 | 反映予定 |
-| docs/ARCHITECTURE.md | ADR-26と永続化モデル | 反映予定 |
-| docs/TEST_STRATEGY.md | CT-1〜CT-12のテストmatrix | 反映予定 |
-| docs/DEBUG_UI.md | Directionを表示しないConversation Tree | 反映予定 |
+| docs/D2/REQUIREMENTS.md | Conversation Messageモデル、active数、resume条件 | 反映予定 |
+| docs/D2/ARCHITECTURE.md | ADR-26と永続化モデル | 反映予定 |
+| docs/D2/TEST_STRATEGY.md | CT-1〜CT-12のテストmatrix | 反映予定 |
+| docs/D2/DEBUG_UI.md | Directionを表示しないConversation Tree | 反映予定 |
 
 ## Scope
 

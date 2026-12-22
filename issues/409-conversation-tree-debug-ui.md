@@ -35,7 +35,7 @@ Issue 406、407に依存する。Issue 408と統合テストで接続する。
 
 ## Implementation notes
 
-- CT-1〜CT-12は[設計メモ](../docs/note/2026-12-22-conversation-message-model-simplification.md)の内容和で定義する。
+- CT-1〜CT-12は[設計メモ](../docs/work/notes/2026-12-22-conversation-message-model-simplification.md)の内容和で定義する。
 - Conversation Treeはメッセージ単位のnodeを持ち、各nodeに利害するConversation associationと処理traceをrecordとして保持する。
 - 親message rowが存在しないrelationはparent unknown rootとして扱う。
 - 同じmessageのAgentごとの処理をnodeのrecordへ集約し、node自体を複製しない。
@@ -58,8 +58,8 @@ Issue 406、407に依存する。Issue 408と統合テストで接続する。
 
 ## 上流への反映
 
-- `docs/DEBUG_UI.md`: CT-2に合わせてConversation Treeはすべてのメッセージrootを表示する記述へ更新し、CTのunit / integration testファイルを追記した。
-- `docs/TEST_STRATEGY.md`: AC-38の対応にSystem testを残し、実施したCT testのファイルを追記した。
+- `docs/D2/DEBUG_UI.md`: CT-2に合わせてConversation Treeはすべてのメッセージrootを表示する記述へ更新し、CTのunit / integration testファイルを追記した。
+- `docs/D2/TEST_STRATEGY.md`: AC-38の対応にSystem testを残し、実施したCT testのファイルを追記した。
 
 ## 実装メモ
 

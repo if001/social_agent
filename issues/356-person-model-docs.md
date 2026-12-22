@@ -40,7 +40,7 @@ requires: agent
 
 ## 実装メモ
 
-- `docs/REQUIREMENTS.md`へperson_model、Current Self、Current State、Valuesの対応を追加した。
+- `docs/D2/REQUIREMENTS.md`へperson_model、Current Self、Current State、Valuesの対応を追加した。
 - self person_modelを自己認識、other person_modelをRelationship、values aspectをValuesとして整理した。
 - REQUIREMENTS、ARCHITECTURE、AGENT_MOTIVATION_MODEL、AGENT_EVENT_AND_EXPERIENCE_OVERVIEWの旧field名を更新した。
 - primary specの2文書に、旧fieldを独立fieldとして持たない注記を追加した。

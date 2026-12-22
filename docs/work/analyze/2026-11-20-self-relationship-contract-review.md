@@ -4,7 +4,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md` C-03, C-05, C-09, C-12、`docs/REQUIREMENTS.md` FR-6, FR-41, FR-42, FR-82 |
+| 基準 | `spec/personal-agent-concept-design-restructured-v2.md` C-03, C-05, C-09, C-12、`docs/D2/REQUIREMENTS.md` FR-6, FR-41, FR-42, FR-82 |
 | 照合した成果物 | Domain schema、Experience Integration / Reflection schema・system prompt、`reflection-self-mood` / `reflection-relationship` skill |
 | 対象コミット | `790c9ef` |
 

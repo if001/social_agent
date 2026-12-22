@@ -9,7 +9,7 @@ requires: agent
 
 # 130 Concern 作成の呼び出し元を create / deactivate へ移行し、旧経路を削除する
 
-元計画：なし（[設計メモ](../docs/work/note/2026-11-30-concern-lifecycle-consolidation.md) 起点）
+元計画：なし（[設計メモ](../docs/work/notes/2026-11-30-concern-lifecycle-consolidation.md) 起点）
 
 ## Background
 

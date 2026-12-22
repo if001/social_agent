@@ -2,7 +2,7 @@
 
 日付: 2026-12-04  
 状態: 設計ベース（コード変更なし）  
-関連: [Issue 172](../../issues/172-concern-goal-context-enrichment.md)
+関連: [Issue 172](../../../issues/172-concern-goal-context-enrichment.md)
 
 ## 決定
 

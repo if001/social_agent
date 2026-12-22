@@ -27,8 +27,8 @@ migrationを行っているが、これは実行専用資格情報であり、DD
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-48 | 旧Prediction形式を互換読取りし、現行形式へ正規化する。 | docs/REQUIREMENTS.md |
-| MODIFIED | AC-3 | live E2EのDDLは管理用DB資格情報で行い、実行は通常資格情報で行う。 | docs/TEST_STRATEGY.md |
+| MODIFIED | FR-48 | 旧Prediction形式を互換読取りし、現行形式へ正規化する。 | docs/D2/REQUIREMENTS.md |
+| MODIFIED | AC-3 | live E2EのDDLは管理用DB資格情報で行い、実行は通常資格情報で行う。 | docs/D2/TEST_STRATEGY.md |
 
 ## 影響範囲
 
@@ -41,8 +41,8 @@ migrationを行っているが、これは実行専用資格情報であり、DD
 | `scripts/` | 既存Predictionの正規化 | 追加する |
 | `tests/integration/prediction-persistence.test.ts` | 旧形式読取り | 更新する |
 | `tests/live/production-context-user-response.test.ts` | 隔離schemaのDDLと接続 | 更新する |
-| `docs/REQUIREMENTS.md` | Predictionの互換性 | 更新する |
-| `docs/TEST_STRATEGY.md` | DB資格情報の使い分け | 更新する |
+| `docs/D2/REQUIREMENTS.md` | Predictionの互換性 | 更新する |
+| `docs/D2/TEST_STRATEGY.md` | DB資格情報の使い分け | 更新する |
 
 ## Scope
 
@@ -84,8 +84,8 @@ migrationを行っているが、これは実行専用資格情報であり、DD
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | 変更なし | 不要 |
-| `docs/REQUIREMENTS.md` | Prediction互換読取り | 反映済み |
-| `docs/TEST_STRATEGY.md` | DDLとruntime資格情報の分離 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | Prediction互換読取り | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | DDLとruntime資格情報の分離 | 反映済み |
 
 ## 実装メモ
 

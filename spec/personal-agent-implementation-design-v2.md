@@ -1,12 +1,12 @@
 > 2026-12-18 注記: 現行実装では`identity`、`disposition`、`selfStory`、`relationships`を独立フィールドとして持たない。自己認識は自分に対する`person_model`、Relationshipは相手に対する`person_model`、Valuesはperson_modelの`values` aspectとして扱う。本仕様の該当記述は設計経緯として残す。`commitments`も独立fieldとして持たず、明示的な約束はMemory、進行中の義務はConcern、期限付き義務はScheduled Taskで扱う。
 
-> 2026-12-19 注記: 感情は対象付きEmotionEpisodeとして保持し、Agent Coreは対象付きの感情評価と解消を返す。RuntimeがEventごとに減衰・解消・残響を適用し、ProcessStateは現在の活動や会話の状況への評価を作る。本仕様のFeeling、Mood、AffectDynamicsに関する記述は旧設計の経緯として残す。現行仕様は[感情の概念整理](../docs/note/2026-12-19-emotion-concept.md)と`docs/REQUIREMENTS.md`のFR-9を参照する。
+> 2026-12-19 注記: 感情は対象付きEmotionEpisodeとして保持し、Agent Coreは対象付きの感情評価と解消を返す。RuntimeがEventごとに減衰・解消・残響を適用し、ProcessStateは現在の活動や会話の状況への評価を作る。本仕様のFeeling、Mood、AffectDynamicsに関する記述は旧設計の経緯として残す。現行仕様は[感情の概念整理](../docs/work/notes/2026-12-19-emotion-concept.md)と`docs/D2/REQUIREMENTS.md`のFR-9を参照する。
 
 # 自律パーソナルエージェント — 実装に向けた設計
 
 ## 1. 位置づけ
 
-本ドキュメントは、概念設計 `personal-agent-concept-design-restructured-v2.md` を実装可能な構造へ落とし込む設計である。概念設計を上位とし、実装上の判断は `docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md` に従う。
+本ドキュメントは、概念設計 `personal-agent-concept-design-restructured-v2.md` を実装可能な構造へ落とし込む設計である。概念設計を上位とし、実装上の判断は `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` に従う。
 
 本ドキュメントでは主に以下を定義する。
 

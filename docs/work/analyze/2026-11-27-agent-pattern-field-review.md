@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | design review（読み取り専用） |
-| 基準 | 修正後の `spec/` 3文書、`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md` |
+| 基準 | 修正後の `spec/` 3文書、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` |
 | 照合した実装 | `src/domain/contracts.ts`、`src/infrastructure/agent/*`、`src/infrastructure/persistence/*`、`skills/*` |
 | 前提 | recipient は維持。Feelingは感情語、Moodは決定論的減衰。Concernは `focus + motiveKinds`。Concern / Memory の create・update・merge・fork・delete は必要。 |
 

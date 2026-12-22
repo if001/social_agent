@@ -61,13 +61,13 @@ Debug UIは観測専用read modelであり、削除済みの列を読んだり�
 | `src/debug-ui/concern-reevaluation-view.ts` | Concern再検討表示 | schema照合の上で更新する |
 | `tests/unit/debug-ui.test.ts` | page contract | 更新する |
 | Debug repository integration test | 現行schema query | 追加または更新する |
-| `docs/REQUIREMENTS.md` | FR-116 / NFR-11 / NFR-12 | 更新しない。既存要件に適合させる修正のため |
+| `docs/D2/REQUIREMENTS.md` | FR-116 / NFR-11 / NFR-12 | 更新しない。既存要件に適合させる修正のため |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | 既存FR-116、NFR-11、NFR-12への実装整合 | 不要 |
+| `docs/D2/REQUIREMENTS.md` | 既存FR-116、NFR-11、NFR-12への実装整合 | 不要 |
 
 ## 実施結果
 

@@ -9,7 +9,7 @@ requires: agent
 
 # 373 動機・感情モデルの入力経路と重複入力を整理する
 
-起点: [動機・感情・社会性・substrateのモデル](../docs/note/2026-12-19-motivation-emotion-sociality-model.md)
+起点: [動機・感情・社会性・substrateのモデル](../docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md)
 
 ## Background
 

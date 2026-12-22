@@ -764,7 +764,7 @@ ConversationはAgentごとに独立し、paused状態を持たない。activeは
 
 本ドキュメントは、「どのようなAgentを目指すか」を定める概念設計である。
 
-実装上の構造、State Schema、Agent Coreの入出力、Reflection、Scheduler、複数bot、安全性の詳細は、`personal-agent-implementation-design-v2.md` と `docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md` を参照する。
+実装上の構造、State Schema、Agent Coreの入出力、Reflection、Scheduler、複数bot、安全性の詳細は、`personal-agent-implementation-design-v2.md` と `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` を参照する。
 
 次の段階では、実装を見据えて、
 

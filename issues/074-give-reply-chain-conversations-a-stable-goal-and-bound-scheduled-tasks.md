@@ -86,12 +86,12 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | 追加 | reply chainを単位にAgent所有の安定したConversation Goalを持ち、Desire / Concernと分離する | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/REQUIREMENTS.md` |
-| MODIFIED | C-08 / FR-40 | Scheduled Taskを主として人から明示された将来・定期依頼へ限定し、Agent自己予約を時刻必須の例外とする | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-21 / FR-76 / FR-90 | human / peer共通のConversation Goal、reply継続、Goal達成時の非応答終了を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-88 / FR-92 | mentionではなくDiscord reply metadataをConversation継続の正本とし、単一Action / 単一配送を維持する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-21 / ADR-24 | ConversationのRuntime所有境界、model-facing view、配送とreply解決を定義する | `docs/ARCHITECTURE.md` |
-| MODIFIED | NFR-8 / NFR-17 | Agent所有・監査・再試行・重複防止をConversation stateにも適用する | `docs/REQUIREMENTS.md` |
+| ADDED | 追加 | reply chainを単位にAgent所有の安定したConversation Goalを持ち、Desire / Concernと分離する | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | C-08 / FR-40 | Scheduled Taskを主として人から明示された将来・定期依頼へ限定し、Agent自己予約を時刻必須の例外とする | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-21 / FR-76 / FR-90 | human / peer共通のConversation Goal、reply継続、Goal達成時の非応答終了を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-88 / FR-92 | mentionではなくDiscord reply metadataをConversation継続の正本とし、単一Action / 単一配送を維持する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-21 / ADR-24 | ConversationのRuntime所有境界、model-facing view、配送とreply解決を定義する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | NFR-8 / NFR-17 | Agent所有・監査・再試行・重複防止をConversation stateにも適用する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -101,11 +101,11 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Desire / Concern、Scheduled Task、自律性、Action | Conversation Goal追加とC-08境界を反映する |
 | `spec/personal-agent-implementation-design-v2.md` | Context、Agent Core、Runtime、永続状態 | Conversation stateとmodel-facing viewを反映する |
-| `docs/REQUIREMENTS.md` | FR-21、FR-40、FR-76、FR-88、FR-90、FR-92、NFR-8、NFR-17 | 更新する |
-| `docs/ARCHITECTURE.md` | ADR-21、ADR-24 | 更新又は新ADRを追加する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | reply開始・Goal・継続・終了を簡潔に追記する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | Desire / Concern / Conversationの関係図 | 重複文を増やさず図と短い境界説明だけ更新する |
-| `docs/TEST_STRATEGY.md` | social Event、Scheduled Task | 新要件・変更要件のtest対応を追加する |
+| `docs/D2/REQUIREMENTS.md` | FR-21、FR-40、FR-76、FR-88、FR-90、FR-92、NFR-8、NFR-17 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | ADR-21、ADR-24 | 更新又は新ADRを追加する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | reply開始・Goal・継続・終了を簡潔に追記する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Desire / Concern / Conversationの関係図 | 重複文を増やさず図と短い境界説明だけ更新する |
+| `docs/D2/TEST_STRATEGY.md` | social Event、Scheduled Task | 新要件・変更要件のtest対応を追加する |
 | `src/infrastructure/ui/discord-adapter.ts` | reply metadata、短期causation / hop map、配送 | Conversation開始・継続に必要なmetadataを解決する |
 | `src/application/agent-runtime.ts` | Event正規化、recipient導出、reply配送 | Conversation contextをEvent / Outboxへ接続する |
 | `src/infrastructure/persistence/schema.ts` | Runtime永続状態 | Design checkpointで必要と判断した場合だけDrizzle schemaを追加する |
@@ -128,10 +128,10 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Conversation GoalとC-08のScheduled Task境界 | 反映済み（本Issue作成までの会話方針） |
 | `spec/personal-agent-implementation-design-v2.md` | Conversation state、Runtime / LLM責務境界 | 反映済み |
-| `docs/REQUIREMENTS.md` | 変更要件と必要な新規FR / AC | 反映済み |
-| `docs/ARCHITECTURE.md` | Conversation正本、reply解決、永続化判断 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 関係図上のConversation Goal境界 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | 変更要件と必要な新規FR / AC | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Conversation正本、reply解決、永続化判断 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 関係図上のConversation Goal境界 | 反映済み |
 
 ## Acceptance criteria
 

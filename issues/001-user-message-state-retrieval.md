@@ -95,8 +95,8 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 |---|---|---|---|
 | MODIFIED | C-06 | user-messageでは保存済みConcernの取得・作成を行わず、Event、Self、Memory、Relationship、MoodからDesireを形成する | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | （IDなし）§12、§13、§18 | user-messageのConcern非取得・非作成、Desire形成、Tool公開境界 | spec/personal-agent-implementation-design-v2.md |
-| MODIFIED | FR-33 | Event種別に応じて公開するToolを制限する。user-messageでは`self_get`を許可し、Concern系Toolを公開せず、直接呼ばれても実行しない | docs/REQUIREMENTS.md |
-| ADDED | AC-5 | user-messageの`self_get`利用、Concern系Tool非公開、直接呼び出しの非実行を検証する | docs/REQUIREMENTS.md |
+| MODIFIED | FR-33 | Event種別に応じて公開するToolを制限する。user-messageでは`self_get`を許可し、Concern系Toolを公開せず、直接呼ばれても実行しない | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-5 | user-messageの`self_get`利用、Concern系Tool非公開、直接呼び出しの非実行を検証する | docs/D2/REQUIREMENTS.md |
 
 
 ## 影響範囲
@@ -109,10 +109,10 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 | src/infrastructure/agent/deep-agent-prompt.ts | user-messageの取得・作成境界 | 更新する |
 | tests/system/tool-loop.test.ts | user-messageのTool可視性test | 更新する |
 | tests/unit/agent-prompts.test.ts | prompt境界test | 追加する |
-| docs/AGENT_MOTIVATION_MODEL.md | user-messageのTool取得境界 | 更新する |
-| docs/REQUIREMENTS.md | FR-33、AC-5 | 更新する |
-| docs/ARCHITECTURE.md | Event種別ごとのTool公開 | 更新する |
-| docs/TEST_STRATEGY.md | Tool可視性の検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | user-messageのTool取得境界 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-33、AC-5 | 更新する |
+| docs/D2/ARCHITECTURE.md | Event種別ごとのTool公開 | 更新する |
+| docs/D2/TEST_STRATEGY.md | Tool可視性の検証対応 | 更新する |
 | src/infrastructure/tools/agent-context-tools.ts | Tool description | 変更しない（既存説明で足りる） |
 | src/infrastructure/agent/deep-agent-harness.ts | 初期promptInput | 変更しない |
 | tests/integration/persistence.test.ts | Registryの`availableTools` | 変更しない |
@@ -130,10 +130,10 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 | spec/personal-agent-implementation-design-v2.md §12 | user-messageのConcern非取得・非作成 | 反映する |
 | spec/personal-agent-implementation-design-v2.md §13 | user-messageのDesire形成 | 反映する |
 | spec/personal-agent-implementation-design-v2.md §18 | user-messageで公開しないTool | 反映する |
-| docs/AGENT_MOTIVATION_MODEL.md | user-messageのTool境界 | 反映する |
-| docs/REQUIREMENTS.md | FR-33、AC-5 | 反映する |
-| docs/ARCHITECTURE.md | Event種別ごとのTool公開 | 反映する |
-| docs/TEST_STRATEGY.md | 検証対応 | 反映する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | user-messageのTool境界 | 反映する |
+| docs/D2/REQUIREMENTS.md | FR-33、AC-5 | 反映する |
+| docs/D2/ARCHITECTURE.md | Event種別ごとのTool公開 | 反映する |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 反映する |
 
 ## 実装メモ
 
@@ -142,6 +142,6 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 - `tests/system/tool-loop.test.ts`でuser-messageの可視Toolと、idle / concern-dueのConcern系Tool公開、Focus取得後の抑制を確認した。
 - `tests/unit/agent-prompts.test.ts`でprompt境界を確認した。
 - 一次ドキュメント`spec/personal-agent-concept-design-restructured-v2.md` C-06と`spec/personal-agent-implementation-design-v2.md` §12、§13、§18を更新した。
-- 正の文書`docs/AGENT_MOTIVATION_MODEL.md`、`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/TEST_STRATEGY.md`を更新した。
+- 正の文書`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md`を更新した。
 - 検証: typecheck、lint、unit 141件、system 41件、evaluation 14件、integration persistence 25件が通過。integration `reset-runtime`は`POSTGRES_URL`未設定で実行不能。
 - レビュー記録: [docs/work/reviews/2026-10-21-issue-001.md](../docs/work/reviews/2026-10-21-issue-001.md)

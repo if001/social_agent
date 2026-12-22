@@ -21,7 +21,7 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|
-| MODIFIED | FR-94 | 新規ConversationのComposerは1回repairし、なおGoal / modeを作れなければAgent Core・配送を行わず`no-external-action`で完了することを明記する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-94 | 新規ConversationのComposerは1回repairし、なおGoal / modeを作れなければAgent Core・配送を行わず`no-external-action`で完了することを明記する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -51,8 +51,8 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-94 | 新規会話のGoal必須・repair失敗時no-external-action | 反映済み |
-| `docs/TEST_STRATEGY.md` | FR-94の開始・継続・失敗の検証を明記 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` FR-94 | 新規会話のGoal必須・repair失敗時no-external-action | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | FR-94の開始・継続・失敗の検証を明記 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既存の「Composerで作る」契約の実装詳細化であり変更不要 | 不要 |
 
 ## Acceptance criteria

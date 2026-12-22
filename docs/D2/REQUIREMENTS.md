@@ -1,6 +1,6 @@
 # Requirements
 
-本書は現行実装および追加設計の受入要求をまとめる二次資料である。概念・実装設計の一次資料は[`spec/`](../spec/)、実装方針と構造は[`ARCHITECTURE.md`](ARCHITECTURE.md)、動機・感情・行動モデルは[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)を正とする。過去文書の `old_docs/` は対象外である。
+本書は現行実装および追加設計の受入要求をまとめる二次資料である。概念・実装設計の一次資料は[`spec/`](../../spec/)、実装方針と構造は[`ARCHITECTURE.md`](ARCHITECTURE.md)、動機・感情・行動モデルは[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)を正とする。過去文書の `old_docs/` は対象外である。
 
 各要件の末尾の括弧は、由来となる一次ドキュメントの `C` ID を示す。`追加` とある項目は、一次ドキュメントに対応する記述がない実装判断である。
 

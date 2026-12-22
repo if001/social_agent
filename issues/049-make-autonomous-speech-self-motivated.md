@@ -46,7 +46,7 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 | MODIFIED | C-17 | 自律探索の目的を共有価値ではなくAgent自身のDesireとFeelingに置き、発話を独り言・問い掛け・反論・途中経過として扱う | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | C-14 | 怠ける・脱線する・先送りすることを、虚偽を伴わない主体的な行動選択として明確化する | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | 実装設計 §25/§26 | idleとscheduled-taskの動機・発話判断を分離する | spec/personal-agent-implementation-design-v2.md |
-| MODIFIED | 動機モデル / Event概要 | 自律探索、ユーザーへの質問、Commitmentの役割を区別する | docs/AGENT_MOTIVATION_MODEL.md, docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md |
+| MODIFIED | 動機モデル / Event概要 | 自律探索、ユーザーへの質問、Commitmentの役割を区別する | docs/D2/AGENT_MOTIVATION_MODEL.md, docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md |
 
 ## 影響範囲
 
@@ -56,9 +56,9 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md §1, §23 | 個体性・自律発話の一次原則 | 更新する |
 | spec/personal-agent-implementation-design-v2.md §25, §26 | Event別の実装判断 | 更新する |
-| docs/AGENT_MOTIVATION_MODEL.md | 動機・Eventの関係図 | 更新する |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventの入出力・目的 | 更新する |
-| docs/ARCHITECTURE.md | Agent Coreの発話判断 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 動機・Eventの関係図 | 更新する |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventの入出力・目的 | 更新する |
+| docs/D2/ARCHITECTURE.md | Agent Coreの発話判断 | 更新する |
 | src/infrastructure/agent/deep-agent-prompt.ts | 共通発話規則 | 更新する |
 | skills/idle/SKILL.md | idleのTool利用・探索・発話規則 | 更新する |
 | skills/concern-due/SKILL.md | Concern再検討の発話規則 | 更新する |

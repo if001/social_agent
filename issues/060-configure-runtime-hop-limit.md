@@ -68,5 +68,5 @@ Runtimeのhop上限はBot間の因果循環だけでなく、全配送経路で�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | NFR-10の範囲内。変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | NFR-10の既存要求で表現済み | 不要 |
-| `docs/ARCHITECTURE.md` | Runtimeのhop検査は既に記載済み | 不要 |
+| `docs/D2/REQUIREMENTS.md` | NFR-10の既存要求で表現済み | 不要 |
+| `docs/D2/ARCHITECTURE.md` | Runtimeのhop検査は既に記載済み | 不要 |

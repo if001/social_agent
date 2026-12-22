@@ -79,11 +79,11 @@ requires: agent
 |---|---|---|---|
 | MODIFIED | C-06 | Concern派生を、Memory単位でなく経験batchを受けたlifecycle再検討として定義する | `spec/personal-agent-concept-design-restructured-v2.md` |
 | MODIFIED | C-17 | `concern-due`を経験batchの集約Eventとし、起動・入力・発話任意を明確化する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | FR-24 | signalの正本・coalesceをexperience batchとAgent単位claimへ変更する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-69 | `concern-due`が入力済みの経験batchから派生だけを判断することを明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-6 | batch claim / lease / retryの冪等性を追加する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-7 | batchとConcern Activityを用いた発火・判断監査を追加する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-22 | 候補検索とID対応はRuntime、意味的impactはLLMとする | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-24 | signalの正本・coalesceをexperience batchとAgent単位claimへ変更する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-69 | `concern-due`が入力済みの経験batchから派生だけを判断することを明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-6 | batch claim / lease / retryの冪等性を追加する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-7 | batchとConcern Activityを用いた発火・判断監査を追加する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-22 | 候補検索とID対応はRuntime、意味的impactはLLMとする | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -92,10 +92,10 @@ requires: agent
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-06 / C-17のConcern Event責務 | 更新する |
-| `docs/REQUIREMENTS.md` | FR-24、FR-69、NFR-6、NFR-7、NFR-22 | 更新する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | Concern lifecycle図とEvent表 | 更新する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | Experience IntegrationからConcern再検討への流れ | 更新する |
-| `docs/TEST_STRATEGY.md` | Concern signalのUnit / Integration / System検証 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-24、FR-69、NFR-6、NFR-7、NFR-22 | 更新する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Concern lifecycle図とEvent表 | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | Experience IntegrationからConcern再検討への流れ | 更新する |
+| `docs/D2/TEST_STRATEGY.md` | Concern signalのUnit / Integration / System検証 | 更新する |
 | `src/infrastructure/persistence/concern-reevaluation-signal-repository.ts` | Memory単位signalのwriter / claim | batch repositoryへ置換する |
 | `src/infrastructure/persistence/postgres-experience-integration.ts` | Integration後signal発行 | batch形成へ更新する |
 | `src/infrastructure/persistence/postgres-memory-update-repository.ts` | Memory update後signal発行 | batch形成へ更新する |
@@ -111,10 +111,10 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-06 / C-17をexperience batch設計へ更新 | 承認済み |
-| `docs/REQUIREMENTS.md` | FR-24、FR-69、NFR-6、NFR-7、NFR-22を更新 | 承認済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | lifecycle図を更新 | 承認済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | Event flowを更新 | 承認済み |
-| `docs/TEST_STRATEGY.md` | 検証対応表を更新 | 承認済み |
+| `docs/D2/REQUIREMENTS.md` | FR-24、FR-69、NFR-6、NFR-7、NFR-22を更新 | 承認済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | lifecycle図を更新 | 承認済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | Event flowを更新 | 承認済み |
+| `docs/D2/TEST_STRATEGY.md` | 検証対応表を更新 | 承認済み |
 
 ## Acceptance criteria
 

@@ -30,12 +30,12 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-06 | Conversation GoalをAgent所有の会話開始時に専用LLMが作る目的として定義する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | FR-88 | peer発話のreply / mention受理と永続message対応をConversation継続へ使う | docs/REQUIREMENTS.md |
-| MODIFIED | FR-90 | human / peerを同一のConversation開始・継続規則で扱う | docs/REQUIREMENTS.md |
-| MODIFIED | FR-91 | Observation Gateを`ignore | engage`と理由だけの判定に縮小する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-92 | recipientを配送先だけにし、peer targetのreply / mentionをRuntimeが決める | docs/REQUIREMENTS.md |
-| MODIFIED | FR-94 | Conversation開始・Goal生成・継続復元・closeの正本を明記する | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-21 | Goal Composerを軽量LLM callとして予算・監査する | docs/REQUIREMENTS.md |
+| MODIFIED | FR-88 | peer発話のreply / mention受理と永続message対応をConversation継続へ使う | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-90 | human / peerを同一のConversation開始・継続規則で扱う | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-91 | Observation Gateを`ignore | engage`と理由だけの判定に縮小する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-92 | recipientを配送先だけにし、peer targetのreply / mentionをRuntimeが決める | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-94 | Conversation開始・Goal生成・継続復元・closeの正本を明記する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-21 | Goal Composerを軽量LLM callとして予算・監査する | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -47,10 +47,10 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md | C-06のConversation Goal定義 | 更新する |
 | spec/personal-agent-implementation-design-v2.md | Conversation / Action詳細設計 | 更新する |
-| docs/REQUIREMENTS.md | FR-88, FR-90, FR-91, FR-92, FR-94, NFR-21 | 更新する |
-| docs/ARCHITECTURE.md | ADR-21, ADR-24, ADR-26と実行境界 | 更新する |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 社会的入力・通常会話フロー | 更新する |
-| docs/TEST_STRATEGY.md | FR-94のGoal生成・継続配送テスト | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-88, FR-90, FR-91, FR-92, FR-94, NFR-21 | 更新する |
+| docs/D2/ARCHITECTURE.md | ADR-21, ADR-24, ADR-26と実行境界 | 更新する |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 社会的入力・通常会話フロー | 更新する |
+| docs/D2/TEST_STRATEGY.md | FR-94のGoal生成・継続配送テスト | 更新する |
 | src/application/observation-gate.ts | Gate出力契約 | 更新する |
 | src/application/agent-runtime.ts | Goal Composer呼出、Conversation帰属、配送選択 | 更新する |
 | src/application/context-builder.ts | active Conversation Goalの入力維持 | 更新する |
@@ -65,10 +65,10 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-06 | Goal作成者と配送からの独立 | 反映予定（本会話で承認済み） |
 | spec/personal-agent-implementation-design-v2.md | Conversation / Action詳細設計 | 反映予定 |
-| docs/REQUIREMENTS.md | 会話開始・継続・配送規則 | 反映予定 |
-| docs/ARCHITECTURE.md | ComposerとRuntime / Adapter境界 | 反映予定 |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventフロー | 反映予定 |
-| docs/TEST_STRATEGY.md | 検証対応 | 反映予定 |
+| docs/D2/REQUIREMENTS.md | 会話開始・継続・配送規則 | 反映予定 |
+| docs/D2/ARCHITECTURE.md | ComposerとRuntime / Adapter境界 | 反映予定 |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventフロー | 反映予定 |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 反映予定 |
 
 ## Dependencies
 

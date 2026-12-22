@@ -30,10 +30,10 @@ requires: agent
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | ADDED | C-72 | 家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、各AgentのMemoryへ初期投入する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| ADDED | FR-117 | 文化ファイルは家族単位でテーマ・問い・儀式・参照を持つ | `docs/REQUIREMENTS.md` |
-| ADDED | FR-118 | 初期化時に各Agentへ3〜5件のcommon-ground / self-related Memoryを投入し、Concernは投入しない | `docs/REQUIREMENTS.md` |
-| ADDED | FR-119 | 文化テーマをGoal Composer / Observation Gate / Peer Initiation Gateの入力に含める | `docs/REQUIREMENTS.md` |
-| ADDED | FR-120 | 文化テーマの反復・台本化を避け、現在のConcern / Mood / 経験に基づいて使う | `docs/REQUIREMENTS.md` |
+| ADDED | FR-117 | 文化ファイルは家族単位でテーマ・問い・儀式・参照を持つ | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-118 | 初期化時に各Agentへ3〜5件のcommon-ground / self-related Memoryを投入し、Concernは投入しない | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-119 | 文化テーマをGoal Composer / Observation Gate / Peer Initiation Gateの入力に含める | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-120 | 文化テーマの反復・台本化を避け、現在のConcern / Mood / 経験に基づいて使う | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | C-10 | Memoryの初期投入に文化の種を含められることを明記する | `spec/personal-agent-concept-design-restructured-v2.md` |
 | MODIFIED | C-25 | Reflectionは文化の種を変更しない（初期投入のみ） | `spec/personal-agent-implementation-design-v2.md` |
 
@@ -44,8 +44,8 @@ requires: agent
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-72、C-10、C-25 | 承認後に更新する |
-| `docs/REQUIREMENTS.md` | FR-117〜FR-120 | 承認後に更新する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 承認後に更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-117〜FR-120 | 承認後に更新する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 承認後に更新する |
 | `config/culture/social-agents.yaml` | テーマ、問い、儀式、参照 | 新規作成する |
 | `src/config/culture.ts` | 文化ファイルのschemaとloader | 新規作成する |
 | `src/domain/contracts.ts` | 文化のschema（設定専用） | 追加する |
@@ -146,8 +146,8 @@ references:
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-72の追加、C-10の更新 | 反映済み |
 | `spec/personal-agent-implementation-design-v2.md` | C-25の更新 | 反映済み |
-| `docs/REQUIREMENTS.md` | FR-117〜FR-120の追加 | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-117〜FR-120の追加 | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 反映済み |
 
 
 ## 実装メモ

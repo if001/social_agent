@@ -97,11 +97,11 @@ requires: human
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-6 | Current Selfの現在状態・上限を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-42 | Relationship ReflectorのID-free出力を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-77 | subject解決をRuntime責務として明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-82 | actorからcanonical subjectを解決する規則を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-20 | canonical subject resolverをRuntime所有とする | `docs/ARCHITECTURE.md` |
+| MODIFIED | FR-6 | Current Selfの現在状態・上限を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-42 | Relationship ReflectorのID-free出力を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-77 | subject解決をRuntime責務として明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-82 | actorからcanonical subjectを解決する規則を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-20 | canonical subject resolverをRuntime所有とする | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -118,7 +118,7 @@ requires: human
 | `src/infrastructure/tools/retrieval-tools.ts` | LLM向けsubject filter | 更新する |
 | `src/domain/contracts.ts` | Current Self / Relationship上限 | 更新する |
 | `scripts/` | migration・compaction command | 追加する |
-| `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` | Runtime責務・上限 | 更新する |
+| `docs/D2/REQUIREMENTS.md`, `docs/D2/ARCHITECTURE.md` | Runtime責務・上限 | 更新する |
 | `spec/` | 既存のC-09、C-18、C-20に整合する詳細化 | 更新しない |
 
 ## 上流への反映
@@ -126,5 +126,5 @@ requires: human
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | なし。C-09とC-18 / C-20の既存原則に従う | 不要 |
-| `docs/REQUIREMENTS.md` | Current Self / canonical subject / ID-free Reflectorの詳細化 | 未着手 |
-| `docs/ARCHITECTURE.md` | canonical subject resolverのRuntime所有 | 未着手 |
+| `docs/D2/REQUIREMENTS.md` | Current Self / canonical subject / ID-free Reflectorの詳細化 | 未着手 |
+| `docs/D2/ARCHITECTURE.md` | canonical subject resolverのRuntime所有 | 未着手 |

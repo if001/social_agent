@@ -9,7 +9,7 @@ requires: agent
 
 # 368 感情モデルの要件・設計ドキュメント更新
 
-起点: [感情の概念整理](../docs/note/2026-12-19-emotion-concept.md)
+起点: [感情の概念整理](../docs/work/notes/2026-12-19-emotion-concept.md)
 
 ## Background
 
@@ -22,9 +22,9 @@ requires: agent
 
 ## Scope
 
-- `docs/REQUIREMENTS.md`のFeeling / Mood / ProcessState / NFR / ACを更新する。
-- `docs/ARCHITECTURE.md`のデータフロー、ADR、State説明を更新する。
-- `docs/AGENT_MOTIVATION_MODEL.md`と`docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`を更新する。
+- `docs/D2/REQUIREMENTS.md`のFeeling / Mood / ProcessState / NFR / ACを更新する。
+- `docs/D2/ARCHITECTURE.md`のデータフロー、ADR、State説明を更新する。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`と`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`を更新する。
 - 旧感情処理を削除したことをArtifactとテストへ反映する。
 
 ## Out of scope

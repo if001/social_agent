@@ -11,7 +11,7 @@ requires: human
 
 ## Background
 
-`docs/note/2026-12-05-ghost-emergence-design.md` は
+`docs/work/notes/2026-12-05-ghost-emergence-design.md` は
 RootMotivation と長期的な問いを Reflection / Concern 作成の入力に置くが、
 要件・設計・実装・test に存在しない。
 SelfChange の `relatedConcern` も設計メモだけにある。

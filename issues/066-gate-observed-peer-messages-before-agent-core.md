@@ -71,12 +71,12 @@ Agent Coreへ入る。投稿を観測すること自体は必要だが、毎回D
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-1, FR-2 | observed peerだけが軽量Gateを経由して通常Loopへ入ることを明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-76, FR-88, FR-90 | 二値Gate、ignoreの非発話・非経験化、direct bypassを明記する | `docs/REQUIREMENTS.md` |
-| ADDED | FR-91 | Gate入力、fail-open、監査、検索除外、予算を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-16, ADR-21 | priorityとsocial ingressをGateを含む構造へ更新する | `docs/ARCHITECTURE.md` |
-| MODIFIED | Event overview | observed Eventの前段Gateと`ignore`の扱いを追加する | `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
-| MODIFIED | Test Strategy | Gateのcontract / integration / system検証を追加する | `docs/TEST_STRATEGY.md` |
+| MODIFIED | FR-1, FR-2 | observed peerだけが軽量Gateを経由して通常Loopへ入ることを明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-76, FR-88, FR-90 | 二値Gate、ignoreの非発話・非経験化、direct bypassを明記する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-91 | Gate入力、fail-open、監査、検索除外、予算を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-16, ADR-21 | priorityとsocial ingressをGateを含む構造へ更新する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | Event overview | observed Eventの前段Gateと`ignore`の扱いを追加する | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
+| MODIFIED | Test Strategy | Gateのcontract / integration / system検証を追加する | `docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -100,10 +100,10 @@ Agent Coreへ入る。投稿を観測すること自体は必要だが、毎回D
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-16 / C-17の実行予算とEvent詳細化であり変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-1 / FR-2 / FR-76 / FR-88 / FR-90とFR-91 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-16 / ADR-21 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gateの図と表 | 反映済み |
-| `docs/TEST_STRATEGY.md` | Gateの検証方針 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-1 / FR-2 / FR-76 / FR-88 / FR-90とFR-91 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-16 / ADR-21 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gateの図と表 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | Gateの検証方針 | 反映済み |
 
 ## 実装メモ
 

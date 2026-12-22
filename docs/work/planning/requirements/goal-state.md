@@ -6,7 +6,7 @@
 
 ## Deliverable
 
-`docs/REQUIREMENTS.md`
+`docs/D2/REQUIREMENTS.md`
 
 ## Scope
 

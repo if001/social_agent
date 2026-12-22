@@ -6,7 +6,7 @@ RequirementsとArchitectureの主要要件・リスクを、再現可能な自�
 
 ## Deliverable
 
-`docs/TEST_STRATEGY.md`
+`docs/D2/TEST_STRATEGY.md`
 
 ## Scope
 

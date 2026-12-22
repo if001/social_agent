@@ -9,7 +9,7 @@ requires: agent
 
 # 176 保存済み記事を Concern の関心の種として使う
 
-元計画：なし（`docs/note/2026-12-04-concern-goal-context.md`）
+元計画：なし（`docs/work/notes/2026-12-04-concern-goal-context.md`）
 
 ## Background
 

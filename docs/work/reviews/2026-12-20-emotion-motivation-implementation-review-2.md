@@ -4,8 +4,8 @@
 
 対象:
 
-- [感情の概念整理](../../note/2026-12-19-emotion-concept.md)
-- [動機・感情・社会性・substrateのモデル](../../note/2026-12-19-motivation-emotion-sociality-model.md)
+- [感情の概念整理](../notes/2026-12-19-emotion-concept.md)
+- [動機・感情・社会性・substrateのモデル](../notes/2026-12-19-motivation-emotion-sociality-model.md)
 
 ## 結論
 
@@ -111,7 +111,7 @@ Runtimeは同じ感情・対象・原因の再appraisalを加算し、今回のE
 - `src/infrastructure/agent/deep-agent-harness.ts`
 - `src/application/emotion-runtime.ts`
 - `src/application/agent-runtime.ts`
-- `docs/note/2026-12-19-motivation-emotion-sociality-model.md`
+- `docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md`
 
 ## 中
 
@@ -126,7 +126,7 @@ Runtimeは同じ感情・対象・原因の再appraisalを加算し、今回のE
 
 設計はR_tの入力にExperience Integration、Concern Review、Tool結果を含める。実装は進展、Run失敗、Tool失敗数、ProcessState、Prediction誤差に限られ、Experience IntegrationとConcern Reviewの満足・未解消は独立したsignalになっていない。後段の設計メモは実装寄りに縮小されているが、上流の関数定義と一覧は広いままである。
 
-- `docs/note/2026-12-19-motivation-emotion-sociality-model.md`
+- `docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md`
 - `src/application/continuous-drive-attention.ts`
 - `src/infrastructure/persistence/postgres-agent-context-loader.ts`
 
@@ -192,13 +192,13 @@ response skillとmodel-facing recipient説明は「Eventの発話元」とだけ
 概念は発生源を排他的な箱ではなくタグとする。promptの「外部刺激: joy...、刺激: curiosity...」という並びは、modelが一つのsourceKindsだけを選ぶように読める。実際のschemaは1〜2件を許す。
 
 - `src/infrastructure/agent/deep-agent-prompt.ts`
-- `docs/note/2026-12-19-emotion-concept.md`
+- `docs/work/notes/2026-12-19-emotion-concept.md`
 
 ### L3. 概念上のRelationship/norm targetが独立したtargetKindになっていない
 
 概念の対象一覧は関係・規範を含むが、FR-9のtargetKindはsubject/self/concern/event/activity/future/situationの7種で、関係はsubject、規範はsituation等への暗黙の写像になる。要件ID上は許容された簡略化だが、概念文書と実装の対応を明記しないと対象identityの解釈がぶれる。
 
-- `docs/note/2026-12-19-emotion-concept.md`
+- `docs/work/notes/2026-12-19-emotion-concept.md`
 - `src/domain/emotion.ts`
 
 ### L4. futureProximityの24時間閾値が設定ではなく固定値

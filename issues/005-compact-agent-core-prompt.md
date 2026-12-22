@@ -78,7 +78,7 @@ Agent Coreのsystem promptが、入力fieldの説明、判断規則、Tool呼び
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | AC-9 | Agent Coreのsystem prompt合計を4,500文字以下に保つ | docs/REQUIREMENTS.md |
+| ADDED | AC-9 | Agent Coreのsystem prompt合計を4,500文字以下に保つ | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -91,9 +91,9 @@ Agent Coreのsystem promptが、入力fieldの説明、判断規則、Tool呼び
 | src/infrastructure/agent/concern-lifecycle-prompt.ts | Concernライフサイクル | 圧縮する |
 | tests/unit/agent-prompts.test.ts | AC-9のprompt長testを追加 | 追加する |
 | tests/contract/agent-harness.contract.test.ts | prompt contract | 変更しない（既存契約を維持） |
-| docs/AGENT_MOTIVATION_MODEL.md | promptの意味 | 変更しない |
-| docs/REQUIREMENTS.md | AC-9 | 更新する |
-| docs/TEST_STRATEGY.md | AC-9の検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | promptの意味 | 変更しない |
+| docs/D2/REQUIREMENTS.md | AC-9 | 更新する |
+| docs/D2/TEST_STRATEGY.md | AC-9の検証対応 | 更新する |
 | spec/ | 一次ドキュメント | 変更しない |
 
 ## 上流への反映
@@ -102,10 +102,10 @@ Agent Coreのsystem promptが、入力fieldの説明、判断規則、Tool呼び
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md | 表現整理のみで決定変更なし | 不要 |
 | spec/personal-agent-implementation-design-v2.md | 表現整理のみで決定変更なし | 不要 |
-| docs/AGENT_MOTIVATION_MODEL.md | 表現整理のみで決定変更なし | 不要 |
-| docs/REQUIREMENTS.md | AC-9 | 反映済み |
-| docs/ARCHITECTURE.md | 表現整理のみで決定変更なし | 不要 |
-| docs/TEST_STRATEGY.md | AC-9の検証対応 | 反映済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 表現整理のみで決定変更なし | 不要 |
+| docs/D2/REQUIREMENTS.md | AC-9 | 反映済み |
+| docs/D2/ARCHITECTURE.md | 表現整理のみで決定変更なし | 不要 |
+| docs/D2/TEST_STRATEGY.md | AC-9の検証対応 | 反映済み |
 
 ## 実装メモ
 

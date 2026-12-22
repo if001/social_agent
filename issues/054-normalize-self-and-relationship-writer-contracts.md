@@ -66,9 +66,9 @@ Relationship本文の共通descriptionは適切だが、Experience Integration�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-6 | Commitmentsの保存対象・共通writer境界を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-42 | Reflector出力schemaのSelf / Relationship description契約を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-82 | Experience IntegrationのRelationship候補field契約を明確化する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-6 | Commitmentsの保存対象・共通writer境界を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-42 | Reflector出力schemaのSelf / Relationship description契約を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-82 | Experience IntegrationのRelationship候補field契約を明確化する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -77,7 +77,7 @@ Relationship本文の共通descriptionは適切だが、Experience Integration�
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` C-05 / C-09 | Self・Relationshipの概念境界 | 更新しない。既存概念と整合する |
-| `docs/REQUIREMENTS.md` FR-6 / FR-42 / FR-82 | writer契約 | 更新する |
+| `docs/D2/REQUIREMENTS.md` FR-6 / FR-42 / FR-82 | writer契約 | 更新する |
 | `src/domain/contracts.ts` | Self・Relationshipの共有schema | 更新する |
 | `src/application/reflection.ts` | Self/Mood・Relationship Reflector出力 | 更新する |
 | `src/application/experience-integration.ts` | Relationship候補出力 | 更新する |
@@ -92,7 +92,7 @@ Relationship本文の共通descriptionは適切だが、Experience Integration�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-05 / C-09の既存定義に従う | 不要 |
-| `docs/REQUIREMENTS.md` | FR-6 / FR-42 / FR-82のwriter契約 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-6 / FR-42 / FR-82のwriter契約 | 反映済み |
 
 ## 実装メモ
 

@@ -2,7 +2,7 @@
 
 ## Scope checked
 
-- `docs/REQUIREMENTS.md`: FR-13, FR-65, NFR-23, AC-26
+- `docs/D2/REQUIREMENTS.md`: FR-13, FR-65, NFR-23, AC-26
 - `issues/119-tolerate-unknown-structured-output-fields.md`
 - structured final-output adapters, DeepAgent/Reflection/G3, and Tool registry boundaries
 

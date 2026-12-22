@@ -33,7 +33,7 @@ requires: agent
 - **idle / concern-due**：既存Concernへ接続し、必要なら`concern_propose`で作成・補充する。
 - **Reflection**：既存Concernの整理・統合・具体化・終了に加え、Memory根拠付きで新しいConcernを作成できる。
 
-Feelingは`previousAssessment`としてMeaning / Feeling / `occurredAt`を次のEventへ1件渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響だけを使う設計になっている（[AGENT_MOTIVATION_MODEL.md](../docs/AGENT_MOTIVATION_MODEL.md#L29-L48)）。Desireも同じ形で引き継ぐ。
+Feelingは`previousAssessment`としてMeaning / Feeling / `occurredAt`を次のEventへ1件渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響だけを使う設計になっている（[AGENT_MOTIVATION_MODEL.md](../docs/D2/AGENT_MOTIVATION_MODEL.md#L29-L48)）。Desireも同じ形で引き継ぐ。
 
 ## Dependencies
 
@@ -90,10 +90,10 @@ type PreviousDesire = {
 
 ### 3. ドキュメント
 
-- `docs/AGENT_MOTIVATION_MODEL.md`へ、Concern / Desire / `previousDesire`の時間軸と入力契約の表を追加する。
-- `docs/REQUIREMENTS.md`へ、`previousDesire`の引き継ぎとConcern / Desireの区別を追加する。
-- `docs/ARCHITECTURE.md`へ、Context Loader / Context Builder / Agent Core Inputの変更を反映する。
-- `docs/TEST_STRATEGY.md`へ、即時引き継ぎ、時間経過、満足済みDesire、言い換え防止の検証を追加する。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`へ、Concern / Desire / `previousDesire`の時間軸と入力契約の表を追加する。
+- `docs/D2/REQUIREMENTS.md`へ、`previousDesire`の引き継ぎとConcern / Desireの区別を追加する。
+- `docs/D2/ARCHITECTURE.md`へ、Context Loader / Context Builder / Agent Core Inputの変更を反映する。
+- `docs/D2/TEST_STRATEGY.md`へ、即時引き継ぎ、時間経過、満足済みDesire、言い換え防止の検証を追加する。
 
 ## Out of scope
 
@@ -170,11 +170,11 @@ type PreviousDesire = {
 | MODIFIED | C-06 | Concernは感情・価値・関係を含む気に掛けていること。Desireは現在のコミットメント。`previousDesire`をtimestamp付きで引き継ぐ | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | （IDなし）§5.2、§12、§13、§18、§19 | Concern / Desireの入力契約、`previousDesire`、永続性の区別 | spec/personal-agent-implementation-design-v2.md |
 | MODIFIED | （IDなし）§23.2 | Reflectionによる新規Concern作成を許可し、Memory根拠・`whyItMatters`・1回1〜3件の上限を設ける | spec/personal-agent-implementation-design-v2.md |
-| ADDED | FR-44 | ReflectionはMemory根拠付きで新しいConcernを1回1〜3件まで作成できる | docs/REQUIREMENTS.md |
-| MODIFIED | FR-8 | Concernは複数Eventにまたがる気に掛けていることで、Desireと区別する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-25 | Concernの永続化判断に、行動後の未解決性と次Eventへの影響を含める | docs/REQUIREMENTS.md |
-| ADDED | FR-43 | 直前の成功runのDesireを`occurredAt`付きで次のAgent Coreへ1件渡す | docs/REQUIREMENTS.md |
-| ADDED | AC-6 | previousDesireの引き継ぎとReflectionの新規Concern作成を検証する | docs/REQUIREMENTS.md |
+| ADDED | FR-44 | ReflectionはMemory根拠付きで新しいConcernを1回1〜3件まで作成できる | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-8 | Concernは複数Eventにまたがる気に掛けていることで、Desireと区別する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-25 | Concernの永続化判断に、行動後の未解決性と次Eventへの影響を含める | docs/D2/REQUIREMENTS.md |
+| ADDED | FR-43 | 直前の成功runのDesireを`occurredAt`付きで次のAgent Coreへ1件渡す | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-6 | previousDesireの引き継ぎとReflectionの新規Concern作成を検証する | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -209,10 +209,10 @@ type PreviousDesire = {
 | tests/unit/agent-prompts.test.ts | promptの`previousDesire`、Desire / Concern | 追加する |
 | tests/system/tool-loop.test.ts | Concern空時のTool可用性と非作成 | 更新する |
 | tests/evaluation/evaluation-runner.test.ts | 評価fixtureの構造test | 追加する |
-| docs/AGENT_MOTIVATION_MODEL.md | Concern / Desire / previousDesireの表 | 更新する |
-| docs/REQUIREMENTS.md | FR-8、FR-25、FR-43、FR-44、AC-6 | 更新する |
-| docs/ARCHITECTURE.md | Context Loader / Builder / Input | 更新する |
-| docs/TEST_STRATEGY.md | 検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | Concern / Desire / previousDesireの表 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-8、FR-25、FR-43、FR-44、AC-6 | 更新する |
+| docs/D2/ARCHITECTURE.md | Context Loader / Builder / Input | 更新する |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 更新する |
 | issues/001-user-message-state-retrieval.md | `previousDesire`は002で扱う境界 | 必要なら追記する |
 
 ## 上流への反映
@@ -229,10 +229,10 @@ type PreviousDesire = {
 | spec/personal-agent-implementation-design-v2.md §19 | Agent Core Output | 反映する |
 | spec/personal-agent-implementation-design-v2.md §23.2 | Reflectionの新規Concern作成 | 反映する（ユーザー承認済み 2026-10-20） |
 | spec/personal-agent-implementation-design-v2.md C-25（§22） | Reflectionが長期状態を確定する | 不要（Memory根拠と理由の原則は維持） |
-| docs/AGENT_MOTIVATION_MODEL.md | Concern / Desire / previousDesire | 反映する |
-| docs/REQUIREMENTS.md | FR-8、FR-25、追加要件、AC | 反映する |
-| docs/ARCHITECTURE.md | Context Loader / Builder / Input | 反映する |
-| docs/TEST_STRATEGY.md | 検証対応 | 反映する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | Concern / Desire / previousDesire | 反映する |
+| docs/D2/REQUIREMENTS.md | FR-8、FR-25、追加要件、AC | 反映する |
+| docs/D2/ARCHITECTURE.md | Context Loader / Builder / Input | 反映する |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 反映する |
 
 ## 実装メモ
 

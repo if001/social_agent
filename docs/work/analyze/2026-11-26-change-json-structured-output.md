@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | change |
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`docs/REQUIREMENTS.md`（FR-65、NFR-23、AC-24） |
+| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`docs/D2/REQUIREMENTS.md`（FR-65、NFR-23、AC-24） |
 | 照合した成果物 | 構造化LLM出力の全Harness、共通parser、評価用Ollama client、関連Unit test |
 | 対象のコミット | `b2c868f5` |
 

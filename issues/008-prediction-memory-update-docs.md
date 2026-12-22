@@ -23,10 +23,10 @@ requires: agent
 
 - `spec/prediction-error-design.md`のC-30〜C-70を追加する。
 - C-10を、会話由来MemoryとBackground Experienceを別Storeに保持する形へ更新する。
-- `docs/REQUIREMENTS.md`へR9、FR-48〜FR-64、NFR-14〜NFR-19、AC-11〜AC-18を追加する。
-- `docs/ARCHITECTURE.md`へADR-12〜ADR-19、予測Loop、MemoryUpdate Event、共通Retrieval、Background Experience、Reflection部分成功を追加する。
-- `docs/AGENT_MOTIVATION_MODEL.md`へ予測誤差と感情・動機、MemoryIntent、MemoryUpdate Event、Background Experienceを追加する。
-- `docs/TEST_STRATEGY.md`へ追加設計のtest layerと要件対応を追加する。
+- `docs/D2/REQUIREMENTS.md`へR9、FR-48〜FR-64、NFR-14〜NFR-19、AC-11〜AC-18を追加する。
+- `docs/D2/ARCHITECTURE.md`へADR-12〜ADR-19、予測Loop、MemoryUpdate Event、共通Retrieval、Background Experience、Reflection部分成功を追加する。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`へ予測誤差と感情・動機、MemoryIntent、MemoryUpdate Event、Background Experienceを追加する。
+- `docs/D2/TEST_STRATEGY.md`へ追加設計のtest layerと要件対応を追加する。
 
 ## Out of scope
 
@@ -67,12 +67,12 @@ requires: agent
 |---|---|---|---|
 | ADDED | C-30〜C-70 | 予測、MemoryIntent、MemoryUpdate Event、Background Experience、共通Retrieval、Reflection部分成功 | spec/prediction-error-design.md |
 | MODIFIED | C-10 | 会話由来MemoryとBackground Experienceを別Storeに保持する | spec/personal-agent-concept-design-restructured-v2.md |
-| ADDED | FR-48〜FR-64 | 予測Loop、G3、Background Experience、MemoryWriteService、memory-update Event | docs/REQUIREMENTS.md |
-| ADDED | NFR-14〜NFR-19 | 所有権・budget、version、deadline、監査、優先順位、背景経験検証 | docs/REQUIREMENTS.md |
-| ADDED | AC-11〜AC-18 | 追加設計の受入条件 | docs/REQUIREMENTS.md |
-| ADDED | ADR-12〜ADR-19 | 予測Loop、G3、Retrieval、MemoryWriteService、Event優先順位、Reflection、table | docs/ARCHITECTURE.md |
-| MODIFIED | Memory / Background Experience / 予測Loop | 予測誤差、MemoryIntent、MemoryUpdate Event、Background Experience | docs/AGENT_MOTIVATION_MODEL.md |
-| MODIFIED | test layers / 要件対応 | 追加設計のtest layerとFR/NFR/AC対応 | docs/TEST_STRATEGY.md |
+| ADDED | FR-48〜FR-64 | 予測Loop、G3、Background Experience、MemoryWriteService、memory-update Event | docs/D2/REQUIREMENTS.md |
+| ADDED | NFR-14〜NFR-19 | 所有権・budget、version、deadline、監査、優先順位、背景経験検証 | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-11〜AC-18 | 追加設計の受入条件 | docs/D2/REQUIREMENTS.md |
+| ADDED | ADR-12〜ADR-19 | 予測Loop、G3、Retrieval、MemoryWriteService、Event優先順位、Reflection、table | docs/D2/ARCHITECTURE.md |
+| MODIFIED | Memory / Background Experience / 予測Loop | 予測誤差、MemoryIntent、MemoryUpdate Event、Background Experience | docs/D2/AGENT_MOTIVATION_MODEL.md |
+| MODIFIED | test layers / 要件対応 | 追加設計のtest layerとFR/NFR/AC対応 | docs/D2/TEST_STRATEGY.md |
 | MODIFIED | Memory型 / Background Experience Store / Retrieval | 会話由来Memoryと背景経験の分離 | spec/personal-agent-implementation-design-v2.md |
 
 ## 影響範囲
@@ -84,10 +84,10 @@ requires: agent
 | spec/personal-agent-concept-design-restructured-v2.md | C-10とMemory節 | 更新済み |
 | spec/personal-agent-implementation-design-v2.md | Memory型、Background Experience Store、Retrieval | 更新済み |
 | spec/prediction-error-design.md | 新規設計 | 追加済み |
-| docs/REQUIREMENTS.md | R9、FR/NFR/AC | 更新済み |
-| docs/ARCHITECTURE.md | ADR、実行境界、Loop、Event、Domain、Module | 更新済み |
-| docs/AGENT_MOTIVATION_MODEL.md | 予測誤差、MemoryIntent、Event、Background Experience | 更新済み |
-| docs/TEST_STRATEGY.md | 追加設計のtest layerと対応表 | 更新済み |
+| docs/D2/REQUIREMENTS.md | R9、FR/NFR/AC | 更新済み |
+| docs/D2/ARCHITECTURE.md | ADR、実行境界、Loop、Event、Domain、Module | 更新済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 予測誤差、MemoryIntent、Event、Background Experience | 更新済み |
+| docs/D2/TEST_STRATEGY.md | 追加設計のtest layerと対応表 | 更新済み |
 | docs/work/analyze/2026-10-29-docs.md | 整合性レポート | 作成済み |
 | docs/work/analyze/2026-10-31-change-008.md | 変更レビュー | 作成済み |
 | spec/prediction_error.md | 旧noteの削除。008のScope外 | 変更しない |
@@ -99,10 +99,10 @@ requires: agent
 | spec/personal-agent-concept-design-restructured-v2.md C-10 | 会話由来MemoryとBackground Experienceの分離 | 反映済み |
 | spec/prediction-error-design.md C-30〜C-70 | 予測Loop、MemoryIntent、MemoryUpdate Event、Background Experience、Reflection | 反映済み |
 | spec/personal-agent-implementation-design-v2.md | Memory型、Background Experience Store、共通Retrieval | 反映済み |
-| docs/REQUIREMENTS.md | FR-48〜FR-64、NFR-14〜NFR-19、AC-11〜AC-18 | 反映済み |
-| docs/ARCHITECTURE.md | ADR-12〜ADR-19と実行境界 | 反映済み |
-| docs/AGENT_MOTIVATION_MODEL.md | 予測誤差、MemoryIntent、Event、Background Experience | 反映済み |
-| docs/TEST_STRATEGY.md | 追加設計のtest layerと対応表 | 反映済み |
+| docs/D2/REQUIREMENTS.md | FR-48〜FR-64、NFR-14〜NFR-19、AC-11〜AC-18 | 反映済み |
+| docs/D2/ARCHITECTURE.md | ADR-12〜ADR-19と実行境界 | 反映済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 予測誤差、MemoryIntent、Event、Background Experience | 反映済み |
+| docs/D2/TEST_STRATEGY.md | 追加設計のtest layerと対応表 | 反映済み |
 
 ## 実装メモ
 
@@ -110,4 +110,4 @@ requires: agent
 - `trace_check.py`はERROR 0件。WARN 17件/INFO 20件はFR-48〜FR-64、AC-11〜AC-18のテスト未実装による。
 - 変更レビューは`docs/work/reviews/2026-10-31-issue-008.md`。独立レビューでCRITICAL/HIGH 0件、MEDIUM 6件をIssue内で修正した。
 - `docs/work/analyze/2026-10-31-change-008.md`に変更分析を記録した。
-- `issues/009〜016`、`docs/work/note/`、`2026-10-25`のレポート、`spec/prediction_error.md`の削除は008のコミットに含めない。
+- `issues/009〜016`、`docs/work/notes/`、`2026-10-25`のレポート、`spec/prediction_error.md`の削除は008のコミットに含めない。

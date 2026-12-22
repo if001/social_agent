@@ -9,7 +9,7 @@ requires: agent
 
 # 132 Concern lifecycle の評価シナリオ（数学→ゴースト等）を追加する
 
-元計画：なし（[設計メモ](../docs/work/note/2026-11-30-concern-lifecycle-consolidation.md) 起点）
+元計画：なし（[設計メモ](../docs/work/notes/2026-11-30-concern-lifecycle-consolidation.md) 起点）
 
 ## Background
 

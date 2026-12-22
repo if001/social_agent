@@ -38,7 +38,7 @@ G3も旧出力を再実行対象に残し得る。現行契約へのdata migrati
 | 種別 | ID | 内容 | 文書 |
 | --- | --- | --- | --- |
 | MODIFIED | C-50〜C-52 | 現行Prediction / G3 JSONだけを読取る | spec/prediction-error-design.md |
-| MODIFIED | FR-48, FR-49, FR-51, FR-62, NFR-8, NFR-11 | data migrationとcompat reader除去を定義する | docs/REQUIREMENTS.md |
+| MODIFIED | FR-48, FR-49, FR-51, FR-62, NFR-8, NFR-11 | data migrationとcompat reader除去を定義する | docs/D2/REQUIREMENTS.md |
 
 ## Acceptance criteria
 

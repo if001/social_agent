@@ -1,6 +1,6 @@
 # Architecture
 
-本書は現在の実装および追加設計を説明する二次資料である。概念と要求の一次資料は[`spec/`](../spec/)、動機・感情・行動モデルは[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)を正とする。本書と実装が異なる場合は、出荷時点の挙動をコードとテストで確認し、文書の差分を解消する。過去文書の `old_docs/` は本書の対象外である。
+本書は現在の実装および追加設計を説明する二次資料である。概念と要求の一次資料は[`spec/`](../../spec/)、動機・感情・行動モデルは[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)を正とする。本書と実装が異なる場合は、出荷時点の挙動をコードとテストで確認し、文書の差分を解消する。過去文書の `old_docs/` は本書の対象外である。
 
 ## 設計判断の背景
 
@@ -279,7 +279,7 @@ PostgreSQLを正本とする。Agentごとの状態・Conversation Memory・Back
 
 通常CRUD、transaction、schema DDLはDrizzle ORMのschemaとrepositoryを経由する。vector / hybrid RAG、`FOR UPDATE SKIP LOCKED`、advisory lock、rate-window原子更新だけを、repository内のDrizzle transactionで実行するPostgreSQL固有SQLとして許容する。application service、Tool adapter、Debug UIはdatabase clientを直接受け取らない。schema移行はexpand → data migration → reader切替 → writer切替 → contract → dropで行い、data migrationはdry-run既定・`--apply`明示、参照不整合またはactive work itemがあれば切替停止とする。
 
-Debug UIは状態、Event、Run、Tool実績、Conversation Memory、Prediction Evaluation、MemoryIntent、memory-update Event、Background Experience、Outbox等を観測する運用UIであり、別の認知経路や状態更新規則を持たない。画面構成・API・表示規則は`docs/DEBUG_UI.md`を正とする。Event traceは発火入力、Run開始時の判断入力断面、Tool実行、外部化済みの評価・Action、更新、派生処理を結ぶ。ReflectionとEvent台帳に起点のない更新は通常traceと区別して表示し、モデルの内部思考過程やprompt全文は監査対象にしない。
+Debug UIは状態、Event、Run、Tool実績、Conversation Memory、Prediction Evaluation、MemoryIntent、memory-update Event、Background Experience、Outbox等を観測する運用UIであり、別の認知経路や状態更新規則を持たない。画面構成・API・表示規則は`docs/D2/DEBUG_UI.md`を正とする。Event traceは発火入力、Run開始時の判断入力断面、Tool実行、外部化済みの評価・Action、更新、派生処理を結ぶ。ReflectionとEvent台帳に起点のない更新は通常traceと区別して表示し、モデルの内部思考過程やprompt全文は監査対象にしない。
 
 ## 未実装・非目標
 

@@ -9,7 +9,7 @@ requires: agent
 
 # 399 MemoryIntentからconfidenceを削除する
 
-起点: [不完全さ・曖昧さを低減する感情・自律サイクル](../docs/note/2026-12-21-incompleteness-autonomy-emotion-cycle.md)
+起点: [不完全さ・曖昧さを低減する感情・自律サイクル](../docs/work/notes/2026-12-21-incompleteness-autonomy-emotion-cycle.md)
 
 ## Background
 

@@ -60,8 +60,8 @@ C-06とFR-8はConcernを、Desireのような今回限りの意図ではなく�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-8 | Concern本文の正本を持続する関心・動機の核とし、Memory、Commitment、Relationship、Scheduled Task、Desireとの内容所有境界を定義する | `docs/REQUIREMENTS.md` |
-| ADDED | ADR-23 | 永続readerは旧Concernを許容し、model-facing writerは短い共通schemaへ分離する。意味境界はLLM、長さと構造はRuntimeが検証する | `docs/ARCHITECTURE.md` |
+| MODIFIED | FR-8 | Concern本文の正本を持続する関心・動機の核とし、Memory、Commitment、Relationship、Scheduled Task、Desireとの内容所有境界を定義する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | ADR-23 | 永続readerは旧Concernを許容し、model-facing writerは短い共通schemaへ分離する。意味境界はLLM、長さと構造はRuntimeが検証する | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -69,9 +69,9 @@ C-06とFR-8はConcernを、Desireのような今回限りの意図ではなく�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-8 | Concern定義 | 内容所有境界を追記する |
-| `docs/ARCHITECTURE.md` | reader / writerと意味判定の責務 | ADR-23を追加する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | Concern / Desire / Memory等の関係 | 関心の核と他状態の正本を簡潔に追記する |
+| `docs/D2/REQUIREMENTS.md` FR-8 | Concern定義 | 内容所有境界を追記する |
+| `docs/D2/ARCHITECTURE.md` | reader / writerと意味判定の責務 | ADR-23を追加する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Concern / Desire / Memory等の関係 | 関心の核と他状態の正本を簡潔に追記する |
 | `src/domain/contracts.ts` | 永続Concern、proposal、Reflection change schema | 共通writer schemaを追加し、writerへ適用する |
 | `src/application/reflection.ts` | targeted Concern Reflector出力schema | create/upsertの新本文へ共通writer schemaを適用する |
 | `src/infrastructure/agent/concern-lifecycle-prompt.ts` | 全経路共通のConcern境界 | 履歴・根拠・手順・予定を複製しない規則を追加する |
@@ -86,9 +86,9 @@ C-06とFR-8はConcernを、Desireのような今回限りの意図ではなく�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既にConcernを次Eventにも残る気掛かりとして定義し、description / whyItMattersの責務も持つため変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` FR-8 | 内容所有境界を明確化 | 承認済み（本Issueの方針） |
-| `docs/ARCHITECTURE.md` ADR-23 | reader / writer・LLM / Runtime責務を追加 | 承認済み（本Issueの方針） |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 関係図の説明へ反映 | 承認済み（本Issueの方針） |
+| `docs/D2/REQUIREMENTS.md` FR-8 | 内容所有境界を明確化 | 承認済み（本Issueの方針） |
+| `docs/D2/ARCHITECTURE.md` ADR-23 | reader / writer・LLM / Runtime責務を追加 | 承認済み（本Issueの方針） |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 関係図の説明へ反映 | 承認済み（本Issueの方針） |
 
 ## Acceptance criteria
 

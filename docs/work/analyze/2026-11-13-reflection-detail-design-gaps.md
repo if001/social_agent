@@ -1,6 +1,6 @@
 # Reflection 詳細設計の未決事項
 
-対象: `spec/personal-agent-concept-design-restructured-v2.md` C-10 / C-15 / C-25、`docs/REQUIREMENTS.md` FR-41 / FR-42 / FR-58 / FR-71--75、`docs/ARCHITECTURE.md` のReflection節、Issue 031。
+対象: `spec/personal-agent-concept-design-restructured-v2.md` C-10 / C-15 / C-25、`docs/D2/REQUIREMENTS.md` FR-41 / FR-42 / FR-58 / FR-71--75、`docs/D2/ARCHITECTURE.md` のReflection節、Issue 031。
 
 ## 結論
 
@@ -31,4 +31,4 @@ Reflectionの責務、対象別の順序、Memory Formation / Reconciliationの�
 ## 下流への影響
 
 - Issue 031は上記のうちID非露出・Runtime解決の実装対象を持つが、resolverの閾値・対象binding・失敗分類はまだAcceptance criteriaへ分解されていない。
-- 一次コンセプトの変更は不要。詳細設計を`docs/ARCHITECTURE.md`とIssueへ追加してから実装する。
+- 一次コンセプトの変更は不要。詳細設計を`docs/D2/ARCHITECTURE.md`とIssueへ追加してから実装する。

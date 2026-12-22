@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | design review（読み取り専用） |
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`spec/prediction-error-design.md`、`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md` |
+| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`spec/prediction-error-design.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` |
 | 照合した実装 | `src/application/*`、`src/infrastructure/agent/*`、`src/infrastructure/persistence/schema.ts`、`skills/*`、`tests/*` |
 | 目的 | 機能を落とさずに、概念・経路・契約・保存の重複を減らす候補を列挙する |
 

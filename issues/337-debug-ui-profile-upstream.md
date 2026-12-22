@@ -12,7 +12,7 @@ requires: agent
 ## Background
 
 Issue 332でDebug UI State pageにPersonKnowingProfileの全指標、displayStage、selfのcommitments、person_models由来relationship表示を追加した。
-しかし、`docs/REQUIREMENTS.md`のNFR-12、`docs/DEBUG_UI.md`のState項目、`docs/TEST_STRATEGY.md`はこれらの表示を定義していない。
+しかし、`docs/D2/REQUIREMENTS.md`のNFR-12、`docs/D2/DEBUG_UI.md`のState項目、`docs/D2/TEST_STRATEGY.md`はこれらの表示を定義していない。
 また、設計メモはState pageに`basicRamp`を表示するとしているが、Debug UIはbot別の`AttentionWeights`を取得できないためIssue 332では表示から外した。この判断も上流文書に記録されていない。
 
 spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-332-change.md](../docs/work/analyze/2026-12-16-332-change.md)
@@ -59,9 +59,9 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-332-change.md](..
 
 ## 実装メモ
 
-- `docs/REQUIREMENTS.md` NFR-12へDebug UIのself / relationship / PersonKnowingProfile表示を追記した。
-- `docs/DEBUG_UI.md` State pageへ全profile指標とdisplayStageを追記し、basicRampはbot別AttentionWeightsを取得できないため表示しない理由を記録した。
-- `docs/TEST_STRATEGY.md` NFR-12の検証対象にprofile unit / integration testを追加した。
+- `docs/D2/REQUIREMENTS.md` NFR-12へDebug UIのself / relationship / PersonKnowingProfile表示を追記した。
+- `docs/D2/DEBUG_UI.md` State pageへ全profile指標とdisplayStageを追記し、basicRampはbot別AttentionWeightsを取得できないため表示しない理由を記録した。
+- `docs/D2/TEST_STRATEGY.md` NFR-12の検証対象にprofile unit / integration testを追加した。
 - 設計メモのState page一覧からbasicRampを外し、Continuous Drive計算には残した。
 - spec-analyze change: CRITICAL 0 / HIGH 0。
 - 下流文書（REQUIREMENTS / DEBUG_UI / TEST_STRATEGY）のみの変更で、一次ドキュメント変更は不要。spec-analyze changeはHIGH 0のため、エージェント作業として完了した。

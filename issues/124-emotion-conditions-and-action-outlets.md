@@ -25,10 +25,10 @@ Feelingのenumには怒り・悲しみ・退屈・警戒などがあるが、実
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-9 | Feelingの選択理由に、妨害・帰属・修復可能性・反復を含める | `docs/REQUIREMENTS.md`（記述の範囲内。変更なし） |
-| MODIFIED | FR-17 | contentに、断り・後回し・脱線・茶化し・不満を含められることを明記する | `docs/REQUIREMENTS.md`（記述の範囲内） |
-| MODIFIED | FR-66 | 自律発話で、退屈・不満・遊びを調査報告の代わりに選べることを明記する | `docs/REQUIREMENTS.md`（記述の範囲内） |
-| MODIFIED | FR-87 | 負のFeelingを行動の選択へ反映する例を追加する | `docs/REQUIREMENTS.md`（記述の範囲内） |
+| MODIFIED | FR-9 | Feelingの選択理由に、妨害・帰属・修復可能性・反復を含める | `docs/D2/REQUIREMENTS.md`（記述の範囲内。変更なし） |
+| MODIFIED | FR-17 | contentに、断り・後回し・脱線・茶化し・不満を含められることを明記する | `docs/D2/REQUIREMENTS.md`（記述の範囲内） |
+| MODIFIED | FR-66 | 自律発話で、退屈・不満・遊びを調査報告の代わりに選べることを明記する | `docs/D2/REQUIREMENTS.md`（記述の範囲内） |
+| MODIFIED | FR-87 | 負のFeelingを行動の選択へ反映する例を追加する | `docs/D2/REQUIREMENTS.md`（記述の範囲内） |
 
 上記は既存要件の適用範囲を明確にするもので、一次ドキュメントの変更はない。
 
@@ -106,8 +106,8 @@ Feelingのenumには怒り・悲しみ・退屈・警戒などがあるが、実
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | 既存のC-07 / C-14 / C-15の範囲内で、prompt/skillの適用を明確にした。概念の変更はない | 不要 |
-| `docs/REQUIREMENTS.md` | FR-9 / FR-17 / FR-66 / FR-87の範囲内で、行動の選択肢を明確にした。受入要件の変更はない | 不要 |
-| `docs/AGENT_MOTIVATION_MODEL.md` | モデルの記述変更はない | 不要 |
+| `docs/D2/REQUIREMENTS.md` | FR-9 / FR-17 / FR-66 / FR-87の範囲内で、行動の選択肢を明確にした。受入要件の変更はない | 不要 |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | モデルの記述変更はない | 不要 |
 
 ## 実装メモ
 

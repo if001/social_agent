@@ -48,8 +48,8 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | FR-89 | Memory identity / provenanceの分離 | `docs/REQUIREMENTS.md` |
-| ADDED | ADR-22 | Memoryの正規化境界 | `docs/ARCHITECTURE.md` |
+| ADDED | FR-89 | Memory identity / provenanceの分離 | `docs/D2/REQUIREMENTS.md` |
+| ADDED | ADR-22 | Memoryの正規化境界 | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -67,8 +67,8 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09 / C-10 / C-24に従う。一次仕様変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-89 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-22 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-89 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-22 | 反映済み |
 
 
 ## 実装メモ

@@ -56,8 +56,8 @@ Predictionは個体のFeeling・Desire・Actionを直接決めるものではな
 | --- | --- | --- | --- |
 | MODIFIED | C-34〜C-42 | G1/G2とG3の入出力・Memory経路を現行責務へ訂正する | spec/prediction-error-design.md |
 | MODIFIED | C-51, C-62, C-66 | predictionContextをsubject所有とし、G3結果の渡し方を訂正する | spec/prediction-error-design.md |
-| MODIFIED | FR-48, FR-51, FR-62, FR-84 | 同subjectのContext、前回応答、G3結果の通常Loop/Integration経路を明記する | docs/REQUIREMENTS.md |
-| ADDED | FR-96 | predictionContextとG3結果をFeeling強制なしに扱うMain Agentの判断規則 | docs/REQUIREMENTS.md |
+| MODIFIED | FR-48, FR-51, FR-62, FR-84 | 同subjectのContext、前回応答、G3結果の通常Loop/Integration経路を明記する | docs/D2/REQUIREMENTS.md |
+| ADDED | FR-96 | predictionContextとG3結果をFeeling強制なしに扱うMain Agentの判断規則 | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -80,7 +80,7 @@ Predictionは個体のFeeling・Desire・Actionを直接決めるものではな
 | 文書 | 反映内容 | 状態 |
 | --- | --- | --- |
 | `spec/prediction-error-design.md` | C-34〜C-42、C-51、C-62、C-66の整合 | 反映済み |
-| `docs/REQUIREMENTS.md` | FR-48、FR-51、FR-62、FR-84、FR-96 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-48、FR-51、FR-62、FR-84、FR-96 | 反映済み |
 
 ## Implementation notes
 

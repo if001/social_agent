@@ -4,7 +4,7 @@
 
 ## 調査方法
 
-- 対象要件：`docs/REQUIREMENTS.md` の `FR-1`〜`FR-42`、`NFR-1`〜`NFR-13`、`AC-1`〜`AC-4`
+- 対象要件：`docs/D2/REQUIREMENTS.md` の `FR-1`〜`FR-42`、`NFR-1`〜`NFR-13`、`AC-1`〜`AC-4`
 - 対象テスト：`tests/` 配下の全テスト
 - 判定基準：
   - `×`：要件IDを参照するテストはあるが、要件の主要な振る舞いを assertion で検証していない

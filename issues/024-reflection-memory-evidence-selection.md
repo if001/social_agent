@@ -81,9 +81,9 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-10 | Reflection起源Memoryの根拠をMemoryごとに直接支持するEventへ限定する実装詳細を追加するか検討する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-41, FR-42, FR-57, FR-58, FR-60 | Reflector出力、MemoryIntent共通化、対象別失敗・retryの整合を修正する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-7, NFR-8, NFR-17 | 根拠とMemory commitの監査・失敗境界を明確化する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-10 | Reflection起源Memoryの根拠をMemoryごとに直接支持するEventへ限定する実装詳細を追加するか検討する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-41, FR-42, FR-57, FR-58, FR-60 | Reflector出力、MemoryIntent共通化、対象別失敗・retryの整合を修正する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-7, NFR-8, NFR-17 | 根拠とMemory commitの監査・失敗境界を明確化する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | C-10, C-55, C-60, C-64 | 32件候補窓または根拠選別方針の概念設計変更が必要な場合のみ、承認後に反映する | `spec/` |
 
 ## 影響範囲
@@ -101,16 +101,16 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 | `tests/unit/reflection*.test.ts` | schema、選別、repairの境界 | 更新する |
 | `tests/integration/persistence.test.ts` | 17〜32 EventのReflection Memory commitとEvent窓 | 更新する |
 | `tests/system/reflection*.test.ts` | target failure / blocked / retry | 更新する |
-| `docs/REQUIREMENTS.md`, `docs/TEST_STRATEGY.md`, `docs/ARCHITECTURE.md` | 実装方針が既存要件の明確化に留まるか確認し、必要なら反映する | 確認後に更新する |
+| `docs/D2/REQUIREMENTS.md`, `docs/D2/TEST_STRATEGY.md`, `docs/D2/ARCHITECTURE.md` | 実装方針が既存要件の明確化に留まるか確認し、必要なら反映する | 確認後に更新する |
 | `spec/personal-agent-concept-design-restructured-v2.md`, `spec/prediction-error-design.md` | 32件上限または根拠選別の概念変更 | 承認前は更新しない |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | 固定Event範囲、Memory batch、batch retryの要件 | 反映済み |
-| `docs/TEST_STRATEGY.md` | 固定Event範囲、32 Event Memory batch、batch retryの回帰テスト対応 | 反映済み |
-| `docs/ARCHITECTURE.md` | 固定Event範囲、Memory batch、MemoryWriteServiceへの経路 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | 固定Event範囲、Memory batch、batch retryの要件 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | 固定Event範囲、32 Event Memory batch、batch retryの回帰テスト対応 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | 固定Event範囲、Memory batch、MemoryWriteServiceへの経路 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | 候補窓・根拠選別を概念要件へ上げる必要がある場合のみ | 承認待ち |
 | `spec/prediction-error-design.md` | Reflection入力32件またはMemoryIntent根拠規則を変える場合のみ | 承認待ち |
 

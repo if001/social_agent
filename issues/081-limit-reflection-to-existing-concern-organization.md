@@ -39,7 +39,7 @@ requires: agent
 - `ConcernReflectorOutputSchema`、対象別prompt / Skill、writerからcreate経路を除去した。
 - 旧一括Reflection出力もcreateを拒否し、将来の再利用で経路が復活しないようにした。
 - `reconsiderAt`は現在のConcern schema / stale close判定に存在せず、ActivityとReflection Sessionだけでstale候補を判定していることを確認した。
-- `docs/TEST_STRATEGY.md` のFR-44記述を要件どおりに更新した。一次仕様の変更は不要。
+- `docs/D2/TEST_STRATEGY.md` のFR-44記述を要件どおりに更新した。一次仕様の変更は不要。
 - 検証：`pnpm typecheck`、`pnpm lint`、`pnpm test`、テストDBを直列化した統合テスト（75件）。
 - レビュー記録：`docs/work/reviews/2026-11-25-issue-081.md`。
 - 変更トレース：`docs/work/analyze/2026-11-25-change-081.md`。

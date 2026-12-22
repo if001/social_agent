@@ -111,11 +111,11 @@ Reflection Session（根拠窓を保存）
 |---|---|---|---|
 | MODIFIED | C-15 | 一律時間だけでの削除を禁止する記述を、十分な取得・再検討機会後の決定論的クローズを許容する記述へ変更する | `spec/personal-agent-implementation-design-v2.md` |
 | MODIFIED | C-25 | 一括Reflectionを対象別Reflectorと根拠Sessionへ分ける | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | FR-25, FR-41, FR-42, FR-44, FR-60 | Concern lifecycleとReflectionの処理・検証を更新する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-7, NFR-17 | Concern Activity、Session、対象別retryの監査を追加する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-7, ADR-17 | Reflectionの構成と対象別commit / retryを更新する | `docs/ARCHITECTURE.md` |
-| MODIFIED | なし | Motivation modelのReflection責務、Concern lifecycle、決定論的クローズを更新する | `docs/AGENT_MOTIVATION_MODEL.md` |
-| MODIFIED | なし | 対象別ReflectorとConcern Activityの検証方針を更新する | `docs/TEST_STRATEGY.md` |
+| MODIFIED | FR-25, FR-41, FR-42, FR-44, FR-60 | Concern lifecycleとReflectionの処理・検証を更新する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-7, NFR-17 | Concern Activity、Session、対象別retryの監査を追加する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-7, ADR-17 | Reflectionの構成と対象別commit / retryを更新する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | なし | Motivation modelのReflection責務、Concern lifecycle、決定論的クローズを更新する | `docs/D2/AGENT_MOTIVATION_MODEL.md` |
+| MODIFIED | なし | 対象別ReflectorとConcern Activityの検証方針を更新する | `docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -124,10 +124,10 @@ Reflection Session（根拠窓を保存）
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `spec/personal-agent-implementation-design-v2.md` §21-23 | Reflection入力・責務・制約 | 更新する（承認後） |
-| `docs/REQUIREMENTS.md` R4, R7, R8 | Concern lifecycle、Reflection、監査 | 更新する（承認後） |
-| `docs/ARCHITECTURE.md` ADR-7, ADR-17, Reflection節 | 処理順、Tool境界、commit / retry | 更新する（承認後） |
-| `docs/AGENT_MOTIVATION_MODEL.md` | ReflectionとConcern lifecycle | 更新する（承認後） |
-| `docs/TEST_STRATEGY.md` | lifecycle / reflector別検証 | 更新する（承認後） |
+| `docs/D2/REQUIREMENTS.md` R4, R7, R8 | Concern lifecycle、Reflection、監査 | 更新する（承認後） |
+| `docs/D2/ARCHITECTURE.md` ADR-7, ADR-17, Reflection節 | 処理順、Tool境界、commit / retry | 更新する（承認後） |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | ReflectionとConcern lifecycle | 更新する（承認後） |
+| `docs/D2/TEST_STRATEGY.md` | lifecycle / reflector別検証 | 更新する（承認後） |
 | `src/domain/contracts.ts` | Concern、ReflectionのDomain契約 | 後続Issue 022、023で更新する |
 | `src/application/reflection.ts` | 一括Reflection orchestration | 後続Issue 023で更新する |
 | `src/application/agent-state-patch.ts` | 通常EventのConcern commit | 後続Issue 022でActivity記録を追加する |
@@ -141,10 +141,10 @@ Reflection Session（根拠窓を保存）
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` C-15 | 十分な再検討後の決定論的closeを許容 | 反映済み |
 | `spec/personal-agent-implementation-design-v2.md` C-25 | 分割Reflection、agent的取得、Concern Activity、決定論的クローズ | 反映済み |
-| `docs/REQUIREMENTS.md` | 上記を実装要件・受け入れ条件へ展開 | 反映済み |
-| `docs/ARCHITECTURE.md` | Session、Reflector、commit、retry、Tool境界 | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | Reflectionの責務とConcern減衰 | 反映済み |
-| `docs/TEST_STRATEGY.md` | Activityと対象別処理のテスト方針 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | 上記を実装要件・受け入れ条件へ展開 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Session、Reflector、commit、retry、Tool境界 | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Reflectionの責務とConcern減衰 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | Activityと対象別処理のテスト方針 | 反映済み |
 
 ## 設計監査（2026-11-10）
 

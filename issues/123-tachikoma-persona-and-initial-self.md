@@ -97,8 +97,8 @@ personaとinitial-selfは設定であり、一次ドキュメントの変更を�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | 設定値のみの変更で、概念・原則の記述変更はない | 不要 |
-| `docs/REQUIREMENTS.md` | 設定値のみの変更で、受入要件の変更はない | 不要 |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 設定値のみの変更で、モデルの記述変更はない | 不要 |
+| `docs/D2/REQUIREMENTS.md` | 設定値のみの変更で、受入要件の変更はない | 不要 |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 設定値のみの変更で、モデルの記述変更はない | 不要 |
 
 ## 実装メモ
 

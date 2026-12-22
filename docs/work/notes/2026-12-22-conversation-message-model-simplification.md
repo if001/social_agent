@@ -2,7 +2,7 @@
 
 日付: 2026-12-22  
 状態: 設計メモ（方針。実装は別途）  
-関連: [ConversationとConcernのレイヤー整理](2026-12-12-conversation-concern-layers.md)、[REQUIREMENTS](../REQUIREMENTS.md)、[ARCHITECTURE](../ARCHITECTURE.md)
+関連: [ConversationとConcernのレイヤー整理](2026-12-12-conversation-concern-layers.md)、[REQUIREMENTS](../../D2/REQUIREMENTS.md)、[ARCHITECTURE](../../D2/ARCHITECTURE.md)
 
 ## 方針
 

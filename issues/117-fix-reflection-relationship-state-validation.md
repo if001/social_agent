@@ -54,13 +54,13 @@ Relationship Reflectorが有効な差分を返しても、commit層が`mood`を�
 | `src/infrastructure/persistence/postgres-reflection.ts` | Relationship target commit | 更新する |
 | `tests/integration/persistence.test.ts` | Reflection永続化 | 回帰テストを追加する |
 | `src/application/reflection.ts` | LLM出力schema | 更新しない |
-| `docs/REQUIREMENTS.md` | FR-42 / NFR-8 | 更新しない。既存要件への修正のため |
+| `docs/D2/REQUIREMENTS.md` | FR-42 / NFR-8 | 更新しない。既存要件への修正のため |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | 既存FR-42 / NFR-8への実装整合 | 不要 |
+| `docs/D2/REQUIREMENTS.md` | 既存FR-42 / NFR-8への実装整合 | 不要 |
 
 ## 実装メモ
 

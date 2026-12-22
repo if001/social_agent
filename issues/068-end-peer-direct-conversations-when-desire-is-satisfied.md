@@ -54,9 +54,9 @@ run-local `desire`で表し、会話専用の永続Goalや状態は追加しな�
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-17 | `no-external-action`を会話目的が満たされたpeer/directにも許可する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | FR-21, FR-76, FR-88, FR-90 | peer/directの発話義務、終了、監査を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-5, ADR-21 | 最終Actionとsocial ingressの責務を同期する | `docs/ARCHITECTURE.md` |
-| MODIFIED | Event overview, Test strategy | peer/directの会話目的と検証を同期する | `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`, `docs/TEST_STRATEGY.md` |
+| MODIFIED | FR-21, FR-76, FR-88, FR-90 | peer/directの発話義務、終了、監査を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-5, ADR-21 | 最終Actionとsocial ingressの責務を同期する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | Event overview, Test strategy | peer/directの会話目的と検証を同期する | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`, `docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -77,10 +77,10 @@ run-local `desire`で表し、会話専用の永続Goalや状態は追加しな�
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-17のAction適用範囲 | 承認済み |
 | `spec/personal-agent-implementation-design-v2.md` | Desire / Actionの詳細 | 承認済み |
-| `docs/REQUIREMENTS.md` | peer/directの会話終了契約 | 反映済み |
-| `docs/ARCHITECTURE.md` | Action・social ingress境界 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Eventの流れ | 反映済み |
-| `docs/TEST_STRATEGY.md` | regression検証 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | peer/directの会話終了契約 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Action・social ingress境界 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Eventの流れ | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | regression検証 | 反映済み |
 
 ## 実装メモ
 

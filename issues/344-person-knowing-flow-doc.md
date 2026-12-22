@@ -15,7 +15,7 @@ Issue 324〜338で、PersonBasicKnowledge、person_models、PersonKnowingProfile
 
 ## Scope
 
-- `docs/note/`に相手の情報を集める仕組みのMarkdownを作成する。
+- `docs/work/notes/`に相手の情報を集める仕組みのMarkdownを作成する。
 - 情報の不足から行動が生まれ、その結果として情報が集まる循環をMermaidで示す。
 - モジュールごとの入力、出力、接続先を整理する。
 
@@ -38,7 +38,7 @@ Issue 324〜338で、PersonBasicKnowledge、person_models、PersonKnowingProfile
 
 ## 実装メモ
 
-- `docs/note/2026-12-16-person-knowing-flow.md`を作成。
+- `docs/work/notes/2026-12-16-person-knowing-flow.md`を作成。
 - 保存先、全体フロー、不足から行動と収集までの循環、Continuous Drive、AttentionCandidate、各モジュールの入出力、更新経路を整理。
 - レビューで次の誤りと不足を修正した。
   - MemoryはContextLoaderが読み、profile serviceは読まない

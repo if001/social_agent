@@ -24,15 +24,15 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | NFR-5 | Tool callを最大20回、LLM callを最大22回とし、Graph safety上限を予算式から分離する。実際のGraph stepを監査可能にする。 | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-32 | 通常コードのTool call上限を20回へ更新する。 | `docs/REQUIREMENTS.md` |
+| MODIFIED | NFR-5 | Tool callを最大20回、LLM callを最大22回とし、Graph safety上限を予算式から分離する。実際のGraph stepを監査可能にする。 | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-32 | 通常コードのTool call上限を20回へ更新する。 | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | NFR-5、Tool実行の最大25回 | 更新する |
-| `docs/ARCHITECTURE.md` | Tool loopの最大25回、Graph safety | 更新する |
+| `docs/D2/REQUIREMENTS.md` | NFR-5、Tool実行の最大25回 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | Tool loopの最大25回、Graph safety | 更新する |
 | `src/bootstrap/bot-composition.ts` | RunLimitsの初期値 | 更新する |
 | `src/infrastructure/agent/deep-agent-harness.ts` | 推定recursionLimitとGraph fallback | 更新する |
 | `src/infrastructure/agent/deep-agent-middleware.ts` | Model / Tool実績 | 更新する |
@@ -43,8 +43,8 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | 個別の実行上限は実装上の予算であり、コンセプト変更なし | 不要 |
-| `docs/REQUIREMENTS.md` | NFR-5、FR-32 | 反映済み |
-| `docs/ARCHITECTURE.md` | 実行予算とGraph safetyの分離 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | NFR-5、FR-32 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | 実行予算とGraph safetyの分離 | 反映済み |
 
 ## Scope
 

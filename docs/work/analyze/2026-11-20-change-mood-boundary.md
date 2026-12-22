@@ -6,7 +6,7 @@
 |---|---|
 | 段階 | change |
 | 基準 | `spec/personal-agent-concept-design-restructured-v2.md` C-07 |
-| 照合した成果物 | `docs/REQUIREMENTS.md`、Issue #053、Moodのschema・writer prompt・Reflection skill・unit test |
+| 照合した成果物 | `docs/D2/REQUIREMENTS.md`、Issue #053、Moodのschema・writer prompt・Reflection skill・unit test |
 | 対象のコミット | `264dd14`（作業開始時のmain） |
 
 ## 要約
