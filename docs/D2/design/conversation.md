@@ -1,18 +1,14 @@
-# ConversationとConcernのレイヤー整理
+# ConversationとConcernの設計
 
-日付: 2026-12-12  
-状態: 設計メモ（コード変更なし）  
-関連: [Concern / Goal の context 設計](2026-12-04-concern-goal-context.md)
+- D-54：ConversationはConcernに所有されず、複数のEventを束ねる会話文脈として並行し、Agentごとにactive | inactiveを持つ。
 
-## 目的
+## 要件との関係
 
-ConversationとConcernの関係をレイヤーとして整理し、
-Conversation Goalとmodeが担っていた役割を再評価する。
+- FR-94、FR-125、FR-126、FR-127、AC-33、NFR-10
 
-結論として、ConversationはConcernの子ではなく、
-複数Eventを束ねる並行可能な会話文脈とする。
-Conversation Goalとmodeは削除候補とし、
-Conversation Lifecycleの意味的な終了状態も廃止する。
+## 位置づけ
+
+ConversationはConcernの子ではなく、複数Eventを束ねる並行可能な会話文脈である。ConversationはGoalとmodeを持たず、statusはactive | inactiveだけを持つ。Conversation Lifecycleは意味的な終了状態を持たない。メッセージの保存構造は[Conversation Messageモデル](../detailed-design/conversation-message-model.md)を参照する。
 
 ## レイヤー
 

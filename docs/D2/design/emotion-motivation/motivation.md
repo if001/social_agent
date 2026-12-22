@@ -1,8 +1,10 @@
-# 動機・感情・社会性・substrateのモデル
+# 動機・感情・社会性・substrateの設計
 
-日付: 2026-12-19
-状態: 設計整理（設計判断を確定、実装詳細は分離）
-関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[ゴーストの創発と自己更新のメタ認知](2026-12-05-ghost-emergence-design.md)、[実装レビュー](2026-12-19-emotion-concept-implementation-review.md)
+- D-57：DesireはEvent、Concern、感情Episode、社会性、予測から生成され、Desire Selectorが一つ決め、Agent CoreがActionを選ぶ。
+
+## 要件との関係
+
+- FR-3、FR-9、FR-43、FR-66、FR-130、AC-36
 
 ## 目的と範囲
 

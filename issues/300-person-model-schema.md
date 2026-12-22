@@ -12,7 +12,7 @@ requires: agent
 ## Background
 
 self/otherの人物像を一つのテーブルへ統合し、Memoryのtopic clusterを増分更新できるようにする。
-設計は `docs/work/notes/2026-12-14-knowing-stage-layers.md` に従う。
+設計は `../docs/D2/detailed-design/person-knowing.md` に従う。
 
 ## Dependencies
 

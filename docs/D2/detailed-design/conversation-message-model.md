@@ -1,8 +1,12 @@
-# Conversation Messageモデルの簡素化
+# Conversation Messageモデル
 
-日付: 2026-12-22  
-状態: 設計メモ（方針。実装は別途）  
-関連: [ConversationとConcernのレイヤー整理](2026-12-12-conversation-concern-layers.md)、[REQUIREMENTS](../../D2/REQUIREMENTS.md)、[ARCHITECTURE](../../D2/ARCHITECTURE.md)
+- DD-01（FR-94, FR-125, FR-126）：メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分離し、Conversation rootとparticipantsから次発言者と再開先を解決する。
+
+## 要件との関係
+
+- FR-94、FR-125、FR-126、FR-127、NFR-12、AC-27、AC-28、ADR-26
+
+Conversationの設計は[conversation.md](../design/conversation.md)を参照する。
 
 ## 方針
 
@@ -321,27 +325,14 @@ A1 -> B1 -> A2 -> B2
 - peer名だけでConversationを一意に決めない
 - 新しいrootはAgent全体のactive上限と同一peerのactive上限に空きがある場合だけ開始する
 
-## 要件・移行
-
-- FR-94 / FR-126 / ADR-26
-  - `resume`は残し、次発言者が自分かどうかで候補を選ぶ
-  - 次発言者はsenderとConversation rootから導出する
-- FR-125
-  - 同一peerのactive上限は`PEER_CONVERSATION_MAX_ACTIVE`
-  - active Conversation数はbot同士の会話だけを数え、user-bot会話を含めない
-  - turn / burst counterはAgentごとのConversationで計算する
-- NFR-12 / AC-27
-  - 返信relationの正本を`message_relations`へ置く
-  - Conversation Treeは返信先message IDを親として構成する
-- Issue 141のRuntime検証
-  - 次発言者をConversation rootと交互性から導出する
+## 移行
 
 実装では次を行う。
 
-- `messages`、`message_relations`、多対多のConversation所属、`message_processing`を追加する
-- 既存`conversation_messages`からメッセージ、送信者、返信relationをbackfillする
-- Conversation root messageを保存し、既存Conversationは開始メッセージからbackfillする
-- 既存counterの意味を維持し、Agent応答turn counterの名称は実装時に見直す
-- Debug UIのConversation Tree queryを`message_relations`ベースへ変更する
-- Idle Gateの候補生成、payload、Runtime検証、testを更新する
-- 既存のactive/inactive、turn、burst、TTL、cooldownの挙動を維持する
+- `messages`、`message_relations`、多対多のConversation所属、`message_processing`を追加する。
+- 既存`conversation_messages`からメッセージ、送信者、返信relationをbackfillする。
+- Conversation root messageを保存し、既存Conversationは開始メッセージからbackfillする。
+- 既存counterの意味を維持し、Agent応答turn counterの名称は実装時に見直す。
+- Debug UIのConversation Tree queryを`message_relations`ベースへ変更する。
+- Idle Gateの候補生成、payload、Runtime検証、testを更新する。
+- 既存のactive / inactive、turn、burst、TTL、cooldownの挙動を維持する。

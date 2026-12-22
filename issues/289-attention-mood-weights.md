@@ -9,7 +9,7 @@ requires: agent
 
 # 289 MoodとAttentionのbot別重み付け
 
-起点: [RelationshipとPersonBasicKnowledgeの設計メモ](../docs/work/notes/2026-12-13-person-knowledge-model.md)
+起点: [RelationshipとPersonBasicKnowledgeの設計メモ](../docs/D2/design/person-knowledge.md)
 
 ## Background
 

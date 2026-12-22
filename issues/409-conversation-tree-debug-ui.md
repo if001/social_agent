@@ -35,7 +35,7 @@ Issue 406、407に依存する。Issue 408と統合テストで接続する。
 
 ## Implementation notes
 
-- CT-1〜CT-12は[設計メモ](../docs/work/notes/2026-12-22-conversation-message-model-simplification.md)の内容和で定義する。
+- CT-1〜CT-12は[設計メモ](../docs/D2/detailed-design/conversation-message-model.md)の内容和で定義する。
 - Conversation Treeはメッセージ単位のnodeを持ち、各nodeに利害するConversation associationと処理traceをrecordとして保持する。
 - 親message rowが存在しないrelationはparent unknown rootとして扱う。
 - 同じmessageのAgentごとの処理をnodeのrecordへ集約し、node自体を複製しない。

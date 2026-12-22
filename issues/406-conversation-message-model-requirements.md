@@ -11,7 +11,7 @@ requires: agent
 
 ## Background
 
-[Conversation Messageモデルの簡素化](../docs/work/notes/2026-12-22-conversation-message-model-simplification.md)で、メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分離し、`inbound` / `outbound`の方向概念を削除する方針を決めた。
+[Conversation Messageモデルの簡素化](../docs/D2/detailed-design/conversation-message-model.md)で、メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分離し、`inbound` / `outbound`の方向概念を削除する方針を決めた。
 
 現在の要件には、方向概念を前提にした記述、Agentごとのメッセージ複製、`outbound_turn_count`、最後の相手発話を条件とするIdle resumeなどが残っている。実装前に、正の文書とテストケースを新しいモデルへ合わせる。
 
@@ -40,7 +40,7 @@ requires: agent
 | docs/D2/ARCHITECTURE.md | ADR-26、Conversation table、Conversation Tree、Idle Gate | 更新する |
 | docs/D2/TEST_STRATEGY.md | FR-94 / FR-125 / FR-126 / NFR-12 / AC-27 | 更新する |
 | docs/D2/DEBUG_UI.md | Conversation Treeの表示とDirection | 更新する |
-| docs/work/notes/2026-12-22-conversation-message-model-simplification.md | 起点の設計メモ | 維持する |
+| ../docs/D2/detailed-design/conversation-message-model.md | 起点の設計メモ | 維持する |
 | src/infrastructure/persistence/schema.ts | 旧conversation_messages | Issue 407で更新する |
 | src/infrastructure/persistence/postgres-runtime-persistence.ts | directionを使う候補作成 | Issue 408で更新する |
 | src/debug-ui/ | Conversation Tree queryと表示 | Issue 409で更新する |

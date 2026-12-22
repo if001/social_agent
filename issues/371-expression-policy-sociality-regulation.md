@@ -9,7 +9,7 @@ requires: agent
 
 # 371 expressionPolicyに複数感情・対象・社会性による抑制を反映する
 
-起点: [動機・感情・社会性・substrateのモデル](../docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md)
+起点: [動機・感情・社会性・substrateのモデル](../docs/D2/design/emotion-motivation/motivation.md)
 
 ## Background
 

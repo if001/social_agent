@@ -1,9 +1,14 @@
-# Agentのレイヤー構造と接続関係
+# Agentのレイヤー設計
 
-作成日: 2026-12-11
+- D-53：Agentは長期状態、会話、予測、Desire、Agent Core、出力・経験更新の層を持ち、各層の出力を次の層の入力へ接続する。
+
+## 要件との関係
+
+- FR-2、FR-3、FR-43、FR-48、FR-62、NFR-3、NFR-22
 
 本書は、現在の実装を「長期状態 → 会話 → 予測 → Desire → Agent Core → 出力・経験更新」のレイヤーとして整理したものである。
 各レイヤーの出力が、どのレイヤーの入力へ紐づくかを確認するための資料であり、実装の詳細仕様ではない。
+実装ブロックの構造は[system-implementation.md](system-implementation.md)、予測の設計は[prediction.md](prediction.md)を参照する。
 
 ## 1. 全体像
 
