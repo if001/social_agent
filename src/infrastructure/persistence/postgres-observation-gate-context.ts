@@ -7,7 +7,7 @@ import { toEmotionEpisodeView, describeEmotionEpisodeView } from "../../domain/e
 import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { describePersonModel } from "../../application/other-person-model.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, agentStates, conversationMessages, conversations, events, eventSubjects, personModelAspects, personModels } from "./schema.js";
+import { agentRuns, agentStates, conversationMessages, conversations, events, eventSubjects, messageProcessing, messages, personModelAspects, personModels } from "./schema.js";
 import { ConcernRepository } from "./concern-repository.js";
 
 const bounded = (value: string, limit: number): string => value.length <= limit ? value : `${value.slice(0, limit)}…`;
@@ -68,14 +68,17 @@ export class PostgresObservationGateContext implements ObservationGateContextLoa
       ];
     });
     const activeConversation = subjectId === undefined ? undefined : (await this.database.db.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, subjectId))).orderBy(desc(conversations.updatedAt)).limit(1))[0];
-    const conversationInteractions = activeConversation === undefined ? [] : (await this.database.db.select({ direction: conversationMessages.direction, observation: events.observation, result: agentRuns.result })
+    const conversationInteractions = activeConversation === undefined ? [] : (await this.database.db.select({ senderId: messages.senderId, observation: events.observation, result: agentRuns.result })
       .from(conversationMessages)
-      .leftJoin(events, and(eq(events.id, conversationMessages.eventId), eq(events.agentId, conversationMessages.agentId)))
-      .leftJoin(agentRuns, and(eq(agentRuns.id, conversationMessages.runId), eq(agentRuns.agentId, conversationMessages.agentId)))
-      .where(and(eq(conversationMessages.agentId, event.agentId), eq(conversationMessages.conversationId, activeConversation.id)))
-      .orderBy(desc(conversationMessages.createdAt)).limit(8)).reverse().flatMap(({ direction, observation, result }) => {
-        const content = direction === "outbound" ? responseText(result) : eventText(observation);
-        return content === undefined || content.trim() === "" ? [] : [{ speaker: direction === "outbound" ? "self" as const : "counterpart" as const, content: bounded(content, 240) }];
+      .innerJoin(messages, eq(messages.id, conversationMessages.messageId))
+      .leftJoin(messageProcessing, and(eq(messageProcessing.messageId, messages.id), eq(messageProcessing.agentId, event.agentId)))
+      .leftJoin(events, and(eq(events.id, messageProcessing.eventId), eq(events.agentId, event.agentId)))
+      .leftJoin(agentRuns, and(eq(agentRuns.id, messageProcessing.runId), eq(agentRuns.agentId, event.agentId)))
+      .where(eq(conversationMessages.conversationId, activeConversation.id))
+      .orderBy(desc(messages.createdAt), desc(messages.id)).limit(8)).reverse().flatMap(({ senderId, observation, result }) => {
+        const self = senderId === event.agentId;
+        const content = self ? responseText(result) : eventText(observation);
+        return content === undefined || content.trim() === "" ? [] : [{ speaker: self ? "self" as const : "counterpart" as const, content: bounded(content, 240) }];
       });
     const recentInteractions = (conversationInteractions.length > 0 ? conversationInteractions : eventInteractions).slice(-4);
     const addressedTo = typeof event.payload.addressedTo === "string" && ["self", "user", "peer", "channel", "unknown"].includes(event.payload.addressedTo) ? event.payload.addressedTo as "self" | "user" | "peer" | "channel" | "unknown" : undefined;

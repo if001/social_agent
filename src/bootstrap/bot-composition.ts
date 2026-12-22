@@ -19,7 +19,7 @@ import { DeepAgentHarness, createOllamaDeepAgentInvoker } from "../infrastructur
 import { OllamaTargetedReflectionModel } from "../infrastructure/agent/reflection-harness.js";
 import { createOllamaWebPageSummarizer } from "../infrastructure/agent/web-summary-harness.js";
 import { OllamaEmbeddingProvider } from "../infrastructure/embedding/ollama-embedding.js";
-import { conversationMessages, outboxMessages } from "../infrastructure/persistence/schema.js";
+import { messageProcessing, messages, outboxMessages } from "../infrastructure/persistence/schema.js";
 import { PostgresAgentContextLoader, PostgresGateSummaryReader } from "../infrastructure/persistence/postgres-agent-context-loader.js";
 import { createOllamaDesireSelector } from "../infrastructure/agent/desire-selector-model.js";
 import { PostgresMemoryEmbeddingLifecycle } from "../infrastructure/persistence/postgres-memory-embedding.js";
@@ -99,11 +99,11 @@ export function createBotComposition(options: BotCompositionOptions) {
       eq(outboxMessages.agentId, g3Input.agentId),
       sql`${outboxMessages.envelope}#>>'{payload,action,id}' = ${g3Input.sourceRunId}`
     )).orderBy(outboxMessages.createdAt, outboxMessages.id).limit(1))[0];
-    const external = (await database.db.select({ externalMessageId: conversationMessages.externalMessageId, correlationId: conversationMessages.correlationId }).from(conversationMessages).where(and(
-      eq(conversationMessages.agentId, g3Input.agentId),
-      eq(conversationMessages.runId, g3Input.sourceRunId),
-      eq(conversationMessages.direction, "outbound")
-    )).orderBy(conversationMessages.createdAt).limit(1))[0];
+    const external = (await database.db.select({ externalMessageId: messageProcessing.messageId, correlationId: messageProcessing.correlationId }).from(messageProcessing).innerJoin(messages, eq(messages.id, messageProcessing.messageId)).where(and(
+      eq(messageProcessing.agentId, g3Input.agentId),
+      eq(messageProcessing.runId, g3Input.sourceRunId),
+      eq(messages.senderId, g3Input.agentId)
+    )).orderBy(messages.createdAt).limit(1))[0];
     const responseEnvelope = response?.envelope as Record<string, unknown> | undefined;
     const envelopeReply = typeof responseEnvelope?.replyContext === "object" && responseEnvelope.replyContext !== null ? responseEnvelope.replyContext as Record<string, unknown> : undefined;
     const responseReplyContext = response === undefined ? undefined : {

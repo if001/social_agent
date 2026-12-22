@@ -27,7 +27,10 @@ describeDatabase("reset runtime", () => {
     await pool.query("INSERT INTO background_experiences(id,agent_id,occurred_at,phase,place,relationship,action,feeling,outcome,lesson,importance) VALUES ('reset-background',$1,now(),'phase','place','relationship','action','feeling','outcome','lesson','normal')", [config.agent.id]);
     await pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ($1,'user-main','reset-cluster',1)", [config.agent.id]);
     await pool.query("INSERT INTO conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('reset-conversation',$1,'active','reset','user-main',now(),now())", [config.agent.id]);
-    await pool.query("INSERT INTO conversation_messages(agent_id,external_message_id,parent_known,conversation_id,direction,created_at) VALUES ($1,'reset-message',true,'reset-conversation','inbound',now())", [config.agent.id]);
+    await pool.query("INSERT INTO messages(message_id,sender_id,created_at) VALUES ('reset-parent','user-main',now()),('reset-message',$1,now())", [config.agent.id]);
+    await pool.query("INSERT INTO message_relations(child_message_id,parent_message_id) VALUES ('reset-message','reset-parent')");
+    await pool.query("INSERT INTO conversation_messages(conversation_id,message_id) VALUES ('reset-conversation','reset-message')");
+    await pool.query("INSERT INTO message_processing(agent_id,message_id,event_id,run_id,correlation_id) VALUES ($1,'reset-message',NULL,'reset-run','reset')", [config.agent.id]);
     await pool.query("INSERT INTO web_resources(id,canonical_url,first_seen_at,last_seen_at) VALUES ('reset-web-resource','https://example.com/reset',now(),now())");
     await pool.query("INSERT INTO web_snapshots(id,resource_id,agent_id,fetched_url,title,raw_file_path,content_hash,fetched_at,source_run_id,source_tool_call_id) VALUES ('reset-web-snapshot','reset-web-resource',$1,'https://example.com/reset','reset title','var/web-archive/reset.html','reset-hash',now(),'reset-run','reset-tool')", [config.agent.id]);
     await pool.query("UPDATE agents SET config='{\"persona\":\"keep\"}'");
@@ -57,6 +60,9 @@ describeDatabase("reset runtime", () => {
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_topic_clusters")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversations")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversation_messages")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM message_processing")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM message_relations")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM messages")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM web_resources")).rows[0]?.count).toBe("1");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM web_snapshots")).rows[0]?.count).toBe("1");
     await expect(access(root)).rejects.toThrow();
