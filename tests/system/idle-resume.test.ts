@@ -9,11 +9,11 @@ import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import type { AgentCoreInput } from "../../src/domain/contracts.js";
 
 describe("idle conversation resume", () => {
-  it("FR-126: routes an idle resume to the saved conversation and replies to the last inbound", async () => {
+  it("AC-32, FR-126: routes an idle resume to the saved conversation and replies to the last inbound", async () => {
     const loadedSubjects: (string | undefined)[] = [];
     const seenInputs: AgentCoreInput[] = [];
     const persistence = new InMemoryRuntimePersistence((event) => { loadedSubjects.push(typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined); const input = agentCoreInputFixture(); input.run = { ...input.run, eventId: event.id, agentId: event.agentId }; input.observation = { ...input.observation, eventId: event.id, content: event.payload }; input.runtimeConstraints = [typeof event.payload.subjectId === "string" ? event.payload.subjectId : "none"]; return input; });
-    Object.assign(persistence, { resumableConversations: () => Promise.resolve([{ peerName: "aka", lastInbound: "", lastOutbound: "", lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4, replyTo: "inbound-1", peerAgentId: "aka", conversationId: "conv-1" }]), activePeerAgentIds: () => Promise.resolve([]) });
+    Object.assign(persistence, { resumableConversations: () => Promise.resolve([{ peerName: "aka", lastMessage: { sender: "counterpart" as const, content: "それ、どうなった？" }, lastActivityAt: "2026-01-01T00:00:00Z", remainingTurns: 14, burstRemaining: 4, replyTo: "inbound-1", peerAgentId: "aka", conversationId: "conv-1" }]), activePeerAgentIds: () => Promise.resolve([]) });
     const gate = new IdleConversationGate({ decide: () => Promise.resolve({ decision: "resume" as const, candidateIndex: 1, reason: "未解決の問いがある" }) }, undefined, persistence as unknown as import("../../src/application/idle-conversation-gate.js").GateConversationReader);
     const runtime = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "discord", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, persistence, harness: new ScriptedAgentHarness([(input) => { seenInputs.push(input); return { desire: { focus: "続き", intention: "connect" }, action: { type: "respond", content: "それで、どうなった？" } }; }]), ids: new SequenceIdGenerator(["out"]), now: () => new Date("2026-01-01T00:00:00Z"), idleConversationGate: gate, peers: [{ agentId: "aka", displayName: "aka", discordUserId: "discord-aka", channelId: "channel" }] });
     await expect(runtime.process({ id: "idle-event", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle" } }, new AbortController().signal)).resolves.toEqual({ type: "respond", content: "それで、どうなった？" });
@@ -54,7 +54,7 @@ describe("idle conversation resume", () => {
     expect(persistence.updates[0]?.changed.some(({ emotion, status }) => emotion === "boredom" && status === "active")).toBe(true);
   });
 
-  it("FR-126: gives an idle initiate the selected peer subject", async () => {
+  it("AC-32, FR-126: gives an idle initiate the selected peer subject", async () => {
     const loadedSubjects: (string | undefined)[] = [];
     const seenInputs: AgentCoreInput[] = [];
     const persistence = new InMemoryRuntimePersistence((event) => { loadedSubjects.push(typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined); const input = agentCoreInputFixture(); input.run = { ...input.run, eventId: event.id, agentId: event.agentId }; input.observation = { ...input.observation, eventId: event.id, content: event.payload }; input.runtimeConstraints = [typeof event.payload.subjectId === "string" ? event.payload.subjectId : "none"]; return input; });
@@ -68,7 +68,7 @@ describe("idle conversation resume", () => {
     expect(persistence.events[0]?.payload.subjectId).toBe("aka");
   });
 
-  it("FR-126: leaves normal channel response available when the idle gate ignores", async () => {
+  it("AC-32, FR-126: leaves normal channel response available when the idle gate ignores", async () => {
     const loadedSubjects: (string | undefined)[] = [];
     const persistence = new InMemoryRuntimePersistence((event) => { loadedSubjects.push(typeof event.payload.subjectId === "string" ? event.payload.subjectId : undefined); const input = agentCoreInputFixture(); input.run = { ...input.run, eventId: event.id, agentId: event.agentId }; input.observation = { ...input.observation, eventId: event.id, content: event.payload }; return input; });
     Object.assign(persistence, { resumableConversations: () => Promise.resolve([]) });

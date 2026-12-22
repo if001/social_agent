@@ -6,85 +6,78 @@ import { InMemoryRuntimePersistence } from "../../src/testing/in-memory-runtime-
 import { agentCoreInputFixture, fixtureInstant } from "../../src/testing/contract-fixtures.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
 
-describe("active peer conversation preference", () => {
-  it("continues the newest active Conversation instead of an older resolved branch", async () => {
-    const input = agentCoreInputFixture();
-    input.conversation = { status: "active" };
-    const persistence = new InMemoryRuntimePersistence(() => input);
-    Object.assign(persistence, {
-      activeConversation: () => Promise.resolve({ id: "new-active" }),
-      conversationContainsExternalMessage: (_agentId: string, conversationId: string, externalMessageId: string) => Promise.resolve(conversationId === "new-active" && externalMessageId === "parent-in-new-active")
-    });
-    const runtime = new AgentRuntime({
-      destination: "agent-a",
-      defaultOutputDestination: "terminal",
-      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
-      harness: new ScriptedAgentHarness([{ desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "続けよう" } }]),
-      persistence,
-      ids: new SequenceIdGenerator(["active-preference-event", "active-preference-output"]),
-      now: () => new Date(fixtureInstant)
-    });
-    await runtime.process({ id: "active-preference-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "続き", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "active-preference-message", referencedMessageId: "parent-in-new-active" } } }, new AbortController().signal);
-    expect(persistence.conversationIds).toEqual(["new-active"]);
-  });
+const runtimeFor = (persistence: InMemoryRuntimePersistence, ids: string[], run: () => unknown) => new AgentRuntime({
+  destination: "agent-a",
+  defaultOutputDestination: "terminal",
+  queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
+  harness: { run: () => { run(); return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } },
+  persistence,
+  ids: new SequenceIdGenerator(ids),
+  now: () => new Date(fixtureInstant)
+});
 
-  it("does not reply when the reply target is outside the active peer conversation", async () => {
+describe("Conversation branch preference", () => {
+  it("AC-33, FR-125: continues the target Conversation when a participant replies to its last message", async () => {
     const input = agentCoreInputFixture();
     input.conversation = { status: "active" };
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      activeConversation: () => Promise.resolve({ id: "active" }),
-      conversationContainsExternalMessage: () => Promise.resolve(false)
+      conversationByExternalMessage: () => Promise.resolve({ id: "agent-a:target-correlation", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last" })
     });
-    const runtime = new AgentRuntime({
-      destination: "agent-a", defaultOutputDestination: "terminal",
-      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
-      harness: { run: () => { ran = true; return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } },
-      persistence, ids: new SequenceIdGenerator(["branch-block-event", "branch-block-output"]), now: () => new Date(fixtureInstant)
-    });
-    const action = await runtime.process({ id: "branch-block-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "別の場所への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "branch-block-message", referencedMessageId: "outside-active" } } }, new AbortController().signal);
-    expect(action).toMatchObject({ type: "no-external-action" });
-    expect(ran).toBe(false);
-    expect(await persistence.pendingOutbox(10)).toEqual([]);
+    const runtime = runtimeFor(persistence, ["participant-event", "participant-output"], () => { ran = true; });
+    await runtime.process({ id: "participant-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "wrong-correlation", payload: { text: "続き", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "participant-message", referencedMessageId: "parent-last" } } }, new AbortController().signal);
+    expect(ran).toBe(true);
+    expect(persistence.conversationIds).toEqual(["agent-a:target-correlation"]);
+    expect(persistence.events[0]?.correlationId).toBe("target-correlation");
   });
 
-  it("does not start a new Conversation when replying to an abandoned Conversation", async () => {
+  it("AC-33, FR-125: blocks a participant who replies to a non-last message", async () => {
     const input = agentCoreInputFixture();
-    input.emotionEpisodes = [{ id: "residual-decay", agentId: input.run.agentId, emotion: "anger", targetKind: "event", targetLabel: "古い出来事", sourceKinds: ["external"], intensity: 20, status: "residual", origin: "runtime", createdAt: fixtureInstant, updatedAt: fixtureInstant }];
+    input.conversation = { status: "active" };
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      conversationByExternalMessage: () => Promise.resolve({ id: "old-abandoned", status: "abandoned" })
+      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last" })
     });
-    const runtime = new AgentRuntime({
-      destination: "agent-a", defaultOutputDestination: "terminal",
-      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
-      harness: { run: () => { ran = true; return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } },
-      persistence, ids: new SequenceIdGenerator(["closed-reply-event", "closed-reply-output"]), now: () => new Date(fixtureInstant)
-    });
-    const action = await runtime.process({ id: "closed-reply-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "旧会話への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "closed-reply-message", referencedMessageId: "old-parent" } } }, new AbortController().signal);
+    const runtime = runtimeFor(persistence, ["branch-block-event", "branch-block-output"], () => { ran = true; });
+    const action = await runtime.process({ id: "branch-block-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "途中への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "branch-block-message", referencedMessageId: "not-last" } } }, new AbortController().signal);
     expect(action).toMatchObject({ type: "no-external-action" });
     expect(ran).toBe(false);
-    expect(persistence.updates[0]?.episodes[0]).toMatchObject({ status: "residual", intensity: 16 });
-    expect(await persistence.pendingOutbox(10)).toEqual([]);
   });
 
-  it("does not create a new peer conversation when the configured active capacity is full", async () => {
+  it("AC-33, FR-125: lets a third party start a new Conversation from the last message", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      activeConversation: () => Promise.resolve(undefined),
-      activePeerConversationCount: (_agentId: string) => Promise.resolve(1)
+      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last" })
     });
-    const runtime = new AgentRuntime({
-      destination: "agent-a", defaultOutputDestination: "terminal",
-      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
-      harness: { run: () => { ran = true; return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } },
-      persistence, ids: new SequenceIdGenerator(["capacity-block-event", "capacity-block-output"]), now: () => new Date(fixtureInstant), peerConversationMaxActive: 1
-    });
-    const action = await runtime.process({ id: "capacity-block-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "新しい会話", senderKind: "peer", addressing: "observed", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "capacity-block-message" } } }, new AbortController().signal);
+    const runtime = runtimeFor(persistence, ["third-party-event", "third-party-output"], () => { ran = true; });
+    await runtime.process({ id: "third-party-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "target-correlation", payload: { text: "参加する", senderKind: "peer", addressing: "direct", peerName: "c", subjectId: "c", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "third-party-message", referencedMessageId: "parent-last" } } }, new AbortController().signal);
+    expect(ran).toBe(true);
+    expect(persistence.conversationIds).toEqual([undefined]);
+    expect(persistence.events[0]?.correlationId).not.toBe("target-correlation");
+  });
+
+  it("FR-94: does not start a new Conversation when replying to an inactive Conversation", async () => {
+    const input = agentCoreInputFixture();
+    const persistence = new InMemoryRuntimePersistence(() => input);
+    let ran = false;
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "old-inactive", status: "inactive", counterpartSubjectId: "b", lastMessageId: "old-parent" }) });
+    const runtime = runtimeFor(persistence, ["inactive-reply-event", "inactive-reply-output"], () => { ran = true; });
+    const action = await runtime.process({ id: "inactive-reply-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "旧会話への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "inactive-reply-message", referencedMessageId: "old-parent" } } }, new AbortController().signal);
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(ran).toBe(false);
+  });
+
+  it("AC-31, FR-125: does not start a new peer Conversation when the configured active capacity is full", async () => {
+    const input = agentCoreInputFixture();
+    const persistence = new InMemoryRuntimePersistence(() => input);
+    let ran = false;
+    Object.assign(persistence, { activePeerConversationCount: () => Promise.resolve(1), conversationByExternalMessage: () => Promise.resolve(undefined) });
+    const withCapacity = new AgentRuntime({ destination: "agent-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run: () => { ran = true; return Promise.resolve({ output: { desire: { focus: "会話", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] }); } }, persistence, ids: new SequenceIdGenerator(["capacity-block-event", "capacity-block-output"]), now: () => new Date(fixtureInstant), peerConversationMaxActive: 1 });
+    const action = await withCapacity.process({ id: "capacity-block-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "新しい会話", senderKind: "peer", addressing: "observed", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "capacity-block-message" } } }, new AbortController().signal);
     expect(action).toMatchObject({ type: "no-external-action" });
     expect(ran).toBe(false);
   });

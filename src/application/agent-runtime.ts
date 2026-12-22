@@ -57,9 +57,8 @@ export interface RuntimePersistence {
   conversationCooldown?(event: DomainEvent): Promise<Date | undefined>;
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
-  activeConversation?(event: DomainEvent): Promise<{ readonly id: string } | undefined>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
-  conversationByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly id: string; readonly status: "active" | "inactive" } | undefined>;
+  conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
@@ -80,7 +79,7 @@ export const observationGateInputFromCore = (input: AgentCoreInput, peerName: st
   concerns: input.state.concerns.slice(0, 3).map(({ focus }) => focus.slice(0, 240)),
   memories: input.memories.slice(0, 3).map(({ content }) => content.slice(0, 320))
 });
-type OutgoingBuilder = (action: AgentAction, input: AgentCoreInput, peerTarget?: PeerCandidate) => readonly MessageEnvelope[];
+type OutgoingBuilder = (action: AgentAction, input: AgentCoreInput, peerTarget?: PeerCandidate, correlationId?: string) => readonly MessageEnvelope[];
 
 export class AgentRuntime {
     #tail: Promise<void> = Promise.resolve();
@@ -171,14 +170,14 @@ export class AgentRuntime {
     }
     const direct = event.payload.addressing !== "observed";
     const outgoingDestination = direct ? message.replyTo ?? this.options.defaultOutputDestination : this.options.defaultOutputDestination;
-    const outgoing: OutgoingBuilder = (action, input) => {
+    const outgoing: OutgoingBuilder = (action, input, _peerTarget, correlationId = inheritedCorrelation) => {
       const content = externalSpeech(action);
       if (content === undefined) return [];
       const ownerUser = action.type === "respond" && action.recipient === "user";
       const channelOnly = action.type === "respond" && (action.recipient === "channel" || (ownerUser && event.payload.senderKind !== "human"));
       const replyContext = channelOnly ? channelContext(event.payload.replyContext) : event.payload.replyContext;
-      return [this.#responseEnvelope(message, event, input, outgoingDestination, inheritedCorrelation,
-        { type: "agent-response", text: content, agentId: event.agentId, correlationId: inheritedCorrelation, action: { id: input.run.runId, type: action.type }, ...(ownerUser && event.payload.senderKind !== "human" && this.options.ownerDiscordUserId !== undefined ? { user: { discordUserId: this.options.ownerDiscordUserId } } : {}), ...(replyContext === undefined ? {} : { replyContext }) }
+      return [this.#responseEnvelope(message, event, input, outgoingDestination, correlationId,
+        { type: "agent-response", text: content, agentId: event.agentId, correlationId, action: { id: input.run.runId, type: action.type }, ...(ownerUser && event.payload.senderKind !== "human" && this.options.ownerDiscordUserId !== undefined ? { user: { discordUserId: this.options.ownerDiscordUserId } } : {}), ...(replyContext === undefined ? {} : { replyContext }) }
       )];
     };
     try { await this.#execute(message, event, signal, outgoing, gate, isObservedPeer); }
@@ -212,57 +211,35 @@ export class AgentRuntime {
     let input: AgentCoreInput = coreInput;
     let persistentState = "persistentState" in loaded ? loaded.persistentState : input.state;
     let activeConversationId = input.conversation?.status === "active" ? loadedConversationId : undefined;
+    const senderSubjectId = typeof event.payload.subjectId === "string" ? event.payload.subjectId : event.payload.senderKind === "human" ? userMainSubjectId : undefined;
     if (event.kind === "message-received" && this.options.persistence.conversationByExternalMessage !== undefined) {
       const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
       const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
-      if (repliedTo !== undefined) {
-        const replied = await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo);
-        if (replied !== undefined && replied.status !== "active") {
-          eventLogger.log("info", "conversation.reply_to_inactive_ignored", { conversationId: replied.id, status: replied.status, repliedTo });
-          return await this.#completeWithoutConversation(message, event, input, persistentState, observationGate, receiptPreclaimed, eventLogger, "返信先Conversationがinactiveのため、新しい会話を開始しない");
-        }
-        if (replied !== undefined && input.conversation === undefined) {
-          input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
-          activeConversationId = replied.id;
-        }
+      const replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
+      const targetConversationStatus = replied?.status;
+      const senderIsParticipant = replied !== undefined && senderSubjectId !== undefined && replied.counterpartSubjectId === senderSubjectId;
+      const targetIsLastMessage = replied !== undefined && replied.lastMessageId === repliedTo;
+      const mayCreateNew = !(targetConversationStatus === "active" && senderIsParticipant && targetIsLastMessage) && event.payload.senderKind === "peer";
+      const activeCount = mayCreateNew && this.options.persistence.activePeerConversationCount !== undefined ? await this.options.persistence.activePeerConversationCount(event.agentId) : 0;
+      const branch = decidePeerConversationBranch({
+        ...(targetConversationStatus === undefined ? {} : { targetConversationStatus }),
+        ...(replied === undefined ? {} : { senderIsParticipant, targetIsLastMessage }),
+        activePeerConversationCount: activeCount,
+        ...(event.payload.senderKind === "peer" && this.options.peerConversationMaxActive !== undefined ? { maxActive: this.options.peerConversationMaxActive } : {})
+      });
+      if (branch === "blocked") {
+        eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: replied?.id, repliedTo, targetConversationStatus });
+        const blockedInput = { ...input, conversation: undefined };
+        return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, targetConversationStatus === "inactive" ? "返信先Conversationがinactiveのため、新しい会話を開始しない" : "Conversationの途中分岐またはactive上限のため返信しない");
       }
-    }
-    if (event.kind === "message-received" && event.payload.senderKind === "peer" && this.options.persistence.activeConversation !== undefined) {
-      try {
-        const active = await this.options.persistence.activeConversation(event);
-        const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
-        const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
-        const repliedToActiveConversation = active === undefined
-          ? undefined
-          : this.options.persistence.conversationContainsExternalMessage === undefined
-            ? true
-            : repliedTo === undefined
-              ? false
-              : await this.options.persistence.conversationContainsExternalMessage(event.agentId, active.id, repliedTo);
-        const activeCount = active === undefined && this.options.persistence.activePeerConversationCount !== undefined
-          ? await this.options.persistence.activePeerConversationCount(event.agentId)
-          : 0;
-        const branch = decidePeerConversationBranch({
-          ...(active === undefined ? {} : { activeConversationId: active.id }),
-          ...(repliedToActiveConversation === undefined ? {} : { repliedToActiveConversation }),
-          activePeerConversationCount: activeCount,
-          ...(this.options.peerConversationMaxActive === undefined ? {} : { maxActive: this.options.peerConversationMaxActive })
-        });
-        if (branch === "blocked") {
-          const capacityBlocked = active === undefined;
-          eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: active?.id, repliedTo, capacityBlocked });
-          const blockedInput = { ...input, conversation: undefined };
-          return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, capacityBlocked ? "active peer Conversationの上限に達しているため返信しない" : "別のactive peer Conversationの分岐には返信しない");
-        }
-        // A reply may resolve to an older active Conversation while a newer
-        // active Conversation exists for the same peer/thread. Continue the
-        // newest active Conversation instead of extending the stale branch.
-        if (active !== undefined && active.id !== loadedConversationId && (input.conversation === undefined || input.conversation.status === "active")) {
-          input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
-          activeConversationId = active.id;
-        }
-      } catch (error) {
-        eventLogger.log("warn", "active_conversation.lookup_failed", { ...errorLogContext(error) });
+      if (branch === "continue" && replied !== undefined) {
+        input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
+        activeConversationId = replied.id;
+        const targetCorrelationId = replied.id.startsWith(`${event.agentId}:`) ? replied.id.slice(event.agentId.length + 1) : undefined;
+        if (targetCorrelationId !== undefined && event.correlationId !== targetCorrelationId) event = { ...event, correlationId: targetCorrelationId };
+      } else {
+        if (input.conversation?.status === "active") input = { ...input, conversation: undefined };
+        if (event.correlationId !== message.id) event = { ...event, correlationId: message.id };
       }
     }
     const socialStart = event.kind === "message-received" && (observationGate?.decision === "engage" || event.payload.addressing === "direct");
@@ -444,7 +421,7 @@ export class AgentRuntime {
       resolveTargetId: (target, phase) => phase === "resolution" && target.targetKind === "event" ? undefined : resolveEmotionTargetId(targetContext, target),
       newId: () => this.options.ids.next()
     });
-    const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget) : outgoingFor;
+    const outgoing = typeof outgoingFor === "function" ? outgoingFor(output.action, input, peerTarget, event.correlationId) : outgoingFor;
     const committed = await this.options.persistence.commit(message, event, input, result, update, outgoing, subject === undefined ? [] : [subject], observationGate, receiptPreclaimed, conversationRouteAudit, activeConversationId);
     logger.log("info", "event.committed", { commitResult: committed, emotionChangeCount: update.changed.length, outgoingCount: outgoing.length, elapsedMs: Date.now() - startedAt });
     if (committed === "committed" && pendingConcernLifecycle !== undefined && this.options.concernLifecycle !== undefined) {

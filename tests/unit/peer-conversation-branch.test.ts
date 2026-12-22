@@ -3,31 +3,39 @@ import { describe, expect, it } from "vitest";
 import { decidePeerConversationBranch } from "../../src/application/peer-conversation-branch.js";
 
 describe("peer conversation branch", () => {
-  it("starts A-B when no conversation is active", () => {
+  it("AC-33, FR-125: starts a new Conversation when no reply target Conversation exists", () => {
     expect(decidePeerConversationBranch({ activePeerConversationCount: 0, maxActive: 1 })).toBe("new");
   });
 
-  it("continues A-B when the reply target belongs to the active conversation", () => {
-    expect(decidePeerConversationBranch({ activeConversationId: "b", repliedToActiveConversation: true, activePeerConversationCount: 1, maxActive: 1 })).toBe("continue");
+  it("AC-33, FR-125: continues a Conversation when a participant replies to its last message", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: true, targetIsLastMessage: true, activePeerConversationCount: 1, maxActive: 1 })).toBe("continue");
   });
 
-  it("blocks C when B is active and C targets another branch", () => {
-    expect(decidePeerConversationBranch({ activeConversationId: "b", repliedToActiveConversation: false, activePeerConversationCount: 1, maxActive: 3 })).toBe("blocked");
+  it("AC-33, FR-125: blocks a participant who replies to a non-last message", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: true, targetIsLastMessage: false, activePeerConversationCount: 1, maxActive: 5 })).toBe("blocked");
   });
 
-  it("blocks D when A-B already has an active conversation", () => {
-    expect(decidePeerConversationBranch({ activeConversationId: "b", activePeerConversationCount: 1, maxActive: 2 })).toBe("blocked");
+  it("AC-33, FR-125: allows a third party to start a new Conversation from the last message", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: true, activePeerConversationCount: 1, maxActive: 2 })).toBe("new");
   });
 
-  it("allows a new A-B conversation when another pair is active and capacity remains", () => {
+  it("AC-33, FR-125: blocks a third party who replies to a non-last message", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: false, activePeerConversationCount: 1, maxActive: 5 })).toBe("blocked");
+  });
+
+  it("AC-33, FR-125: blocks replies to an inactive Conversation", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "inactive", senderIsParticipant: false, targetIsLastMessage: true, activePeerConversationCount: 0, maxActive: 5 })).toBe("blocked");
+  });
+
+  it("AC-33, FR-125: allows a second active Conversation for the same pair when capacity remains", () => {
     expect(decidePeerConversationBranch({ activePeerConversationCount: 1, maxActive: 2 })).toBe("new");
   });
 
-  it("blocks a new A-B conversation when the global capacity is full", () => {
+  it("AC-33, FR-125: blocks a new Conversation when the configured capacity is full", () => {
     expect(decidePeerConversationBranch({ activePeerConversationCount: 2, maxActive: 2 })).toBe("blocked");
   });
 
-  it("does not allow a second active conversation for the same pair even with capacity", () => {
-    expect(decidePeerConversationBranch({ activeConversationId: "b", repliedToActiveConversation: false, activePeerConversationCount: 1, maxActive: 5 })).toBe("blocked");
+  it("AC-33, FR-125: blocks a third party's new Conversation when capacity is full", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: true, activePeerConversationCount: 2, maxActive: 2 })).toBe("blocked");
   });
 });

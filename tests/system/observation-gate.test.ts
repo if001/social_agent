@@ -25,14 +25,14 @@ describe("peer observed Observation Gate", () => {
     expect(persistence.ignoredObservations).toMatchObject([{ gate: { decision: "ignore", failureReason: "Observation Gate is not configured" } }]);
   });
 
-  it("FR-94, FR-125: attaches an active peer Conversation before Agent Core", async () => {
+  it("AC-33, FR-94, FR-125: attaches an active peer Conversation before Agent Core", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    Object.assign(persistence, { activeConversation: () => Promise.resolve({ id: "shiro:active-conversation" }) });
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "shiro:active-conversation", status: "active", counterpartSubjectId: "aka", lastMessageId: "active-last" }) });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "続き", intention: "express" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }));
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };
-    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
-    const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "aka" } };
+    const runtime = new AgentRuntime({ destination: "shiro", defaultOutputDestination: "discord", queue, harness: { run }, persistence, subjects: { resolve: (actor) => actor?.id === "discord-aka" ? "aka" : undefined, actorIdsFor: () => ["discord-aka"] }, ids: new SequenceIdGenerator(["event-active-peer", "outbox-active-peer"]), now: () => new Date("2026-11-21T00:00:00.000Z") });
+    const peerEvent = { ...observed, id: "message-active-peer", payload: { ...observed.payload, addressing: "direct" as const, subjectId: "aka", replyContext: { channelId: "channel", messageId: "message-active-peer", referencedMessageId: "active-last" } } };
     await runtime.start(new AbortController().signal); await consume?.(peerEvent);
     const runInputs = run.mock.calls as unknown as readonly [AgentCoreInput][];
     expect(runInputs[0]?.[0].conversation).toEqual({ status: "active", counterpart: "aka" });

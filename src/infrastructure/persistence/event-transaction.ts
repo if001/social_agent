@@ -5,7 +5,7 @@ import type { IdGenerator, MemoryEmbedding } from "../../application/ports.js";
 import { MemoryWriteService, recordMemoryMutationFailure, type MemoryCandidate, type MemoryWriteOptions } from "./memory-write-repository.js";
 import { AgentStateRepository } from "./postgres.js";
 import type { PostgresUnitOfWork } from "./postgres.js";
-import { and, asc, eq, like, ne, sql } from "drizzle-orm";
+import { and, asc, eq, like, sql } from "drizzle-orm";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import { agentRuns, concernActivities, conversationMessages, conversationRouteDecisions, conversations, events, eventSubjects, memoryWebEvidence, messageProcessing, messageRelations, messageReceipts, messages, observationGateDecisions, outboxMessages, stateChanges, toolExecutions, webSnapshots } from "./schema.js";
 
@@ -56,10 +56,6 @@ export class PostgresEventTransaction {
         const responseIncrement = input.conversation.responseTurn === true ? 1 : 0;
         const burstIncrement = input.conversation.burstTurn === true ? 1 : 0;
         const threadKey = input.conversation.threadKey ?? "unknown";
-        if (input.conversation.status === "active" && input.conversation.counterpartSubjectId !== undefined && input.conversation.counterpartSubjectId !== userMainSubjectId) {
-          await client.update(conversations).set({ status: "inactive", updatedAt: now })
-            .where(and(eq(conversations.agentId, input.event.agentId), eq(conversations.status, "active"), eq(conversations.counterpartSubjectId, input.conversation.counterpartSubjectId), eq(conversations.threadKey, threadKey), ne(conversations.id, input.conversation.id)));
-        }
         await client.insert(conversations).values({ id: input.conversation.id, agentId: input.event.agentId, status: "active", threadKey, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: input.conversation.counterpartSubjectId }), responseTurnCount: responseIncrement, burstTurnCount: burstIncrement, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), lastActivityAt: now, startedEventId: input.event.id, lastEventId: input.event.id })
           .onConflictDoUpdate({ target: conversations.id, set: { status: sql`case when ${conversations.status} = 'active' and ${conversations.responseTurnCount} + ${responseIncrement} >= ${maxTurns} then 'inactive' else 'active' end`, threadKey, lastEventId: input.event.id, updatedAt: now, ...(input.conversation.counterpartSubjectId === undefined ? {} : { counterpartSubjectId: sql`coalesce(${conversations.counterpartSubjectId}, ${input.conversation.counterpartSubjectId})` }), responseTurnCount: sql`${conversations.responseTurnCount} + ${responseIncrement}`, burstTurnCount: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then 0 else ${conversations.burstTurnCount} + ${burstIncrement} end`, ...(input.conversation.replyCooldownUntil === undefined ? {} : { replyCooldownUntil: input.conversation.replyCooldownUntil }), ...(input.conversation.burstCooldownMs === undefined || burstIncrement === 0 ? {} : { burstCooldownUntil: sql`case when ${conversations.burstTurnCount} + ${burstIncrement} >= ${burstTurns} then ${new Date(now.getTime() + input.conversation.burstCooldownMs)} else ${conversations.burstCooldownUntil} end` }), lastActivityAt: now } });
         if (input.conversation.externalMessageId !== undefined) {
