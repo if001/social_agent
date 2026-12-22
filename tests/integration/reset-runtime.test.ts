@@ -25,6 +25,7 @@ describeDatabase("reset runtime", () => {
     await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input,output,completed_at) VALUES ('old-reflection',$1,0,'completed','{}','{}',now())", [config.agent.id]);
     await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value) VALUES ($1,'user-main','callName','known','reset-value')", [config.agent.id]);
     await pool.query("INSERT INTO background_experiences(id,agent_id,occurred_at,phase,place,relationship,action,feeling,outcome,lesson,importance) VALUES ('reset-background',$1,now(),'phase','place','relationship','action','feeling','outcome','lesson','normal')", [config.agent.id]);
+    await pool.query("INSERT INTO emotion_episodes(id,agent_id,emotion,target_kind,target_label,source_kinds,intensity,status,origin) VALUES ('reset-emotion',$1,'curiosity','event','reset',$2,40,'active','agent')", [config.agent.id, JSON.stringify(["external"])]);
     await pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ($1,'user-main','reset-cluster',1)", [config.agent.id]);
     await pool.query("INSERT INTO conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('reset-conversation',$1,'active','reset','user-main',now(),now())", [config.agent.id]);
     await pool.query("INSERT INTO messages(message_id,sender_id,created_at) VALUES ('reset-parent','user-main',now()),('reset-message',$1,now())", [config.agent.id]);
@@ -57,6 +58,7 @@ describeDatabase("reset runtime", () => {
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM reflection_runs")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_basic_knowledge")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM background_experiences")).rows[0]?.count).toBe("0");
+    expect((await pool.query<{ count: string }>("SELECT count(*) FROM emotion_episodes")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM person_topic_clusters")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversations")).rows[0]?.count).toBe("0");
     expect((await pool.query<{ count: string }>("SELECT count(*) FROM conversation_messages")).rows[0]?.count).toBe("0");
