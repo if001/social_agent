@@ -17,13 +17,16 @@ describeDatabase("peer conversation branch guard", () => {
     await database.prepare();
     const pool = database.pool;
     await pool.query("DELETE FROM app.outbox_messages WHERE agent_id='branch-a'");
-    await pool.query("DELETE FROM app.conversation_messages WHERE agent_id='branch-a'");
+    await pool.query("DELETE FROM app.conversation_messages WHERE conversation_id IN (SELECT id FROM app.conversations WHERE agent_id='branch-a')");
+    await pool.query("DELETE FROM app.message_processing WHERE agent_id='branch-a'");
+    await pool.query("DELETE FROM app.messages WHERE message_id='4'");
     await pool.query("DELETE FROM app.conversations WHERE agent_id='branch-a'");
     await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('branch-family','Branch') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('branch-a','branch-family') ON CONFLICT DO NOTHING");
     await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('branch-a',1) ON CONFLICT (agent_id) DO UPDATE SET version=1");
     await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,last_activity_at,updated_at) VALUES ('branch-a:active-peer','branch-a','active','discord:channel','b',$1,$1)", [fixtureInstant]);
-    await pool.query("INSERT INTO app.conversation_messages(agent_id,external_message_id,parent_known,conversation_id,direction,created_at) VALUES ('branch-a','4',true,'branch-a:active-peer','inbound',$1)", [fixtureInstant]);
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('4','b',$1) ON CONFLICT DO NOTHING", [fixtureInstant]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('branch-a:active-peer','4') ON CONFLICT DO NOTHING");
 
     const input = agentCoreInputFixture();
     input.run = { runId: "branch-run", eventId: "branch-event", agentId: "branch-a", occurredAt: fixtureInstant };
