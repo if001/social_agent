@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decidePeerConversationBranch } from "../../src/application/peer-conversation-branch.js";
-import { conversationActiveCounts, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
+import { conversationActiveCounts, conversationRecordTraces, conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 
 let clock = 0;
 const at = () => `2026-01-01T00:${String(clock++).padStart(2, "0")}:00.000Z`;
@@ -10,14 +10,18 @@ const message = (messageId: string, extra: Record<string, unknown> = {}) => ({ m
 describe("Conversation Tree CT patterns", () => {
   it("AC-38, NFR-12: CT-1 joins Agent processing into one message node", () => {
     const leaf = message("M2", { parentMessageId: "M1", conversationId: "a:conv", processingAgent: "a" });
-    const root = message("M1", { conversationId: "a:conv", conversationStatus: "active", conversationRootMessageId: "M1", processingAgent: "a" });
+    const root = message("M1", { conversationId: "a:conv", conversationStatus: "active", conversationRootMessageId: "M1", processingAgent: "a", eventId: "event-a", runId: "run-a" });
     const forest = conversationTree([
       root,
-      message("M1", { conversationId: "b:conv", conversationStatus: "active", conversationRootMessageId: "M1", processingAgent: "b" }),
+      message("M1", { conversationId: "b:conv", conversationStatus: "active", conversationRootMessageId: "M1", processingAgent: "b", eventId: "event-b", runId: "run-b" }),
       leaf
     ]);
     expect(forest).toHaveLength(1);
     expect(forest[0]?.records).toHaveLength(2);
+    expect(conversationRecordTraces(forest[0]?.records ?? [])).toEqual([
+      { agentId: "a", eventId: "event-a", runId: "run-a" },
+      { agentId: "b", eventId: "event-b", runId: "run-b" }
+    ]);
     expect(forest[0]?.children).toHaveLength(1);
     expect(forest[0]?.records).toEqual(expect.arrayContaining([
       expect.objectContaining({ processingAgent: "a", conversationId: "a:conv" }),
@@ -55,7 +59,14 @@ describe("Conversation Tree CT patterns", () => {
       message("B2", { parentMessageId: "B1", conversationId: "a:two", conversationStatus: "active" })
     ]);
     expect(forest).toHaveLength(2);
-    expect(conversationActiveCounts([{ status: "active", counterpart: "b" }, { status: "active", counterpart: "b" }]).botBot).toBe(2);
+    const conversations = [
+      { status: "active", counterpart: "b", responseTurns: 3, burstTurns: 2, burstCooldownUntil: "2026-01-01T00:10:00.000Z", replyCooldownUntil: "2026-01-01T00:08:00.000Z", messageCount: 4, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:09:00.000Z" },
+      { status: "active", counterpart: "b", responseTurns: 1, burstTurns: 0, messageCount: 2, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:07:00.000Z" }
+    ];
+    expect(conversationActiveCounts(conversations).botBot).toBe(2);
+    const summary = conversationSummary(conversations);
+    expect(summary.recent[0]).toMatchObject({ responseTurns: 3, burstTurns: 2, burstCooldownUntil: "2026-01-01T00:10:00.000Z", replyCooldownUntil: "2026-01-01T00:08:00.000Z" });
+    expect(summary.recent[1]).toMatchObject({ responseTurns: 1, burstTurns: 0 });
   });
 
   it("AC-38, NFR-12: CT-5 distinguishes a Conversation root from the reply-relation root", () => {

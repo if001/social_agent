@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-22
-status: doing
+status: done
 type: change
 plan: []
 requirements: [NFR-12]
@@ -44,14 +44,29 @@ Issue 406、407に依存する。Issue 408と統合テストで接続する。
 
 ## Acceptance criteria
 
-- [ ] AC-409-1: CT-1〜CT-12がDebug UI unit / integration testとして実装されている。
-- [ ] AC-409-2: Conversation Tree queryが新しい保存モデルを使用している。
-- [ ] AC-409-3: 同じ外部メッセージが1ノードとして表示される。
-- [ ] AC-409-4: Conversation status、Event / Run trace、rootの差が表示できる。
-- [ ] AC-409-5: Conversation表示から`direction`が削除されている。
-- [ ] AC-409-6: 関連unit / integration testが通る。
+- [x] AC-409-1: CT-1〜CT-12がDebug UI unit / integration testとして実装されている。
+- [x] AC-409-2: Conversation Tree queryが新しい保存モデルを使用している。
+- [x] AC-409-3: 同じ外部メッセージが1ノードとして表示される。
+- [x] AC-409-4: Conversation status、Event / Run trace、rootの差が表示できる。
+- [x] AC-409-5: Conversation表示から`direction`が削除されている。
+- [x] AC-409-6: 関連unit / integration testが通る。
 
 ## Tests
 
 - NFR-12: CT-1〜CT-12
 - NFR-12: Conversation Treeのqueryと画面表示
+
+## 上流への反映
+
+- `docs/DEBUG_UI.md`: CT-2に合わせてConversation Treeはすべてのメッセージrootを表示する記述へ更新し、CTのunit / integration testファイルを追記した。
+- `docs/TEST_STRATEGY.md`: AC-38の対応にSystem testを残し、実施したCT testのファイルを追記した。
+
+## 実装メモ
+
+- Conversation Tree queryは`messages` / `message_relations` / `conversation_messages` / `message_processing`から構成し、対象AgentのConversationと処理だけをjoinする。
+- 同じmessageは1nodeに集約し、各recordのConversation status、Conversation root、Event / Run traceを表示する。Conversation rootと返信ツリーrootは別の表示にした。
+- 送受信方向の`direction`をqueryとpage表示から削除した。
+- active Conversation数はbot-botのみを数えるhelperをpageで使用し、user-botを参考表示に分けた。
+- 親messageが取得範囲外の場合は、取得済みnodeから計算した`parentKnown`で親不明rootと表示する。
+- テスト: `tests/unit/conversation-tree.test.ts`, `tests/unit/debug-ui.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/system/active-conversation-preference.test.ts`。
+- レビュー記録: `docs/work/reviews/2026-12-22-issue-409.md`。

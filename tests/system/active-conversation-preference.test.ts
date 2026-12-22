@@ -32,7 +32,7 @@ describe("Conversation branch preference", () => {
     expect(persistence.events[0]?.correlationId).toBe("target-correlation");
   });
 
-  it("AC-33, FR-125: blocks a participant who replies to a non-last message", async () => {
+  it("CT-8, AC-33, FR-125: blocks a participant who replies to a non-last message", async () => {
     const input = agentCoreInputFixture();
     input.conversation = { status: "active" };
     const persistence = new InMemoryRuntimePersistence(() => input);
@@ -46,7 +46,7 @@ describe("Conversation branch preference", () => {
     expect(ran).toBe(false);
   });
 
-  it("AC-33, FR-125: lets a third party start a new Conversation from the last message", async () => {
+  it("CT-12, AC-33, FR-125: lets a third party start a new Conversation from the last message", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;

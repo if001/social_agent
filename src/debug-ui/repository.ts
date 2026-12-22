@@ -227,11 +227,12 @@ export class DebugUiRepository {
         JOIN messages m ON m.message_id=tree.message_id
         LEFT JOIN message_relations r ON r.child_message_id=m.message_id
         LEFT JOIN messages parent ON parent.message_id=r.parent_message_id
-        LEFT JOIN conversation_messages cm ON cm.message_id=m.message_id
-        LEFT JOIN conversations c ON c.id=cm.conversation_id
-        LEFT JOIN message_processing mp ON mp.message_id=m.message_id
+        LEFT JOIN conversation_messages cm ON cm.message_id=m.message_id AND cm.conversation_id IN (SELECT id FROM conversations WHERE agent_id=$1)
+        LEFT JOIN conversations c ON c.id=cm.conversation_id AND c.agent_id=$1
+        LEFT JOIN message_processing mp ON mp.message_id=m.message_id AND mp.agent_id=$1
         LEFT JOIN events e ON e.id=mp.event_id AND e.agent_id=mp.agent_id
         LEFT JOIN agent_runs run ON run.id=mp.run_id AND run.agent_id=mp.agent_id
+        WHERE cm.conversation_id IS NOT NULL
         ORDER BY m.created_at DESC,m.message_id DESC LIMIT 500`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* lifecycle activity totals */ COUNT(*) FILTER (WHERE ca.kind='created')::integer AS created,COUNT(*) FILTER (WHERE ca.kind='derived')::integer AS derived,COUNT(*) FILTER (WHERE ca.kind='focused')::integer AS focused,COUNT(*) FILTER (WHERE ca.kind='reviewed')::integer AS reviewed FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1`, [agentId]),
       this.query<QueryResultRow>(`SELECT /* dormant active Concerns */ c.id,c.focus,c.motive_kinds AS "motiveKinds",c.created_at AS "createdAt",MAX(ca.occurred_at) FILTER (WHERE ca.kind IN ('focused','reviewed')) AS "lastMeaningfulAt",MAX(ca.occurred_at) AS "lastActivityAt" FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.status='active' GROUP BY c.id ORDER BY "lastMeaningfulAt" NULLS FIRST,c.created_at,c.id LIMIT 50`, [agentId]),

@@ -34,6 +34,24 @@ export function conversationActiveCounts(conversations: readonly ConversationRow
   return { botBot, userBot, other: active.length - botBot - userBot };
 }
 
+
+/** Returns one Event/Run trace per distinct processing record. */
+export function conversationRecordTraces(records: readonly ConversationRow[]) {
+  const seen = new Set<string>();
+  const traces: { readonly agentId?: string; readonly eventId?: string; readonly runId?: string }[] = [];
+  for (const record of records) {
+    const agentId = typeof record.processingAgent === "string" && record.processingAgent.trim() !== "" ? record.processingAgent : undefined;
+    const eventId = typeof record.eventId === "string" && record.eventId.trim() !== "" ? record.eventId : typeof record.sourceEventId === "string" && record.sourceEventId.trim() !== "" ? record.sourceEventId : undefined;
+    const runId = typeof record.runId === "string" && record.runId.trim() !== "" ? record.runId : undefined;
+    if (eventId === undefined && runId === undefined) continue;
+    const key = `${agentId ?? ""}|${eventId ?? ""}|${runId ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    traces.push({ ...(agentId === undefined ? {} : { agentId }), ...(eventId === undefined ? {} : { eventId }), ...(runId === undefined ? {} : { runId }) });
+  }
+  return traces;
+}
+
 /** Builds an audit-only reply forest from persisted Discord message relations.
  * Every message root is shown, including lone roots and parent-unknown roots. */
 export function conversationTree(messages: readonly ConversationRow[]): readonly ConversationTreeNode[] {

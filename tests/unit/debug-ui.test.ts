@@ -64,6 +64,10 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("active Conversation（bot-bot）");
     expect(debugPage).toContain("conversationTree");
     expect(debugPage).not.toContain("primary.direction");
+    expect(debugPage).not.toContain("primary.parentKnown");
+    expect(debugPage).toContain("node.parentKnown");
+    expect(debugPage).toContain("recordLinks");
+    expect(debugPage).toContain("record.runId");
     expect(debugPage).toContain("Conversation root");
   });
 

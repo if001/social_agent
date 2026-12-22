@@ -1570,7 +1570,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ id: string; status: string }>("SELECT id,status FROM conversations WHERE agent_id='a' AND id IN ('a:newest-peer','a:stale-peer') ORDER BY id")).rows).toEqual([{ id: "a:newest-peer", status: "active" }, { id: "a:stale-peer", status: "active" }]);
   });
 
-  it("AC-33, FR-125: shares the last message as root when a third party starts a Conversation and keeps the original active", async () => {
+  it("CT-9, CT-12, AC-33, FR-125: shares the last message as root when a third party starts a Conversation and keeps the original active", async () => {
     await setConcerns("a", []);
     await pool.query("UPDATE conversations SET status='inactive' WHERE agent_id='a' AND status='active'");
     const now = new Date(fixtureInstant);
