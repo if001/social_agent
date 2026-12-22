@@ -1,0 +1,347 @@
+# Conversation Messageモデルの簡素化
+
+日付: 2026-12-22  
+状態: 設計メモ（方針。実装は別途）  
+関連: [ConversationとConcernのレイヤー整理](2026-12-12-conversation-concern-layers.md)、[REQUIREMENTS](../REQUIREMENTS.md)、[ARCHITECTURE](../ARCHITECTURE.md)
+
+## 方針
+
+Conversationの状態は`active | inactive`の2つだけとし、再開状態は持たない。Idle Gateの`resume`は残すが、メッセージモデルをその概念に合わせない。
+
+メッセージ、返信relation、Conversation所属、Agentごとの処理を分離し、次の冗長さをなくす。
+
+- 同じメッセージをAgentごとに複製する
+- 返信relationをAgentごとに複製する
+- 不要な責務を同じ行に混在させる
+- active Conversation数はbot同士の会話だけを数え、userとbotの会話を含めない
+
+## 現在の問題
+
+現在の`conversation_messages`は、同じ外部メッセージについてAgentごとに1行を持ち、次を同じ行に詰め込んでいる。
+
+```text
+conversation_messages
+  agent_id
+  external_message_id
+  conversation_id
+  parent_external_message_id
+  event_id
+  run_id
+```
+
+そのため、同じメッセージ本文と返信relationがAgentの数だけ複製される。Conversation所属、処理Event/Run、メッセージidentityの責務が混在している。
+
+## 会話の構造
+
+- 1つのConversationは2人の参与者だけを持つ
+- 3人以上の参与者を持つConversationは作らない
+- 会話は参与者間で交互に発言する
+- Conversationはroot messageを持つ
+  - rootはConversationを開始した最初のメッセージ
+  - rootの送信者が最初の発言者、以降は参与者と交互性で次発言者が決まる
+  - Conversation rootは、返信relation全体のrootとは限らない
+- 1つのConversationの途中で分岐しない
+  - 次の発言は常にそのConversationの最後のメッセージへの返信
+  - 過去のメッセージへ返信して同じConversationにbranchを作らない
+  - 新しいConversationを既存Conversationのメッセージから始められるのは、その時点で既存Conversationの最後のメッセージである場合だけ
+  - 新しいConversationを開始した後も、元のConversationは継続してよい
+  - その結果、共有メッセージは元Conversationでは内部メッセージ、新しいConversationではrootになり得る
+  - 返信relation全体は分岐し得るが、1つのConversationの内部では分岐しない
+  - 分岐禁止はそのConversationの参与者に適用する。参与者でないCは、最後のメッセージへ返信して新しいConversationを開始できる
+  - 複数Conversationが同じメッセージをrootとして開始することはあり得る。各Conversationはそこで始まり、内部では分岐しない
+
+## Idle Gate
+
+- `resume`は状態ではなく、Idle Gateが既存のactive Conversationを選ぶ判定
+- `ignore | initiate | resume`の3判定を維持する
+- `resume`は、次発言者が自分のactive Conversationだけを候補にする
+- 次発言者は、Conversation root、参与者、交互発言の順序から導出する
+- 「最後のメッセージ」はAgent全体の最新メッセージではなく、対象Conversation内の最後のメッセージ
+- 別Conversationでの自分の発言は、対象Conversationのresume可否に影響しない
+- TTL、maxTurns、cooldown、active上限は維持する
+- 候補はpeer単位ではなくConversation単位で扱う
+- 同一peerに複数activeがあり得るため、`candidateIndex`を維持する
+- `initiate`は新しいConversationを作る判定
+
+## データモデル
+
+メッセージidentity、返信relation、Conversation所属、Agentごとの処理を分ける。
+
+```text
+messages
+  message_id
+  sender_id
+  created_at
+
+message_relations
+  child_message_id
+  parent_message_id
+
+conversation_messages
+  conversation_id
+  message_id
+  PK(conversation_id, message_id)
+
+message_processing
+  agent_id
+  message_id
+  event_id
+  run_id
+  PK(agent_id, message_id)
+
+conversations
+  ...
+  root_message_id
+```
+
+- 同じ外部メッセージは`messages`に1行
+- 返信relationは`message_relations`に1行
+- 1つのメッセージは複数のConversationに属し得る
+- 同じAgentの複数Conversationが同じメッセージを共有する場合も、所属は複数行になる
+- Agentごとの処理Event / Runは`message_processing`に保持する
+- メッセージ本文は複製せず、既存のEvent / Run / Outboxから表示時に取得する
+- 親messageが保存前・取得範囲外・削除済みの場合は、親不明rootとして扱う
+- `parent_known`は持たない
+
+## Conversation Tree
+
+Conversation TreeはConversation行の親子ではなく、Discordの返信relationから作るメッセージのforestである。親子relationは`message_relations`、Conversation所属は`conversation_messages`、Agentごとの処理は`message_processing`から取得する。
+
+ここでいう返信relation全体は、全Agent・全Conversationのメッセージを`message_relations`で接続したforestを指す。1つのConversationではなく、複数のrootを持ち得る。以下のテストケースで「返信ツリーのroot」と書く場合は、対象の連結成分のrootを指す。
+
+### 基本テストケース
+
+**CT-1 同一メッセージは1ノード**
+
+入力: 同じ外部メッセージ`M1`がuser-botAとuser-botBの両方で処理されている。
+
+期待:
+
+- Treeに`M1`のノードは1つだけ
+- 2つのConversationのstatusとEvent/Runは、そのノードのrecordへjoinされる
+- Agentごとに`M1`のノードを複製しない
+
+**CT-2 複数rootと親不明root**
+
+入力: 独立した複数rootと、親messageが取得できないnodeがある。
+
+期待:
+
+- すべてrootとしてforestに現れる
+- 親不明nodeはparent unknown rootとして区別される
+- 存在しない親nodeを作らない
+
+### 3人のConversation Treeのテストケース
+
+参与者をuser、botA、botBとする。active Conversation数はbot同士の会話だけを数え、userとbotの会話は含めない。
+
+- bot同士の会話は`botA-botB`だけ
+- `active=2`は、ここではactiveな`botA-botB`Conversationが2本ある状態
+- `user-botA`と`user-botB`は存在してactiveでもよいが、active Conversation数に含めない
+- botAのactive数は、botAが所有する`botA-botB`Conversationの数
+- botBのactive数は、botBが所有する`botA-botB`Conversationの数
+- 以下のテストケースにuser-bot会話が含まれても、active Conversation数の期待値はbot同士の会話だけを数える
+
+3人から作れる2人会話のpairは次のとおり。active Conversation数に含まれるのは`botA-botB`だけである。
+
+- `user-botA` + `user-botB`
+- `user-botA` + `botA-botB`
+- `user-botB` + `botA-botB`
+- 同じpairを2本（同一peerのactive上限が2以上の場合）
+  - `user-botA` + `user-botA`
+  - `user-botB` + `user-botB`
+  - `botA-botB` + `botA-botB`
+
+**CT-3 user-botの2本が独立**
+
+入力:
+
+```text
+[user-botA] U1 -> A1 -> U2
+[user-botB] U3 -> B1
+```
+
+期待:
+
+- 2本の独立したrootがある
+- メッセージの共有も返信relationでの接続もない
+- 各Conversationがそれぞれのrootを持つ
+- user-botAとuser-botBはactiveでも、active Conversation数に含まれない
+
+**CT-4 bot同士の2本が独立**
+
+入力: 同一peerのactive上限が2以上で、`botA-botB`Conversationが2本あり、メッセージを共有しない。
+
+期待:
+
+- 2本の独立したrootがある
+- 各Conversationが独立したstatus、counter、cooldownを持つ
+- botAとbotBのactive Conversation数はそれぞれ2
+
+**CT-5 最後のメッセージへの返信で新しいConversationを開始**
+
+入力:
+
+```text
+[user-botA] U1 -> A1 -> U2 -> A3
+                                  └─[botA-botB] B1 -> A2
+```
+
+期待:
+
+- `B1`が`botA-botB`のConversation root
+- `B1`は`user-botA`の最後のメッセージ`A3`への返信
+- `user-botA`は`A3`で終わり、`B1`は`user-botA`に含まれない
+- この返信relationの連結成分のrootは`U1`
+
+**CT-6 同じメッセージを両方のrootとして共有**
+
+入力:
+
+```text
+U1（user-botAとuser-botBのroot）
+├─ A1（user-botA）
+└─ B1（user-botB）
+```
+
+期待:
+
+- `U1`は1つのnodeで、2つのConversationのrootになる
+- `A1`と`B1`はそれぞれのConversationに属する
+- `U1`のConversation所属は2つ
+- 3人全員が同じConversationに属するわけではない
+
+**CT-7 最後のメッセージを次のConversationのrootとして共有**
+
+入力:
+
+```text
+[user-botA]: U1 -> A1 -> U2 -> A3 -> U4 -> A5
+[botA-botB]: A3(root) -> B1 -> A4
+
+返信relation全体:
+U1 -> A1 -> U2 -> A3
+                    ├─ U4 -> A5（user-botAの継続）
+                    └─ B1 -> A4（botA-botB）
+```
+
+期待:
+
+- `U1`が`user-botA`のConversation root
+- `A3`が`botA-botB`のConversation root
+- `A3`は`botA-botB`の開始時点で`user-botA`の最後のメッセージ
+- `A3`は`botA-botB`のroot
+- `A3`は2つのConversationに属する
+- `botA-botB`の最初の発言者はbotA、次はbotB
+- この返信relationの連結成分のrootは`U1`
+- `user-botA`は`A3`の後も`U4 -> A5`で継続できる
+- `botA-botB`は`A3 -> B1 -> A4`で継続できる
+- `A3`の子は`U4`と`B1`に分岐するが、それぞれ別のConversationに属する
+
+**CT-8 途中のメッセージで分岐できない**
+
+入力:
+
+```text
+botA -> botB -> botA -> botB
+           ├─ 過去のbotBへbotAが返信
+           └─ 過去のbotAへbotBが返信
+```
+
+期待:
+
+- Conversationの参与者が、その時点の最後のメッセージでないメッセージへ返信した場合、同じConversationのbranchを作らない
+- そのメッセージを新しいConversationのrootにしない
+- 返信先はその時点のConversationの最後のメッセージだけ
+
+**CT-9 3人のConversationを作らない**
+
+入力: user、botA、botBの3人を参与者にするConversationを試みる。
+
+期待:
+
+- 1つのConversationに3人を含めない
+- 3人が返信ツリーに現れる場合は、複数の2人会話として現れる
+
+**CT-10 user-botをactive Conversation数に含めない**
+
+入力: botAが`user-botA`と`botA-botB`、botBが`user-botB`と`botA-botB`を持つ。
+
+期待:
+
+- botAのactive Conversation数は1（`botA-botB`）
+- botBのactive Conversation数は1（`botA-botB`）
+- `user-botA`と`user-botB`はactiveでも数えない
+- 2人会話スレッドとしては3本だが、active Conversation数は2ではない
+
+**CT-11 inactiveなConversationの履歴**
+
+入力: 返信relationを持つinactiveなConversationと、activeなConversationがある。
+
+期待:
+
+- inactiveなConversationのメッセージも返信ツリーに表示できる
+- active数にはinactiveなConversationを含めない
+
+**CT-12 第三者は最後のメッセージへ返信できる**
+
+入力:
+
+```text
+[botA-botB]: A1 -> B1 -> A2 -> B2
+[user-botB]: B2(root) -> U1
+
+返信relation全体:
+A1 -> B1 -> A2 -> B2
+                    ├─ A3（botA-botBの継続）
+                    └─ U1（user-botB）
+```
+
+期待:
+
+- botAとbotBは、`botA-botB`の途中のメッセージへ返信して分岐できない
+- 参与者でないuserは、最後のメッセージ`B2`へ返信して`user-botB`を開始できる
+- `B2`は`botA-botB`と`user-botB`の両方に属する
+- `B2`は`user-botB`のroot
+- `botA-botB`は`A3`で継続できる
+- `B2`の子は`A3`と`U1`に分岐するが、それぞれ別のConversationに属する
+- `user-botB`はactiveでも、active Conversation数に含めない
+
+## counters
+
+- `response_turn_count`: Agent自身の応答commitで増える
+- `burst_turn_count`: peer Conversationのturnで増える
+- いずれもAgentごとのConversationに保持する
+
+## 同一peerの複数active
+
+- 同一peerのactive上限は既存の`PEER_CONVERSATION_MAX_ACTIVE`を使う
+- 新しい環境変数は追加しない
+- `resume`はConversation候補のindexで対象を選ぶ
+- peer名だけでConversationを一意に決めない
+- 新しいrootはAgent全体のactive上限と同一peerのactive上限に空きがある場合だけ開始する
+
+## 要件・移行
+
+- FR-94 / FR-126 / ADR-26
+  - `resume`は残し、次発言者が自分かどうかで候補を選ぶ
+  - 次発言者はsenderとConversation rootから導出する
+- FR-125
+  - 同一peerのactive上限は`PEER_CONVERSATION_MAX_ACTIVE`
+  - active Conversation数はbot同士の会話だけを数え、user-bot会話を含めない
+  - turn / burst counterはAgentごとのConversationで計算する
+- NFR-12 / AC-27
+  - 返信relationの正本を`message_relations`へ置く
+  - Conversation Treeは返信先message IDを親として構成する
+- Issue 141のRuntime検証
+  - 次発言者をConversation rootと交互性から導出する
+
+実装では次を行う。
+
+- `messages`、`message_relations`、多対多のConversation所属、`message_processing`を追加する
+- 既存`conversation_messages`からメッセージ、送信者、返信relationをbackfillする
+- Conversation root messageを保存し、既存Conversationは開始メッセージからbackfillする
+- 既存counterの意味を維持し、Agent応答turn counterの名称は実装時に見直す
+- Debug UIのConversation Tree queryを`message_relations`ベースへ変更する
+- Idle Gateの候補生成、payload、Runtime検証、testを更新する
+- 既存のactive/inactive、turn、burst、TTL、cooldownの挙動を維持する

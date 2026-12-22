@@ -9,7 +9,7 @@ Debug UI は、Agent の Event 処理を**読み取り専用**で観測するた
 - どの Event が、どの入力で、どのように処理されたかを追う
 - Agent Core の判断と、その結果としての State / Concern / Memory の変化を分けて確認する
 - commit 後の配送・Experience Integration・予測・派生 Event を確認する
-- Conversation の Goal、status、counter、再開判断を確認する
+- Conversation の status、root、counter、再開判断を確認する
 - 不具合時に、どの処理段階で何が起きたかを特定する
 
 非目的:
@@ -127,7 +127,6 @@ History API を使い、back / reload でも同じページへ戻る。
 #### 2. Agent Core 前処理
 
 - 2-1. 受信 / Observation Gate
-- 2-2. Conversation Goal Composition（新規生成 / 再利用）
 - 2-3. Idle Conversation Gate
 - 2-4. 判断入力（Run 開始時の保存断面）
 
@@ -159,17 +158,14 @@ Event header に At a glance と前後 Event 移動を置く。At a glance に�
 ### 4.3 Conversations
 
 - Conversation Tree
-  - 返信メッセージの Goal（outbound reply の run Event の Composition。再利用時は source: reused / model_calls: 0）
-  - 返信スレッド
-  - 10スレッドごとのページング
-- active の内訳
-  - user-main / peer / other
-- Conversation Tree
-  - reply 親子
-  - 両側の Goal
+  - メッセージ単位のnodeと`message_relations`のreply親子
+  - Conversation rootと返信ツリーrootの区別
   - 親不明 root
   - message から Event 詳細へ
   - 10スレッドごとのページング
+- active Conversation数
+  - bot-botのみを数える
+  - user-botは参考表示として分け、active Conversation数に含めない
 - Idle Conversation Gate の判断履歴
 
 ### 4.4 Metrics
@@ -190,15 +186,14 @@ Event header に At a glance と前後 Event 移動を置く。At a glance に�
   - Mood変化回数
   - Feelingの回数・平均強度
 - Conversation
-  - active / completed / abandoned
+  - active / inactive
+  - active Conversation数（bot-botのみ）
   - user-main（active / total）
   - peer（active / total）
   - other
   - 平均メッセージ数・turn数・時間
   - 重複active thread
-  - Goal再利用
   - no-external-action
-  - mode
 - Self / Reflection
   - Reflection実行・成功・失敗
   - SelfChange数・対象
@@ -291,10 +286,15 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 
 ## 6. Conversation 表示
 
-- Conversation は Agent 所有の Goal / mode / status / counter / cooldown を表示する。
-- Conversation Tree は Discord の reply 親子を表示する。
+- Conversation は Agent 所有の status / root / counter / cooldown を表示する。Goalやmodeは持たない。
+- Conversation Tree はメッセージ単位のnodeと`message_relations`のreply親子を表示する。
+- 同じ外部メッセージをAgentごとに複数nodeとして表示せず、Conversation statusとEvent traceをnodeのrecordへ集約する。
 - 親が保存前・取得範囲外・削除済みの message は「親不明root」とする。
+- Conversation rootと返信ツリー全体のrootを区別する。
+- 送受信方向の表示は持たず、senderを表示する。
+- inactive Conversationのメッセージも履歴として表示できる。
 - 返信が続いた rally だけを表示する。
+- active Conversation数はbot-botのみを数え、user-botは含めない。
 - Idle Conversation Gate の `ignore | initiate | resume` を表示する。
 
 ## 7. 制約と既知の制限
@@ -313,7 +313,7 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
   - Agent ownership filter
   - HTML escape
   - Event の decision / commit / post-process
-  - Conversation Tree / Idle Gate / 親不明root
+  - Conversation Tree / CT-1〜CT-12 / Idle Gate / 親不明root
   - 4ページ shell と routing
   - summary helper の定義
 - page script の構文チェック
