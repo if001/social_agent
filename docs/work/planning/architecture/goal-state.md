@@ -6,7 +6,7 @@ Requirementsを満たすシステム構成、責務境界、データフロー�
 
 ## Deliverable
 
-`docs/ARCHITECTURE.md`
+`docs/D2/ARCHITECTURE.md`
 
 ## Scope
 

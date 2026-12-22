@@ -62,8 +62,8 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-40 | Scheduled Taskの各fieldとinstructionの記述責務を明確にする | docs/REQUIREMENTS.md |
-| MODIFIED | ADR-7 | Tool schema、skill、Scheduled Task fieldの責務分担を明確にする | docs/ARCHITECTURE.md |
+| MODIFIED | FR-40 | Scheduled Taskの各fieldとinstructionの記述責務を明確にする | docs/D2/REQUIREMENTS.md |
+| MODIFIED | ADR-7 | Tool schema、skill、Scheduled Task fieldの責務分担を明確にする | docs/D2/ARCHITECTURE.md |
 
 ## 影響範囲
 
@@ -71,8 +71,8 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| docs/REQUIREMENTS.md R7 | FR-40のScheduled Task要件 | field責務を追記する |
-| docs/ARCHITECTURE.md Event-driven autonomyとReflection | SchedulerとScheduled Taskの設計 | Tool schemaとskillの責務分担を追記する |
+| docs/D2/REQUIREMENTS.md R7 | FR-40のScheduled Task要件 | field責務を追記する |
+| docs/D2/ARCHITECTURE.md Event-driven autonomyとReflection | SchedulerとScheduled Taskの設計 | Tool schemaとskillの責務分担を追記する |
 | src/infrastructure/tools/scheduled-task-tools.ts | Toolと入力schemaのdescription、文字数制約 | 更新する |
 | tests/unit/scheduled-task-tools.test.ts | Scheduled Task Toolの公開動作 | schema定義と上限のテストを追加する |
 | skills/scheduled-task/SKILL.md | 期限到来後の実行規則 | 変更しない。予約時のfield記述規則を重複させないため |

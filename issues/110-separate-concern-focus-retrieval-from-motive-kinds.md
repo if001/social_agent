@@ -25,9 +25,9 @@ requires: agent
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-06 | Concernの検索では`focus`を意味検索の正本、`motiveKinds`を動機上の離散属性として扱う | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | FR-24 | experience batchからFocus Concernを束縛する候補取得の契約を明記する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-69 | concern-dueのFocus選択と派生判断の境界を明記する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-95 | Event後のFocus Concern選択との区別を明記する | docs/REQUIREMENTS.md |
+| MODIFIED | FR-24 | experience batchからFocus Concernを束縛する候補取得の契約を明記する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-69 | concern-dueのFocus選択と派生判断の境界を明記する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-95 | Event後のFocus Concern選択との区別を明記する | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -36,7 +36,7 @@ requires: agent
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-06 | Concernの概念・field意味 | 更新済み |
-| docs/REQUIREMENTS.md FR-8, FR-24, FR-69, FR-95 | lifecycle / 候補束縛契約 | 更新済み |
+| docs/D2/REQUIREMENTS.md FR-8, FR-24, FR-69, FR-95 | lifecycle / 候補束縛契約 | 更新済み |
 | spec/personal-agent-implementation-design-v2.md §12, §29 | RuntimeとLLMの検索責務 | 更新済み |
 | src/infrastructure/persistence/postgres-concern-embedding.ts | Concern retrieval embedding生成 | `focus`単独へ更新済み |
 | src/infrastructure/persistence/concern-reevaluation-batch-repository.ts | experience batchからのFocus Candidate取得 | batch全体をqueryにするhybrid候補取得へ更新済み |
@@ -71,7 +71,7 @@ requires: agent
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-06 | `focus`と`motiveKinds`の検索上の責務分離 | 反映済み |
 | spec/personal-agent-implementation-design-v2.md §12, §29 | 候補取得とAgent選好の詳細 | 反映済み |
-| docs/REQUIREMENTS.md FR-24, FR-69, FR-95 | Runtime候補束縛の要件 | 反映済み |
+| docs/D2/REQUIREMENTS.md FR-24, FR-69, FR-95 | Runtime候補束縛の要件 | 反映済み |
 
 ## Acceptance criteria
 

@@ -9,7 +9,7 @@ requires: agent
 
 # 370 AttentionCandidateへ感情・関係・報酬・予測の候補を統合する
 
-起点: [動機・感情・社会性・substrateのモデル](../docs/note/2026-12-19-motivation-emotion-sociality-model.md)
+起点: [動機・感情・社会性・substrateのモデル](../docs/work/notes/2026-12-19-motivation-emotion-sociality-model.md)
 
 ## Background
 

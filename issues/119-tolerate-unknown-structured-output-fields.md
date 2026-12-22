@@ -23,10 +23,10 @@ LLM は対象外の field を混入し得る。余分な field だけで Event E
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-13 | 未知 field を用途別の許可 field へ射影して破棄する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-65 | 共通出力正規化を構造化出力の境界に適用する | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-23 | JSON parser 後、未知 field を破棄してから検証する | docs/REQUIREMENTS.md |
-| ADDED | AC-26 | unknown field の破棄と既知 field 不正の保持を Contract test で検証する | docs/REQUIREMENTS.md |
+| MODIFIED | FR-13 | 未知 field を用途別の許可 field へ射影して破棄する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-65 | 共通出力正規化を構造化出力の境界に適用する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-23 | JSON parser 後、未知 field を破棄してから検証する | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-26 | unknown field の破棄と既知 field 不正の保持を Contract test で検証する | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -44,7 +44,7 @@ LLM は対象外の field を混入し得る。余分な field だけで Event E
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | FR-13、FR-65、NFR-23、AC-26 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-13、FR-65、NFR-23、AC-26 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更なし | 不要 |
 
 ## Scope

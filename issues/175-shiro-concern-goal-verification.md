@@ -9,7 +9,7 @@ requires: human
 
 # 175 shiro データで Concern 全経路と Goal 作成を検証する
 
-元計画：なし（`docs/note/2026-12-04-concern-goal-context.md`、Issue 172）
+元計画：なし（`docs/work/notes/2026-12-04-concern-goal-context.md`、Issue 172）
 
 ## Background
 
@@ -45,7 +45,7 @@ Concern 作成を軽量 Agent にするかを判断する。
   - 抽象語だけになっていないか
   - 既存 Concern / Goal の言い換えになっていないか
   - 80文字・1文・1目的
-- 結果を `docs/work/note/` に記録する
+- 結果を `docs/work/notes/` に記録する
 - Context Scout / 軽量 Agent の要否を判断する
 
 ## Out of scope
@@ -67,7 +67,7 @@ Concern 作成を軽量 Agent にするかを判断する。
 - shiro の本番 DB を read-only で使い、Concern 6経路・Goal 3ケースを生成した。
 - 本番書込みは行っていない。
 - Context Scout / 軽量 Agent は現時点では追加しない。
-- 詳細: `docs/work/note/2026-12-04-shiro-context-verification.md`
+- 詳細: `docs/work/notes/2026-12-04-shiro-context-verification.md`
 - レビュー: `docs/work/reviews/2026-12-04-issue-175.md`
 
 ## Acceptance criteria

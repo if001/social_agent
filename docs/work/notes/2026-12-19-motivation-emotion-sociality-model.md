@@ -2,7 +2,7 @@
 
 日付: 2026-12-19
 状態: 設計整理（設計判断を確定、実装詳細は分離）
-関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[ゴーストの創発と自己更新のメタ認知](2026-12-05-ghost-emergence-design.md)、[実装レビュー](../work/note/2026-12-19-emotion-concept-implementation-review.md)
+関連: [感情の概念整理](2026-12-19-emotion-concept.md)、[ゴーストの創発と自己更新のメタ認知](2026-12-05-ghost-emergence-design.md)、[実装レビュー](2026-12-19-emotion-concept-implementation-review.md)
 
 ## 目的と範囲
 

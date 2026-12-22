@@ -23,8 +23,8 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | NFR-12 | Conversation messageが返信先external message IDを正本として保存し、Debug UIがreply relationで木として観測表示できることを追加する | `docs/REQUIREMENTS.md` |
-| ADDED | AC-27 | Conversation TreeがGoal、mode、lifecycle、返信関係、Event traceへの導線を表示することを確認する | `docs/REQUIREMENTS.md` |
+| MODIFIED | NFR-12 | Conversation messageが返信先external message IDを正本として保存し、Debug UIがreply relationで木として観測表示できることを追加する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | AC-27 | Conversation TreeがGoal、mode、lifecycle、返信関係、Event traceへの導線を表示することを確認する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -32,7 +32,7 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` NFR-12 | Debug UIの観測責務 | 更新する |
+| `docs/D2/REQUIREMENTS.md` NFR-12 | Debug UIの観測責務 | 更新する |
 | `src/debug-ui/repository.ts` | Conversation / Eventを読取り専用で集める | Conversation Tree用read modelを追加する |
 | `src/debug-ui/conversation-view.ts` | Conversation表示の整形 | tree構築・要約関数を追加する |
 | `src/debug-ui/page.ts` | Debug UIページ | Conversation一覧にTree表示を追加する |
@@ -44,7 +44,7 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` NFR-12、AC-27 | Conversation Treeの観測表示 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` NFR-12、AC-27 | Conversation Treeの観測表示 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | Agentの認知・保存契約は変えない | 不要 |
 
 ## Scope

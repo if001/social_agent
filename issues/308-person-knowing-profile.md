@@ -38,7 +38,7 @@ basicCoverage / topicBreadth / topicDepth / personModelCoverageを
 
 ## Implementation notes
 
-- 数式と初期値は `docs/note/2026-12-14-knowing-stage-layers.md` に従う。
+- 数式と初期値は `docs/work/notes/2026-12-14-knowing-stage-layers.md` に従う。
 - self person_modelはprofile対象外。
 - clusterはsize 1から、topicはsize 2以上。
 - topicDepthとtopicBreadthは0..1に正規化する。

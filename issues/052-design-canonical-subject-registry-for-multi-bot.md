@@ -85,8 +85,8 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09 / C-18 / C-20に従う。一次仕様の変更は不要 | 不要 |
-| `docs/REQUIREMENTS.md` | peer subject、resolver、Discord peer配送 | 反映済み |
-| `docs/ARCHITECTURE.md` | peer設定所有・resolver・配送metadata境界 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | peer subject、resolver、Discord peer配送 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | peer設定所有・resolver・配送metadata境界 | 反映済み |
 
 ## C-17との整合
 

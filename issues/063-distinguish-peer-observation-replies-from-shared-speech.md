@@ -49,10 +49,10 @@ allowlist peerの非mention投稿は`message-received/peer/observed`として受
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-88 | `peer/observed`の共有発話・thread返信・mention配送を区別する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-76, FR-90 | 発話可能Eventと共通認知loopを維持したroute分離を明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-21 | social Action route tableを更新する | `docs/ARCHITECTURE.md` |
-| MODIFIED | Event overview | peer/observed配送表を更新する | `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
+| MODIFIED | FR-88 | `peer/observed`の共有発話・thread返信・mention配送を区別する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-76, FR-90 | 発話可能Eventと共通認知loopを維持したroute分離を明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-21 | social Action route tableを更新する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | Event overview | peer/observed配送表を更新する | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
 
 ## 影響範囲
 
@@ -64,9 +64,9 @@ allowlist peerの非mention投稿は`message-received/peer/observed`として受
 | `src/application/agent-runtime.ts` | route解決とOutbox payload | 更新する |
 | `src/infrastructure/ui/discord-adapter.ts` | mention / reply context配送 | 更新する |
 | `skills/social-message/SKILL.md` | observedでのAction選択 | 更新する |
-| `docs/REQUIREMENTS.md` | FR-76 / FR-88 / FR-90 | 更新する |
-| `docs/ARCHITECTURE.md` | ADR-21 | 更新する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 配送表 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-76 / FR-88 / FR-90 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | ADR-21 | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 配送表 | 更新する |
 | `tests/contract/discord-adapter.contract.test.ts` | Discord route | 更新する |
 | `tests/system/*` | Runtime route | 更新する |
 
@@ -75,9 +75,9 @@ allowlist peerの非mention投稿は`message-received/peer/observed`として受
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09 / C-16 / C-17と矛盾せず、配送routeの詳細化のため変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-76 / FR-88 / FR-90を更新 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-21を更新 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | peer/observed routeを更新 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-76 / FR-88 / FR-90を更新 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-21を更新 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | peer/observed routeを更新 | 反映済み |
 
 ## 実装メモ
 

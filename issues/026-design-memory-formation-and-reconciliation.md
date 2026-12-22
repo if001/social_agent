@@ -27,7 +27,7 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 
 ## Scope
 
-- A/Bの責務、入力境界、更新権限、監査単位、retry境界を`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md`へ定義する。
+- A/Bの責務、入力境界、更新権限、監査単位、retry境界を`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`へ定義する。
 - Aは最大16 Eventの未統合Event群からMemoryを**新規形成**し、古いEventで新しいMemoryを上書きしない方針を定義する。
 - Bは全Memory走査ではなく、再活性化selectorが選んだ少数のアンカーMemoryまたは関連クラスターを扱う方針を定義する。
 - `episodic`、`semantic` / `common-ground`、`self-related` / `self-change`の更新・分割・維持・矛盾の扱いを定義する。
@@ -63,8 +63,8 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-41, FR-42, FR-55, FR-57, FR-58, FR-60 | Reflection内のMemory処理をFormation / Reconciliationへ分離し、入力・更新・retry・RAG境界を明確化する | `docs/REQUIREMENTS.md` |
-| ADDED | FR-71, FR-72, FR-73, FR-74 | Memory Formation、Memory Reconciliation、再活性化selector、Event projectionの用語・要件 | `docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/AGENT_MOTIVATION_MODEL.md`、`docs/TEST_STRATEGY.md` |
+| MODIFIED | FR-41, FR-42, FR-55, FR-57, FR-58, FR-60 | Reflection内のMemory処理をFormation / Reconciliationへ分離し、入力・更新・retry・RAG境界を明確化する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-71, FR-72, FR-73, FR-74 | Memory Formation、Memory Reconciliation、再活性化selector、Event projectionの用語・要件 | `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -73,10 +73,10 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-03 / C-10 / C-15との整合 | 確認する。概念変更が必要な場合のみ承認を得る |
-| `docs/REQUIREMENTS.md` | A/Bの要件と更新権限 | 更新する |
-| `docs/ARCHITECTURE.md` | Event→Formation→Reactivation→Reconciliationの関係 | 更新する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | ReflectionとMemoryの関係図 | 更新する |
-| `docs/TEST_STRATEGY.md` | Formation / Reconciliation / Event projectionの検証境界 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | A/Bの要件と更新権限 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | Event→Formation→Reactivation→Reconciliationの関係 | 更新する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | ReflectionとMemoryの関係図 | 更新する |
+| `docs/D2/TEST_STRATEGY.md` | Formation / Reconciliation / Event projectionの検証境界 | 更新する |
 | `src/application/reflection.ts` | 現行batch / target契約 | 後続Issueで更新する |
 | `src/application/memory-write-service.ts` | create / update判定・時系列保護 | 後続Issueで更新する |
 | `src/infrastructure/persistence/postgres-retrieval-service.ts` | Memory RAGの流用範囲 | 後続Issueで更新要否を確定する |
@@ -86,10 +86,10 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | A/Bの責務・更新権限・RAG境界 | 反映済み |
-| `docs/ARCHITECTURE.md` | A/B処理とMemory種別ごとの更新経路 | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | MemoryとReflectionの関係図 | 反映済み |
-| `docs/TEST_STRATEGY.md` | A/BとEvent projectionの検証境界 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | A/Bの責務・更新権限・RAG境界 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | A/B処理とMemory種別ごとの更新経路 | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | MemoryとReflectionの関係図 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | A/BとEvent projectionの検証境界 | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更が必要な場合のみ | 不要（C-03 / C-10 / C-15の実装具体化） |
 
 ## 実装メモ

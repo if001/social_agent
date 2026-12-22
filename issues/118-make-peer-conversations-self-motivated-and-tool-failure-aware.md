@@ -45,11 +45,11 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | C-06, C-16, C-17 | Concernを単一の現在動機として形成・非active化し、Tool結果を発話・会話課題へ機械的に昇格させず、部分成功・外部制約・自律的な話題転換を扱う | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | FR-20, FR-21, FR-76, FR-87 | Tool失敗の会話上の扱い、Feelingによる継続・終了・脱線を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-90, FR-91, FR-94 | Conversation mode、Goalの分岐、会話Memory経由の文脈継承、継続／終了を定義する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-114 | Tool Resultの自然言語viewに意味分類を反映し、raw HTTP / provider errorをAgentへ直接公開しない | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-20, ADR-21, ADR-26 | Tool view、peer ingress、Conversation正本と会話Memory経由の文脈継承を同期する | `docs/ARCHITECTURE.md` |
-| MODIFIED | Event overview / Motivation model / Test strategy | Event flow、感情、会話モード、検証を同期する | `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`, `docs/AGENT_MOTIVATION_MODEL.md`, `docs/TEST_STRATEGY.md` |
+| MODIFIED | FR-20, FR-21, FR-76, FR-87 | Tool失敗の会話上の扱い、Feelingによる継続・終了・脱線を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-90, FR-91, FR-94 | Conversation mode、Goalの分岐、会話Memory経由の文脈継承、継続／終了を定義する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-114 | Tool Resultの自然言語viewに意味分類を反映し、raw HTTP / provider errorをAgentへ直接公開しない | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-20, ADR-21, ADR-26 | Tool view、peer ingress、Conversation正本と会話Memory経由の文脈継承を同期する | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | Event overview / Motivation model / Test strategy | Event flow、感情、会話モード、検証を同期する | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`, `docs/D2/AGENT_MOTIVATION_MODEL.md`, `docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -77,11 +77,11 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Tool失敗を会話目的へ誤変換しないことと、遊び・相手への好奇心を含む会話動機 | 承認済み |
 | `spec/personal-agent-implementation-design-v2.md` | Conversation Goal mode、Tool結果分類、Context Builderの詳細 | 承認済み |
-| `docs/REQUIREMENTS.md` | FR-20 / 21 / 76 / 87 / 90 / 91 / 94 / 114 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-20 / 21 / 26 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event とConversation flow | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | Feeling・Desire・Conversation Goalの関係 | 反映済み |
-| `docs/TEST_STRATEGY.md` | unit / integration / live検証 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-20 / 21 / 76 / 87 / 90 / 91 / 94 / 114 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-20 / 21 / 26 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event とConversation flow | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Feeling・Desire・Conversation Goalの関係 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | unit / integration / live検証 | 反映済み |
 
 ## Implementation notes
 

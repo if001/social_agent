@@ -9,7 +9,7 @@ requires: agent
 
 # 178 ゴースト定義を system prompt へ移し、Culture 依存を外す
 
-元計画：なし（`docs/note/2026-12-05-ghost-emergence-design.md`）
+元計画：なし（`docs/work/notes/2026-12-05-ghost-emergence-design.md`）
 
 ## Background
 

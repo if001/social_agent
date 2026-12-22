@@ -3,8 +3,8 @@
 ## Scope
 
 - Primary: `spec/personal-agent-concept-design-restructured-v2.md`
-- Downstream: `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`,
-  `docs/AGENT_MOTIVATION_MODEL.md`
+- Downstream: `docs/D2/REQUIREMENTS.md`, `docs/D2/ARCHITECTURE.md`,
+  `docs/D2/AGENT_MOTIVATION_MODEL.md`
 
 ## Mechanical trace
 

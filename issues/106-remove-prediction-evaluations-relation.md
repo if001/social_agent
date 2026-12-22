@@ -37,7 +37,7 @@ requires: agent
 | 種別 | ID | 内容 | 文書 |
 | --- | --- | --- | --- |
 | MODIFIED | C-50, C-54, C-62 | Predictionの監査正本とDebug読取りをJSONへ統合する | spec/prediction-error-design.md |
-| MODIFIED | NFR-7, NFR-8, NFR-11 | 監査・migration・schema正本を更新する | docs/REQUIREMENTS.md |
+| MODIFIED | NFR-7, NFR-8, NFR-11 | 監査・migration・schema正本を更新する | docs/D2/REQUIREMENTS.md |
 
 ## Acceptance criteria
 

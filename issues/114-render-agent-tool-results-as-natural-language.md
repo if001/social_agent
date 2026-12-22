@@ -28,8 +28,8 @@ Concern、Feeling、Moodを正規化した現在、Agent向けTool Resultには�
 |---|---|---|---|
 | MODIFIED | C-16 | Tool ResultはAgent向けに自然言語viewを返し、Tool入力・Runtime内部の構造と分離する | `spec/personal-agent-concept-design-restructured-v2.md` |
 | MODIFIED | C-21 | Tool結果の構造と表示viewの境界、enum表示フォールバックを実装設計に定める | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | FR-77 | Agentが後続Toolで対象を指定するために必要な安定参照だけを例外として公開できるよう、ID全面禁止の旧記述を置換する | `docs/REQUIREMENTS.md` |
-| ADDED | FR-114 | Agent向けTool Resultの自然言語view、参照値例外、enum変換フォールバックを定義する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-77 | Agentが後続Toolで対象を指定するために必要な安定参照だけを例外として公開できるよう、ID全面禁止の旧記述を置換する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-114 | Agent向けTool Resultの自然言語view、参照値例外、enum変換フォールバックを定義する | `docs/D2/REQUIREMENTS.md` |
 
 ## Scope
 
@@ -75,8 +75,8 @@ Concern、Feeling、Moodを正規化した現在、Agent向けTool Resultには�
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Tool Resultの自然言語viewと構造化出力の分離 | 承認済み |
 | `spec/personal-agent-implementation-design-v2.md` | Tool view rendererと最小参照値の詳細 | 承認済み |
-| `docs/REQUIREMENTS.md` | FR-77修正、FR-114追加 | 承認済み |
-| `docs/ARCHITECTURE.md` | Adapter / renderer責務の記載 | 承認済み |
+| `docs/D2/REQUIREMENTS.md` | FR-77修正、FR-114追加 | 承認済み |
+| `docs/D2/ARCHITECTURE.md` | Adapter / renderer責務の記載 | 承認済み |
 
 ## 完了記録
 

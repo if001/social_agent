@@ -21,9 +21,9 @@ Agent Core の flat structured output は `meaning`、`feeling`、`desire`、`ac
 |---|---|---|
 | MODIFIED | C-23 | Agent Core の評価を Feeling のみにし、Meaning を出力・継続入力から除く | spec/personal-agent-implementation-design-v2.md |
 | MODIFIED | C-17 | 最終 Action を `respond` と `no-external-action` の二種へ縮小する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | FR-17 | `respond` のみを配送 Action とし、拒否・非実行通知は本文表現として扱う | docs/REQUIREMENTS.md |
-| MODIFIED | FR-18, FR-19 | 拒否・非実行を`respond`へ統合し、Action集合を二種に縮小する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-45 | idle は `respond` を必須とする | docs/REQUIREMENTS.md |
+| MODIFIED | FR-17 | `respond` のみを配送 Action とし、拒否・非実行通知は本文表現として扱う | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-18, FR-19 | 拒否・非実行を`respond`へ統合し、Action集合を二種に縮小する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-45 | idle は `respond` を必須とする | docs/D2/REQUIREMENTS.md |
 
 ## Scope
 

@@ -41,7 +41,7 @@ requires: agent
   - idle / concern-dueの`respond.content`は共有channelへの自発発話。任意の`respond.peer { name, content }`は一意なallowlist peerへのmention。
   - Runtimeだけが宛先・Discord ID・channelを解決し、Adapterは現行allowlistで再検証する。
 - `RUNTIME_MAX_HOPS`を因果循環だけを止める機械的制約として維持する。連投、応答待ち、社会的な遠慮を抑制規則にしない。
-- `FR-16 / FR-33 / FR-47 / FR-59 / FR-76 / FR-77 / FR-82 / FR-88 / NFR-1 / NFR-8 / NFR-9 / NFR-10 / NFR-18`、`docs/ARCHITECTURE.md`、`docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`、関連skill契約を上記の正本へ更新する。旧#056はこの設計の実装Issueへ置換する扱いを明記する。
+- `FR-16 / FR-33 / FR-47 / FR-59 / FR-76 / FR-77 / FR-82 / FR-88 / NFR-1 / NFR-8 / NFR-9 / NFR-10 / NFR-18`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`、関連skill契約を上記の正本へ更新する。旧#056はこの設計の実装Issueへ置換する扱いを明記する。
 
 ## Out of scope
 
@@ -67,18 +67,18 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-16, FR-33, FR-47, FR-59, FR-76, FR-77, FR-82, FR-88 | 社会的受信を`message-received`へ統合し、interaction別policyを規定 | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-1, NFR-8, NFR-9, NFR-10, NFR-18 | 所有権、原子配送、再試行、hop、優先度の対象を更新 | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR / route table | Runtime、Context、skill、Outbox、Discord Adapterの責務を更新 | `docs/ARCHITECTURE.md` |
-| MODIFIED | Event overview | 社会Eventのライフサイクルを追記 | `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
+| MODIFIED | FR-16, FR-33, FR-47, FR-59, FR-76, FR-77, FR-82, FR-88 | 社会的受信を`message-received`へ統合し、interaction別policyを規定 | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-1, NFR-8, NFR-9, NFR-10, NFR-18 | 所有権、原子配送、再試行、hop、優先度の対象を更新 | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR / route table | Runtime、Context、skill、Outbox、Discord Adapterの責務を更新 | `docs/D2/ARCHITECTURE.md` |
+| MODIFIED | Event overview | 社会Eventのライフサイクルを追記 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
 
 ## 影響範囲
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | Event、skill、Tool、配送、経験統合要件 | 更新する |
-| `docs/ARCHITECTURE.md` | Event ingressとsocial route table | 更新する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 人間／peer受信と配送の概要 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | Event、skill、Tool、配送、経験統合要件 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | Event ingressとsocial route table | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 人間／peer受信と配送の概要 | 更新する |
 | `skills/` | 共通・human direct・peer direct・peer observationの契約 | 更新方針を定義する |
 | `issues/056-*.md` | 重複した旧配送計画 | #062へ置換する方針を記録する |
 
@@ -87,10 +87,10 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09 / C-16 / C-17が同じAgent Loopと他Agent Messageをすでに規定するため変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-1 / 16 / 33 / 48 / 59 / 76 / 82 / 88 / 90、NFR-18、ACを更新 | 反映済み |
-| `docs/ARCHITECTURE.md` | Event ingress、priority、Context、G1/G2、Outbox責務を更新 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 社会的入力・配送route tableを追記 | 反映済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 共通Loop、Tool境界、予測対象を更新 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-1 / 16 / 33 / 48 / 59 / 76 / 82 / 88 / 90、NFR-18、ACを更新 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | Event ingress、priority、Context、G1/G2、Outbox責務を更新 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 社会的入力・配送route tableを追記 | 反映済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 共通Loop、Tool境界、予測対象を更新 | 反映済み |
 
 ## 実装メモ
 

@@ -9,7 +9,7 @@ requires: agent
 
 # 179 SelfChange Memory による自己更新のメタ認知
 
-元計画：なし（`docs/note/2026-12-05-ghost-emergence-design.md`）
+元計画：なし（`docs/work/notes/2026-12-05-ghost-emergence-design.md`）
 
 ## Background
 

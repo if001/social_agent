@@ -51,9 +51,9 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-8 | 旧Concernを意味を保ってwriter契約へ収束させる保守経路を追加する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-7 | 既存Concern正規化をConcern Activityとして監査する | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-8 | dry-run、明示apply、楽観ロック、原子的更新を要求する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-8 | 旧Concernを意味を保ってwriter契約へ収束させる保守経路を追加する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-7 | 既存Concern正規化をConcern Activityとして監査する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-8 | dry-run、明示apply、楽観ロック、原子的更新を要求する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -61,7 +61,7 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` FR-8 / NFR-7 / NFR-8 | 既存データの収束・監査・適用境界 | commandの契約を追記する |
+| `docs/D2/REQUIREMENTS.md` FR-8 / NFR-7 / NFR-8 | 既存データの収束・監査・適用境界 | commandの契約を追記する |
 | `src/application/` | 正規化service / ports | 追加する |
 | `src/infrastructure/agent/` | 軽量構造出力model | 追加する |
 | `src/infrastructure/persistence/` | Concern読取り・楽観ロック更新・activity監査 | repositoryとして追加する |
@@ -74,7 +74,7 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | 既存データを現行C-06へ収束させる保守実装であり変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-8 / NFR-7 / NFR-8へ保守経路を追記 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-8 / NFR-7 / NFR-8へ保守経路を追記 | 反映済み |
 
 ## Acceptance criteria
 

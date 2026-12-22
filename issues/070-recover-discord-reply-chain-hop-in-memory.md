@@ -44,9 +44,9 @@ Redis、Bot間共有Map、通常投稿・新規mentionの因果復元を求め�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-88 | Discord reply chainだけは自Bot process内の短期Mapからcorrelation / hopを復元し、Map missは新規 ingressにする | `docs/REQUIREMENTS.md` |
-| MODIFIED | NFR-10 | hop上限をreply chainで実効化する短期メモリの寿命と非永続性を明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-21 | Discord ingressのreply-chain transport復元を記載する | `docs/ARCHITECTURE.md` |
+| MODIFIED | FR-88 | Discord reply chainだけは自Bot process内の短期Mapからcorrelation / hopを復元し、Map missは新規 ingressにする | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | NFR-10 | hop上限をreply chainで実効化する短期メモリの寿命と非永続性を明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-21 | Discord ingressのreply-chain transport復元を記載する | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -57,9 +57,9 @@ Redis、Bot間共有Map、通常投稿・新規mentionの因果復元を求め�
 | `src/infrastructure/ui/discord-adapter.ts` | outbound短期Map、inbound reply復元 | 更新する |
 | `src/infrastructure/ui/discord-js-gateway.ts` | reply message IDを受信metadataへ渡す | 更新しない（既に渡す） |
 | `src/application/agent-runtime.ts` | hop制限とoutbound envelope | 更新しない（既存の検証を使う） |
-| `docs/REQUIREMENTS.md` | FR-88、NFR-10 | 更新する |
-| `docs/ARCHITECTURE.md` | ADR-21 | 更新する |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 受信時のtransport説明 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-88、NFR-10 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | ADR-21 | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 受信時のtransport説明 | 更新する |
 | `tests/contract/discord-adapter.contract.test.ts` | reply chainのcorrelation / hop復元、Map miss / expiry | 更新する |
 
 ## 上流への反映
@@ -67,9 +67,9 @@ Redis、Bot間共有Map、通常投稿・新規mentionの因果復元を求め�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-20 / C-27のRuntime制約内にあるtransport実装詳細のため変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-88、NFR-10を更新 | 承認済み（本Issueの方針） |
-| `docs/ARCHITECTURE.md` | ADR-21を更新 | 承認済み（本Issueの方針） |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | reply chainのtransport説明を更新 | 承認済み（本Issueの方針） |
+| `docs/D2/REQUIREMENTS.md` | FR-88、NFR-10を更新 | 承認済み（本Issueの方針） |
+| `docs/D2/ARCHITECTURE.md` | ADR-21を更新 | 承認済み（本Issueの方針） |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | reply chainのtransport説明を更新 | 承認済み（本Issueの方針） |
 
 ## Acceptance criteria
 

@@ -9,7 +9,7 @@ requires: agent
 
 # 129 ConcernLifecycle.create の二段階 policy と generator を実装する
 
-元計画：なし（[設計メモ](../docs/work/note/2026-11-30-concern-lifecycle-consolidation.md) 起点）
+元計画：なし（[設計メモ](../docs/work/notes/2026-11-30-concern-lifecycle-consolidation.md) 起点）
 
 ## Background
 

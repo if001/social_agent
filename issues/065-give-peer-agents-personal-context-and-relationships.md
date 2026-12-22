@@ -56,10 +56,10 @@ allowlist peerは配送上だけ識別され、初期Relationshipは空である
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-33 | 相手文脈Toolをhuman / peer共通のcurrent interactionへ束縛する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-41, FR-42 | Reflectionがcanonical peer Relationshipを整理できるようにする | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-88, FR-90 | peer表示名、初期関係、peer固有の社会的文脈を明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | ADR-20, ADR-21 | ID-free peer viewと共通社会的文脈・関係更新を明記する | `docs/ARCHITECTURE.md` |
+| MODIFIED | FR-33 | 相手文脈Toolをhuman / peer共通のcurrent interactionへ束縛する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-41, FR-42 | Reflectionがcanonical peer Relationshipを整理できるようにする | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-88, FR-90 | peer表示名、初期関係、peer固有の社会的文脈を明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | ADR-20, ADR-21 | ID-free peer viewと共通社会的文脈・関係更新を明記する | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
 
@@ -80,8 +80,8 @@ allowlist peerは配送上だけ識別され、初期Relationshipは空である
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09 / C-16 / C-17の具体化であり変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-33 / FR-41 / FR-42 / FR-88 / FR-90を更新 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-20 / ADR-21を更新 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-33 / FR-41 / FR-42 / FR-88 / FR-90を更新 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-20 / ADR-21を更新 | 反映済み |
 
 ## 実装メモ
 

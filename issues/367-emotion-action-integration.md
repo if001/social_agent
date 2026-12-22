@@ -9,7 +9,7 @@ requires: agent
 
 # 367 EmotionEpisodeをAgent Core・Desire・Actionの閉ループへ組み込む
 
-起点: [感情の概念整理](../docs/note/2026-12-19-emotion-concept.md)
+起点: [感情の概念整理](../docs/work/notes/2026-12-19-emotion-concept.md)
 
 ## Background
 

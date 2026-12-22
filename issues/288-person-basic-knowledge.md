@@ -9,7 +9,7 @@ requires: agent
 
 # 288 PersonBasicKnowledgeを導入し、基本情報のcoverageをMemoryから抽出する
 
-起点: [RelationshipとPersonBasicKnowledgeの設計メモ](../docs/note/2026-12-13-person-knowledge-model.md)
+起点: [RelationshipとPersonBasicKnowledgeの設計メモ](../docs/work/notes/2026-12-13-person-knowledge-model.md)
 
 ## Background
 
@@ -48,9 +48,9 @@ Memoryを正本とし、基本情報のcoverageだけを持つPersonBasicKnowled
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | 追加 | PersonBasicKnowledge | docs/REQUIREMENTS.md |
-| MODIFIED | FR-94 | Memoryのhookとbasic coverageからDesireを決める | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-12 | Debug UIでbasic coverageを表示 | docs/REQUIREMENTS.md |
+| ADDED | 追加 | PersonBasicKnowledge | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-94 | Memoryのhookとbasic coverageからDesireを決める | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-12 | Debug UIでbasic coverageを表示 | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 

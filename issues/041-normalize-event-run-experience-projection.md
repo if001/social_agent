@@ -56,7 +56,7 @@ requires: agent
 
 ## 解消済みの停止理由
 
-- `docs/ARCHITECTURE.md`内でEvent Projectionの責務が一致していない。§Reflectionはagent所有権、Event ID、時刻、種別、subject、検索本文、embeddingをProjectionが持つとする一方、§永続化と運用保証はExperience summary hashに対応するembedding、model、状態だけを持つ従属indexとしている。
+- `docs/D2/ARCHITECTURE.md`内でEvent Projectionの責務が一致していない。§Reflectionはagent所有権、Event ID、時刻、種別、subject、検索本文、embeddingをProjectionが持つとする一方、§永続化と運用保証はExperience summary hashに対応するembedding、model、状態だけを持つ従属indexとしている。
 - ScopeにあるProjection縮小、Event subject relation、Experience Integration input重複、Tool / Prediction / Schedule / Web provenanceの削除対象列と参照先が列単位で未確定である。
 - 2026-11-14にユーザーが、正規化joinを優先する上記詳細設計とArchitecture修正を承認したため再開した。
 

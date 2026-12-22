@@ -43,10 +43,10 @@ peerの通常投稿に反応する動機は、返信義務や有用性ではな�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-16 / C-17の既存動機モデルの具体化であり変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-91の入力と判断軸 | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-21のGate境界 | 反映済み |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 社会的入力の動機判定 | 反映済み |
-| `docs/TEST_STRATEGY.md` | Self・Moodを含む検証方針 | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-91の入力と判断軸 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-21のGate境界 | 反映済み |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 社会的入力の動機判定 | 反映済み |
+| `docs/D2/TEST_STRATEGY.md` | Self・Moodを含む検証方針 | 反映済み |
 
 ## 実装メモ
 

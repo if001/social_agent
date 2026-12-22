@@ -60,4 +60,4 @@ requires: agent
 ## 上流への反映
 
 - `spec/personal-agent-implementation-design-v2.md`：Reflection Session監査保存を反映済み。
-- `docs/AGENT_MOTIVATION_MODEL.md`：親snapshot、selector、Tool trace relationの関係図を反映済み。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`：親snapshot、selector、Tool trace relationの関係図を反映済み。

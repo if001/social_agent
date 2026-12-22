@@ -45,7 +45,7 @@ requires: agent
 - `deep-agent-prompt.ts`の自律Event節へ、通知を沈黙の代替にしないこと、`no-external-action`を既定にしないことを追加する。
 - `contracts.ts`と`deep-agent-harness.ts`の`notify-no-execution` / `no-external-action` descriptionを更新する。
 - `tests/unit/agent-prompts.test.ts`へ、通常経路と通知の扱いのprompt testを追加する。
-- `docs/AGENT_MOTIVATION_MODEL.md`、`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/TEST_STRATEGY.md`を更新する。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md`を更新する。
 - `tests/system/internal-event.test.ts`、`tests/system/runtime-terminal.test.ts`への影響を確認する。既存の通知配送は変更しない。
 
 ## Acceptance criteria
@@ -71,11 +71,11 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | FR-45 | `idle`の再開間隔はActionに依存せず、promptが通知を通常会話の代替にしない | docs/REQUIREMENTS.md |
-| ADDED | AC-7 | 沈黙判断・通知後も通常間隔で再開し、promptが通知を通常経路の代替にしない | docs/REQUIREMENTS.md |
-| MODIFIED | FR-19 | `notify-no-execution`は実行対象を選ばなかった場合の運用通知であり、沈黙の代替にしない | docs/REQUIREMENTS.md |
-| MODIFIED | FR-21 | `no-external-action`を`idle`の既定Actionにしない | docs/REQUIREMENTS.md |
-| MODIFIED | FR-39 | 自律Eventの再開間隔はActionと独立する | docs/REQUIREMENTS.md |
+| ADDED | FR-45 | `idle`の再開間隔はActionに依存せず、promptが通知を通常会話の代替にしない | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-7 | 沈黙判断・通知後も通常間隔で再開し、promptが通知を通常経路の代替にしない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-19 | `notify-no-execution`は実行対象を選ばなかった場合の運用通知であり、沈黙の代替にしない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-21 | `no-external-action`を`idle`の既定Actionにしない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-39 | 自律Eventの再開間隔はActionと独立する | docs/D2/REQUIREMENTS.md |
 
 
 ## 影響範囲
@@ -96,10 +96,10 @@ requires: agent
 | tests/system/internal-event.test.ts | 自律Eventの再開 | 影響を確認する |
 | tests/system/runtime-terminal.test.ts | 通知Action | 影響を確認する |
 | tests/evaluation/evaluation-runner.test.ts | 評価集計 | 影響を確認する |
-| docs/AGENT_MOTIVATION_MODEL.md | 自律性とAction契約 | 更新する |
-| docs/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 更新する |
-| docs/ARCHITECTURE.md | Schedulerの再開間隔 | 更新する |
-| docs/TEST_STRATEGY.md | 検証対応 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 自律性とAction契約 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 更新する |
+| docs/D2/ARCHITECTURE.md | Schedulerの再開間隔 | 更新する |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 更新する |
 | spec/personal-agent-concept-design-restructured-v2.md | C-17 | 更新しない（Actionと沈黙の選択は既に許容） |
 | spec/personal-agent-implementation-design-v2.md | §13、§24、§25 | 更新しない（再開間隔・通知の扱いは実装判断） |
 
@@ -110,10 +110,10 @@ requires: agent
 | spec/personal-agent-concept-design-restructured-v2.md C-17 | 自律EventでTool利用と発話判断を独立させる。Action集合は変更しない | 不要 |
 | spec/personal-agent-implementation-design-v2.md §24 | Internal Eventの再評価 | 不要 |
 | spec/personal-agent-implementation-design-v2.md §25 | 自律Actionの契機 | 不要 |
-| docs/AGENT_MOTIVATION_MODEL.md | 沈黙と通知の扱い、再開間隔 | 反映済み |
-| docs/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 反映済み |
-| docs/ARCHITECTURE.md | Schedulerの再開間隔 | 反映済み |
-| docs/TEST_STRATEGY.md | 検証対応 | 反映済み |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 沈黙と通知の扱い、再開間隔 | 反映済み |
+| docs/D2/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 反映済み |
+| docs/D2/ARCHITECTURE.md | Schedulerの再開間隔 | 反映済み |
+| docs/D2/TEST_STRATEGY.md | 検証対応 | 反映済み |
 
 ## 実装メモ
 
@@ -121,6 +121,6 @@ requires: agent
 - promptの自律Event節へ、`respond` / `refuse`を通常経路とし、通知を発話の代替にせず、`no-external-action`を既定にしないことを追加した。
 - `notify-no-execution` / `no-external-action`のAction descriptionを更新した。
 - テスト: `tests/unit/scheduler.test.ts`、`tests/unit/agent-prompts.test.ts`。
-- 正の文書`docs/AGENT_MOTIVATION_MODEL.md`、`docs/REQUIREMENTS.md`、`docs/ARCHITECTURE.md`、`docs/TEST_STRATEGY.md`を更新した。
+- 正の文書`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md`を更新した。
 - 検証: typecheck、lint、unit 150件、system 42件が通過。
 - レビュー記録: [docs/work/reviews/2026-10-21-issue-003.md](../docs/work/reviews/2026-10-21-issue-003.md)

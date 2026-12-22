@@ -31,7 +31,7 @@
 | 1 | CRITICAL | A, D | 一次仕様の実装設計が、`Concern.description` / `whyItMatters`、`mood?: string`、Reflectionによる新規Concern作成を定義している。現行conceptの`focus` / `motiveKinds`、Mood vector、Reflectionは既存Concernのみ整理する規定と矛盾する。 | `spec/personal-agent-implementation-design-v2.md:144-160, 742-749` と `spec/personal-agent-concept-design-restructured-v2.md:245-292, 268` | 上流の一次仕様（要承認） |
 | 2 | HIGH | A, C | `idle`と`concern-formation` Skillが、削除済みの`whyItMatters`へConcern作成理由を置くよう指示している。またidleは、選択理由をDesireへ残すよう案内するが、Desireには根拠詳細を入れない現行契約と矛盾する。`concern_propose`の現行schemaは`focus` / `motiveKinds`のみなので、Skillを読んだAgentがschema不一致のTool入力を作り得る。 | `skills/idle/SKILL.md:12-13`、`skills/concern-formation/SKILL.md:13`、`src/domain/contracts.ts:27-33, 128-138` | 下流Skill / 実装 |
 | 3 | MEDIUM | D | コンセプト文書のFeeling節が「短い自然言語状態」と例文を残す一方、同じ節と実装は感情カテゴリと強度の構造化出力を正本にしている。出力の正本形式を読み手が誤解し得る。 | `spec/personal-agent-concept-design-restructured-v2.md:276-292`、`src/domain/contracts.ts:38-54` | 上流の一次仕様（要承認） |
-| 4 | MEDIUM | B, D | `AGENT_MOTIVATION_MODEL`と`ARCHITECTURE`のADR-23が旧`whyItMatters` / `description`契約を説明している。Debug UI本文にも旧fieldを読む死んだ要約関数が残る（後段で新field版に上書きされるため現状の画面動作は影響しない）。 | `docs/AGENT_MOTIVATION_MODEL.md:303`、`docs/ARCHITECTURE.md:53`、`src/debug-ui/page.ts:13,25-29` | 下流文書 / 実装 |
+| 4 | MEDIUM | B, D | `AGENT_MOTIVATION_MODEL`と`ARCHITECTURE`のADR-23が旧`whyItMatters` / `description`契約を説明している。Debug UI本文にも旧fieldを読む死んだ要約関数が残る（後段で新field版に上書きされるため現状の画面動作は影響しない）。 | `docs/D2/AGENT_MOTIVATION_MODEL.md:303`、`docs/D2/ARCHITECTURE.md:53`、`src/debug-ui/page.ts:13,25-29` | 下流文書 / 実装 |
 
 ## 整合している箇所
 

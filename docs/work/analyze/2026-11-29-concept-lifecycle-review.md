@@ -6,7 +6,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`docs/REQUIREMENTS.md`、`docs/AGENT_MOTIVATION_MODEL.md`、`docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
+| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
 | 観点 | 状態を持つことの適切さ、作成・更新・終了の循環、Agentのフローへの組み込み |
 | 対象外 | 個別の実装方式、schema の細部、テーブル設計 |
 

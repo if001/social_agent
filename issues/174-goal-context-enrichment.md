@@ -9,7 +9,7 @@ requires: agent
 
 # 174 Goal Composer の context と recentInteractions を修正する
 
-元計画：なし（`docs/note/2026-12-04-concern-goal-context.md`、Issue 172）
+元計画：なし（`docs/work/notes/2026-12-04-concern-goal-context.md`、Issue 172）
 
 ## Background
 

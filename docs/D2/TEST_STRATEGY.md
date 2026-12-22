@@ -1,6 +1,6 @@
 # Test Strategy
 
-本書は[`spec/`](../spec/)の概念と実装設計、[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)の動機・感情・行動モデルを、現在のコードと追加設計でどう検証するかを定める。過去文書の `old_docs/` は対象外である。
+本書は[`spec/`](../../spec/)の概念と実装設計、[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)の動機・感情・行動モデルを、現在のコードと追加設計でどう検証するかを定める。過去文書の `old_docs/` は対象外である。
 
 本書では、会話由来MemoryをConversation Memory、生成済みの背景経験をBackground Experience、`memory-update` EventをMemoryUpdate Event、G1/G2の評価をpredictionEvaluation、Reflectionの計画をreflection planと呼ぶ。
 

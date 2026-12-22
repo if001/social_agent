@@ -69,14 +69,14 @@ Concern Activityは因果IDだけを表示し、現在のConcernの説明との�
 | `src/debug-ui/page.ts` | Overviewパネルのブラウザ表示 | 更新する |
 | `src/debug-ui/repository.ts` | Overviewの読取り集合 | 変更しない。現在のStateとScheduled Taskを取得済み |
 | `tests/unit/debug-ui.test.ts` | Debug UI表示・読取り契約 | 更新する |
-| `docs/REQUIREMENTS.md` | 読取り専用監査の要件 | 更新しない。表示項目の具体化であり要件変更なし |
+| `docs/D2/REQUIREMENTS.md` | 読取り専用監査の要件 | 更新しない。表示項目の具体化であり要件変更なし |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | なし。認知・永続化の意味を変えない | 不要 |
-| `docs/REQUIREMENTS.md` | なし。NFR-12の読取り専用監査範囲内 | 不要 |
+| `docs/D2/REQUIREMENTS.md` | なし。NFR-12の読取り専用監査範囲内 | 不要 |
 
 ## 実装メモ
 

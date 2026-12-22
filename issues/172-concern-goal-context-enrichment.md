@@ -9,7 +9,7 @@ requires: human
 
 # 172 Concern / Goal の context 不足と Context Scout の段階導入を検討する
 
-元計画：なし（`docs/note/2026-12-04-concern-goal-context.md`）
+元計画：なし（`docs/work/notes/2026-12-04-concern-goal-context.md`）
 
 ## Background
 
@@ -74,7 +74,7 @@ prompt だけでなく、生成前の入力に具体物が不足している。
 
 ## 実装メモ（完了）
 
-- `docs/note/2026-12-04-concern-goal-context.md` に方針を記録した。
+- `docs/work/notes/2026-12-04-concern-goal-context.md` に方針を記録した。
 - Context Scout は第一段階では導入しない。
 - 実装を Issue 173 / 174、検証を Issue 175 に分割した。
 - レビュー: 設計判断のみのため個別レビューなし。

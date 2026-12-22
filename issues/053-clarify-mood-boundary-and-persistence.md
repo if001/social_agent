@@ -54,9 +54,9 @@ shiroの`agent_states.mood`に、探索テーマ、Concernの進展、ユーザ�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-9 | Moodの保存対象・境界・上限を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-41 | Self / Mood ReflectorのMood統合契約を明確化する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-82 | Experience IntegrationのMood候補契約を明確化する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-9 | Moodの保存対象・境界・上限を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-41 | Self / Mood ReflectorのMood統合契約を明確化する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-82 | Experience IntegrationのMood候補契約を明確化する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -77,4 +77,4 @@ shiroの`agent_states.mood`に、探索テーマ、Concernの進展、ユーザ�
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | C-07の既存定義に従う | 不要 |
-| `docs/REQUIREMENTS.md` | FR-9 / FR-41 / FR-82のMood境界 | 完了 |
+| `docs/D2/REQUIREMENTS.md` | FR-9 / FR-41 / FR-82のMood境界 | 完了 |

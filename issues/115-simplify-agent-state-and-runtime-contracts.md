@@ -35,9 +35,9 @@ requires: agent
 | MODIFIED | C-10 | Conversation Memoryを短い検索可能な経験テキストとID根拠へ収束し、importance等の重複説明fieldを持たない | `spec/personal-agent-concept-design-restructured-v2.md` |
 | MODIFIED | C-20, C-21, C-22, C-23, C-24 | Event監査Record、Runtime Context、Agent向けPrompt view、構造化出力を別契約にする | `spec/personal-agent-implementation-design-v2.md` |
 | MODIFIED | C-25 | IDで辿れる根拠・状態遷移は残し、説明だけの更新理由をReflection / Memory監査の必須正本から外す | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | FR-6, FR-10, FR-12, FR-43, FR-47, FR-58, FR-77, FR-89, FR-93 | 上記の最小契約とTool / Prompt / persistence境界へ整合させる | `docs/REQUIREMENTS.md` |
-| ADDED | FR-115 | Agent CoreのPrompt view、Runtime完全Record、監査Recordを混同せず、モデルには短い時系列recent viewだけを渡す | `docs/REQUIREMENTS.md` |
-| ADDED | FR-116 | IDで辿る因果・状態遷移・冪等性を除き、更新理由だけの自由文監査fieldを正本に持たない | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-6, FR-10, FR-12, FR-43, FR-47, FR-58, FR-77, FR-89, FR-93 | 上記の最小契約とTool / Prompt / persistence境界へ整合させる | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-115 | Agent CoreのPrompt view、Runtime完全Record、監査Recordを混同せず、モデルには短い時系列recent viewだけを渡す | `docs/D2/REQUIREMENTS.md` |
+| ADDED | FR-116 | IDで辿る因果・状態遷移・冪等性を除き、更新理由だけの自由文監査fieldを正本に持たない | `docs/D2/REQUIREMENTS.md` |
 
 ## Scope
 
@@ -125,9 +125,9 @@ requires: agent
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Self / Scheduled Task / Memoryの概念契約 | 更新する |
 | `spec/personal-agent-implementation-design-v2.md` | State schema、Event、Recent view、Memory、Agent Core input、Scheduled Task、Reflection | 更新する |
-| `docs/REQUIREMENTS.md` | FR-6 / 10 / 12 / 43 / 47 / 58 / 77 / 89 / 93 と新規FR | 更新する |
-| `docs/ARCHITECTURE.md` | Context builder、repository、MemoryWriteService、監査境界 | 更新する |
-| `docs/AGENT_MOTIVATION_MODEL.md` | recent viewとMemory / Concernの責務 | 更新する |
+| `docs/D2/REQUIREMENTS.md` | FR-6 / 10 / 12 / 43 / 47 / 58 / 77 / 89 / 93 と新規FR | 更新する |
+| `docs/D2/ARCHITECTURE.md` | Context builder、repository、MemoryWriteService、監査境界 | 更新する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | recent viewとMemory / Concernの責務 | 更新する |
 | `src/domain/*`, `src/application/*` | canonical schema、prompt contract、runtime検証 | 更新する |
 | `src/infrastructure/agent/*` | prompt view、harness、Skill routing、renderer | 更新する |
 | `src/infrastructure/persistence/*`, `src/db/schema.ts` | repository、Drizzle schema、migration | 更新する |
@@ -147,6 +147,6 @@ requires: agent
 |---|---|---|
 | `spec/personal-agent-concept-design-restructured-v2.md` | Self / Task / Memoryを少数の意味的正本へ収束 | 承認済み |
 | `spec/personal-agent-implementation-design-v2.md` | Record / Context / Prompt view、監査field、移行の詳細 | 承認済み |
-| `docs/REQUIREMENTS.md` | FR-115 / FR-116と既存FRの修正 | 承認済み |
-| `docs/ARCHITECTURE.md` | repository / prompt / persistence境界 | 承認済み |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 動機モデルから見た最小状態 | 承認済み |
+| `docs/D2/REQUIREMENTS.md` | FR-115 / FR-116と既存FRの修正 | 承認済み |
+| `docs/D2/ARCHITECTURE.md` | repository / prompt / persistence境界 | 承認済み |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 動機モデルから見た最小状態 | 承認済み |

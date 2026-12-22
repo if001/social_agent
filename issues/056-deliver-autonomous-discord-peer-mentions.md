@@ -80,5 +80,5 @@ allowlist Botへの返信だけでなく、idle等でAgentが自発的に許可�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | FR-77 / FR-88 | 反映済み（052） |
-| `docs/ARCHITECTURE.md` | ADR-20 / ADR-21 | 反映済み（052） |
+| `docs/D2/REQUIREMENTS.md` | FR-77 / FR-88 | 反映済み（052） |
+| `docs/D2/ARCHITECTURE.md` | ADR-20 / ADR-21 | 反映済み（052） |

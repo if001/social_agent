@@ -80,7 +80,7 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | #061 | 要件・Architecture・skill契約 | 完了後に着手可能 |
-| `docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 実装との差分がないことを確認 | #061に従う |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 実装との差分がないことを確認 | #061に従う |
 
 ## 実装メモ
 

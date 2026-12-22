@@ -48,7 +48,7 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-77 | 永続ID非露出を全LLM Toolに適用する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-77 | 永続ID非露出を全LLM Toolに適用する | `docs/D2/REQUIREMENTS.md` |
 
 ## 影響範囲
 
@@ -65,8 +65,8 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | C-09に従う。一次仕様変更不要 | 不要 |
-| `docs/REQUIREMENTS.md` | FR-77の既存文言で要求済み | 反映済み |
-| `docs/ARCHITECTURE.md` | ADR-20の既存文言で設計済み | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-77の既存文言で要求済み | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | ADR-20の既存文言で設計済み | 反映済み |
 
 
 ## 実装メモ
@@ -81,8 +81,8 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/` | FR-77の既存のRuntime発行参照例外に合わせ、一次仕様変更なし | 不要 |
-| `docs/TEST_STRATEGY.md` | FR-77の検証対象に`tests/unit/model-tool-references.test.ts`を追加 | 反映済み |
-| `docs/ARCHITECTURE.md` | 既存のADR-20（Runtime発行参照の限定公開）で整合 | 不要 |
+| `docs/D2/TEST_STRATEGY.md` | FR-77の検証対象に`tests/unit/model-tool-references.test.ts`を追加 | 反映済み |
+| `docs/D2/ARCHITECTURE.md` | 既存のADR-20（Runtime発行参照の限定公開）で整合 | 不要 |
 
 ## レビュー
 

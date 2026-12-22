@@ -27,7 +27,7 @@ Agent Coreは今回のMeaning / Feeling / Desire / Actionを確定し、応答co
 - 応答commit後に動くExperience Integrationの入力、専用schema、失敗隔離、監査記録を追加する
 - IntegrationのMemoryIntentへperspective / purposeを設定し、話者subjectとの対応を保存層で適用する
 - Integrationが提案したRelationship、Mood、Memoryを楽観ロックとMemoryWriteServiceを通じて永続化する
-- `docs/AGENT_MOTIVATION_MODEL.md`、予測誤差設計、実装設計を新しい責務境界へ更新する
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`、予測誤差設計、実装設計を新しい責務境界へ更新する
 - debug UIでIntegrationの入力、判断、適用結果、失敗を追跡できるようにする
 
 ## Out of scope
@@ -40,7 +40,7 @@ Agent Coreは今回のMeaning / Feeling / Desire / Actionを確定し、応答co
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | 追加 | AgentCore後のExperience IntegrationがMemory、Relationship、Moodの持続的更新を判断し、応答commit後に適用する | spec/personal-agent-concept-design-restructured-v2.md、docs/AGENT_MOTIVATION_MODEL.md |
+| ADDED | 追加 | AgentCore後のExperience IntegrationがMemory、Relationship、Moodの持続的更新を判断し、応答commit後に適用する | spec/personal-agent-concept-design-restructured-v2.md、docs/D2/AGENT_MOTIVATION_MODEL.md |
 | MODIFIED | C-16 | 小さなAgent Loopを維持しつつ、Experience Integrationを保存判断専用の後続処理として位置づける | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | C-03 | 経験からMemory、Relationship、Moodへ反映する経路をExperience IntegrationとReflectionへ明確化する | spec/personal-agent-concept-design-restructured-v2.md |
 
@@ -52,7 +52,7 @@ Agent Coreは今回のMeaning / Feeling / Desire / Actionを確定し、応答co
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md §3, §16, §25 | 経験の長期反映、Agent Loop、Reflectionの責務 | 更新する |
 | spec/prediction-error-design.md §5, §6, §7 | MainAgent rememberとMemoryUpdate Eventの経路 | 更新する |
-| docs/AGENT_MOTIVATION_MODEL.md | 状態遷移図、State Patch、MemoryUpdate Event | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 状態遷移図、State Patch、MemoryUpdate Event | 更新する |
 | src/domain/contracts.ts | AgentCore output / MemoryIntent schema | 更新する |
 | src/application/agent-runtime.ts | AgentCore後の非同期処理起動 | 更新する |
 | src/application/agent-state-patch.ts | AgentCore patch適用 | 更新する |
@@ -67,7 +67,7 @@ Agent Coreは今回のMeaning / Feeling / Desire / Actionを確定し、応答co
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md C-03, C-16 | Experience Integrationの責務とReflectionとの差分 | 反映する |
 | spec/prediction-error-design.md | MemoryIntentの起点と非同期適用経路 | 反映する |
-| docs/AGENT_MOTIVATION_MODEL.md | 状態遷移と用語 | 反映する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | 状態遷移と用語 | 反映する |
 
 ## Implementation notes
 

@@ -34,7 +34,7 @@ Issue #109 と #101 は、Feelingを構造化した感情カテゴリと強度�
 
 - `spec/`内のFeeling、Desire、Concern、Mood、Reflectionの旧契約を現行concept specと一致させる。
 - 現在読まれるSkillとAgent prompt / schema descriptionを確認し、旧field・旧schemaの案内を削除する。
-- `docs/AGENT_MOTIVATION_MODEL.md`、`docs/ARCHITECTURE.md`、Debug UIの死んだ旧field投影を現行契約へ揃える。
+- `docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/ARCHITECTURE.md`、Debug UIの死んだ旧field投影を現行契約へ揃える。
 - 旧fieldが新しいmodel-facing prompt / JSON Schema / Tool descriptionに含まれないことを自動testで検証する。
 
 ## Out of scope

@@ -32,7 +32,7 @@ PersonKnowingProfileからname-gap / basic-gap / person-depth / concernの強さ
 
 ## Implementation notes
 
-数式と初期値は `docs/note/2026-12-14-knowing-stage-layers.md` に従う。
+数式と初期値は `docs/work/notes/2026-12-14-knowing-stage-layers.md` に従う。
 MoodはDrive scoreへ混ぜない。
 
 ## Acceptance criteria

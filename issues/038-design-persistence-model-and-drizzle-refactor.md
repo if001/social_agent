@@ -51,9 +51,9 @@ requires: human
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | 追加 | 永続化データの正本・派生index・監査record・現在状態の所有権と参照規則 | `docs/ARCHITECTURE.md`、`docs/REQUIREMENTS.md` |
-| ADDED | 追加 | Drizzleを通常DBアクセスの標準とし、PostgreSQL固有queryを限定例外とする実装規則 | `docs/ARCHITECTURE.md`、`docs/TEST_STRATEGY.md` |
-| MODIFIED | NFR-7 / NFR-8 | 監査性・atomic commitを維持したschema移行、backfill、repository検証 | `docs/REQUIREMENTS.md`、`docs/TEST_STRATEGY.md` |
+| ADDED | 追加 | 永続化データの正本・派生index・監査record・現在状態の所有権と参照規則 | `docs/D2/ARCHITECTURE.md`、`docs/D2/REQUIREMENTS.md` |
+| ADDED | 追加 | Drizzleを通常DBアクセスの標準とし、PostgreSQL固有queryを限定例外とする実装規則 | `docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md` |
+| MODIFIED | NFR-7 / NFR-8 | 監査性・atomic commitを維持したschema移行、backfill、repository検証 | `docs/D2/REQUIREMENTS.md`、`docs/D2/TEST_STRATEGY.md` |
 
 ## 影響範囲
 
@@ -68,18 +68,18 @@ requires: human
 | `src/debug-ui/repository.ts` | 監査・派生recordの読取り | schema責務確定後に更新 |
 | `scripts/` | embedding backfill、運用DB操作 | migration / 管理用途を除きrepositoryを利用するか判断 |
 | `tests/integration/`、`tests/live/` | 実migration、transaction、監査、RAGの検証 | 後続実装Issueで更新 |
-| `docs/ARCHITECTURE.md` §永続化と運用保証 | PostgreSQLの正本、監査、commit境界 | 設計決定後に更新 |
-| `docs/REQUIREMENTS.md` NFR-7 / NFR-8 | 監査・atomic commit | 設計決定後に更新 |
-| `docs/TEST_STRATEGY.md` | 実PostgreSQL integration / migration検証 | 設計決定後に更新 |
+| `docs/D2/ARCHITECTURE.md` §永続化と運用保証 | PostgreSQLの正本、監査、commit境界 | 設計決定後に更新 |
+| `docs/D2/REQUIREMENTS.md` NFR-7 / NFR-8 | 監査・atomic commit | 設計決定後に更新 |
+| `docs/D2/TEST_STRATEGY.md` | 実PostgreSQL integration / migration検証 | 設計決定後に更新 |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `spec/personal-agent-implementation-design-v2.md` | Runtime Persistenceの責務境界に、正本・派生index・監査recordの規則を追加するか判断 | 承認待ち |
-| `docs/REQUIREMENTS.md` | 永続化・ORM・移行不変条件を要件化 | 承認待ち |
-| `docs/ARCHITECTURE.md` | table責務、repository境界、PostgreSQL専用query例外を追加 | 承認待ち |
-| `docs/TEST_STRATEGY.md` | schema migration、backfill、実DBでの整合性検証を追加 | 承認待ち |
+| `docs/D2/REQUIREMENTS.md` | 永続化・ORM・移行不変条件を要件化 | 承認待ち |
+| `docs/D2/ARCHITECTURE.md` | table責務、repository境界、PostgreSQL専用query例外を追加 | 承認待ち |
+| `docs/D2/TEST_STRATEGY.md` | schema migration、backfill、実DBでの整合性検証を追加 | 承認待ち |
 
 ## Implementation notes
 
@@ -112,7 +112,7 @@ requires: human
 
 ## 実装メモ
 
-- 詳細設計案：`docs/work/note/2026-11-14-persistence-model-design.md`。
+- 詳細設計案：`docs/work/notes/2026-11-14-persistence-model-design.md`。
 - 後続Issue：#039（正の文書反映）、#040（Drizzle境界）、#041（Event / Run / Experience / Projection）、#042（Reflection監査）、#043（導出可能所有者列）、#044（CRUD移行）、#045（実DB切替）。
 - 過去Debug UIの完全互換は非目標とし、新writer切替後のEvent traceだけを表示する。既存データについては、active State、Memory、Schedule、Outbox、未完了Experience Integration / G3 / Reflectionと、検索・外部キー整合性に必要な派生dataだけをmigration対象とする。
 - 独立レビュー：`docs/work/reviews/2026-11-14-issue-038.md`。

@@ -26,10 +26,10 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-37 | Integrationへ渡すTool結果を共通投影の証拠だけに限定する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-82 | Experience Integrationを責務別の小入力・小出力で実行できるようにする | docs/REQUIREMENTS.md |
-| MODIFIED | FR-95 | Focus Concernの即時判断を独立した小さな出力契約へ分離する | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-8 | 後続commitの部分失敗を対象別に扱い、Actionを巻き戻さない | docs/REQUIREMENTS.md |
+| MODIFIED | FR-37 | Integrationへ渡すTool結果を共通投影の証拠だけに限定する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-82 | Experience Integrationを責務別の小入力・小出力で実行できるようにする | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-95 | Focus Concernの即時判断を独立した小さな出力契約へ分離する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-8 | 後続commitの部分失敗を対象別に扱い、Actionを巻き戻さない | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
 
@@ -38,9 +38,9 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| docs/REQUIREMENTS.md | FR-37 / FR-82 / FR-95 / NFR-8 | 更新する |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Integrationの後続更新図と説明 | 更新する |
-| docs/TEST_STRATEGY.md | 実LLM / 実DBの検証範囲 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-37 / FR-82 / FR-95 / NFR-8 | 更新する |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Integrationの後続更新図と説明 | 更新する |
+| docs/D2/TEST_STRATEGY.md | 実LLM / 実DBの検証範囲 | 更新する |
 | spec/personal-agent-concept-design-restructured-v2.md | commit後の保存判断専用という原則 | 更新しない。複数callを禁止していないため |
 | src/application/experience-integration.ts | output contract、repair、対象別commit | 更新する |
 | src/infrastructure/agent/experience-integration-harness.ts | 最小入力、責務別model call、prompt | 更新する |
@@ -109,9 +109,9 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| docs/REQUIREMENTS.md | 最小入力、対象別Integration、Memory no-op、部分失敗 | 未反映 |
-| docs/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 後続保存判断の分割 | 未反映 |
-| docs/TEST_STRATEGY.md | 実LLM replay検証 | 未反映 |
+| docs/D2/REQUIREMENTS.md | 最小入力、対象別Integration、Memory no-op、部分失敗 | 未反映 |
+| docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 後続保存判断の分割 | 未反映 |
+| docs/D2/TEST_STRATEGY.md | 実LLM replay検証 | 未反映 |
 | spec/personal-agent-concept-design-restructured-v2.md | 変更不要 | 不要 |
 
 ## 実装メモ

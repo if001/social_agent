@@ -9,7 +9,7 @@ requires: agent
 
 # 131 cultureStance を Self に追加し、aka / shiro を migration する
 
-元計画：なし（[設計メモ](../docs/work/note/2026-11-30-concern-lifecycle-consolidation.md) 起点）
+元計画：なし（[設計メモ](../docs/work/notes/2026-11-30-concern-lifecycle-consolidation.md) 起点）
 
 ## Background
 

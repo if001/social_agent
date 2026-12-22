@@ -25,9 +25,9 @@ Conversation Goalのmodeは `inquiry | share | play | know-peer` だが、実際
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-94 | Goal Composerがplay / know-peerをGoalとして選べることを明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-91 | Observation Gateが遊び・相手への興味をengage理由にできることを明記する | `docs/REQUIREMENTS.md` |
-| MODIFIED | FR-76 | 自律Eventからplay / know-peerの会話を開始できることを明記する | `docs/REQUIREMENTS.md` |
+| MODIFIED | FR-94 | Goal Composerがplay / know-peerをGoalとして選べることを明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-91 | Observation Gateが遊び・相手への興味をengage理由にできることを明記する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | FR-76 | 自律Eventからplay / know-peerの会話を開始できることを明記する | `docs/D2/REQUIREMENTS.md` |
 
 上記は既存要件の適用範囲を明確にするもので、一次ドキュメントの変更はない。mode固定は維持する。
 
@@ -109,9 +109,9 @@ Conversation Goalのmodeは `inquiry | share | play | know-peer` だが、実際
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/REQUIREMENTS.md` | FR-76 / FR-91 / FR-94へ、play / know-peer / 相手への興味を反映した | 反映済み |
+| `docs/D2/REQUIREMENTS.md` | FR-76 / FR-91 / FR-94へ、play / know-peer / 相手への興味を反映した | 反映済み |
 | `spec/personal-agent-concept-design-restructured-v2.md` | 既存C-06 / C-17の範囲内で、概念の変更はない | 不要 |
-| `docs/AGENT_MOTIVATION_MODEL.md` | 既存モデルの範囲内で、記述変更はない | 不要 |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | 既存モデルの範囲内で、記述変更はない | 不要 |
 
 ## 実装メモ
 

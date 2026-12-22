@@ -215,22 +215,22 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| REMOVED | message.hop | Message envelope の hop と transport 復元を削除する | docs/ARCHITECTURE.md, docs/REQUIREMENTS.md, src/ |
-| REMOVED | RUNTIME_MAX_HOPS / maxHops | hop 上限設定と Runtime / limits の参照を削除する | docs/REQUIREMENTS.md, src/ |
-| MODIFIED | FR-88 | hop を削除し、Conversation の turn / cooldown で連鎖を制御する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-92 | idle から既存 Conversation を再開する Action と配送を追加する | docs/REQUIREMENTS.md |
-| MODIFIED | FR-94 | Conversation の再開条件、turn 上限、terminal 状態、cooldown を追加する | docs/REQUIREMENTS.md |
-| ADDED | FR-125 | Agent ごとの outbound turn / active 数 / TTL を定義する | docs/REQUIREMENTS.md |
-| ADDED | FR-126 | idle の resumableConversations と Agent Core 前の IdleConversationGate を定義する | docs/REQUIREMENTS.md |
-| ADDED | FR-127 | 通常 cooldown と 5返信ごとの burst cooldown を定義する | docs/REQUIREMENTS.md |
-| ADDED | AC-31 | turn / active / TTL / terminal / burst cooldown の境界を Integration test で確認する | docs/REQUIREMENTS.md |
-| ADDED | AC-32 | idle の再開候補と resume 条件、ID-free 配送を Unit / Integration test で確認する | docs/REQUIREMENTS.md |
-| MODIFIED | NFR-10 | turn、active 数、cooldown、hop 削除後の transport 保証を追加する | docs/REQUIREMENTS.md |
+| REMOVED | message.hop | Message envelope の hop と transport 復元を削除する | docs/D2/ARCHITECTURE.md, docs/D2/REQUIREMENTS.md, src/ |
+| REMOVED | RUNTIME_MAX_HOPS / maxHops | hop 上限設定と Runtime / limits の参照を削除する | docs/D2/REQUIREMENTS.md, src/ |
+| MODIFIED | FR-88 | hop を削除し、Conversation の turn / cooldown で連鎖を制御する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-92 | idle から既存 Conversation を再開する Action と配送を追加する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-94 | Conversation の再開条件、turn 上限、terminal 状態、cooldown を追加する | docs/D2/REQUIREMENTS.md |
+| ADDED | FR-125 | Agent ごとの outbound turn / active 数 / TTL を定義する | docs/D2/REQUIREMENTS.md |
+| ADDED | FR-126 | idle の resumableConversations と Agent Core 前の IdleConversationGate を定義する | docs/D2/REQUIREMENTS.md |
+| ADDED | FR-127 | 通常 cooldown と 5返信ごとの burst cooldown を定義する | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-31 | turn / active / TTL / terminal / burst cooldown の境界を Integration test で確認する | docs/D2/REQUIREMENTS.md |
+| ADDED | AC-32 | idle の再開候補と resume 条件、ID-free 配送を Unit / Integration test で確認する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | NFR-10 | turn、active 数、cooldown、hop 削除後の transport 保証を追加する | docs/D2/REQUIREMENTS.md |
 | ADDED | C-73 | Conversation は未完了のまま再開でき、terminal 条件と turn / cooldown 上限を持つ | spec/personal-agent-concept-design-restructured-v2.md |
 | MODIFIED | C-09 / C-17 | Conversation の再開を、関係・自律性の既存原則に接続する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | ADR-26 | Conversation の状態、counter、再開、上限、hop 削除を追記する | docs/ARCHITECTURE.md |
-| MODIFIED | Conversation 節 | pause ではなく active + lastActivity + TTL で再開を表現する | docs/AGENT_MOTIVATION_MODEL.md |
-| MODIFIED | Conversation test 観点 | turn / cooldown / burst / resume の test を追加する | docs/TEST_STRATEGY.md |
+| MODIFIED | ADR-26 | Conversation の状態、counter、再開、上限、hop 削除を追記する | docs/D2/ARCHITECTURE.md |
+| MODIFIED | Conversation 節 | pause ではなく active + lastActivity + TTL で再開を表現する | docs/D2/AGENT_MOTIVATION_MODEL.md |
+| MODIFIED | Conversation test 観点 | turn / cooldown / burst / resume の test を追加する | docs/D2/TEST_STRATEGY.md |
 | MODIFIED | Implementation design | resume Gate、counter、上限、hop 削除を追記する | spec/personal-agent-implementation-design-v2.md |
 
 ## 影響範囲
@@ -240,13 +240,13 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| docs/REQUIREMENTS.md FR-88 | hop と会話継続の記述 | 更新する（#139） |
-| docs/REQUIREMENTS.md FR-92 | peer 配送と新規 root の記述 | 更新する（#139） |
-| docs/REQUIREMENTS.md FR-94 | Conversation の Lifecycle / Composer / 継続 | 更新する（#139） |
-| docs/REQUIREMENTS.md NFR-10 | hop / rate limit の保証 | 更新する（#139） |
-| docs/AGENT_MOTIVATION_MODEL.md Conversation 節 | Conversation の状態と再開 | 更新する（#139） |
-| docs/ARCHITECTURE.md ADR-26 | Conversation の正本・Lifecycle | 更新する（#139） |
-| docs/TEST_STRATEGY.md Conversation test 観点 | turn / cooldown / burst / resume の test | 更新する（#139） |
+| docs/D2/REQUIREMENTS.md FR-88 | hop と会話継続の記述 | 更新する（#139） |
+| docs/D2/REQUIREMENTS.md FR-92 | peer 配送と新規 root の記述 | 更新する（#139） |
+| docs/D2/REQUIREMENTS.md FR-94 | Conversation の Lifecycle / Composer / 継続 | 更新する（#139） |
+| docs/D2/REQUIREMENTS.md NFR-10 | hop / rate limit の保証 | 更新する（#139） |
+| docs/D2/AGENT_MOTIVATION_MODEL.md Conversation 節 | Conversation の状態と再開 | 更新する（#139） |
+| docs/D2/ARCHITECTURE.md ADR-26 | Conversation の正本・Lifecycle | 更新する（#139） |
+| docs/D2/TEST_STRATEGY.md Conversation test 観点 | turn / cooldown / burst / resume の test | 更新する（#139） |
 | spec/personal-agent-concept-design-restructured-v2.md C-09 / C-17 / C-73 | 会話継続の概念 | 更新する（#139、承認済み方針） |
 | spec/personal-agent-implementation-design-v2.md Conversation 節 | resume Gate / counter / hop 削除 | 更新する（#139） |
 | src/domain/contracts.ts | MessageEnvelope / transport / limits の hop | #140 で削除する |
@@ -268,10 +268,10 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 |---|---|---|
 | spec/personal-agent-concept-design-restructured-v2.md | C-73 追加、C-09 / C-17 更新、hop 削除 | 承認済み（2026-12-01 の会話方針） |
 | spec/personal-agent-implementation-design-v2.md | resume Gate / counter / hop 削除 | 承認済み（同上） |
-| docs/REQUIREMENTS.md | FR-88 / FR-92 / FR-94 / NFR-10 / FR-125〜127 / AC-31〜32 | 更新する |
-| docs/ARCHITECTURE.md | ADR-26 | 更新する |
-| docs/AGENT_MOTIVATION_MODEL.md | Conversation 節 | 更新する |
-| docs/TEST_STRATEGY.md | Conversation test 観点 | 更新する |
+| docs/D2/REQUIREMENTS.md | FR-88 / FR-92 / FR-94 / NFR-10 / FR-125〜127 / AC-31〜32 | 更新する |
+| docs/D2/ARCHITECTURE.md | ADR-26 | 更新する |
+| docs/D2/AGENT_MOTIVATION_MODEL.md | Conversation 節 | 更新する |
+| docs/D2/TEST_STRATEGY.md | Conversation test 観点 | 更新する |
 
 ## Implementation notes
 

@@ -12,7 +12,7 @@ requires: agent
 ## Background
 
 Issue 331でPersonKnowingProfileをConcernのfocus作成・focus更新へ渡した。
-しかし、`docs/REQUIREMENTS.md`のFR-90 / FR-94はPersonKnowingProfileやfocus候補の重みを定義しておらず、`docs/TEST_STRATEGY.md`にも対応する検証方針がない。
+しかし、`docs/D2/REQUIREMENTS.md`のFR-90 / FR-94はPersonKnowingProfileやfocus候補の重みを定義しておらず、`docs/D2/TEST_STRATEGY.md`にも対応する検証方針がない。
 また、eventのないConcern作成、複数subjectのEvent、active Concernのfocus更新で、どのsubjectのprofileを使うかが設計メモにも定義されていない。
 
 spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-change.md](../docs/work/analyze/2026-12-16-change.md)
