@@ -3,7 +3,7 @@ created_at: 2026-11-27
 status: done
 type: change
 plan: []
-requirements: [C-06, C-11, C-15]
+requirements: [OV-06, OV-11, OV-15]
 requires: agent
 ---
 
@@ -13,7 +13,7 @@ requires: agent
 
 ## Background
 
-`description` と `whyItMatters` は、関心の核、根拠、会話ログ、予定、手順を同じ自由文へ混在させやすい。Concern は次 Event に残る関心・動機、Desire は今回の意図として区別する C-06 を、保存形式と Agent Core 出力で明示する。
+`description` と `whyItMatters` は、関心の核、根拠、会話ログ、予定、手順を同じ自由文へ混在させやすい。Concern は次 Event に残る関心・動機、Desire は今回の意図として区別する OV-06 を、保存形式と Agent Core 出力で明示する。
 
 ## Dependencies
 
@@ -21,7 +21,7 @@ requires: agent
 
 ## Scope
 
-- 一次仕様 C-06 / C-11 / C-15 を `Concern.focus + motiveKinds`、`Desire.focus + intention` の形へ更新する。
+- 一次仕様 OV-06 / OV-11 / OV-15 を `Concern.focus + motiveKinds`、`Desire.focus + intention` の形へ更新する。
 - Concern の model-facing / persisted schema、proposal・reflection・lifecycle・検索・embedding・Debug 表示を更新する。
 - Agent Core の Desire 出力、previousDesire、prompt / skill の説明を更新する。
 - concerns table を `focus` と `motive_kinds` の正本へ移行し、既存行を安全に読める形に移す。
@@ -36,9 +36,9 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | Concern を focus と motiveKinds、Desire を focus と intention で表す | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-11 | 好奇心などの持続する動機を motiveKinds で表す | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-15 | Concern の持続・更新は focus / motiveKinds を対象にする | spec/personal-agent-concept-design-restructured-v2.md |
+| MODIFIED | OV-06 | Concern を focus と motiveKinds、Desire を focus と intention で表す | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | OV-11 | 好奇心などの持続する動機を motiveKinds で表す | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | OV-15 | Concern の持続・更新は focus / motiveKinds を対象にする | docs/D1/PROJECT_OVERVIEW.md |
 
 ## Implementation notes
 
@@ -49,7 +49,7 @@ requires: agent
 
 ## Acceptance criteria
 
-- [x] AC-109-1: C-06 / C-11 / C-15 が構造化 Concern / Desire の意味と境界を定義する。
+- [x] AC-109-1: OV-06 / OV-11 / OV-15 が構造化 Concern / Desire の意味と境界を定義する。
 - [x] AC-109-2: 新規 Concern と proposal / Reflection 出力は focus と 1〜3 の motiveKinds を必須とし、description / whyItMatters を受け取らない。
 - [x] AC-109-3: Agent Core と previousDesire は focus と intention を保存・利用し、自由文 Desire を受け取らない。
 - [x] AC-109-4: concerns table・repository・embedding・context tools・Debug UI が新しい正本を参照する。
@@ -57,16 +57,16 @@ requires: agent
 
 ## Tests
 
-- C-06: Concern proposal / lifecycle / reflection が focus と motiveKinds の境界を検証する。
-- C-06: Agent Core output と previousDesire が focus と intention を検証する。
-- C-11: curiosity を含む motiveKinds が Concern writer で保存される。
-- C-15: legacy Concern の unknown motiveKinds を reader が安全に扱い、新規 writer が空配列を拒否する。
+- OV-06: Concern proposal / lifecycle / reflection が focus と motiveKinds の境界を検証する。
+- OV-06: Agent Core output と previousDesire が focus と intention を検証する。
+- OV-11: curiosity を含む motiveKinds が Concern writer で保存される。
+- OV-15: legacy Concern の unknown motiveKinds を reader が安全に扱い、新規 writer が空配列を拒否する。
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | C-06 / C-11 / C-15 の構造化形式 | 反映済み |
+| docs/D1/PROJECT_OVERVIEW.md | OV-06 / OV-11 / OV-15 の構造化形式 | 反映済み |
 
 ## 完了記録
 

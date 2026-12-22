@@ -3,7 +3,7 @@ created_at: 2026-10-29
 status: done
 type: feature
 plan: []
-requirements: [C-30, C-31, C-32, C-33, C-34, C-35, C-36, C-37, C-38, C-48, C-65, C-70, FR-48, FR-49, FR-50, FR-62, FR-63, NFR-14, NFR-16, AC-11, AC-18]
+requirements: [D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-29, D-46, D-51, FR-48, FR-49, FR-50, FR-62, FR-63, NFR-14, NFR-16, AC-11, AC-18]
 requires: agent
 ---
 

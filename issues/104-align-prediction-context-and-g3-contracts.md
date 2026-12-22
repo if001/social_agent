@@ -15,7 +15,7 @@ requires: agent
 
 レビューで、予測系に四つの不整合が見つかった。
 
-1. 一次仕様 `spec/prediction-error-design.md` が、廃止済みの `remember` /
+1. 一次仕様 `docs/D2/design/prediction.md` が、廃止済みの `remember` /
    `observationCandidates` と旧G3 MemoryIntent経路を記載している。
 2. `PredictionRepository.context(agentId)` が subject を受けず、複数の相手との
    予測を同じAgentのContextへ混在させ得る。
@@ -54,8 +54,8 @@ Predictionは個体のFeeling・Desire・Actionを直接決めるものではな
 
 | 種別 | ID | 内容 | 文書 |
 | --- | --- | --- | --- |
-| MODIFIED | C-34〜C-42 | G1/G2とG3の入出力・Memory経路を現行責務へ訂正する | spec/prediction-error-design.md |
-| MODIFIED | C-51, C-62, C-66 | predictionContextをsubject所有とし、G3結果の渡し方を訂正する | spec/prediction-error-design.md |
+| MODIFIED | D-15〜D-23 | G1/G2とG3の入出力・Memory経路を現行責務へ訂正する | docs/D2/design/prediction.md |
+| MODIFIED | D-32, D-43, D-47 | predictionContextをsubject所有とし、G3結果の渡し方を訂正する | docs/D2/design/prediction.md |
 | MODIFIED | FR-48, FR-51, FR-62, FR-84 | 同subjectのContext、前回応答、G3結果の通常Loop/Integration経路を明記する | docs/D2/REQUIREMENTS.md |
 | ADDED | FR-96 | predictionContextとG3結果をFeeling強制なしに扱うMain Agentの判断規則 | docs/D2/REQUIREMENTS.md |
 
@@ -79,7 +79,7 @@ Predictionは個体のFeeling・Desire・Actionを直接決めるものではな
 
 | 文書 | 反映内容 | 状態 |
 | --- | --- | --- |
-| `spec/prediction-error-design.md` | C-34〜C-42、C-51、C-62、C-66の整合 | 反映済み |
+| `docs/D2/design/prediction.md` | D-15〜D-23、D-32、D-43、D-47の整合 | 反映済み |
 | `docs/D2/REQUIREMENTS.md` | FR-48、FR-51、FR-62、FR-84、FR-96 | 反映済み |
 
 ## Implementation notes

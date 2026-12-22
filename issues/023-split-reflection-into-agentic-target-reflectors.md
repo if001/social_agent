@@ -3,7 +3,7 @@ created_at: 2026-11-10
 status: done
 type: change
 plan: []
-requirements: [C-25, FR-41, FR-42, FR-44, FR-60, NFR-3, NFR-5, NFR-7, NFR-17, 追加]
+requirements: [D-06, FR-41, FR-42, FR-44, FR-60, NFR-3, NFR-5, NFR-7, NFR-17, 追加]
 requires: agent
 ---
 

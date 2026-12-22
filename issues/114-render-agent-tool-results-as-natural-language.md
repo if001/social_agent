@@ -3,7 +3,7 @@ created_at: 2026-11-27
 status: done
 type: change
 plan: []
-requirements: [C-16, C-21, C-22, FR-36, FR-77, FR-80, FR-85, NFR-20]
+requirements: [OV-16, D-02, D-03, FR-36, FR-77, FR-80, FR-85, NFR-20]
 ui: []
 requires: agent
 ---
@@ -26,8 +26,8 @@ Concern、Feeling、Moodを正規化した現在、Agent向けTool Resultには�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-16 | Tool ResultはAgent向けに自然言語viewを返し、Tool入力・Runtime内部の構造と分離する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-21 | Tool結果の構造と表示viewの境界、enum表示フォールバックを実装設計に定める | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-16 | Tool ResultはAgent向けに自然言語viewを返し、Tool入力・Runtime内部の構造と分離する | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | D-02 | Tool結果の構造と表示viewの境界、enum表示フォールバックを実装設計に定める | `docs/D2/design/system-implementation.md` |
 | MODIFIED | FR-77 | Agentが後続Toolで対象を指定するために必要な安定参照だけを例外として公開できるよう、ID全面禁止の旧記述を置換する | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-114 | Agent向けTool Resultの自然言語view、参照値例外、enum変換フォールバックを定義する | `docs/D2/REQUIREMENTS.md` |
 
@@ -64,7 +64,7 @@ Concern、Feeling、Moodを正規化した現在、Agent向けTool Resultには�
 
 ## Tests
 
-- C-16, C-21, FR-114：Concern、Feeling、Moodのcanonical値から自然言語viewを決定論的に生成する。
+- OV-16, D-02, FR-114：Concern、Feeling、Moodのcanonical値から自然言語viewを決定論的に生成する。
 - FR-114：未知enum又は表示metadata欠落で元codeを表示して成功する。
 - FR-77：後続操作を必要としないTool Resultはcanonical IDをAgent向けviewへ含めず、必要なToolだけが参照値を返す。
 - FR-65, NFR-20：Agent Coreの構造化出力schemaは引き続きenumとdescriptionを保持し、Tool Result viewへ依存しない。
@@ -73,8 +73,8 @@ Concern、Feeling、Moodを正規化した現在、Agent向けTool Resultには�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Tool Resultの自然言語viewと構造化出力の分離 | 承認済み |
-| `spec/personal-agent-implementation-design-v2.md` | Tool view rendererと最小参照値の詳細 | 承認済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | Tool Resultの自然言語viewと構造化出力の分離 | 承認済み |
+| `docs/D2/design/system-implementation.md` | Tool view rendererと最小参照値の詳細 | 承認済み |
 | `docs/D2/REQUIREMENTS.md` | FR-77修正、FR-114追加 | 承認済み |
 | `docs/D2/ARCHITECTURE.md` | Adapter / renderer責務の記載 | 承認済み |
 

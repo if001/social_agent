@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | design review（読み取り専用） |
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`spec/prediction-error-design.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` |
+| 基準 | `docs/D1/PROJECT_OVERVIEW.md`、`docs/D2/design/system-implementation.md`、`docs/D2/design/prediction.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` |
 | 照合した実装 | `src/application/*`、`src/infrastructure/agent/*`、`src/infrastructure/persistence/schema.ts`、`skills/*`、`tests/*` |
 | 目的 | 機能を落とさずに、概念・経路・契約・保存の重複を減らす候補を列挙する |
 
@@ -14,7 +14,7 @@
 | 指標 | 現状 |
 |---|---:|
 | 一次/二次ドキュメント | 4,553 行（spec 2,850 / docs 1,703） |
-| C ID | C-01〜C-71 |
+| C ID | OV-01〜OV-21、D-01〜D-52 |
 | 要件 | FR-1〜FR-95、NFR-1〜NFR-23、AC-1〜AC-24 |
 | DB テーブル | 43 |
 | 登録 Tool | 約 27 |
@@ -58,7 +58,7 @@
 
 **消えるもの**: flat→nested 変換、Action 別必須 field 検証、`action: string` 復旧、idle の `no-external-action` 拒否（`say` 空チェックに縮退）、4 Action の分岐 test。
 
-**仕様影響**: C-23、FR-12、FR-17〜FR-21、FR-76、FR-92、AC-5。
+**仕様影響**: D-04、FR-12、FR-17〜FR-21、FR-76、FR-92、AC-5。
 
 ### B. 感情を単語にし、Mood を決定論的減衰へ
 
@@ -74,7 +74,7 @@
 
 **消えるもの**: 自由記述を制約する禁止文の大半、Mood 用の LLM 判断（Integration 1 call、Reflection の self-mood 分離）、Mood の二重 writer。
 
-**仕様影響**: C-07、C-15、FR-9。
+**仕様影響**: OV-07、OV-15、FR-9。
 
 ### C. Event 後処理を 1 call に統合
 
@@ -105,7 +105,7 @@
 
 **消えるもの**: 5 call の順序制御、対象別 salvage、`experience_integrations` の output 分解、option target の失敗分岐。
 
-**仕様影響**: C-55、FR-82、FR-95、NFR-8。
+**仕様影響**: D-36、FR-82、FR-95、NFR-8。
 
 ### D. 予測を「追加 call 0」へ
 
@@ -122,7 +122,7 @@
 
 **消えるもの**: G1/G2 harness、prediction 2 テーブル（最新 1 行に縮退）、G3 task / event / DeepAgent、再判断 Loop、priority 制御、予測 Context の組み立て。
 
-**仕様影響**: C-30〜C-42、C-49〜C-52、C-59〜C-62、FR-48〜FR-52、FR-83〜FR-84、ADR-12/13/18。
+**仕様影響**: D-11〜D-23、D-30〜D-33、D-40〜D-43、FR-48〜FR-52、FR-83〜FR-84、ADR-12/13/18。
 
 ### E. `memory-update` Event と `Conversation Goal` を廃止
 
@@ -132,7 +132,7 @@
 
 **消えるもの**: `memory-update` Event 種別、MemoryUpdateHandler、Event 優先順位の 1 段、Conversation Goal Composer、compositions テーブル、ADR-26 の大部分。
 
-**仕様影響**: C-06、C-59〜C-64、FR-58、FR-61、FR-90、FR-94、FR-76。
+**仕様影響**: OV-06、D-40〜D-45、FR-58、FR-61、FR-90、FR-94、FR-76。
 
 ### F. Memory のライフサイクルを append-only + supersede へ
 
@@ -150,7 +150,7 @@
 
 **消えるもの**: kind 別規則表、Reconciliation の候補選定アルゴリズム、anchor、split、version 楽観ロック、根拠解決のための Retrieval。
 
-**仕様影響**: C-10、C-25、FR-56〜FR-58、FR-71〜FR-74、FR-78〜FR-81、NFR-8。
+**仕様影響**: OV-10、D-06、FR-56〜FR-58、FR-71〜FR-74、FR-78〜FR-81、NFR-8。
 
 ### G. Concern のライフサイクルを 3 操作へ
 
@@ -167,7 +167,7 @@
 
 **消えるもの**: concern-due Event、impact harness、reevaluation 4 テーブル、stale のセッションカウント、normalize 経路。
 
-**仕様影響**: C-06、C-15、FR-24、FR-25、FR-67〜FR-69、FR-95、ADR-7/25。
+**仕様影響**: OV-06、OV-15、FR-24、FR-25、FR-67〜FR-69、FR-95、ADR-7/25。
 
 ### H. Action / Event 語彙の縮約
 
@@ -176,7 +176,7 @@
 - targetKind 5 → 3（`self` / `periodic` / `scheduled`）。`idle` / `concern-formation` / `concern-due` / `reflection` の区別は payload の目的フラグに落とす。
 - これにより「idle では no-external-action 不可」「concern-formation は no-external-action」「G3 は notify 不要」といった例外文が policy 1 表に収束する。
 
-**仕様影響**: C-16、C-17、FR-19〜FR-22、FR-39、FR-45、FR-76。
+**仕様影響**: OV-16、OV-17、FR-19〜FR-22、FR-39、FR-45、FR-76。
 
 ### I. Tool と Skill の面を減らす
 
@@ -196,7 +196,7 @@
 - `action: string` fallback、graph recursion recovery、relationship-only salvage、Experience Integration の JSON syntax retry は、A〜C の契約縮小後に大半が不要になる。
 - 汎用の「構造化呼び出しヘルパ（N 回 retry + 最終失敗）」1 本に集約し、field 別 salvage を持たない。
 
-**仕様影響**: FR-14〜FR-16、FR-65、NFR-23、AC-24。互換性を設計目標にしない方針（C-19）と整合する。
+**仕様影響**: FR-14〜FR-16、FR-65、NFR-23、AC-24。互換性を設計目標にしない方針（OV-19）と整合する。
 
 ### K. テーブル 43 → 約 22
 
@@ -258,7 +258,7 @@
 | Self | 長期 | consolidate のみ | `agent_states` |
 | Scheduled Task | 時刻 | Tool | `scheduled_tasks` |
 
-この形にすると、ユーザーが指摘した「機能同士や更新タイミングが複雑に絡む」問題は、**「Event 直後に 1 回」「定期に 1 回」の 2 点だけ**になる。予測誤差はライフサイクルを持たず、「前回期待」と「今回発話」の比較入力に縮退する（それでも appraisal は MainAgent が行うので C-30〜C-32 の意味は保たれる）。
+この形にすると、ユーザーが指摘した「機能同士や更新タイミングが複雑に絡む」問題は、**「Event 直後に 1 回」「定期に 1 回」の 2 点だけ**になる。予測誤差はライフサイクルを持たず、「前回期待」と「今回発話」の比較入力に縮退する（それでも appraisal は MainAgent が行うので D-11〜D-13 の意味は保たれる）。
 
 ## 4. 削ってはいけない核
 
@@ -274,10 +274,10 @@
 
 | Phase | 変更 | 消える複雑さ | 主な仕様更新 |
 |---|---|---|---|
-| 1 | A + B + C | Action 分岐、感情の自由記述、Integration 5 call | C-07/C-15/C-23、FR-9/12/17〜21/82/95 |
-| 2 | D + E + J | G1/G2、G3、memory-update、互換層 | C-30〜C-42、FR-48〜52、FR-58/61、FR-90/94 |
-| 3 | F + G + E(Goal) | Memory 2 段階、Concern 5 経路、会話 Goal | C-06/C-10/C-25、FR-24/25/56〜58/67〜74 |
-| 4 | H + I + K | Action/Event 語彙、Tool/Skill 面、テーブル | C-16/C-17、ADR 群 |
+| 1 | A + B + C | Action 分岐、感情の自由記述、Integration 5 call | OV-07/OV-15/D-04、FR-9/12/17〜21/82/95 |
+| 2 | D + E + J | G1/G2、G3、memory-update、互換層 | D-11〜D-23、FR-48〜52、FR-58/61、FR-90/94 |
+| 3 | F + G + E(Goal) | Memory 2 段階、Concern 5 経路、会話 Goal | OV-06/OV-10/D-06、FR-24/25/56〜58/67〜74 |
+| 4 | H + I + K | Action/Event 語彙、Tool/Skill 面、テーブル | OV-16/OV-17、ADR 群 |
 
 Phase 1 だけで通常 Interaction の LLM call は 8〜9 → 3 程度になり、Phase 2 で 2、Phase 3 で状態更新の経路が 2 本になる。
 

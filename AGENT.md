@@ -12,10 +12,11 @@
 ## ディレクトリ構成
 
 ```
-spec/                 一次ドキュメント（人が書く）
 docs/
   D1/                 プロジェクト概要（discovery-interview）
-  D2/                 設計文書、用語集、計画（document-interview、documentation-planning、implementation-planning）
+  D2/                 要件、設計、詳細設計、用語集、計画（document-interview、documentation-planning、implementation-planning）
+    design/           設計
+    detailed-design/  詳細設計
   work/               作業中の記録（エージェントが作業中に作るもの）
     analyze/          spec-analyze のレポート
     reviews/          コードレビューの結果
@@ -29,24 +30,25 @@ issues/               Issue（1ファイル1件）
 
 | 場所 | 位置づけ | 主なファイル | ID |
 |---|---|---|---|
-| `spec/` | 正（最上位） | `CONCEPT.md` | `C-NN` |
-| `docs/D1/` | 正 | `PROJECT_OVERVIEW.md` | `OV-NN` |
-| `docs/D2/` | 正 | `AGENT_MOTIVATION_MODEL.md`、`AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`、`REQUIREMENTS.md`、`ARCHITECTURE.md`、`TEST_STRATEGY.md`、`DEBUG_UI.md`、`DOCUMENTATION_PLAN.md`、`GLOSSARY.md`、`UI_GUIDELINES.md`、`IMPLEMENTATION_PLAN.md` | `C` / `FR` / `NFR` / `AC` / `UI` / `ADR` / `W` |
+| `docs/D1/` | 正（最上位） | `PROJECT_OVERVIEW.md` | `OV-NN` |
+| `docs/D2/` | 正 | `AGENT_MOTIVATION_MODEL.md`、`AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`、`REQUIREMENTS.md`、`ARCHITECTURE.md`、`TEST_STRATEGY.md`、`DEBUG_UI.md`、`DOCUMENTATION_PLAN.md`、`GLOSSARY.md`、`UI_GUIDELINES.md`、`IMPLEMENTATION_PLAN.md` | `FR` / `NFR` / `AC` / `UI` / `ADR` / `W` |
+| `docs/D2/design/` | 正 | 領域ごとの設計 | `D-NN` |
+| `docs/D2/detailed-design/` | 正 | 領域ごとの詳細設計 | `DD-NN` |
 | `docs/work/` | 記録（正ではない） | `YYYY-MM-DD-<内容>.md` | 参照のみ |
 | `issues/` | 作業の単位 | `NNN-<内容>.md` | フロントマターで参照 |
 
 ## 規則
 
-### 一次ドキュメント（spec/）
+### 一次ドキュメント（docs/D1/）
 
 - ユーザーの明示的な承認なしに変更しない。
 - 下流で一次ドキュメントと矛盾する決定をした場合や、一次ドキュメントの未決事項を決めた場合は、変更案を提示して承認を求める。
 
-### 正の文書（spec/、docs/D1/、docs/D2/）
+### 正の文書（docs/D1/、docs/D2/）
 
-- 実装とテストは、`spec/`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md` を根拠にする。`docs/work/` の内容を根拠にしない。
+- 実装とテストは、`docs/D1/PROJECT_OVERVIEW.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md`、`docs/D2/design/`、`docs/D2/detailed-design/` を根拠にする。`docs/work/` の内容を根拠にしない。
 - 内容を変えるときは、変更用の Issue を作り、その中で更新する。
-- ID は `document-interview/references/ID-Rules.md`（スキルのディレクトリ）に従って振り、参照する。ID を振り直さない。
+- ID は `document-interview/references/ID-Rules.md`（スキルのディレクトリ）に従って振り、参照する。C-IDはIssue 411でOV-IDとD-IDへ移行済みであり、C-IDを再利用しない。
 
 ### 書き方と用語
 

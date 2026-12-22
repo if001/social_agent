@@ -76,5 +76,5 @@ shiroの`agent_states.mood`に、探索テーマ、Concernの進展、ユーザ�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-07の既存定義に従う | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-07の既存定義に従う | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-9 / FR-41 / FR-82のMood境界 | 完了 |

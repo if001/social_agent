@@ -54,7 +54,7 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-17 | peer/observed は具体的な自発的動機がある時だけ発話し、任意観測の Gate 失敗は発話を始めない | `spec/personal-agent-concept-design-restructured-v2.md` |
+| MODIFIED | OV-17 | peer/observed は具体的な自発的動機がある時だけ発話し、任意観測の Gate 失敗は発話を始めない | `docs/D1/PROJECT_OVERVIEW.md` |
 | MODIFIED | FR-21 | 会話終了としての `no-external-action` を peer/observed に明示する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-76 | `engage` は発話義務ではなく、peer/observed の発話・沈黙条件を定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-90 | peer/observed の Desire と会話終了を具体的動機へ限定する | `docs/D2/REQUIREMENTS.md` |
@@ -67,8 +67,8 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-17 の peer 会話終了契約 | 更新する |
-| `spec/personal-agent-implementation-design-v2.md` | Desire / Action の詳細設計 | 更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-17 の peer 会話終了契約 | 更新する |
+| `docs/D2/design/system-implementation.md` | Desire / Action の詳細設計 | 更新する |
 | `docs/D2/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 更新する |
 | `docs/D2/ARCHITECTURE.md` | ADR-5, ADR-21 の social ingress / Action 境界 | 更新する |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gate と通常 Loop の流れ | 更新する |
@@ -88,8 +88,8 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-17 の peer/observed 発話契約 | 反映済み（本 Issue の承認） |
-| `spec/personal-agent-implementation-design-v2.md` | peer/observed Desire / Action 詳細 | 反映済み（本 Issue の承認） |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-17 の peer/observed 発話契約 | 反映済み（本 Issue の承認） |
+| `docs/D2/design/system-implementation.md` | peer/observed Desire / Action 詳細 | 反映済み（本 Issue の承認） |
 | `docs/D2/REQUIREMENTS.md` | FR-21, FR-76, FR-90, FR-91, NFR-21 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-5, ADR-21 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event flow | 反映済み |
@@ -124,4 +124,4 @@ requires: agent
 - FR-91：Gate が採用・言い換えを ignore し、具体的差分を engage し、失敗時に fail-closed となる unit / system / integration / live test。
 - FR-76, FR-90：engage後の peer/observed が具体的な発話理由を失えば `no-external-action` で通常Eventを完了する system test。
 - FR-21：peer/observed の `no-external-action` が配送を作らず、監査・Experience Integrationを保持する system test。
-- C-17, NFR-21：skill / schema description に長期協力・礼儀・同意を単独の発話根拠にしないこと、任意観測の失敗が発話連鎖を作らないことを unit test。
+- OV-17, NFR-21：skill / schema description に長期協力・礼儀・同意を単独の発話根拠にしないこと、任意観測の失敗が発話連鎖を作らないことを unit test。

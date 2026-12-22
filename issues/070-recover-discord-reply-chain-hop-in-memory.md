@@ -66,7 +66,7 @@ Redis、Bot間共有Map、通常投稿・新規mentionの因果復元を求め�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-20 / C-27のRuntime制約内にあるtransport実装詳細のため変更不要 | 不要 |
+| `spec/` | D-01 / D-08のRuntime制約内にあるtransport実装詳細のため変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-88、NFR-10を更新 | 承認済み（本Issueの方針） |
 | `docs/D2/ARCHITECTURE.md` | ADR-21を更新 | 承認済み（本Issueの方針） |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | reply chainのtransport説明を更新 | 承認済み（本Issueの方針） |

@@ -5,7 +5,7 @@ import type { Concern, Memory } from "../../src/domain/contracts.js";
 import { buildRelevantMemoryQuery } from "../../src/application/memory-query.js";
 
 describe("embedding and context", () => {
-  it("C-23: retains only the one active Concern as compact Agent Core orientation", () => {
+  it("D-04: retains only the one active Concern as compact Agent Core orientation", () => {
     const input = agentCoreInputFixture();
     const concerns: Concern[] = [...Array.from({ length: 12 }, (_, index) => ({ id: `inactive-${String(index)}`, focus: "s".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "inactive" as const })), { id: "active-after-history", focus: "a".repeat(240), motiveKinds: ["curiosity"] as "curiosity"[], status: "active" as const }];
     input.state.concerns = concerns;

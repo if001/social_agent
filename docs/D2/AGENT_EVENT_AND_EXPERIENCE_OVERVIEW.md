@@ -2,7 +2,7 @@
 
 この文書は、Agent が **何をきっかけに動き（Event）**、**何を入力として判断し**、**何を更新するか**を短く俯瞰するための案内である。
 
-詳細な契約・例外・データ項目は [Agentの動機・感情・行動モデル](AGENT_MOTIVATION_MODEL.md) と [予測・予測誤差・背景経験の設計](../../spec/prediction-error-design.md) を正とする。本書はそれらを置き換えない。
+詳細な契約・例外・データ項目は [Agentの動機・感情・行動モデル](AGENT_MOTIVATION_MODEL.md) と [予測・予測誤差・背景経験の設計](design/prediction.md) を正とする。本書はそれらを置き換えない。
 
 ## まず全体を一枚で見る
 

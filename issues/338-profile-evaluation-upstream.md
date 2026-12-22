@@ -58,6 +58,6 @@ spec-analyze `change` の結果: [docs/work/analyze/2026-12-16-333-change.md](..
 ## 実装メモ
 
 - requirements / TEST_STRATEGY / 設計メモへContinuous Drive・Attention layerのprofile評価、3 pair、rubric、80%条件を追記した。
-- ユーザー承認を受けて一次ドキュメント`spec/personal-agent-implementation-design-v2.md`の評価シナリオ一覧へPersonKnowingProfile評価を追記した。
+- ユーザー承認を受けて一次ドキュメント`docs/D2/design/system-implementation.md`の評価シナリオ一覧へPersonKnowingProfile評価を追記した。
 - Agent Coreへprofile / coverage / askPolicyを渡さない制約と、active Concernを強制変更しないことを明記した。
 - レビュー: docs/work/reviews/2026-12-16-issue-338.md

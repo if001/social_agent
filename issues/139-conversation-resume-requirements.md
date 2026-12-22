@@ -226,12 +226,12 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 | ADDED | AC-31 | turn / active / TTL / terminal / burst cooldown の境界を Integration test で確認する | docs/D2/REQUIREMENTS.md |
 | ADDED | AC-32 | idle の再開候補と resume 条件、ID-free 配送を Unit / Integration test で確認する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | NFR-10 | turn、active 数、cooldown、hop 削除後の transport 保証を追加する | docs/D2/REQUIREMENTS.md |
-| ADDED | C-73 | Conversation は未完了のまま再開でき、terminal 条件と turn / cooldown 上限を持つ | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-09 / C-17 | Conversation の再開を、関係・自律性の既存原則に接続する | spec/personal-agent-concept-design-restructured-v2.md |
+| ADDED | OV-21 | Conversation は未完了のまま再開でき、terminal 条件と turn / cooldown 上限を持つ | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | OV-09 / OV-17 | Conversation の再開を、関係・自律性の既存原則に接続する | docs/D1/PROJECT_OVERVIEW.md |
 | MODIFIED | ADR-26 | Conversation の状態、counter、再開、上限、hop 削除を追記する | docs/D2/ARCHITECTURE.md |
 | MODIFIED | Conversation 節 | pause ではなく active + lastActivity + TTL で再開を表現する | docs/D2/AGENT_MOTIVATION_MODEL.md |
 | MODIFIED | Conversation test 観点 | turn / cooldown / burst / resume の test を追加する | docs/D2/TEST_STRATEGY.md |
-| MODIFIED | Implementation design | resume Gate、counter、上限、hop 削除を追記する | spec/personal-agent-implementation-design-v2.md |
+| MODIFIED | Implementation design | resume Gate、counter、上限、hop 削除を追記する | docs/D2/design/system-implementation.md |
 
 ## 影響範囲
 
@@ -247,8 +247,8 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 | docs/D2/AGENT_MOTIVATION_MODEL.md Conversation 節 | Conversation の状態と再開 | 更新する（#139） |
 | docs/D2/ARCHITECTURE.md ADR-26 | Conversation の正本・Lifecycle | 更新する（#139） |
 | docs/D2/TEST_STRATEGY.md Conversation test 観点 | turn / cooldown / burst / resume の test | 更新する（#139） |
-| spec/personal-agent-concept-design-restructured-v2.md C-09 / C-17 / C-73 | 会話継続の概念 | 更新する（#139、承認済み方針） |
-| spec/personal-agent-implementation-design-v2.md Conversation 節 | resume Gate / counter / hop 削除 | 更新する（#139） |
+| docs/D1/PROJECT_OVERVIEW.md OV-09 / OV-17 / OV-21 | 会話継続の概念 | 更新する（#139、承認済み方針） |
+| docs/D2/design/system-implementation.md Conversation 節 | resume Gate / counter / hop 削除 | 更新する（#139） |
 | src/domain/contracts.ts | MessageEnvelope / transport / limits の hop | #140 で削除する |
 | src/application/agent-runtime.ts | hop 検証・increment | #140 で削除する |
 | src/config/config.ts | RUNTIME_MAX_HOPS | #140 で削除する |
@@ -266,8 +266,8 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | C-73 追加、C-09 / C-17 更新、hop 削除 | 承認済み（2026-12-01 の会話方針） |
-| spec/personal-agent-implementation-design-v2.md | resume Gate / counter / hop 削除 | 承認済み（同上） |
+| docs/D1/PROJECT_OVERVIEW.md | OV-21 追加、OV-09 / OV-17 更新、hop 削除 | 承認済み（2026-12-01 の会話方針） |
+| docs/D2/design/system-implementation.md | resume Gate / counter / hop 削除 | 承認済み（同上） |
 | docs/D2/REQUIREMENTS.md | FR-88 / FR-92 / FR-94 / NFR-10 / FR-125〜127 / AC-31〜32 | 更新する |
 | docs/D2/ARCHITECTURE.md | ADR-26 | 更新する |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | Conversation 節 | 更新する |
@@ -303,7 +303,7 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 ## 実装メモ（完了）
 
 - FR-88 / FR-92 / FR-94 / NFR-10 と FR-125〜127 / AC-31〜32 を更新した。
-- ARCHITECTURE / AGENT_MOTIVATION_MODEL / TEST_STRATEGY / spec の C-09 / C-17 / C-73 / implementation design を更新した。
+- ARCHITECTURE / AGENT_MOTIVATION_MODEL / TEST_STRATEGY / spec の OV-09 / OV-17 / OV-21 / implementation design を更新した。
 - Conversation は Agent ごとに独立し、human 会話は上限対象外。
 - idle は Agent Core 前の `IdleConversationGate` が `ignore | initiate | resume` を選ぶ。
 - hop は全廃し、turn / burst cooldown / TTL に置き換える。
@@ -314,7 +314,7 @@ Agent Core は Conversation ID / peer ID / correlation を出さない。
 - [x] AC-139-1: FR-88 / FR-92 / FR-94 / NFR-10 が新方針に更新されている。
 - [x] AC-139-2: FR-125〜127 / AC-31〜32 が追加されている。
 - [x] AC-139-3: ARCHITECTURE ADR-26、AGENT_MOTIVATION_MODEL、TEST_STRATEGY が更新されている。
-- [x] AC-139-4: spec の C-73 と C-09 / C-17、implementation design が更新されている。
+- [x] AC-139-4: spec の OV-21 と OV-09 / OV-17、implementation design が更新されている。
 - [x] AC-139-5: 文書から `message.hop` / `RUNTIME_MAX_HOPS` / `maxHops` の現行仕様記述が削除されている。
 - [x] AC-139-6: `trace_check` で新規 ERROR がない。
 

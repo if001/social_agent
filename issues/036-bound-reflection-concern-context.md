@@ -59,7 +59,7 @@ requires: agent
 
 ## 上流への反映
 
-- 不要。`spec/personal-agent-implementation-design-v2.md`と`docs/D2/ARCHITECTURE.md`は既に最小Session要約と必要時のread-only Tool取得を定めており、本Issueは実装を整合させる。
+- 不要。`docs/D2/design/system-implementation.md`と`docs/D2/ARCHITECTURE.md`は既に最小Session要約と必要時のread-only Tool取得を定めており、本Issueは実装を整合させる。
 
 ## 実装メモ
 

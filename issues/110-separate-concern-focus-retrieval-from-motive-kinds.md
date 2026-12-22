@@ -24,7 +24,7 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | Concernの検索では`focus`を意味検索の正本、`motiveKinds`を動機上の離散属性として扱う | spec/personal-agent-concept-design-restructured-v2.md |
+| MODIFIED | OV-06 | Concernの検索では`focus`を意味検索の正本、`motiveKinds`を動機上の離散属性として扱う | docs/D1/PROJECT_OVERVIEW.md |
 | MODIFIED | FR-24 | experience batchからFocus Concernを束縛する候補取得の契約を明記する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-69 | concern-dueのFocus選択と派生判断の境界を明記する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-95 | Event後のFocus Concern選択との区別を明記する | docs/D2/REQUIREMENTS.md |
@@ -35,9 +35,9 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | Concernの概念・field意味 | 更新済み |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | Concernの概念・field意味 | 更新済み |
 | docs/D2/REQUIREMENTS.md FR-8, FR-24, FR-69, FR-95 | lifecycle / 候補束縛契約 | 更新済み |
-| spec/personal-agent-implementation-design-v2.md §12, §29 | RuntimeとLLMの検索責務 | 更新済み |
+| docs/D2/design/system-implementation.md §12, §29 | RuntimeとLLMの検索責務 | 更新済み |
 | src/infrastructure/persistence/postgres-concern-embedding.ts | Concern retrieval embedding生成 | `focus`単独へ更新済み |
 | src/infrastructure/persistence/concern-reevaluation-batch-repository.ts | experience batchからのFocus Candidate取得 | batch全体をqueryにするhybrid候補取得へ更新済み |
 | src/infrastructure/tools/agent-context-tools.ts | 自律EventのConcern候補一覧 | `focus`と`motiveKinds`をAgentの選好用に維持するよう更新済み |
@@ -69,8 +69,8 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | `focus`と`motiveKinds`の検索上の責務分離 | 反映済み |
-| spec/personal-agent-implementation-design-v2.md §12, §29 | 候補取得とAgent選好の詳細 | 反映済み |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | `focus`と`motiveKinds`の検索上の責務分離 | 反映済み |
+| docs/D2/design/system-implementation.md §12, §29 | 候補取得とAgent選好の詳細 | 反映済み |
 | docs/D2/REQUIREMENTS.md FR-24, FR-69, FR-95 | Runtime候補束縛の要件 | 反映済み |
 
 ## Acceptance criteria
@@ -79,7 +79,7 @@ requires: agent
 - [x] AC-110-2：経験batchの複数Memoryのいずれかと関連するactive ConcernだけがFocus候補になり、Runtimeは最大一件を束縛する。
 - [x] AC-110-3：`motiveKinds`は自律EventのConcern候補一覧とAgent Coreの選好判断に残るが、semantic / keyword候補順位には混在しない。
 - [x] AC-110-4：既存active Concernのembeddingを明示的に再生成でき、inactive又は論理削除済みConcernを対象にしない。
-- [x] AC-110-5：C-06、FR-24、FR-69、FR-95および実装詳細が同じ責務分離を記述し、`spec-analyze change`でCRITICAL / HIGHがない。
+- [x] AC-110-5：OV-06、FR-24、FR-69、FR-95および実装詳細が同じ責務分離を記述し、`spec-analyze change`でCRITICAL / HIGHがない。
 
 ## Tests
 

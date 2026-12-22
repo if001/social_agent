@@ -76,7 +76,7 @@ Relationship本文の共通descriptionは適切だが、Experience Integration�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-05 / C-09 | Self・Relationshipの概念境界 | 更新しない。既存概念と整合する |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-05 / OV-09 | Self・Relationshipの概念境界 | 更新しない。既存概念と整合する |
 | `docs/D2/REQUIREMENTS.md` FR-6 / FR-42 / FR-82 | writer契約 | 更新する |
 | `src/domain/contracts.ts` | Self・Relationshipの共有schema | 更新する |
 | `src/application/reflection.ts` | Self/Mood・Relationship Reflector出力 | 更新する |
@@ -91,7 +91,7 @@ Relationship本文の共通descriptionは適切だが、Experience Integration�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-05 / C-09の既存定義に従う | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-05 / OV-09の既存定義に従う | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-6 / FR-42 / FR-82のwriter契約 | 反映済み |
 
 ## 実装メモ

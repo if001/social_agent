@@ -3,7 +3,7 @@ created_at: 2026-11-29
 status: done
 type: change
 plan: []
-requirements: [C-01, C-02, C-05, C-07, C-15]
+requirements: [OV-01, OV-02, OV-05, OV-07, OV-15]
 requires: agent
 ---
 
@@ -25,11 +25,11 @@ personaとinitial-selfは設定であり、一次ドキュメントの変更を�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-01 | aka/shiroの初期個体差をタチコマ像へ寄せる（設定のみ） | `spec/personal-agent-concept-design-restructured-v2.md`（変更なし。C-01の範囲内） |
-| MODIFIED | C-02 | Dispositionの初期設定を、好奇・遊び・愛着・警戒を含む形へ更新する | 同上 |
-| MODIFIED | C-05 | Selfの初期値を、子供っぽい自己理解へ更新する | 同上 |
-| MODIFIED | C-07 | 初期Moodをcuriosity単独に寄せず、複数感情を持つ | 同上 |
-| MODIFIED | C-15 | Moodの減衰設定でcuriosityを優遇しない | 同上 |
+| MODIFIED | OV-01 | aka/shiroの初期個体差をタチコマ像へ寄せる（設定のみ） | `docs/D1/PROJECT_OVERVIEW.md`（変更なし。OV-01の範囲内） |
+| MODIFIED | OV-02 | Dispositionの初期設定を、好奇・遊び・愛着・警戒を含む形へ更新する | 同上 |
+| MODIFIED | OV-05 | Selfの初期値を、子供っぽい自己理解へ更新する | 同上 |
+| MODIFIED | OV-07 | 初期Moodをcuriosity単独に寄せず、複数感情を持つ | 同上 |
+| MODIFIED | OV-15 | Moodの減衰設定でcuriosityを優遇しない | 同上 |
 
 上記は設定値の変更であり、一次ドキュメントの記述は変更しない。requirements は参照範囲を示す。
 
@@ -85,18 +85,18 @@ personaとinitial-selfは設定であり、一次ドキュメントの変更を�
 
 ## Tests
 
-- C-01, C-02: `config/initial-self/aka.yaml` と `shiro.yaml` がschemaに適合し、Dispositionに遊び・愛着・反発・警戒が含まれる。
-- C-05: selfNarrativeが子供っぽい自己理解を含み、既存の興味を残す。
-- C-07: initialState.moodがjoyとcuriosityを含む。
-- C-15: `affectDynamics.emotions` にcuriosityの上書きがない。
-- C-01, C-02: `config/personas/aka.yaml` と `shiro.yaml` のtoneに、ですます以外の口語が含まれる。
+- OV-01, OV-02: `config/initial-self/aka.yaml` と `shiro.yaml` がschemaに適合し、Dispositionに遊び・愛着・反発・警戒が含まれる。
+- OV-05: selfNarrativeが子供っぽい自己理解を含み、既存の興味を残す。
+- OV-07: initialState.moodがjoyとcuriosityを含む。
+- OV-15: `affectDynamics.emotions` にcuriosityの上書きがない。
+- OV-01, OV-02: `config/personas/aka.yaml` と `shiro.yaml` のtoneに、ですます以外の口語が含まれる。
 
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | 設定値のみの変更で、概念・原則の記述変更はない | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 設定値のみの変更で、概念・原則の記述変更はない | 不要 |
 | `docs/D2/REQUIREMENTS.md` | 設定値のみの変更で、受入要件の変更はない | 不要 |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 設定値のみの変更で、モデルの記述変更はない | 不要 |
 

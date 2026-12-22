@@ -3,7 +3,7 @@ created_at: 2026-11-27
 status: done
 type: change
 plan: []
-requirements: [C-06, C-07, C-11, C-15, FR-8, FR-9, FR-65, NFR-20]
+requirements: [OV-06, OV-07, OV-11, OV-15, FR-8, FR-9, FR-65, NFR-20]
 ui: []
 requires: agent
 ---
@@ -25,10 +25,10 @@ Issue #109 と #101 は、Feelingを構造化した感情カテゴリと強度�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | Desireを`{ focus, intention }`、Concernを`{ focus, motiveKinds }`として扱う実装設計をconcept specへ一致させる | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | C-07 | Feelingの正本を感情カテゴリと強度の構造化出力、Moodの正本をRuntime vectorと明記する | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | C-11 | Concern形成Skillの関心対象と動機の案内を`focus` / `motiveKinds`へ統一する | `skills/concern-formation/SKILL.md` |
-| MODIFIED | C-15 | Concernの長期整理を既存Concernの整理に限り、Reflection createを削除する | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-06 | Desireを`{ focus, intention }`、Concernを`{ focus, motiveKinds }`として扱う実装設計をconcept specへ一致させる | `docs/D2/design/system-implementation.md` |
+| MODIFIED | OV-07 | Feelingの正本を感情カテゴリと強度の構造化出力、Moodの正本をRuntime vectorと明記する | `docs/D1/PROJECT_OVERVIEW.md`、`docs/D2/design/system-implementation.md` |
+| MODIFIED | OV-11 | Concern形成Skillの関心対象と動機の案内を`focus` / `motiveKinds`へ統一する | `skills/concern-formation/SKILL.md` |
+| MODIFIED | OV-15 | Concernの長期整理を既存Concernの整理に限り、Reflection createを削除する | `docs/D2/design/system-implementation.md` |
 
 ## Scope
 
@@ -59,13 +59,13 @@ Issue #109 と #101 は、Feelingを構造化した感情カテゴリと強度�
 
 ## Tests
 
-- C-06, C-11：Skill / main prompt / Concern Tool descriptionが`focus` / `motiveKinds`、`focus` / `intention`の境界を案内する。
-- C-07, FR-9, FR-65, NFR-20：Agent Core JSON SchemaがFeelingカテゴリ・強度のdescriptionを保持し、旧自由文Feelingを案内しない。
-- C-15, FR-8：Reflection / Skill / implementation specが既存Concernだけを整理し、新規Concern createを案内しない。
+- OV-06, OV-11：Skill / main prompt / Concern Tool descriptionが`focus` / `motiveKinds`、`focus` / `intention`の境界を案内する。
+- OV-07, FR-9, FR-65, NFR-20：Agent Core JSON SchemaがFeelingカテゴリ・強度のdescriptionを保持し、旧自由文Feelingを案内しない。
+- OV-15, FR-8：Reflection / Skill / implementation specが既存Concernだけを整理し、新規Concern createを案内しない。
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Feelingの説明を構造化正本へ明確化 | 承認済み |
-| `spec/personal-agent-implementation-design-v2.md` | 現行Concern / Desire / Mood / Reflection契約へ更新 | 承認済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | Feelingの説明を構造化正本へ明確化 | 承認済み |
+| `docs/D2/design/system-implementation.md` | 現行Concern / Desire / Mood / Reflection契約へ更新 | 承認済み |

@@ -6,7 +6,7 @@
 
 本書では、会話由来MemoryをConversation Memory、生成済みの背景経験をBackground Experience、`memory-update` EventをMemoryUpdate Event、G1/G2の評価をpredictionEvaluation、Reflectionの計画をreflection planと呼ぶ。
 
-予測・予測誤差・背景経験・MemoryUpdate Eventは[`spec/prediction-error-design.md`](../../spec/prediction-error-design.md)に従う。G1/G2の`predictionEvaluation`は感情評価ではなく、MainAgentの appraisal 入力である。感情評価を確定するのはMainAgentだけとする。
+予測・予測誤差・背景経験・MemoryUpdate Eventは[prediction.md](design/prediction.md)に従う。G1/G2の`predictionEvaluation`は感情評価ではなく、MainAgentの appraisal 入力である。感情評価を確定するのはMainAgentだけとする。
 
 ## 正規モデル
 
@@ -422,7 +422,7 @@ Cultureは独立したruntime context層として持たない。家族の性格�
 
 ## 関連文書
 
-- [Prediction / Prediction Error / Background Experience Design](../../spec/prediction-error-design.md)
+- [Prediction / Prediction Error / Background Experience Design](design/prediction.md)
 - [Requirements](REQUIREMENTS.md)
 - [Architecture](ARCHITECTURE.md)
 - [Test Strategy](TEST_STRATEGY.md)

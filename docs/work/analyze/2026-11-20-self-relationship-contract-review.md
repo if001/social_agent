@@ -4,7 +4,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md` C-03, C-05, C-09, C-12、`docs/D2/REQUIREMENTS.md` FR-6, FR-41, FR-42, FR-82 |
+| 基準 | `docs/D1/PROJECT_OVERVIEW.md` OV-03, OV-05, OV-09, OV-12、`docs/D2/REQUIREMENTS.md` FR-6, FR-41, FR-42, FR-82 |
 | 照合した成果物 | Domain schema、Experience Integration / Reflection schema・system prompt、`reflection-self-mood` / `reflection-relationship` skill |
 | 対象コミット | `790c9ef` |
 
@@ -27,7 +27,7 @@
 ## 整合している点
 
 - `CurrentSelfStorySchema` は600文字で、現在の自己理解・継続する役割・現在の変化だけを表し、時系列・調査結果・完了TaskをMemoryへ分けるため、FR-6と合う。
-- `CurrentRelationshipDescriptionSchema` は400文字で、現在の関係の型・安定した前提・未解決の約束だけを表し、個別Eventと日付列挙をMemoryへ分けるため、C-09と合う。
+- `CurrentRelationshipDescriptionSchema` は400文字で、現在の関係の型・安定した前提・未解決の約束だけを表し、個別Eventと日付列挙をMemoryへ分けるため、OV-09と合う。
 - Experience IntegrationはSelfを更新せず、Selfの変更をReflectionに限定している。Relationshipの対象subjectはRuntimeがactorから解決するため、モデルにIDを出させない設計もFR-77 / FR-82と合う。
 
 ## system prompt / skill の判断

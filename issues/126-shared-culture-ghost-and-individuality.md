@@ -29,13 +29,13 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | C-72 | 家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、各AgentのMemoryへ初期投入する | `spec/personal-agent-concept-design-restructured-v2.md` |
+| ADDED | OV-20 | 家族共通の文化（テーマ、開かれた問い、儀式、共有の玩具）を設定として持ち、各AgentのMemoryへ初期投入する | `docs/D1/PROJECT_OVERVIEW.md` |
 | ADDED | FR-117 | 文化ファイルは家族単位でテーマ・問い・儀式・参照を持つ | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-118 | 初期化時に各Agentへ3〜5件のcommon-ground / self-related Memoryを投入し、Concernは投入しない | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-119 | 文化テーマをGoal Composer / Observation Gate / Peer Initiation Gateの入力に含める | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-120 | 文化テーマの反復・台本化を避け、現在のConcern / Mood / 経験に基づいて使う | `docs/D2/REQUIREMENTS.md` |
-| MODIFIED | C-10 | Memoryの初期投入に文化の種を含められることを明記する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-25 | Reflectionは文化の種を変更しない（初期投入のみ） | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-10 | Memoryの初期投入に文化の種を含められることを明記する | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | D-06 | Reflectionは文化の種を変更しない（初期投入のみ） | `docs/D2/design/system-implementation.md` |
 
 ## 影響範囲
 
@@ -43,7 +43,7 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-72、C-10、C-25 | 承認後に更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-20、OV-10、D-06 | 承認後に更新する |
 | `docs/D2/REQUIREMENTS.md` | FR-117〜FR-120 | 承認後に更新する |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 承認後に更新する |
 | `config/culture/social-agents.yaml` | テーマ、問い、儀式、参照 | 新規作成する |
@@ -121,7 +121,7 @@ references:
 
 ## Acceptance criteria
 
-- [x] AC-126-1: 一次ドキュメントに共有文化の概念（C-72）が承認・追加される。
+- [x] AC-126-1: 一次ドキュメントに共有文化の概念（OV-20）が承認・追加される。
 - [x] AC-126-2: REQUIREMENTSにFR-117〜FR-120が追加される。
 - [x] AC-126-3: 文化ファイルのschemaとloaderがあり、家族単位で読み込める。
 - [x] AC-126-4: 初期化時にaka/shiroへ3〜5件のMemoryが冪等に投入される。
@@ -133,19 +133,19 @@ references:
 
 ## Tests
 
-- C-72: 文化ファイルがschemaに適合し、テーマ・問い・儀式・参照を持つ。
+- OV-20: 文化ファイルがschemaに適合し、テーマ・問い・儀式・参照を持つ。
 - FR-118: 初期化がaka/shiroへ3〜5件のMemoryを投入し、再実行しても重複しない。
 - FR-118: Concernが初期投入されない。
 - FR-119: Goal Composer / Gateの入力に文化テーマが含まれる。
 - FR-120: 反復を避けるprompt規則がある。
-- C-25: Reflectionの対象に文化ファイルが含まれない。
+- D-06: Reflectionの対象に文化ファイルが含まれない。
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-72の追加、C-10の更新 | 反映済み |
-| `spec/personal-agent-implementation-design-v2.md` | C-25の更新 | 反映済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-20の追加、OV-10の更新 | 反映済み |
+| `docs/D2/design/system-implementation.md` | D-06の更新 | 反映済み |
 | `docs/D2/REQUIREMENTS.md` | FR-117〜FR-120の追加 | 反映済み |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 共有文化の位置づけ | 反映済み |
 

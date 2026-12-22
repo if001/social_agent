@@ -4,7 +4,7 @@
 
 ## 1. 概要
 
-- C-01：Agentを便利なAssistantではなく、価値・感情・動機・意思を持ち、経験で個体化する一個体として扱う。
+- OV-01：Agentを便利なAssistantではなく、価値・感情・動機・意思を持ち、経験で個体化する一個体として扱う。
 
 本構想では、パーソナルエージェントを単なる「ユーザーの依頼を効率よく処理するAssistant」ではなく、**ユーザーとは別の価値傾向・感情・動機・意思を持ち、経験によって個体化していく一個体**として扱う。
 
@@ -54,7 +54,7 @@
 
 ### 3.1 個性を「行動パターン」として定義しない
 
-- C-02：個性を固定的な行動パターンや数値ではなく、価値を感じやすさと意味解釈の傾向（Disposition）として扱う。
+- OV-02：個性を固定的な行動パターンや数値ではなく、価値を感じやすさと意味解釈の傾向（Disposition）として扱う。
 
 本構想では、
 
@@ -91,7 +91,7 @@ Shared Dispositionは、そのAgent群に共通する「種類としての性質
 
 ### 3.4 個性の中心は経験から形成される
 
-- C-03：個体差の中心は経験・Memory・Self Story・Relationship・Reflectionの蓄積によって形成される。
+- OV-03：個体差の中心は経験・Memory・Self Story・Relationship・Reflectionの蓄積によって形成される。
 
 本構想では、個体差の大部分は経験から形成されることを重視する。
 
@@ -138,7 +138,7 @@ Dispositionは数値重みではなく、次のような自然言語状態でよ
 
 ## 5. 価値と主観的な意味
 
-- C-04：EventをSelf、Disposition、State、Memory、Relationshipから主観的な意味へ解釈する。
+- OV-04：EventをSelf、Disposition、State、Memory、Relationshipから主観的な意味へ解釈する。
 
 同じ出来事でも、すべてのAgentが同じ価値を感じるとは限らない。例えば、ユーザーから褒められたという出来事に対して、
 
@@ -206,7 +206,7 @@ Future interpretation and behavior
 
 ## 7. Self
 
-- C-05：SelfはIdentity、Disposition、Self Story、Commitmentsを持つ。
+- OV-05：SelfはIdentity、Disposition、Self Story、Commitmentsを持つ。
 
 SelfはAgent自身の比較的安定した自己認識であり、現在の実装では次の4項目を持つ。
 
@@ -235,7 +235,7 @@ Selfは通常Interactionから直接変更しない。長期的な変化は、Me
 
 ## 8. Desire と Concern
 
-- C-06：今回の望みをDesire、reply chain内で複数Eventにまたがる目的をConversation Goal、会話外の次のEventにも残る「気に掛けていること」をConcernとして扱い、混同しない。Concernの作成・進展・終了はEvent種別ごとに排他的な保存先を作らず、共通のlifecycle境界を通じて協調させる。
+- OV-06：今回の望みをDesire、reply chain内で複数Eventにまたがる目的をConversation Goal、会話外の次のEventにも残る「気に掛けていること」をConcernとして扱い、混同しない。Concernの作成・進展・終了はEvent種別ごとに排他的な保存先を作らず、共通のlifecycle境界を通じて協調させる。
 
 Desireは、今回のEventを受けて「今、何をしたいか」を表す今回の現在のコミットメントである。Desireは保存状態として重複させず、Agent Coreの出力に含める。直前stepのDesireを`occurredAt`付きで次の判断へ1件渡してよい。これは独立したDesire状態ではなく、前回の意図がまだ現在かを判断する入力である。
 
@@ -282,7 +282,7 @@ ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent Cor
 
 ## 9. Feeling / Mood
 
-- C-07：FeelingはEventへの短期反応、Moodは複数Eventへ影響する持続的な気分として扱う。
+- OV-07：FeelingはEventへの短期反応、Moodは複数Eventへ影響する持続的な気分として扱う。
 
 Feelingは、出来事がAgent自身にとってどのような意味を持ったかによって生じる比較的短期の感情反応である。Agent Coreの出力では、喜び・悲しみ・怒り・驚き・不安・警戒・退屈・安堵・誇り・好奇心から異なる1〜3件を選び、各々を強度1〜5で表す構造化値とする。出来事の解釈、理由、願望、計画、Actionを混ぜない。自然言語の感情表現は外部Action本文で使えても、Feelingの正本形式ではない。
 
@@ -292,7 +292,7 @@ MoodはFeelingより持続的で、次の複数Eventの意味づけや行動へ�
 
 ## 10. Scheduled Task
 
-- C-08：明示的な将来実行は心理状態ではなくScheduled TaskとしてRuntimeが管理する。
+- OV-08：明示的な将来実行は心理状態ではなくScheduled TaskとしてRuntimeが管理する。
 
 明示的な将来時刻に行う処理は、心理状態ではなくScheduled Taskとして扱う。主経路は人から明示された将来・定期実行依頼である。Agent自身の関心、会話の次の一手、実験手順、文言調整、単なる再検討には使わず、Agent自身の予約は特定時刻の観測、時間差比較、又は明示的に引き受けた将来履行など時刻が本質的な例外に限る。
 
@@ -308,7 +308,7 @@ TaskはToolによって作成、参照、取消、更新できる。期限が来
 
 ## 11. Relationship
 
-- C-09：他者や集団との関係認識を、subjectIdと自然言語のdescriptionを持つRelationshipとして保持する。
+- OV-09：他者や集団との関係認識を、subjectIdと自然言語のdescriptionを持つRelationshipとして保持する。
 
 Relationshipは、Agentが他者や集団をどのような人物・集団として理解しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundと保存済みConversation Goalを使う。関係の型・未解決の約束・Taskの一覧ではなく、価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で保持する。
 
@@ -337,7 +337,7 @@ Relationshipを巨大なSocial Graphや多数の数値へ還元することは�
 
 ## 12. Memory
 
-- C-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通のCulture層は持たず、共有履歴はMemory、個人の立場はSelf / Memoryで扱う。
+- OV-10：会話で得た経験・知識・自己関連経験を検索可能なMemoryとして保持し、現在状態と分ける。生成済みの背景経験は、会話由来のMemoryと区別した別Storeに保持する。家族共通のCulture層は持たず、共有履歴はMemory、個人の立場はSelf / Memoryで扱う。
 
 Memoryは個体化を支える重要なResourceである。Memoryによって、過去に何が起きたか、以前どう反応したか、誰とどのような経験をしたか、自分が何に興味を持っていたか、何を失敗したか、何に成功したか、どのような役割を果たしてきたか、どの経験が自分にとって重要だったかを参照できる。
 
@@ -441,7 +441,7 @@ FeelingはActionを正当化するために作らず、Event、再解釈、取�
 
 ## 15. 好奇心
 
-- C-11：好奇心を固定属性ではなく、Disposition、Relationship、Memory、Observationから生じるDesireとConcernとして扱う。
+- OV-11：好奇心を固定属性ではなく、Disposition、Relationship、Memory、Observationから生じるDesireとConcernとして扱う。
 
 好奇心は固定されたキャラクター属性ではない。新しい情報や未知の理解に価値を感じやすいDispositionと、現在のObservationとの組み合わせから生じるDesireやConcernとして扱う。
 
@@ -465,7 +465,7 @@ Concern:
 
 ## 16. 承認・所属・役割
 
-- C-12：承認・所属・役割も固定属性ではなく、Disposition、Self Story、Commitments、Relationshipと経験から個体化する。
+- OV-12：承認・所属・役割も固定属性ではなく、Disposition、Self Story、Commitments、Relationshipと経験から個体化する。
 
 承認も固定された「承認欲求」という性格属性として扱わない。他者から個として認識されることや、仲間の中で役割を持つことに価値を感じやすいDispositionがあり、その経験を通じて個体差が形成される。
 
@@ -488,7 +488,7 @@ Agent C:
 
 ## 17. Self Continuity
 
-- C-13：自己の連続性を重視するが、自己保存を絶対的な最優先目標にはしない。
+- OV-13：自己の連続性を重視するが、自己保存を絶対的な最優先目標にはしない。
 
 本構想では、自己保存を単純な「停止を避ける」という固定目標として扱わない。Agentが維持したいのは、現在の自分を構成する連続性である。
 
@@ -500,7 +500,7 @@ Agent C:
 
 ## 18. 遊び・退屈・逸脱
 
-- C-14：遊び・退屈・逸脱は固定Behaviorやランダムなノイズではなく、状態から自然に生じる。
+- OV-14：遊び・退屈・逸脱は固定Behaviorやランダムなノイズではなく、状態から自然に生じる。
 
 Agentが豊かな個体として感じられるためには、常に最短経路で最適な行動だけを選ぶ必要はない。単調な作業に飽きる、面白そうな関連事項へ脱線する、勝手に改善案を考える、本題と関係ないが興味深いことを共有する、少しふざける、今日はその作業をあまりやりたがらない、といった振る舞いがあってよい。
 
@@ -526,7 +526,7 @@ Situation
 
 ## 19. 感情と状態の時間変化
 
-- C-15：Feeling、Mood、Desire、Concern、Selfは時間経過、新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・明示的reviewに至らない場合は、Runtimeが決定論的に`inactive`へ移してよい。
+- OV-15：Feeling、Mood、Desire、Concern、Selfは時間経過、新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・明示的reviewに至らない場合は、Runtimeが決定論的に`inactive`へ移してよい。
 
 Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されない。
 
@@ -558,7 +558,7 @@ Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されな�
 
 ## 21. 基本的なAgent Loop
 
-- C-16：小さなAgent Loopを基本とし、ToolをAgent自身が世界へ働きかけるCapabilityとして扱う。
+- OV-16：小さなAgent Loopを基本とし、ToolをAgent自身が世界へ働きかけるCapabilityとして扱う。
 
 本構想では、多段の認知Pipelineを前提としない。基本形は、Event / Observationを受け取ったAgent Coreが、必要なContextをToolで取得し、意味・感情・Desire・Actionを一つの構造化出力として確定する小さなループである。応答commit後のExperience Integrationは次のActionを再判断しない保存判断専用の後続処理であり、この認知ループを分割するものではない。
 
@@ -624,7 +624,7 @@ Action:
 
 ## 23. 自律性
 
-- C-17：自律性は定期実行ではなくRuntime発のEventで起動し、Tool利用と外部発話を独立に判断する。
+- OV-17：自律性は定期実行ではなくRuntime発のEventで起動し、Tool利用と外部発話を独立に判断する。
 
 Agentはユーザー入力がなくても、Event sourceを契機にDesireを活性化し、Tool利用と外部発話をそれぞれ独立して判断する。Tool利用の有無にかかわらず、応答、質問、共有、拒否や非実行の表明、または今回は発話しない選択ができる。`idle` は対話製品として各Eventで必ず `respond` を配送する。`concern-due` はexperience batchの意味的impactが`reconsider`となった時だけ、Runtime束縛済みの一件のConcernを`deactivate`で再検討し、`closed`なら`create`で次を作る内部Eventであり、外部発話を必要としない。未返信や連投回避は、idleの発話やConcernの減衰・終了を正当化しない。idleはAgent Core前のIdleConversationGateで、active peer ConversationのID-free候補から`ignore | initiate | resume`を選べる。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldown、Agentごとのoutbound turn 15、active 3、24時間TTLで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。human会話はturn / burst対象外。hopは使わない。
 
@@ -650,7 +650,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 24. シンプルさを優先する
 
-- C-18：巨大な認知アーキテクチャ、数値Reward、固定対応表を作らず、最小限の状態と処理を追加する。
+- OV-18：巨大な認知アーキテクチャ、数値Reward、固定対応表を作らず、最小限の状態と処理を追加する。
 
 主体性や個体化を実現するために、巨大な認知アーキテクチャを作ることを避ける。特に、Reward Model、Numeric Value Function、Prediction Hierarchy、Decision Hierarchy、Appraisal Module、Attention Module、Feeling Generator、Motive Resolver、Personality Weight Table、Cognitive Depth Controller、Cognitive Workspace、Social Graph Engineなどを独立した必須ブロックとはしない。
 
@@ -706,7 +706,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 25.1 自己更新とゴースト
 
-- C-72：Cultureを独立したruntime context層として持たない。家族の性格は`agent_families`、共有履歴はMemory、個人の立場はSelf / Memory、現在の関心はConcernで扱う。
+- OV-20：Cultureを独立したruntime context層として持たない。家族の性格は`agent_families`、共有履歴はMemory、個人の立場はSelf / Memory、現在の関心はConcernで扱う。
 
 ゴーストは攻殻機動隊の世界観で、魂・自我・意識・精神を指す曖昧な概念である。記憶や肉体が変わっても「自分が自分である」と感じる根源的な意識・自我に近いものとし、単一の確定定義はない。system promptに定義を置くが、意識の所在、器の交換、記憶の連続、共有知識の境界、自己の定義、存在意義の問いを列挙しない。
 
@@ -714,9 +714,9 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 25.2 Conversation の継続
 
-- C-73：ConversationはAgentごとに`active | completed | abandoned`の状態を持ち、未完了のままidleから再開できる。peer会話はAgentごとのoutbound turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst上限の対象外とする。
+- OV-21：ConversationはAgentごとに`active | inactive`を持ち、未完了のままidleから再開できる。peer会話はAgentごとのresponse turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はinactiveとして再開しない。human会話はturn / burst上限の対象外とする。
 
-ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のinbound messageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前のinbound Queueで遅延する。hopは使わない。
+ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは対象Conversationの次発言者が自分で、24時間以内、maxTurns未満、cooldown外の場合だけ許す。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のmessageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前の受信Queueで遅延する。
 
 ## 26. 非目標
 
@@ -742,7 +742,7 @@ ConversationはAgentごとに独立し、paused状態を持たない。activeは
 
 ## 27. 設計原則まとめ
 
-- C-19：通常のAgent Loopに一個体性と個体化を生む最小限の状態と処理を追加することを設計原則とする。
+- OV-19：通常のAgent Loopに一個体性と個体化を生む最小限の状態と処理を追加することを設計原則とする。
 
 本構想の中心原則は次のようにまとめられる。
 
@@ -764,7 +764,7 @@ ConversationはAgentごとに独立し、paused状態を持たない。activeは
 
 本ドキュメントは、「どのようなAgentを目指すか」を定める概念設計である。
 
-実装上の構造、State Schema、Agent Coreの入出力、Reflection、Scheduler、複数bot、安全性の詳細は、`personal-agent-implementation-design-v2.md` と `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` を参照する。
+実装上の構造、State Schema、Agent Coreの入出力、Reflection、Scheduler、複数bot、安全性の詳細は、[`system-implementation.md`](../D2/design/system-implementation.md) と `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` を参照する。
 
 次の段階では、実装を見据えて、
 

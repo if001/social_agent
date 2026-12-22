@@ -7,7 +7,7 @@ const persona = (agent: string) => loadPersonaFile(`config/personas/${agent}.yam
 const initialSelf = (agent: string) => loadInitialSelfFile(`config/initial-self/${agent}.yaml`);
 
 describe("Tachikoma-like initial configuration", () => {
-  it("C-01, C-02: gives aka and shiro a childlike, direct voice instead of polite-form only", async () => {
+  it("OV-01, OV-02: gives aka and shiro a childlike, direct voice instead of polite-form only", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await persona(agent);
       expect(value.communication.tone.some((tone) => tone.includes("子供っぽく"))).toBe(true);
@@ -16,7 +16,7 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("C-02: keeps play, attachment, competition, tool-aversion and wariness in both dispositions", async () => {
+  it("OV-02: keeps play, attachment, competition, tool-aversion and wariness in both dispositions", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
       const disposition = value.personModels.find(({ subjectId }) => subjectId === agent)?.aspects.character?.summary ?? "";
@@ -27,7 +27,7 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("C-05: keeps the existing interests and a childlike self understanding", async () => {
+  it("OV-05: keeps the existing interests and a childlike self understanding", async () => {
     const aka = await initialSelf("aka");
     const shiro = await initialSelf("shiro");
     expect(aka.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("エドワード・ホッパー");
@@ -36,7 +36,7 @@ describe("Tachikoma-like initial configuration", () => {
     expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.values?.summary).toContain("私は心が動く");
   });
 
-  it("C-07, C-15: has no legacy Mood configuration", async () => {
+  it("OV-07, OV-15: has no legacy Mood configuration", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
       expect(value).not.toHaveProperty("affectDynamics");
@@ -44,7 +44,7 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("C-01, C-02: starts without knowing the other peer or the user", async () => {
+  it("OV-01, OV-02: starts without knowing the other peer or the user", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
       const peer = agent === "aka" ? "shiro" : "aka";
@@ -53,7 +53,7 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("C-01, C-02: keeps honesty and non-attack rules in persona avoid lists", async () => {
+  it("OV-01, OV-02: keeps honesty and non-attack rules in persona avoid lists", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await persona(agent);
       expect(value.communication.avoid).toContain("相手を攻撃・侮辱すること");

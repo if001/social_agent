@@ -3,7 +3,7 @@ created_at: 2026-11-13
 status: done
 type: fix
 plan: []
-requirements: [C-10, C-55, C-60, C-64, FR-41, FR-42, FR-57, FR-58, FR-60, FR-65, NFR-7, NFR-8, NFR-17]
+requirements: [OV-10, D-36, D-41, D-45, FR-41, FR-42, FR-57, FR-58, FR-60, FR-65, NFR-7, NFR-8, NFR-17]
 requires: agent
 ---
 
@@ -46,18 +46,18 @@ requires: agent
 
 ## Acceptance criteria
 
-- [x] C-10, FR-41：Memory Reflectorが固定Event窓から再利用すべき経験と直接根拠だけを選び、不要な保存方針metadataを出力しない。
+- [x] OV-10, FR-41：Memory Reflectorが固定Event窓から再利用すべき経験と直接根拠だけを選び、不要な保存方針metadataを出力しない。
 - [x] FR-42, FR-65：無出力またはschema不正後のrepairが元入力・許可ID・対象schema・検証エラーを持ち、通常読み取りToolなしで構造化出力を求める。
 - [x] FR-42：Memory Reflectorのprompt / skillが最終structured outputの実行と空出力を明記する。
-- [x] C-55, FR-57, FR-58, NFR-8：commit層が縮小出力から完全なMemoryIntentを導出し、MemoryWriteServiceだけで保存する。
+- [x] D-36, FR-57, FR-58, NFR-8：commit層が縮小出力から完全なMemoryIntentを導出し、MemoryWriteServiceだけで保存する。
 - [x] NFR-7, NFR-17：repair後もTool実行監査を保持し、Memory batchの失敗・retry境界を変えない。
 
 ## Tests
 
-- C-10, FR-41：Memory Reflector schemaが `content`、`reason`、`evidenceEventIds`、`target`、`perspective`、`subjects` だけを要求し、空出力を受け入れるcontract test。
+- OV-10, FR-41：Memory Reflector schemaが `content`、`reason`、`evidenceEventIds`、`target`、`perspective`、`subjects` だけを要求し、空出力を受け入れるcontract test。
 - FR-42, FR-65：repair invocationが初回scoped input / allowed IDs / schema / validation errorsを持ち、通常read Toolを持たないunit test。
 - FR-42：Memory Reflector promptとskillがfinal structured outputと `{\"memories\":[]}` を含むunit test。
-- C-55, FR-57, FR-58, NFR-8：縮小出力から導出した `purpose` / `confidence` を含むMemoryIntentがMemoryWriteServiceへ渡るintegration test。
+- D-36, FR-57, FR-58, NFR-8：縮小出力から導出した `purpose` / `confidence` を含むMemoryIntentがMemoryWriteServiceへ渡るintegration test。
 
 ## 差分
 
@@ -86,7 +86,7 @@ requires: agent
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` | target別repairとMemory Reflector出力の責務分離 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | Reflector選択とcommit導出の境界 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更ではなく既存Reflection責務の実装詳細 | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 概念変更ではなく既存Reflection責務の実装詳細 | 不要 |
 
 ## 実装メモ
 

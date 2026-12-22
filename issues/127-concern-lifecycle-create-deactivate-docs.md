@@ -27,9 +27,9 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-72 | 共有文化は family-level の直接入力とし、個体の stance は Self の `cultureStance` に置く。Memory seed は検索用の経験として残せる | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-10 | 文化の初期 Memory と、Self に保存する文化 stance を区別する | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-25 | Reflection は文化の種と `cultureStance` を preserve する | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-20 | 共有文化は family-level の直接入力とし、個体の stance は Self の `cultureStance` に置く。Memory seed は検索用の経験として残せる | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | OV-10 | 文化の初期 Memory と、Self に保存する文化 stance を区別する | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | D-06 | Reflection は文化の種と `cultureStance` を preserve する | `docs/D2/design/system-implementation.md` |
 | ADDED | FR-121 | Concern の作成と終了を `ConcernLifecycle.create` / `deactivate` に集約する。create は active 0 前提、deactivate は LLM review で閉じ、active 0 を許容する | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-122 | `create` は `selectPolicy` と `generateWithPolicy` の2回の LLM で policy と focus を決める。policy は内部専用で、focus と食い違ってもエラーにしない | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-123 | `deactivate` の review は、継続期間・進展なし・退屈・反復・Commitment をシグナルとして受け取り、`stagnant` / `bored` / `stale` などで閉じられる | `docs/D2/REQUIREMENTS.md` |
@@ -69,9 +69,9 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-implementation-design-v2.md` §364, §567, §630, §748, §774, §782-790 | Concern 作成、concern_propose、concern-formation、concern-due、explorationMode の記述 | 更新する |
-| `spec/personal-agent-concept-design-restructured-v2.md` C-10, C-72, §268 | 文化の Memory seed、Shared Culture、cultureStance | 更新する（承認待ち） |
-| `spec/personal-agent-implementation-design-v2.md` C-25 | Reflection の preserve 対象に cultureStance を追加 | 更新する（承認待ち） |
+| `docs/D2/design/system-implementation.md` §364, §567, §630, §748, §774, §782-790 | Concern 作成、concern_propose、concern-formation、concern-due、explorationMode の記述 | 更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-10, OV-20, §268 | 文化の Memory seed、Shared Culture、cultureStance | 更新する（承認待ち） |
+| `docs/D2/design/system-implementation.md` D-06 | Reflection の preserve 対象に cultureStance を追加 | 更新する（承認待ち） |
 | `docs/D2/REQUIREMENTS.md` FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-33, FR-44, FR-56, FR-66, FR-67, FR-68, FR-69, FR-76, FR-85, FR-95, FR-117, FR-118, FR-119, FR-120, AC-5, AC-17, AC-21, AC-28, AC-29, AC-30 | Concern lifecycle、探索、concern-due、文化、Tool公開 | 更新する |
 | `docs/D2/ARCHITECTURE.md` §122, §152, §168, §201 | Concern lifecycle、create / deactivate、探索 | 更新する |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` §56, §65, §106, §142 | concern-due、Concern 形成、create | 更新する |
@@ -103,9 +103,9 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-72 | 文化は family-level の直接入力、stance は Self | 承認待ち |
-| `spec/personal-agent-concept-design-restructured-v2.md` C-10 | 文化 Memory と Self stance の区別 | 承認待ち |
-| `spec/personal-agent-implementation-design-v2.md` C-25 | Reflection は文化 seed と stance を preserve | 承認待ち |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-20 | 文化は family-level の直接入力、stance は Self | 承認待ち |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-10 | 文化 Memory と Self stance の区別 | 承認待ち |
+| `docs/D2/design/system-implementation.md` D-06 | Reflection は文化 seed と stance を preserve | 承認待ち |
 | `docs/D2/REQUIREMENTS.md` FR-121, FR-122, FR-123, FR-124 | create / deactivate、2回 policy、deactivate シグナル、cultureStance | 承認待ち |
 | `docs/D2/REQUIREMENTS.md` FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-33, FR-44, FR-56, FR-66, FR-67, FR-68, FR-69, FR-76, FR-85, FR-95, FR-117, FR-118, FR-119, FR-120, AC-5, AC-17, AC-21, AC-28, AC-29, AC-30 | 既存要件の更新 | 承認待ち |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | Concern lifecycle と文化の記述 | 承認待ち |
@@ -137,7 +137,7 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 
 ## Acceptance criteria
 
-- [x] AC-127-1: C-72 / C-10 / C-25 の差分が承認され、一次ドキュメントに反映される。
+- [x] AC-127-1: OV-20 / OV-10 / D-06 の差分が承認され、一次ドキュメントに反映される。
 - [x] AC-127-2: REQUIREMENTS に FR-121, FR-122, FR-123, FR-124 が追加され、FR-23 / FR-24 / FR-25 / FR-26 / FR-27 / FR-28 / FR-33 / FR-44 / FR-56 / FR-66 / FR-67 / FR-68 / FR-69 / FR-76 / FR-85 / FR-95 / FR-117 / FR-118 / FR-119 / FR-120 / AC-5 / AC-17 / AC-21 が更新され、AC-28 / AC-29 / AC-30 が追加される。
 - [x] AC-127-3: implementation design と AGENT_MOTIVATION_MODEL が create / deactivate の設計に更新される。
 - [x] AC-127-4: 影響範囲の「更新する」箇所がすべて反映される。
@@ -146,8 +146,8 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 
 ## Tests
 
-- C-72: 文化が family-level の直接入力であり、個体 stance が Self にあることを確認する。
-- C-25: Reflection が文化 seed と stance を preserve する記述を確認する。
+- OV-20: 文化が family-level の直接入力であり、個体 stance が Self にあることを確認する。
+- D-06: Reflection が文化 seed と stance を preserve する記述を確認する。
 - FR-121: create / deactivate の責務と active 0 の扱いを確認する。
 - FR-122: 2回の LLM 呼び出しと policy の内部性を確認する。
 - FR-123: 停滞・退屈・反復のシグナルと close reason を確認する。
@@ -159,7 +159,7 @@ Concern の作成が `ConcernFormationModel`（concern-formation / Experience In
 ## 実装メモ
 
 - 2026-11-30: `docs/D2/REQUIREMENTS.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`、`docs/D2/TEST_STRATEGY.md` を更新した。
-- `spec/personal-agent-concept-design-restructured-v2.md` の C-10 / C-72 と、`spec/personal-agent-implementation-design-v2.md` の C-25 / Concern lifecycle 記述を更新した。一次ドキュメントの変更は、ユーザーの「OKです。issueを順番に進めてください」を承認として反映した。
+- `docs/D1/PROJECT_OVERVIEW.md` の OV-10 / OV-20 と、`docs/D2/design/system-implementation.md` の D-06 / Concern lifecycle 記述を更新した。一次ドキュメントの変更は、ユーザーの「OKです。issueを順番に進めてください」を承認として反映した。
 - `trace_check.py`: ERROR 0 / WARN 13。FR-121〜FR-124 のテストは #128〜#132 で追加するため、4件の WARN は本 docs-only Issue では許容した。
 - レビュー: `docs/work/reviews/2026-11-30-issue-127.md`、`docs/work/analyze/2026-11-30-change.md`、`docs/work/analyze/2026-11-30-change-rereview.md`。最終確認で CRITICAL / HIGH なし。
 - コード変更なし。

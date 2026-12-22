@@ -3,7 +3,7 @@ created_at: 2026-10-22
 status: done
 type: change
 plan: []
-requirements: [C-02, C-17, FR-33, FR-45, FR-46, FR-47, NFR-4]
+requirements: [OV-02, OV-17, FR-33, FR-45, FR-46, FR-47, NFR-4]
 requires: agent
 ---
 
@@ -105,8 +105,8 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-02 | 個性を固定行動にしない範囲でskillを使う | 不要 |
-| spec/personal-agent-implementation-design-v2.md §11 | Eventごとのprompt構成は実装判断 | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-02 | 個性を固定行動にしない範囲でskillを使う | 不要 |
+| docs/D2/design/system-implementation.md §11 | Eventごとのprompt構成は実装判断 | 不要 |
 | docs/D2/ARCHITECTURE.md | system promptとskillの構成 | 反映済み |
 | docs/D2/REQUIREMENTS.md | FR-47、AC-10、AC-9 | 反映済み |
 | docs/D2/TEST_STRATEGY.md | FR-47、AC-10、AC-9 | 反映済み |

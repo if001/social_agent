@@ -45,7 +45,7 @@ requires: agent
 
 ## 上流への反映
 
-- `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`：反映済み。
+- `docs/D1/PROJECT_OVERVIEW.md`、`docs/D2/design/system-implementation.md`：反映済み。
 - `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、Event overview、Test Strategy：反映済み。
 
 ## 実装メモ

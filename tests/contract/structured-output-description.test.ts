@@ -31,7 +31,7 @@ describe("FR-65, NFR-20, AC-19: structured output descriptions", () => {
     expect(JSON.stringify(modelJsonSchema(PredictionOutputSchema))).toContain("G1/G2の予測");
   });
 
-  it("C-07, FR-9, FR-65: exposes target-directed emotion appraisals and resolutions", () => {
+  it("OV-07, FR-9, FR-65: exposes target-directed emotion appraisals and resolutions", () => {
     const output = JSON.stringify(AgentCoreModelOutputJsonSchema);
     expect(output).toContain("対象付き感情評価");
     expect(output).toContain("感情の種類");

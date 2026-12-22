@@ -48,7 +48,7 @@ Concernは持続する関心・動機であり、EventごとのTaskではない�
 | MODIFIED | FR-69 | `concern-due`はderive専用のまま維持し、満足・放棄をReflectionだけに限定する文言を削除する | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-95 | Focus Experience Integrationの即時遷移、失敗分離、共通lifecycle commitを定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-25 | Concern操作を共通lifecycle監査境界で確定することを明確化する | `docs/D2/REQUIREMENTS.md` |
-| MODIFIED | C-06 | Concernの作成・派生・進展・終了が、Eventごとの排他的担当ではなく、共通lifecycle境界を通じて協調することを追記する | `spec/personal-agent-concept-design-restructured-v2.md` |
+| MODIFIED | OV-06 | Concernの作成・派生・進展・終了が、Eventごとの排他的担当ではなく、共通lifecycle境界を通じて協調することを追記する | `docs/D1/PROJECT_OVERVIEW.md` |
 | MODIFIED | ADR-7 | Event後Experience IntegrationとReflectionのConcern更新責務を整理する | `docs/D2/ARCHITECTURE.md` |
 
 ## 影響範囲
@@ -57,7 +57,7 @@ Concernは持続する関心・動機であり、EventごとのTaskではない�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` §3, §8, §24 | Experience IntegrationとReflectionのConcern境界 | 更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` §3, §8, §24 | Experience IntegrationとReflectionのConcern境界 | 更新する |
 | `docs/D2/REQUIREMENTS.md` FR-24, FR-25, FR-41, FR-44, FR-69 | lifecycleとReflectionの責務 | 更新する |
 | `docs/D2/ARCHITECTURE.md` ADR-7、Event-driven autonomy節 | lifecycle serviceとcommit順序 | 更新する |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | Concernの関係図 | 更新する |
@@ -69,7 +69,7 @@ Concernは持続する関心・動機であり、EventごとのTaskではない�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-06 | Focus Experience IntegrationとReflectionが協調してConcern lifecycleを更新する | 反映済み |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-06 | Focus Experience IntegrationとReflectionが協調してConcern lifecycleを更新する | 反映済み |
 | `docs/D2/REQUIREMENTS.md` | FR-24 / FR-25 / FR-41 / FR-69変更とFR-95追加 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-7変更 | 反映済み |
 | `docs/work/analyze/2026-11-25-change-083.md` | 変更範囲のspec-analyze結果 | 反映済み |

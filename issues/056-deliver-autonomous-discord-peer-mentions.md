@@ -16,7 +16,7 @@ requires: agent
 
 ## Background
 
-allowlist Botへの返信だけでなく、idle等でAgentが自発的に許可済みpeerへ話しかけられるようにする。最終ActionはC-17の4種類を維持し、既存`respond`の任意peer宛先をRuntimeが配送先として解決する。
+allowlist Botへの返信だけでなく、idle等でAgentが自発的に許可済みpeerへ話しかけられるようにする。最終ActionはOV-17の4種類を維持し、既存`respond`の任意peer宛先をRuntimeが配送先として解決する。
 
 ## Dependencies
 

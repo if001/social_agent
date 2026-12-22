@@ -86,7 +86,7 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09 / C-16 / C-17が同じAgent Loopと他Agent Messageをすでに規定するため変更不要 | 不要 |
+| `spec/` | OV-09 / OV-16 / OV-17が同じAgent Loopと他Agent Messageをすでに規定するため変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-1 / 16 / 33 / 48 / 59 / 76 / 82 / 88 / 90、NFR-18、ACを更新 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | Event ingress、priority、Context、G1/G2、Outbox責務を更新 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 社会的入力・配送route tableを追記 | 反映済み |

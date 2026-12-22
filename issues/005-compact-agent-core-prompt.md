@@ -3,7 +3,7 @@ created_at: 2026-10-22
 status: done
 type: change
 plan: []
-requirements: [C-01, C-02, C-11, C-12, C-17, FR-7, FR-25, FR-33, FR-43, FR-45, FR-46, NFR-4]
+requirements: [OV-01, OV-02, OV-11, OV-12, OV-17, FR-7, FR-25, FR-33, FR-43, FR-45, FR-46, NFR-4]
 requires: agent
 ---
 
@@ -100,8 +100,8 @@ Agent Coreのsystem promptが、入力fieldの説明、判断規則、Tool呼び
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | 表現整理のみで決定変更なし | 不要 |
-| spec/personal-agent-implementation-design-v2.md | 表現整理のみで決定変更なし | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md | 表現整理のみで決定変更なし | 不要 |
+| docs/D2/design/system-implementation.md | 表現整理のみで決定変更なし | 不要 |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 表現整理のみで決定変更なし | 不要 |
 | docs/D2/REQUIREMENTS.md | AC-9 | 反映済み |
 | docs/D2/ARCHITECTURE.md | 表現整理のみで決定変更なし | 不要 |

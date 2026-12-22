@@ -76,7 +76,7 @@ requires: human
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-implementation-design-v2.md` | Runtime Persistenceの責務境界に、正本・派生index・監査recordの規則を追加するか判断 | 承認待ち |
+| `docs/D2/design/system-implementation.md` | Runtime Persistenceの責務境界に、正本・派生index・監査recordの規則を追加するか判断 | 承認待ち |
 | `docs/D2/REQUIREMENTS.md` | 永続化・ORM・移行不変条件を要件化 | 承認待ち |
 | `docs/D2/ARCHITECTURE.md` | table責務、repository境界、PostgreSQL専用query例外を追加 | 承認待ち |
 | `docs/D2/TEST_STRATEGY.md` | schema migration、backfill、実DBでの整合性検証を追加 | 承認待ち |

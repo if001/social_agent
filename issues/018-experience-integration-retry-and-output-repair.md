@@ -3,7 +3,7 @@ created_at: 2026-11-07
 status: done
 type: fix
 plan: []
-requirements: [C-03, C-16]
+requirements: [OV-03, OV-16]
 ui: []
 requires: agent
 ---
@@ -45,25 +45,25 @@ Experience Integrationは応答commit後の保存判断であり、失敗して�
 
 ## Acceptance criteria
 
-- [x] C-03：新規Integration traceを再試行しても、保存済みTool executionを含む`AgentRunResult`として復元できる。
-- [x] C-03：旧trace形式でもtop-levelの`toolExecutions`を補完して再試行できる。
-- [x] C-03：最初のprovider出力がMemoryIntent schemaに不適合でも、検証内容を渡す1回の修復出力が適合すれば適用される。
-- [x] C-16：修復後も不適合ならIntegrationをfailedとして記録し、初回Actionは失敗しない。
-- [x] C-03：promptがMemoryIntentの必須field・enum・保存不要時の空配列を明記する。
+- [x] OV-03：新規Integration traceを再試行しても、保存済みTool executionを含む`AgentRunResult`として復元できる。
+- [x] OV-03：旧trace形式でもtop-levelの`toolExecutions`を補完して再試行できる。
+- [x] OV-03：最初のprovider出力がMemoryIntent schemaに不適合でも、検証内容を渡す1回の修復出力が適合すれば適用される。
+- [x] OV-16：修復後も不適合ならIntegrationをfailedとして記録し、初回Actionは失敗しない。
+- [x] OV-03：promptがMemoryIntentの必須field・enum・保存不要時の空配列を明記する。
 
 ## Tests
 
-- C-03：`PostgresExperienceIntegrationRepository.pending` の新snapshot復元を検証するintegration test。
-- C-03：`PostgresExperienceIntegrationRepository.pending` の旧snapshot互換を検証するintegration test。
-- C-03：`ExperienceIntegration` の公開`processReserved`境界で、invalid output後にvalid repairが適用されるunit test。
-- C-16：`ExperienceIntegration` の公開`processReserved`境界で、repair失敗が`fail`へ隔離されるunit test。
+- OV-03：`PostgresExperienceIntegrationRepository.pending` の新snapshot復元を検証するintegration test。
+- OV-03：`PostgresExperienceIntegrationRepository.pending` の旧snapshot互換を検証するintegration test。
+- OV-03：`ExperienceIntegration` の公開`processReserved`境界で、invalid output後にvalid repairが適用されるunit test。
+- OV-16：`ExperienceIntegration` の公開`processReserved`境界で、repair失敗が`fail`へ隔離されるunit test。
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-03/C-16 | 不具合修正であり概念・責務分割は変更しない | 不要 |
-| spec/personal-agent-implementation-design-v2.md | trace再試行の実装詳細であり設計上の責務は変更しない | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-03/OV-16 | 不具合修正であり概念・責務分割は変更しない | 不要 |
+| docs/D2/design/system-implementation.md | trace再試行の実装詳細であり設計上の責務は変更しない | 不要 |
 
 ## 実装メモ
 

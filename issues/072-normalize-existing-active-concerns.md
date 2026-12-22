@@ -73,7 +73,7 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | 既存データを現行C-06へ収束させる保守実装であり変更不要 | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 既存データを現行OV-06へ収束させる保守実装であり変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-8 / NFR-7 / NFR-8へ保守経路を追記 | 反映済み |
 
 ## Acceptance criteria

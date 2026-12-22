@@ -3,7 +3,7 @@ created_at: 2026-10-19
 status: done
 type: change
 plan: []
-requirements: [C-17, FR-19, FR-20, FR-21, FR-39, FR-45]
+requirements: [OV-17, FR-19, FR-20, FR-21, FR-39, FR-45]
 requires: agent
 ---
 
@@ -36,7 +36,7 @@ requires: agent
 - `notify-no-execution`の配送先をユーザーからowner専用channelへ変えること。
 - `concern-due`と`external-change`の再スケジュール方針。
 - 沈黙回数を数える新しい永続counterの追加。
-- `idle`で`no-external-action`を型またはRuntimeで禁止すること。C-17の「今回は発話しない選択」を制限するため、必要なら上流承認を得た別Issueとする。
+- `idle`で`no-external-action`を型またはRuntimeで禁止すること。OV-17の「今回は発話しない選択」を制限するため、必要なら上流承認を得た別Issueとする。
 - ReflectionのbackoffやScheduled Taskのretry。
 
 ## Implementation notes
@@ -100,16 +100,16 @@ requires: agent
 | docs/D2/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 更新する |
 | docs/D2/ARCHITECTURE.md | Schedulerの再開間隔 | 更新する |
 | docs/D2/TEST_STRATEGY.md | 検証対応 | 更新する |
-| spec/personal-agent-concept-design-restructured-v2.md | C-17 | 更新しない（Actionと沈黙の選択は既に許容） |
-| spec/personal-agent-implementation-design-v2.md | §13、§24、§25 | 更新しない（再開間隔・通知の扱いは実装判断） |
+| docs/D1/PROJECT_OVERVIEW.md | OV-17 | 更新しない（Actionと沈黙の選択は既に許容） |
+| docs/D2/design/system-implementation.md | §13、§24、§25 | 更新しない（再開間隔・通知の扱いは実装判断） |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-17 | 自律EventでTool利用と発話判断を独立させる。Action集合は変更しない | 不要 |
-| spec/personal-agent-implementation-design-v2.md §24 | Internal Eventの再評価 | 不要 |
-| spec/personal-agent-implementation-design-v2.md §25 | 自律Actionの契機 | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-17 | 自律EventでTool利用と発話判断を独立させる。Action集合は変更しない | 不要 |
+| docs/D2/design/system-implementation.md §24 | Internal Eventの再評価 | 不要 |
+| docs/D2/design/system-implementation.md §25 | 自律Actionの契機 | 不要 |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 沈黙と通知の扱い、再開間隔 | 反映済み |
 | docs/D2/REQUIREMENTS.md | FR-19、FR-21、FR-39、FR-45、AC-7 | 反映済み |
 | docs/D2/ARCHITECTURE.md | Schedulerの再開間隔 | 反映済み |

@@ -3,7 +3,7 @@ created_at: 2026-11-27
 status: done
 type: change
 plan: []
-requirements: [C-05, C-06, C-08, C-10, C-16, C-18, C-20, C-21, C-22, C-23, C-24, C-25, C-27, FR-6, FR-10, FR-12, FR-43, FR-47, FR-58, FR-77, FR-89, FR-93, NFR-1, NFR-2, NFR-7, NFR-8, 追加]
+requirements: [OV-05, OV-06, OV-08, OV-10, OV-16, OV-18, D-01, D-02, D-03, D-04, D-05, D-06, D-08, FR-6, FR-10, FR-12, FR-43, FR-47, FR-58, FR-77, FR-89, FR-93, NFR-1, NFR-2, NFR-7, NFR-8, 追加]
 ui: []
 requires: agent
 ---
@@ -30,11 +30,11 @@ requires: agent
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-05 | SelfのIdentity / Dispositionを小さな現在自己認識として上限付きで保持し、正規表現による傾向抽出を持たない | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-08 | Scheduled Taskを明示依頼の実行責務・ID参照・状態遷移へ限定し、自由文の理由や配送先を正本にしない | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-10 | Conversation Memoryを短い検索可能な経験テキストとID根拠へ収束し、importance等の重複説明fieldを持たない | `spec/personal-agent-concept-design-restructured-v2.md` |
-| MODIFIED | C-20, C-21, C-22, C-23, C-24 | Event監査Record、Runtime Context、Agent向けPrompt view、構造化出力を別契約にする | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | C-25 | IDで辿れる根拠・状態遷移は残し、説明だけの更新理由をReflection / Memory監査の必須正本から外す | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-05 | SelfのIdentity / Dispositionを小さな現在自己認識として上限付きで保持し、正規表現による傾向抽出を持たない | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | OV-08 | Scheduled Taskを明示依頼の実行責務・ID参照・状態遷移へ限定し、自由文の理由や配送先を正本にしない | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | OV-10 | Conversation Memoryを短い検索可能な経験テキストとID根拠へ収束し、importance等の重複説明fieldを持たない | `docs/D1/PROJECT_OVERVIEW.md` |
+| MODIFIED | D-01, D-02, D-03, D-04, D-05 | Event監査Record、Runtime Context、Agent向けPrompt view、構造化出力を別契約にする | `docs/D2/design/system-implementation.md` |
+| MODIFIED | D-06 | IDで辿れる根拠・状態遷移は残し、説明だけの更新理由をReflection / Memory監査の必須正本から外す | `docs/D2/design/system-implementation.md` |
 | MODIFIED | FR-6, FR-10, FR-12, FR-43, FR-47, FR-58, FR-77, FR-89, FR-93 | 上記の最小契約とTool / Prompt / persistence境界へ整合させる | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-115 | Agent CoreのPrompt view、Runtime完全Record、監査Recordを混同せず、モデルには短い時系列recent viewだけを渡す | `docs/D2/REQUIREMENTS.md` |
 | ADDED | FR-116 | IDで辿る因果・状態遷移・冪等性を除き、更新理由だけの自由文監査fieldを正本に持たない | `docs/D2/REQUIREMENTS.md` |
@@ -108,12 +108,12 @@ requires: agent
 
 ## Tests
 
-- C-20, C-21, C-22, C-23, FR-115：Event完全Recordからprompt用recent viewを生成し、巨大Tool本文・監査ID・重複continuityを渡さない。
-- C-05, FR-6：Selfのwriter / Reflection / initial-selfが同じ上限を守り、regex tendencyが不要である。
-- C-10, FR-10, FR-89：Memory create / update / retrieval / Reflectionが削除fieldなしで検索・所有権・根拠を維持する。
-- C-08, FR-77：Scheduled Taskがreason / destinationなしで作成、実行、配送、retry、完了できる。
-- C-06, C-24, FR-93：Concern create / derive / progressの根拠と操作制約を、説明だけのderivation reasonなしで維持する。
-- C-25, FR-58, FR-116：Memory Mutation / ReflectionがID根拠・version・idempotencyを維持し、削除対象の監査説明を参照しない。
+- D-01, D-02, D-03, D-04, FR-115：Event完全Recordからprompt用recent viewを生成し、巨大Tool本文・監査ID・重複continuityを渡さない。
+- OV-05, FR-6：Selfのwriter / Reflection / initial-selfが同じ上限を守り、regex tendencyが不要である。
+- OV-10, FR-10, FR-89：Memory create / update / retrieval / Reflectionが削除fieldなしで検索・所有権・根拠を維持する。
+- OV-08, FR-77：Scheduled Taskがreason / destinationなしで作成、実行、配送、retry、完了できる。
+- OV-06, D-05, FR-93：Concern create / derive / progressの根拠と操作制約を、説明だけのderivation reasonなしで維持する。
+- D-06, FR-58, FR-116：Memory Mutation / ReflectionがID根拠・version・idempotencyを維持し、削除対象の監査説明を参照しない。
 - FR-47：各Eventのskill責務・Tool公開制約を保ったまま共通指示の重複を減らす。
 - NFR-1, NFR-2, NFR-7, NFR-8：Agent所有権、Reflection専用更新、transaction / retry / migration整合性を回帰テストする。
 
@@ -123,8 +123,8 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Self / Scheduled Task / Memoryの概念契約 | 更新する |
-| `spec/personal-agent-implementation-design-v2.md` | State schema、Event、Recent view、Memory、Agent Core input、Scheduled Task、Reflection | 更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` | Self / Scheduled Task / Memoryの概念契約 | 更新する |
+| `docs/D2/design/system-implementation.md` | State schema、Event、Recent view、Memory、Agent Core input、Scheduled Task、Reflection | 更新する |
 | `docs/D2/REQUIREMENTS.md` | FR-6 / 10 / 12 / 43 / 47 / 58 / 77 / 89 / 93 と新規FR | 更新する |
 | `docs/D2/ARCHITECTURE.md` | Context builder、repository、MemoryWriteService、監査境界 | 更新する |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | recent viewとMemory / Concernの責務 | 更新する |
@@ -145,8 +145,8 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Self / Task / Memoryを少数の意味的正本へ収束 | 承認済み |
-| `spec/personal-agent-implementation-design-v2.md` | Record / Context / Prompt view、監査field、移行の詳細 | 承認済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | Self / Task / Memoryを少数の意味的正本へ収束 | 承認済み |
+| `docs/D2/design/system-implementation.md` | Record / Context / Prompt view、監査field、移行の詳細 | 承認済み |
 | `docs/D2/REQUIREMENTS.md` | FR-115 / FR-116と既存FRの修正 | 承認済み |
 | `docs/D2/ARCHITECTURE.md` | repository / prompt / persistence境界 | 承認済み |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 動機モデルから見た最小状態 | 承認済み |

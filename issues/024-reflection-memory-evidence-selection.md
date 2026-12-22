@@ -3,7 +3,7 @@ created_at: 2026-11-12
 status: done
 type: fix
 plan: []
-requirements: [C-10, C-55, C-60, C-64, FR-10, FR-41, FR-42, FR-57, FR-58, FR-60, NFR-7, NFR-8, NFR-17]
+requirements: [OV-10, D-36, D-41, D-45, FR-10, FR-41, FR-42, FR-57, FR-58, FR-60, NFR-7, NFR-8, NFR-17]
 requires: agent
 ---
 
@@ -15,7 +15,7 @@ requires: agent
 
 Reflection Session は前回成功以降の completed Event を対象にするが、Memory Reflector の一回の入力窓は最大32件である。一方、共通 `MemoryIntent.evidenceEventIds` は最大16件である。旧 `#commitMemoryTarget` は Memory Reflector が返した各 Memory に対し、入力Eventの全 ID を根拠として複写した。そのため17件以上の入力窓でMemoryが1件でも生成されると、MemoryUpdateSink の schema validation に失敗し、Memory target がfailed、下流の Concern / Relationship / SelfMood target がblockedになる。
 
-これは「Memory は根拠 Event を保持する」という C-10 と、Reflection が `MemoryIntent` を MemoryWriteService に渡す C-55 / C-60 には沿うが、根拠を選ぶ主体と検証境界が欠けた実装である。32件のSession候補窓と、1つのMemoryを直接裏づけるEvent数の上限16件は役割が異なるため、数値を単純に揃える修正は行わない。
+これは「Memory は根拠 Event を保持する」という OV-10 と、Reflection が `MemoryIntent` を MemoryWriteService に渡す D-36 / D-41 には沿うが、根拠を選ぶ主体と検証境界が欠けた実装である。32件のSession候補窓と、1つのMemoryを直接裏づけるEvent数の上限16件は役割が異なるため、数値を単純に揃える修正は行わない。
 
 ## Dependencies
 
@@ -59,20 +59,20 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 
 ## Acceptance criteria
 
-- [x] C-10, FR-10：Reflection起源のConversation Memoryが、各Memoryを直接支持するEvent IDだけを根拠として保存する。
-- [x] C-55, FR-57：ReflectionのMemory書込みが `MemoryWriteService` の唯一の書込み経路と `MemoryIntent` 契約を使用し、旧 `EpisodicMemory` 出力のcommit時変換に依存しない。
-- [x] C-60, FR-58, NFR-8：Reflection Memoryの根拠不正はMemory targetを失敗として扱い、部分的または任意に切り詰めたIntentをcommitしない。
-- [x] C-64, FR-60, NFR-17：Memory targetの失敗では下流targetだけがblockedとなり、修正後は17〜32 Eventの正常SessionでMemory targetがcompletedとなる。
+- [x] OV-10, FR-10：Reflection起源のConversation Memoryが、各Memoryを直接支持するEvent IDだけを根拠として保存する。
+- [x] D-36, FR-57：ReflectionのMemory書込みが `MemoryWriteService` の唯一の書込み経路と `MemoryIntent` 契約を使用し、旧 `EpisodicMemory` 出力のcommit時変換に依存しない。
+- [x] D-41, FR-58, NFR-8：Reflection Memoryの根拠不正はMemory targetを失敗として扱い、部分的または任意に切り詰めたIntentをcommitしない。
+- [x] D-45, FR-60, NFR-17：Memory targetの失敗では下流targetだけがblockedとなり、修正後は17〜32 Eventの正常SessionでMemory targetがcompletedとなる。
 - [x] FR-41, FR-42：Memory Reflectorのskillとdescriptionが、Memoryごとの直接根拠の選択、保存見送り、Session外IDの禁止を明示する。
 - [x] NFR-7：Debug UIでMemory Reflector のMemoryごとの根拠Event IDとcommit結果を追跡できる。
 - [x] 32件候補窓の取得順序と超過Eventの扱いを検証し、既存仕様の変更が必要なら実装前にユーザー確認を行う。
 
 ## Tests
 
-- C-10, FR-10：Memory Reflector出力がMemoryごとに非空・重複なし・最大16件のSession内 `evidenceEventIds` を持つcontract test。
-- C-55, FR-57：17件および32件のEventを持つReflection Sessionで、複数Memoryの commit が MemoryWriteService まで成功し、それぞれ選択済み根拠だけが `memory_mutations` / `memories` に残るintegration test。
-- C-60, FR-58, NFR-8：範囲外ID、17件、重複ID、根拠なしの出力がrepair後も不正ならMemory targetだけをfailedにし、Memoryを部分commitしないsystem / integration test。
-- C-64, FR-60, NFR-17：Memory target失敗時の下流blockedと、次回retryで修正済み出力をcommitできるtest。
+- OV-10, FR-10：Memory Reflector出力がMemoryごとに非空・重複なし・最大16件のSession内 `evidenceEventIds` を持つcontract test。
+- D-36, FR-57：17件および32件のEventを持つReflection Sessionで、複数Memoryの commit が MemoryWriteService まで成功し、それぞれ選択済み根拠だけが `memory_mutations` / `memories` に残るintegration test。
+- D-41, FR-58, NFR-8：範囲外ID、17件、重複ID、根拠なしの出力がrepair後も不正ならMemory targetだけをfailedにし、Memoryを部分commitしないsystem / integration test。
+- D-45, FR-60, NFR-17：Memory target失敗時の下流blockedと、次回retryで修正済み出力をcommitできるtest。
 - FR-41, FR-42：Reflection Memory skill とモデルへ渡すJSON Schema descriptionに、根拠選別規則が含まれるunit test。
 - NFR-7：Debug repository / UIがMemoryごとの根拠Event IDとMemory targetの結果を表示するtest。
 - 追加：32件超過したEvent窓の取得順序・継続処理をintegration testで固定し、仕様変更が必要か判定できるようにする。
@@ -84,7 +84,7 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 | MODIFIED | FR-10 | Reflection起源Memoryの根拠をMemoryごとに直接支持するEventへ限定する実装詳細を追加するか検討する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-41, FR-42, FR-57, FR-58, FR-60 | Reflector出力、MemoryIntent共通化、対象別失敗・retryの整合を修正する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | NFR-7, NFR-8, NFR-17 | 根拠とMemory commitの監査・失敗境界を明確化する | `docs/D2/REQUIREMENTS.md` |
-| MODIFIED | C-10, C-55, C-60, C-64 | 32件候補窓または根拠選別方針の概念設計変更が必要な場合のみ、承認後に反映する | `spec/` |
+| MODIFIED | OV-10, D-36, D-41, D-45 | 32件候補窓または根拠選別方針の概念設計変更が必要な場合のみ、承認後に反映する | `spec/` |
 
 ## 影響範囲
 
@@ -102,7 +102,7 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 | `tests/integration/persistence.test.ts` | 17〜32 EventのReflection Memory commitとEvent窓 | 更新する |
 | `tests/system/reflection*.test.ts` | target failure / blocked / retry | 更新する |
 | `docs/D2/REQUIREMENTS.md`, `docs/D2/TEST_STRATEGY.md`, `docs/D2/ARCHITECTURE.md` | 実装方針が既存要件の明確化に留まるか確認し、必要なら反映する | 確認後に更新する |
-| `spec/personal-agent-concept-design-restructured-v2.md`, `spec/prediction-error-design.md` | 32件上限または根拠選別の概念変更 | 承認前は更新しない |
+| `docs/D1/PROJECT_OVERVIEW.md`, `docs/D2/design/prediction.md` | 32件上限または根拠選別の概念変更 | 承認前は更新しない |
 
 ## 上流への反映
 
@@ -111,8 +111,8 @@ Reflection Event の開始時点で対象Event範囲を固定し、古い順に�
 | `docs/D2/REQUIREMENTS.md` | 固定Event範囲、Memory batch、batch retryの要件 | 反映済み |
 | `docs/D2/TEST_STRATEGY.md` | 固定Event範囲、32 Event Memory batch、batch retryの回帰テスト対応 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | 固定Event範囲、Memory batch、MemoryWriteServiceへの経路 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 候補窓・根拠選別を概念要件へ上げる必要がある場合のみ | 承認待ち |
-| `spec/prediction-error-design.md` | Reflection入力32件またはMemoryIntent根拠規則を変える場合のみ | 承認待ち |
+| `docs/D1/PROJECT_OVERVIEW.md` | 候補窓・根拠選別を概念要件へ上げる必要がある場合のみ | 承認待ち |
+| `docs/D2/design/prediction.md` | Reflection入力32件またはMemoryIntent根拠規則を変える場合のみ | 承認待ち |
 
 ## 実装メモ
 

@@ -6,7 +6,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md`、`spec/personal-agent-implementation-design-v2.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
+| 基準 | `docs/D1/PROJECT_OVERVIEW.md`、`docs/D2/design/system-implementation.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` |
 | 観点 | 状態を持つことの適切さ、作成・更新・終了の循環、Agentのフローへの組み込み |
 | 対象外 | 個別の実装方式、schema の細部、テーブル設計 |
 
@@ -66,7 +66,7 @@
 
 Mood は 10 感情 × 0〜100 のベクトルで、感情ごとに半減期・加算係数・上限を設定できる。
 
-決定論的減衰自体はコンセプトに合う。しかし、**10 次元＋個別パラメータは数値心理モデル** であり、C-02（固定された数値パラメータにしない）と C-18（数値 Reward / Personality Weight を作らない）の精神から外れる。コンセプトが表したいのは「今は機嫌が良い / 悪い」であり、10 次元の状態ではない。
+決定論的減衰自体はコンセプトに合う。しかし、**10 次元＋個別パラメータは数値心理モデル** であり、OV-02（固定された数値パラメータにしない）と OV-18（数値 Reward / Personality Weight を作らない）の精神から外れる。コンセプトが表したいのは「今は機嫌が良い / 悪い」であり、10 次元の状態ではない。
 
 上位 1〜2 感情＋強度＋時刻、減衰は 1 本の半減期で足りる。混合感情を残したい場合も 2〜3 次元に留める。
 
@@ -80,9 +80,9 @@ Mood は 10 感情 × 0〜100 のベクトルで、感情ごとに半減期・�
 
 `self-change` は Self 変更の監査記録であり、検索対象の経験ではない。Memory kind に置くと、監査（変わった事実）と経験（想起すべき過去）が同じ Store に混ざる。Self 変更の監査は State Change 側に置き、Memory には「その変更をどう経験したか」だけを残す方が、ライフサイクルが揃う。
 
-### 3.6 C-06 の巨大化
+### 3.6 OV-06 の巨大化
 
-C-06 が Desire・Conversation Goal・Concern・それらの lifecycle を 1 原則に詰めている。コンセプト文書の読み手が「何が一つの原則か」を追えなくなる。Desire（今回）、Concern（持続）、Goal（会話）で分割した方がよい。
+OV-06 が Desire・Conversation Goal・Concern・それらの lifecycle を 1 原則に詰めている。コンセプト文書の読み手が「何が一つの原則か」を追えなくなる。Desire（今回）、Concern（持続）、Goal（会話）で分割した方がよい。
 
 ## 4. 不足している部分
 
@@ -90,7 +90,7 @@ C-06 が Desire・Conversation Goal・Concern・それらの lifecycle を 1 原
 
 Agent Core は Concern を作成・選択しない。Concern は ConcernFormationModel が、concern-formation Event・Integration 後・Reflection 後に作る。
 
-つまり、**「今回強く知りたいと思った」が「今後気に掛ける」に変わる経路が、Agent 自身の行動から直接は存在しない**。Formation が拾うまで待つか、Integration の impact が現在の Concern を進めるだけである。コンセプト C-06 は Concern を「感情、価値、関係、未完了課題、約束、継続中の関心を統合したもの」と定義しており、今回の Desire こそがその入口になるはずである。
+つまり、**「今回強く知りたいと思った」が「今後気に掛ける」に変わる経路が、Agent 自身の行動から直接は存在しない**。Formation が拾うまで待つか、Integration の impact が現在の Concern を進めるだけである。コンセプト OV-06 は Concern を「感情、価値、関係、未完了課題、約束、継続中の関心を統合したもの」と定義しており、今回の Desire こそがその入口になるはずである。
 
 少なくとも「active Concern が無いとき」「Desire が現在の focus と無関係なとき」に、Experience Integration が新しい Concern を提案できる細い経路が必要である。Agent 自身の経験が次の関心の種になることが、「自分自身で知りたいことがある」の実質である。
 
@@ -102,7 +102,7 @@ Concern は「今の関心」であり、その終わり方は `満足 / 飽き 
 
 - **Event に起因する転換**（依頼、調査の結果、満足）は、Event Experience / Experience Integration の Memory に残る。この場合は Memory 経由で Self に流れる。
 - **maintenance に起因する転換**（単に飽きた、徐々に薄れた）は Event がないため、Memory に残らない。Concern Reflector の deactivate だけが起きる。
-- 後者を残したい場合だけ、Concern Reflector が「関心の移り変わり」を 1 件の Memory として出す（または close の Activity を Memory Formation の材料にする）。残さない選択も、コンセプト C-14 / C-20 の「忘れる・不完全である」と整合する。
+- 後者を残したい場合だけ、Concern Reflector が「関心の移り変わり」を 1 件の Memory として出す（または close の Activity を Memory Formation の材料にする）。残さない選択も、コンセプト OV-14 / D-01 の「忘れる・不完全である」と整合する。
 
 つまり、問いは「Concern を Self の入力にするか」ではなく、**「maintenance 由来の関心の終わりを Memory に残すか」** である。ここを決めれば、直接入力は不要である。
 
@@ -134,7 +134,7 @@ FR-82 は Goal / mode を Memory 候補の判断材料に使えるとするが�
 
 ### 4.7 強い Feeling から Concern が生まれない
 
-Experience Integration は現在の focus Concern を progress / deactivate するだけで、新しい Concern を作らない。強い怒り・悲しみ・警戒が生じても、現在の Concern と無関係なら、Mood が減衰した後に何も残らない。コンセプト C-09 / C-15 の「感情的なしこり」が Concern に統合される経路が弱い。
+Experience Integration は現在の focus Concern を progress / deactivate するだけで、新しい Concern を作らない。強い怒り・悲しみ・警戒が生じても、現在の Concern と無関係なら、Mood が減衰した後に何も残らない。コンセプト OV-09 / OV-15 の「感情的なしこり」が Concern に統合される経路が弱い。
 
 4.1 の「Desire → Concern」と同じ経路で、強い Feeling ＋ Commitment / Relationship への影響を Concern 作成の根拠にできる。
 
@@ -152,14 +152,14 @@ Memory の正本に `perspective` が入ったが、コンセプトに意味の�
 
 | # | 箇所 | 矛盾 |
 |---|---|---|
-| 1 | FR-69 vs C-06 / implementation §12 | FR-69 は「派生しても親Concernは置換・終了しない」。C-06 と実装設計は「派生時に親を inactive 化」。**fork の意味が逆** |
-| 2 | AC-21 vs C-06 / FR-7 | AC-21 は「独立Concernの並行保持」を検証。C-06 は「active は一件だけ」 |
+| 1 | FR-69 vs OV-06 / implementation §12 | FR-69 は「派生しても親Concernは置換・終了しない」。OV-06 と実装設計は「派生時に親を inactive 化」。**fork の意味が逆** |
+| 2 | AC-21 vs OV-06 / FR-7 | AC-21 は「独立Concernの並行保持」を検証。OV-06 は「active は一件だけ」 |
 | 3 | FR-41 / FR-44 vs 一件active | Reflection は「複数経験を横断した統合・具体化」。active が 1 件では横断対象がない |
 | 4 | 概要の「どの状態がいつ変わるか」 | Concern 行が「Event種別の create / derive / focus」「Reflection が横断的に統合・具体化」。新しい formation モデルと一件activeに未追従 |
 | 5 | TEST_STRATEGY | 「決定論的 `abandoned` 移行」が残る。現行は `inactive` |
-| 6 | C-06 末尾 | 「Intention は使用しない」とあるが、`Desire.intention` と Goal `mode` が intention の役割を担う |
-| 7 | C-15 vs status | 「維持・進展・派生・明示的 review」と「満足 / 価値喪失」を語るが、状態は active / inactive の 2 値のみ |
-| 8 | C-10 vs FR-82 | Memory 正本に `perspective` があるが定義がない。FR-82 は `self / self-guidance` を前提にしている |
+| 6 | OV-06 末尾 | 「Intention は使用しない」とあるが、`Desire.intention` と Goal `mode` が intention の役割を担う |
+| 7 | OV-15 vs status | 「維持・進展・派生・明示的 review」と「満足 / 価値喪失」を語るが、状態は active / inactive の 2 値のみ |
+| 8 | OV-10 vs FR-82 | Memory 正本に `perspective` があるが定義がない。FR-82 は `self / self-guidance` を前提にしている |
 
 ## 6. 推奨する修正（優先順）
 
@@ -193,7 +193,7 @@ maintenance 起因の転換（飽きた、薄れた）
 - どちらを選んでも、Concern を Self の直接入力にする必要はない。
 - `succession`（親を閉じて子を active）も、子が active になった事実だけでなく「なぜ移ったか」を Memory に置く。
 - Concern Reflector に Memory 出力を足すと、Reflection の Memory → Concern → Self の順序で、同じ Session の Self がその Memory を読める（`refresh` 後）。
-- 足さない場合、概念文書に「関心の消滅は Memory に残るとは限らない」と明記する。C-14 / C-20 の不完全さと整合する。
+- 足さない場合、概念文書に「関心の消滅は Memory に残るとは限らない」と明記する。OV-14 / D-01 の不完全さと整合する。
 
 ## 7. 判断が必要な点
 

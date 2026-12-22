@@ -12,7 +12,7 @@
 
 ## 確認内容
 
-- 一次仕様 C-16 / C-21 に、canonical な監査値と Agent 向け Tool Result view を分ける方針を反映した。
+- 一次仕様 OV-16 / D-02 に、canonical な監査値と Agent 向け Tool Result view を分ける方針を反映した。
 - FR-114 / AC-25 に、自然言語 view、必要時だけの安定参照、未知 enum の raw code fallback を追加した。
 - Main Agent、G3、Reflection、Experience Integration の投影が共有 renderer を通ることを確認した。Reflectionの固定入力・repair payload・構造化出力だけは別途ID-free化する。
 - `pnpm test`（330 tests）、system の Tool loop / self-drive、typecheck、lint を通過した。

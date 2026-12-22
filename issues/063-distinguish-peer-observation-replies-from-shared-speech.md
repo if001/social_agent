@@ -74,7 +74,7 @@ allowlist peerの非mention投稿は`message-received/peer/observed`として受
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09 / C-16 / C-17と矛盾せず、配送routeの詳細化のため変更不要 | 不要 |
+| `spec/` | OV-09 / OV-16 / OV-17と矛盾せず、配送routeの詳細化のため変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-76 / FR-88 / FR-90を更新 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-21を更新 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | peer/observed routeを更新 | 反映済み |

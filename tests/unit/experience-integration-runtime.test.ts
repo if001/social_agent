@@ -13,7 +13,7 @@ describe("Experience Integration Runtime boundary", () => {
     expect(await persistence.pendingOutbox(10)).toHaveLength(1);
   });
 
-  it("C-23: does not persist runtime-only persistentState in Experience Integration input", async () => {
+  it("D-04: does not persist runtime-only persistentState in Experience Integration input", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => {
       const input = agentCoreInputFixture();
       input.run = { ...input.run, eventId: event.id, agentId: event.agentId };

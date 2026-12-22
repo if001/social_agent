@@ -103,7 +103,7 @@ FR-25は、Concernを進展、満足点、現在のSelfにとっての価値に�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | 既存のConcernライフサイクルを機能させる修正であり変更不要 | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 既存のConcernライフサイクルを機能させる修正であり変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` FR-25 / NFR-17 | 現行要件を変更しない | 不要 |
 | `docs/D2/REQUIREMENTS.md` NFR-22 | プロジェクト共通の意味判定原則を明確化 | 反映済み |
 

@@ -38,14 +38,14 @@ LLM は対象外の field を混入し得る。余分な field だけで Event E
 | `src/infrastructure/agent/*-model.ts`、`*-harness.ts` | 通常Ollama構造化出力の各呼出し | 共通APIを利用する |
 | `src/infrastructure/agent/deep-agent-harness.ts`、`reflection-harness.ts`、`g3-harness.ts` | toolStrategyの構造化出力 | 同じ正規化を最終schema検証前に適用する |
 | `tests/contract`、`tests/unit` | 出力契約 | unknown field は採用、既知field不正は不採用を検証する |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 個体コンセプト | 不要。JSON境界の実装契約であり、概念を変更しない |
+| `docs/D1/PROJECT_OVERVIEW.md` | 個体コンセプト | 不要。JSON境界の実装契約であり、概念を変更しない |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` | FR-13、FR-65、NFR-23、AC-26 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更なし | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 概念変更なし | 不要 |
 
 ## Scope
 

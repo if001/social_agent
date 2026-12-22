@@ -3,7 +3,7 @@ created_at: 2026-12-16
 status: done
 type: change
 plan: []
-requirements: [C-01, C-02]
+requirements: [OV-01, OV-02]
 requires: agent
 ---
 
@@ -31,7 +31,7 @@ config/initial-selfのaka / shiroは、相手とユーザーをまだ知らな�
 
 ## Tests
 
-- C-01 / C-02: config initial-self unit test。
+- OV-01 / OV-02: config initial-self unit test。
 
 
 ## 実装メモ

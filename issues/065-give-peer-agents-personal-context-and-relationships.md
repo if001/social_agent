@@ -79,7 +79,7 @@ allowlist peerは配送上だけ識別され、初期Relationshipは空である
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09 / C-16 / C-17の具体化であり変更不要 | 不要 |
+| `spec/` | OV-09 / OV-16 / OV-17の具体化であり変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-33 / FR-41 / FR-42 / FR-88 / FR-90を更新 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-20 / ADR-21を更新 | 反映済み |
 

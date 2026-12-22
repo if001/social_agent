@@ -86,8 +86,8 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| ADDED | 追加 | reply chainを単位にAgent所有の安定したConversation Goalを持ち、Desire / Concernと分離する | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/D2/REQUIREMENTS.md` |
-| MODIFIED | C-08 / FR-40 | Scheduled Taskを主として人から明示された将来・定期依頼へ限定し、Agent自己予約を時刻必須の例外とする | `spec/personal-agent-concept-design-restructured-v2.md`, `docs/D2/REQUIREMENTS.md` |
+| ADDED | 追加 | reply chainを単位にAgent所有の安定したConversation Goalを持ち、Desire / Concernと分離する | `docs/D1/PROJECT_OVERVIEW.md`, `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | OV-08 / FR-40 | Scheduled Taskを主として人から明示された将来・定期依頼へ限定し、Agent自己予約を時刻必須の例外とする | `docs/D1/PROJECT_OVERVIEW.md`, `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-21 / FR-76 / FR-90 | human / peer共通のConversation Goal、reply継続、Goal達成時の非応答終了を定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-88 / FR-92 | mentionではなくDiscord reply metadataをConversation継続の正本とし、単一Action / 単一配送を維持する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | ADR-21 / ADR-24 | ConversationのRuntime所有境界、model-facing view、配送とreply解決を定義する | `docs/D2/ARCHITECTURE.md` |
@@ -99,8 +99,8 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Desire / Concern、Scheduled Task、自律性、Action | Conversation Goal追加とC-08境界を反映する |
-| `spec/personal-agent-implementation-design-v2.md` | Context、Agent Core、Runtime、永続状態 | Conversation stateとmodel-facing viewを反映する |
+| `docs/D1/PROJECT_OVERVIEW.md` | Desire / Concern、Scheduled Task、自律性、Action | Conversation Goal追加とOV-08境界を反映する |
+| `docs/D2/design/system-implementation.md` | Context、Agent Core、Runtime、永続状態 | Conversation stateとmodel-facing viewを反映する |
 | `docs/D2/REQUIREMENTS.md` | FR-21、FR-40、FR-76、FR-88、FR-90、FR-92、NFR-8、NFR-17 | 更新する |
 | `docs/D2/ARCHITECTURE.md` | ADR-21、ADR-24 | 更新又は新ADRを追加する |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | reply開始・Goal・継続・終了を簡潔に追記する |
@@ -126,8 +126,8 @@ Scheduled Taskは、原則として人から「あとで調べて」「明日教
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Conversation GoalとC-08のScheduled Task境界 | 反映済み（本Issue作成までの会話方針） |
-| `spec/personal-agent-implementation-design-v2.md` | Conversation state、Runtime / LLM責務境界 | 反映済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | Conversation GoalとOV-08のScheduled Task境界 | 反映済み（本Issue作成までの会話方針） |
+| `docs/D2/design/system-implementation.md` | Conversation state、Runtime / LLM責務境界 | 反映済み |
 | `docs/D2/REQUIREMENTS.md` | 変更要件と必要な新規FR / AC | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | Conversation正本、reply解決、永続化判断 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | 通常会話フロー | 反映済み |

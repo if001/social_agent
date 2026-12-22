@@ -4,9 +4,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 段階 | spec-review（`spec/prediction-error-design.md` 改訂版） |
+| 段階 | spec-review（`docs/D2/design/prediction.md` 改訂版） |
 | 基準 | 既存の概念設計、実装設計、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/work/notes/prediction_error.md` |
-| 照合した成果物 | `spec/prediction-error-design.md`、既存spec、docs、実装（AgentRuntime、Scheduler、Reflection、Memory検索、Event transaction、Tool、State Patch）、関連テスト |
+| 照合した成果物 | `docs/D2/design/prediction.md`、既存spec、docs、実装（AgentRuntime、Scheduler、Reflection、Memory検索、Event transaction、Tool、State Patch）、関連テスト |
 | 対象のコミット | 未コミット |
 
 ## 要約
@@ -18,7 +18,7 @@
 | MEDIUM | 6 |
 | LOW | 2 |
 
-機械検査：ERROR 0 件 / WARN 32 件 / INFO 4 件。WARNは新C-30〜C-61がまだ下流docsから参照されていないため。
+機械検査：ERROR 0 件 / WARN 32 件 / INFO 4 件。WARNは新D-11〜D-42がまだ下流docsから参照されていないため。
 
 ## 結論
 
@@ -54,10 +54,10 @@
 
 | # | 重大度 | 矛盾・指摘 | 根拠 | 解消に必要なこと |
 |---|---|---|---|---|
-| R2 | CRITICAL | 既存NFRは「通常Interactionに必要なLLM call数を増やさない」としているが、新C-34はG1/G2の追加LLM callを導入する。ユーザーは例外を承認済みだが、docsは未更新。 | `docs/D2/REQUIREMENTS.md:75`、新spec C-34、18章 | NFRを例外付きで更新する。G1/G2のcall予算とdeadlineを要件化する |
-| R3 | HIGH | ReflectionのMemory更新とSelf / Relationship / Concern更新を別transactionにし、部分成功を許容する方針は、既存のReflectionの原子的commitと実装が一致しない。 | 新spec C-64、11.5、14章、`src/infrastructure/persistence/postgres-reflection.ts`のcommit | 部分成功の状態、冪等性、再試行、更新順を実装・test・docsへ反映する。NFR-8との関係を明記する |
-| R4 | HIGH | memory-update EventはLLMを呼ばないEventだが、既存AgentRuntimeは1 EventにつきAgentHarnessを実行してActionを返す。実行主体、queue、lease、retry、user-message優先の中断方式が未定義。 | 新spec C-59、C-61、5.4、11.4、`src/application/agent-runtime.ts`の`#serialize`、`src/application/scheduler.ts` | 専用MemoryEventHandlerか汎用internal Event handlerを決め、優先度・中断・lease・retryを既存基盤と共通化する |
-| R5 | HIGH | 既存のMemory書込みは、AgentRuntimeのremember、Reflectionの直接INSERT、EventTransactionのINSERTに分かれている。新C-55は単一MemoryWriteServiceを要求するが、旧経路の移行・削除が未定義。 | 新spec C-55、11.2、`src/infrastructure/persistence/postgres-runtime-persistence.ts:36`、`event-transaction.ts`、`postgres-reflection.ts` | 3経路をMemoryWriteServiceへ移行し、旧INSERTを削除する。二重書込みを防ぐtestを追加する |
+| R2 | CRITICAL | 既存NFRは「通常Interactionに必要なLLM call数を増やさない」としているが、新D-15はG1/G2の追加LLM callを導入する。ユーザーは例外を承認済みだが、docsは未更新。 | `docs/D2/REQUIREMENTS.md:75`、新spec D-15、18章 | NFRを例外付きで更新する。G1/G2のcall予算とdeadlineを要件化する |
+| R3 | HIGH | ReflectionのMemory更新とSelf / Relationship / Concern更新を別transactionにし、部分成功を許容する方針は、既存のReflectionの原子的commitと実装が一致しない。 | 新spec D-45、11.5、14章、`src/infrastructure/persistence/postgres-reflection.ts`のcommit | 部分成功の状態、冪等性、再試行、更新順を実装・test・docsへ反映する。NFR-8との関係を明記する |
+| R4 | HIGH | memory-update EventはLLMを呼ばないEventだが、既存AgentRuntimeは1 EventにつきAgentHarnessを実行してActionを返す。実行主体、queue、lease、retry、user-message優先の中断方式が未定義。 | 新spec D-40、D-42、5.4、11.4、`src/application/agent-runtime.ts`の`#serialize`、`src/application/scheduler.ts` | 専用MemoryEventHandlerか汎用internal Event handlerを決め、優先度・中断・lease・retryを既存基盤と共通化する |
+| R5 | HIGH | 既存のMemory書込みは、AgentRuntimeのremember、Reflectionの直接INSERT、EventTransactionのINSERTに分かれている。新D-36は単一MemoryWriteServiceを要求するが、旧経路の移行・削除が未定義。 | 新spec D-36、11.2、`src/infrastructure/persistence/postgres-runtime-persistence.ts:36`、`event-transaction.ts`、`postgres-reflection.ts` | 3経路をMemoryWriteServiceへ移行し、旧INSERTを削除する。二重書込みを防ぐtestを追加する |
 | R6 | HIGH | MemoryWriteServiceのupdateにversion・楽観ロックがない。memory-update EventとReflectionが同じMemoryを更新すると、lost updateや後勝ちが起きる。 | 新spec 11.4、11.5、`src/infrastructure/persistence/schema.ts`のmemories、`src/domain/contracts.ts:183` | Memory version、Event順序、競合時の再検索・no-opを定義する |
 | R7 | HIGH | G1/G2の`evaluations`（surprise、interpretation、uncertainty、attribution）と、既存の`EventAssessment`（meaning / feeling）が別の appraisal として並ぶ。予測誤差がFeelingへどう変換されるかが未定義。 | 新spec 6.3、7.3、`src/domain/contracts.ts:70-78`、`docs/D2/AGENT_MOTIVATION_MODEL.md:125` | G1/G2評価をMainAgentのAssessmentへの入力に限定し、Feelingを二重に作らない規則を定義する |
 | R8 | HIGH | memory-update Eventのintentでtargetがrelationshipまたはconcernの場合、MemoryWriteServiceは「MainAgentのPatchまたはConcern提案へ渡す」とするが、memory-update EventからMainAgentへ渡すEvent連鎖が未定義。 | 新spec 11.2、11.4、5.4 | relationship / concernのintentをMainAgent Eventへ変換する経路を定義する。またはMemoryUpdate Eventの対象外にする |
@@ -66,7 +66,7 @@
 
 ## 解消済み
 
-- C-10を「会話由来Memoryと背景経験を別Storeに保持する」へ修正した。概念設計§12、実装設計§5.3、§16、§17にも背景経験Storeと共通Retrievalを反映した。
+- OV-10を「会話由来Memoryと背景経験を別Storeに保持する」へ修正した。概念設計§12、実装設計§5.3、§16、§17にも背景経験Storeと共通Retrievalを反映した。
 
 - MainAgentのMemory更新を応答transactionに残し、G1/G2/G3/ReflectionのMemoryIntentをmemory-update Eventへ分ける方針を明記した。
 - `actionExpectation` / `actionEffects` / `memoryUpdates`を削除し、`desire` / `RecentExperience` / `remember`（MemoryIntent）へ統合した。
@@ -79,15 +79,15 @@ R3〜R10の推奨をspecへ反映した。
 
 | 指摘 | 反映 |
 |---|---|
-| R2 NFRのLLM call例外 | C-70に追加。G1/G2の追加callをNFRの例外とし、call予算とdeadlineを持つ。docs更新は残る |
-| R3 Reflectionの部分成功 | C-68を追加。reflection plan、Memory/Self/Relationship/Concernのpending/completed/failed/blocked、Memory更新後のstate更新、失敗対象だけの再試行を明記 |
-| R4 memory-update Eventの実行主体 | C-69を追加。専用MemoryUpdateHandler、AgentHarnessを使わない、user-message優先の協調的スケジューリング、強制中断なし、reflectionのbatch分割を明記 |
-| R5 既存Memory書込み経路 | C-67を追加。MemoryWriteServiceをDB gatewayとし、transaction client、旧INSERT削除、直接INSERT禁止を明記 |
-| R6 Memory更新の競合 | C-67にMemory version、楽観ロック、Agent単位の直列処理、競合時の再検索/no-opを追加 |
-| R7 Prediction EvaluationとFeeling | C-65を追加。G1/G2はpredictionEvaluationのみを返し、Feelingを出力しない。Meaning / FeelingはMainAgentだけが確定 |
-| R8 relationship / concernの経路 | C-66を追加。MemoryIntentのtargetをMemory kindに限定し、Relationship / Concernは既存Patch / Concern Proposalへ渡す |
-| R9 G3のremember | C-66に追加。G3のmemoryIntentsをpredictionContextに含め、MainAgentが採用・不採用を決める |
-| R10 旧後処理との整合 | C-70と18章に追加。予測Loopは旧continuity / memory分割後処理ではないと明記 |
+| R2 NFRのLLM call例外 | D-51に追加。G1/G2の追加callをNFRの例外とし、call予算とdeadlineを持つ。docs更新は残る |
+| R3 Reflectionの部分成功 | D-49を追加。reflection plan、Memory/Self/Relationship/Concernのpending/completed/failed/blocked、Memory更新後のstate更新、失敗対象だけの再試行を明記 |
+| R4 memory-update Eventの実行主体 | D-50を追加。専用MemoryUpdateHandler、AgentHarnessを使わない、user-message優先の協調的スケジューリング、強制中断なし、reflectionのbatch分割を明記 |
+| R5 既存Memory書込み経路 | D-48を追加。MemoryWriteServiceをDB gatewayとし、transaction client、旧INSERT削除、直接INSERT禁止を明記 |
+| R6 Memory更新の競合 | D-48にMemory version、楽観ロック、Agent単位の直列処理、競合時の再検索/no-opを追加 |
+| R7 Prediction EvaluationとFeeling | D-46を追加。G1/G2はpredictionEvaluationのみを返し、Feelingを出力しない。Meaning / FeelingはMainAgentだけが確定 |
+| R8 relationship / concernの経路 | D-47を追加。MemoryIntentのtargetをMemory kindに限定し、Relationship / Concernは既存Patch / Concern Proposalへ渡す |
+| R9 G3のremember | D-47に追加。G3のmemoryIntentsをpredictionContextに含め、MainAgentが採用・不採用を決める |
+| R10 旧後処理との整合 | D-51と18章に追加。予測Loopは旧continuity / memory分割後処理ではないと明記 |
 
 残る未決は、Memory version競合時の再検索回数、G3 memoryIntentsの採用基準、MemoryUpdateHandlerのqueue/lease実装、旧INSERT削除の移行手順、NFRの具体値、ARCHITECTUREへの注記である。
 
@@ -95,7 +95,7 @@ R3〜R10の推奨をspecへ反映した。
 
 | # | 重大度 | 観点 | 内容 | 根拠 | 直す側の候補 |
 |---|---|---|---|---|---|
-| 1 | CRITICAL | A / D | ReflectionのMemory更新をmemory-update Eventへ分離し、Self / Relationship / ConcernはReflection自身のcommitに残すため、両者の原子性が崩れる。Memoryだけ更新され、Self / Relationshipが失敗する状態を許容するのか、補償するのかが未定義。既存ReflectionはstateとMemoryを一つのtransactionで更新している。 | `spec/prediction-error-design.md` 11.5、14章、`src/infrastructure/persistence/postgres-reflection.ts`のcommit、`docs/D2/REQUIREMENTS.md:166` NFR-8 | 上流（Reflectionのtransaction境界を決める）／実装（同一transactionまたは補償処理） |
+| 1 | CRITICAL | A / D | ReflectionのMemory更新をmemory-update Eventへ分離し、Self / Relationship / ConcernはReflection自身のcommitに残すため、両者の原子性が崩れる。Memoryだけ更新され、Self / Relationshipが失敗する状態を許容するのか、補償するのかが未定義。既存ReflectionはstateとMemoryを一つのtransactionで更新している。 | `docs/D2/design/prediction.md` 11.5、14章、`src/infrastructure/persistence/postgres-reflection.ts`のcommit、`docs/D2/REQUIREMENTS.md:166` NFR-8 | 上流（Reflectionのtransaction境界を決める）／実装（同一transactionまたは補償処理） |
 | 2 | CRITICAL | A / D | MainAgentのMemory更新を既存の`remember`/Patchで行うのか、memory-update Eventで行うのかが曖昧。前者はAction・State・Memory・Outboxの一括transaction、後者は別Event・別transactionになる。同じMemory書込みに2つのtransaction境界ができる。 | 新spec 5.1、11.2、11.4、12章、`src/infrastructure/persistence/postgres-runtime-persistence.ts:36`、`docs/D2/REQUIREMENTS.md:166` NFR-8 | 上流（どちらを正規経路にするか決める）／実装（既存commitへ統合） |
 | 3 | HIGH | A / D | memory-update EventはLLMを呼ばないEventとして定義されているが、AgentRuntimeは1 EventにつきAgentHarnessを実行してActionを返す構造である。LLMなしのEventをどこで処理するか、Schedulerのlease/retryに載せるかが未定義。 | 新spec 5.4、11.4、`src/application/agent-runtime.ts`、`src/application/scheduler.ts` | 実装（専用MemoryEventHandlerまたは汎用internal Event handler）／下流（ARCHITECTUREに実行主体を書く） |
 | 4 | HIGH | D / 残存処理 | 既存のMemory書込みは、AgentRuntimeの`remember`、Reflectionの直接INSERT、EventTransactionのINSERTに分かれている。新specはMemoryWriteServiceへ集約するが、既存経路を削除・移行する計画がない。古い書込み経路が残る。 | `src/infrastructure/persistence/postgres-runtime-persistence.ts:36`、`src/infrastructure/persistence/event-transaction.ts`、`src/infrastructure/persistence/postgres-reflection.ts`、新spec 11.2 | 実装（全書込みをMemoryWriteServiceへ移行し、旧INSERTを削除） |
@@ -207,4 +207,4 @@ R3〜R10の推奨をspecへ反映した。
 ERROR 0 件 / WARN 32 件 / INFO 4 件
 ```
 
-WARN 32件は、新しいC-30〜C-61がまだ`docs/D2/REQUIREMENTS.md`などから参照されていないため。docs更新後に解消する想定。
+WARN 32件は、新しいD-11〜D-42がまだ`docs/D2/REQUIREMENTS.md`などから参照されていないため。docs更新後に解消する想定。

@@ -3,7 +3,7 @@ created_at: 2026-11-26
 status: done
 type: change
 plan: []
-requirements: [C-06, FR-88, FR-90, FR-91, FR-92, FR-94, NFR-8, NFR-21]
+requirements: [OV-06, FR-88, FR-90, FR-91, FR-92, FR-94, NFR-8, NFR-21]
 ui: []
 requires: agent
 ---
@@ -29,7 +29,7 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | Conversation GoalをAgent所有の会話開始時に専用LLMが作る目的として定義する | spec/personal-agent-concept-design-restructured-v2.md |
+| MODIFIED | OV-06 | Conversation GoalをAgent所有の会話開始時に専用LLMが作る目的として定義する | docs/D1/PROJECT_OVERVIEW.md |
 | MODIFIED | FR-88 | peer発話のreply / mention受理と永続message対応をConversation継続へ使う | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-90 | human / peerを同一のConversation開始・継続規則で扱う | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-91 | Observation Gateを`ignore | engage`と理由だけの判定に縮小する | docs/D2/REQUIREMENTS.md |
@@ -45,8 +45,8 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | C-06のConversation Goal定義 | 更新する |
-| spec/personal-agent-implementation-design-v2.md | Conversation / Action詳細設計 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md | OV-06のConversation Goal定義 | 更新する |
+| docs/D2/design/system-implementation.md | Conversation / Action詳細設計 | 更新する |
 | docs/D2/REQUIREMENTS.md | FR-88, FR-90, FR-91, FR-92, FR-94, NFR-21 | 更新する |
 | docs/D2/ARCHITECTURE.md | ADR-21, ADR-24, ADR-26と実行境界 | 更新する |
 | docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 社会的入力・通常会話フロー | 更新する |
@@ -63,8 +63,8 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | Goal作成者と配送からの独立 | 反映予定（本会話で承認済み） |
-| spec/personal-agent-implementation-design-v2.md | Conversation / Action詳細設計 | 反映予定 |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | Goal作成者と配送からの独立 | 反映予定（本会話で承認済み） |
+| docs/D2/design/system-implementation.md | Conversation / Action詳細設計 | 反映予定 |
 | docs/D2/REQUIREMENTS.md | 会話開始・継続・配送規則 | 反映予定 |
 | docs/D2/ARCHITECTURE.md | ComposerとRuntime / Adapter境界 | 反映予定 |
 | docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventフロー | 反映予定 |
@@ -102,7 +102,7 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 
 ## Acceptance criteria
 
-- [x] C-06：Conversation GoalはDesireから流用せず、開始Agentごとの専用Composerが作る。
+- [x] OV-06：Conversation GoalはDesireから流用せず、開始Agentごとの専用Composerが作る。
 - [x] FR-91：Observation Gateはengage判断と理由だけを返し、Goalを返さない。
 - [x] FR-94：継続replyは保存済みのAgent所有GoalをAgent Coreへ渡し、再生成しない。
 - [x] FR-90：botAとbotBは同じreply chainで別々のAgent所有Goalを持てる。
@@ -115,7 +115,7 @@ Eventでも、ContextBuilderが`conversation`をAgent Core入力から落とし�
 
 ## Tests
 
-- C-06：ComposerはAgent Core出力を使わず、短いGoalだけを生成する。
+- OV-06：ComposerはAgent Core出力を使わず、短いGoalだけを生成する。
 - FR-91：Gateのengage / ignore出力にGoalが存在しない。
 - FR-94：再起動後を含むreply chainで同じAgentのGoalがContext BuilderからAgent Coreへ渡る。
 - FR-90：peer Aとpeer Bは同じDiscord連鎖でも各Agent所有の異なるGoalを保持できる。

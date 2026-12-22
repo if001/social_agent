@@ -3,7 +3,7 @@ created_at: 2026-11-29
 status: done
 type: change
 plan: []
-requirements: [C-06, C-17, FR-76, FR-90, FR-91, FR-94]
+requirements: [OV-06, OV-17, FR-76, FR-90, FR-91, FR-94]
 requires: agent
 ---
 
@@ -101,8 +101,8 @@ Conversation Goalのmodeは `inquiry | share | play | know-peer` だが、実際
 - FR-94: Goal Composerの入力にrelationship・memories・moodが含まれる。
 - FR-91: Observation Gateのpromptに遊び・相手への興味のengage理由がある。
 - FR-76: Peer Initiation Gateが具体的な遊びの対象を理由にinitiateできる。
-- C-17: idle skillにsocial/play/know-peerの分支がある。
-- C-06: 退化と遊びを区別する記述が残る。
+- OV-17: idle skillにsocial/play/know-peerの分支がある。
+- OV-06: 退化と遊びを区別する記述が残る。
 
 
 ## 上流への反映
@@ -110,7 +110,7 @@ Conversation Goalのmodeは `inquiry | share | play | know-peer` だが、実際
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` | FR-76 / FR-91 / FR-94へ、play / know-peer / 相手への興味を反映した | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 既存C-06 / C-17の範囲内で、概念の変更はない | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 既存OV-06 / OV-17の範囲内で、概念の変更はない | 不要 |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 既存モデルの範囲内で、記述変更はない | 不要 |
 
 ## 実装メモ

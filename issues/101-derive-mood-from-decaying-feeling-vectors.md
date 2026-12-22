@@ -3,7 +3,7 @@ created_at: 2026-11-26
 status: done
 type: change
 plan: []
-requirements: [C-07, FR-3, FR-7, FR-9, FR-41, FR-82, FR-85]
+requirements: [OV-07, FR-3, FR-7, FR-9, FR-41, FR-82, FR-85]
 ui: []
 requires: agent
 ---
@@ -27,7 +27,7 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-07 | Feelingを感情カテゴリと強度、Moodを減衰累積ベクトルとして定義する | spec/personal-agent-concept-design-restructured-v2.md |
+| MODIFIED | OV-07 | Feelingを感情カテゴリと強度、Moodを減衰累積ベクトルとして定義する | docs/D1/PROJECT_OVERVIEW.md |
 | MODIFIED | FR-3 | Agent CoreのFeeling出力を構造化affect配列へ変更する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-7 | Current StateのMoodを時刻付き感情ベクトルに変更する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-9 | MoodをRuntimeが減衰・加算して更新する規則へ変更する | docs/D2/REQUIREMENTS.md |
@@ -42,8 +42,8 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | C-07の概念定義 | 更新する |
-| spec/personal-agent-implementation-design-v2.md | 状態、Assessment、Integration、Reflectionの詳細設計 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md | OV-07の概念定義 | 更新する |
+| docs/D2/design/system-implementation.md | 状態、Assessment、Integration、Reflectionの詳細設計 | 更新する |
 | docs/D2/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 更新する |
 | docs/D2/ARCHITECTURE.md | Runtime / Integration / Reflection境界 | 更新する |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 感情から状態への関係図 | 更新する |
@@ -63,8 +63,8 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-07 | Feeling / Moodの構造・責務 | 本会話で承認済み |
-| spec/personal-agent-implementation-design-v2.md | 詳細契約と更新順序 | 本会話で承認済み |
+| docs/D1/PROJECT_OVERVIEW.md OV-07 | Feeling / Moodの構造・責務 | 本会話で承認済み |
+| docs/D2/design/system-implementation.md | 詳細契約と更新順序 | 本会話で承認済み |
 | docs/D2/REQUIREMENTS.md | FR-3、FR-7、FR-9、FR-41、FR-82、FR-85 | 本会話で承認済み |
 | docs/D2/ARCHITECTURE.md | Runtime境界 | 本会話で承認済み |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 関係図 | 本会話で承認済み |
@@ -102,7 +102,7 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 
 ## Acceptance criteria
 
-- [x] C-07：Feelingは構造化カテゴリ・強度、Moodは持続的な減衰累積ベクトルとして定義される。
+- [x] OV-07：Feelingは構造化カテゴリ・強度、Moodは持続的な減衰累積ベクトルとして定義される。
 - [x] FR-3：Agent Coreは意味づけに基づくFeelingだけを構造化出力する。
 - [x] FR-7, FR-9：Runtimeは現在Moodと今回Feeling・経過時間からMoodを決定論的に更新する。
 - [x] FR-9：Feeling履歴なしで、時刻経過と今回FeelingだけからMoodを更新できる。
@@ -115,7 +115,7 @@ FeelingはLLMが意味づける短期的な感情、Moodは現在Moodと今回Fe
 
 ## Tests
 
-- C-07：Feelingが未知カテゴリ・重複カテゴリ・範囲外強度を拒否する。
+- OV-07：Feelingが未知カテゴリ・重複カテゴリ・範囲外強度を拒否する。
 - FR-3：Agent Core構造出力が1〜3件のFeeling affectだけを返せる。
 - FR-7, FR-9：既存Moodを経過時間で減衰し、今回Feelingをカテゴリ別gainで加算する。
 - FR-9：FeelingなしのEventでもMoodが時刻に応じて減衰する。

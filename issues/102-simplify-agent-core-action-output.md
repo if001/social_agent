@@ -3,7 +3,7 @@ created_at: 2026-11-27
 status: done
 type: change
 plan: []
-requirements: [C-17, C-23, FR-17, FR-18, FR-19, FR-45]
+requirements: [OV-17, D-04, FR-17, FR-18, FR-19, FR-45]
 requires: agent
 ---
 
@@ -19,8 +19,8 @@ Agent Core の flat structured output は `meaning`、`feeling`、`desire`、`ac
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|
-| MODIFIED | C-23 | Agent Core の評価を Feeling のみにし、Meaning を出力・継続入力から除く | spec/personal-agent-implementation-design-v2.md |
-| MODIFIED | C-17 | 最終 Action を `respond` と `no-external-action` の二種へ縮小する | spec/personal-agent-concept-design-restructured-v2.md |
+| MODIFIED | D-04 | Agent Core の評価を Feeling のみにし、Meaning を出力・継続入力から除く | docs/D2/design/system-implementation.md |
+| MODIFIED | OV-17 | 最終 Action を `respond` と `no-external-action` の二種へ縮小する | docs/D1/PROJECT_OVERVIEW.md |
 | MODIFIED | FR-17 | `respond` のみを配送 Action とし、拒否・非実行通知は本文表現として扱う | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-18, FR-19 | 拒否・非実行を`respond`へ統合し、Action集合を二種に縮小する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-45 | idle は `respond` を必須とする | docs/D2/REQUIREMENTS.md |
@@ -48,8 +48,8 @@ Agent Core の flat structured output は `meaning`、`feeling`、`desire`、`ac
 
 ## Acceptance criteria
 
-- [x] C-23：Meaning を Agent Core の入力・出力・保存契約から除去し、Feeling だけを短期評価として扱う。
-- [x] C-17：最終 Action は `respond` と `no-external-action` のみである。
+- [x] D-04：Meaning を Agent Core の入力・出力・保存契約から除去し、Feeling だけを短期評価として扱う。
+- [x] OV-17：最終 Action は `respond` と `no-external-action` のみである。
 - [x] FR-17：拒否・保留・非実行通知も `respond` の一配送本文として処理される。
 - [x] FR-45：idle は `respond` を必須とし、`no-external-action` を選べない。
 - [x] 一次仕様、docs、prompt / skill / schema description、評価、テストに旧 Action 用語を残さない。
@@ -58,8 +58,8 @@ Agent Core の flat structured output は `meaning`、`feeling`、`desire`、`ac
 
 ## Tests
 
-- C-23：Agent Harness が Feeling を含む / 含まない出力を受理し、Meaning を拒否する。
-- C-17, FR-17：`respond` が通常発話・拒否内容・非実行通知内容を同じ配送経路で配送する。
+- D-04：Agent Harness が Feeling を含む / 含まない出力を受理し、Meaning を拒否する。
+- OV-17, FR-17：`respond` が通常発話・拒否内容・非実行通知内容を同じ配送経路で配送する。
 - FR-45：idle の `no-external-action` を Runtime / Harness が拒否する。
 - `pnpm typecheck`
 - `pnpm test`

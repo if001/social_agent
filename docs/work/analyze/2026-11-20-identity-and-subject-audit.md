@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | impl |
-| 基準 | `spec/personal-agent-concept-design-restructured-v2.md` C-09、`docs/D2/REQUIREMENTS.md` FR-77、FR-82、FR-88 |
+| 基準 | `docs/D1/PROJECT_OVERVIEW.md` OV-09、`docs/D2/REQUIREMENTS.md` FR-77、FR-82、FR-88 |
 | 照合した成果物 | canonical subject、Discord adapter、Agent Runtime、Memory / Reflection persistence、peer config |
 | 対象のコミット | `07a61db09391fcf4b2a17d7e113e99d42f96fbac` |
 
