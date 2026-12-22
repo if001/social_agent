@@ -714,9 +714,9 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 25.2 Conversation の継続
 
-- OV-21：ConversationはAgentごとに`active | inactive`を持ち、未完了のままidleから再開できる。peer会話はAgentごとのresponse turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はinactiveとして再開しない。human会話はturn / burst上限の対象外とする。
+- OV-21：ConversationはAgentごとに`active | completed | abandoned`の状態を持ち、未完了のままidleから再開できる。peer会話はAgentごとのoutbound turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst上限の対象外とする。
 
-ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは対象Conversationの次発言者が自分で、24時間以内、maxTurns未満、cooldown外の場合だけ許す。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のmessageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前の受信Queueで遅延する。
+ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のinbound messageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前のinbound Queueで遅延する。hopは使わない。
 
 ## 26. 非目標
 
