@@ -44,7 +44,7 @@ Conversationを複数Eventを束ねる並行文脈とし、statusをactive/inact
 |---|---|---|---|
 | REMOVED | FR-94のGoal/mode | Conversation Goal Composer、Goal/mode、Goal Composition | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-125 | completed/abandonedを廃止し、active/inactiveへ変更 | docs/D2/REQUIREMENTS.md |
-| REMOVED | ConversationGoal | Conversation Goal/mode schemas and prompts | spec/personal-agent-implementation-design-v2.md |
+| REMOVED | ConversationGoal | Conversation Goal/mode schemas and prompts | docs/D2/design/system-implementation.md |
 
 ## 影響範囲
 

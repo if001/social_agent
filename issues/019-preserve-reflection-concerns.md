@@ -3,7 +3,7 @@ created_at: 2026-11-08
 status: done
 type: fix
 plan: []
-requirements: [C-06, C-23, C-24]
+requirements: [OV-06, D-04, D-05]
 requires: agent
 ---
 
@@ -43,14 +43,14 @@ Concernは次のEventにも影響する持続状態であり、Context選択は�
 
 ## Acceptance criteria
 
-- [x] C-06：12件より後ろにあるactive Concernを含め、Concernが次Event後も持続する。
-- [x] C-24：通常EventのConcern proposalは、Context選択で除外されたConcernを暗黙に削除または終了しない。
-- [x] C-23：Context Builderが選択済みContextを構成しても、Runtime commitの基準となるConcern集合を欠損させない。
+- [x] OV-06：12件より後ろにあるactive Concernを含め、Concernが次Event後も持続する。
+- [x] D-05：通常EventのConcern proposalは、Context選択で除外されたConcernを暗黙に削除または終了しない。
+- [x] D-04：Context Builderが選択済みContextを構成しても、Runtime commitの基準となるConcern集合を欠損させない。
 
 ## Tests
 
-- C-06, C-23, C-24：`tests/unit/memory-context.test.ts`で、12件を超える長文Concernの件数・本文をContextBuilderが欠損させず、モデル用token budgetを超過させないことを検証する。
-- C-06, C-24：`tests/integration/persistence.test.ts`で、12件より後ろのactive Concernを含む状態へ通常EventのConcern proposalをcommitし、全Concernが保持されることを検証する。
+- OV-06, D-04, D-05：`tests/unit/memory-context.test.ts`で、12件を超える長文Concernの件数・本文をContextBuilderが欠損させず、モデル用token budgetを超過させないことを検証する。
+- OV-06, D-05：`tests/integration/persistence.test.ts`で、12件より後ろのactive Concernを含む状態へ通常EventのConcern proposalをcommitし、全Concernが保持されることを検証する。
 
 ## 影響範囲
 
@@ -68,13 +68,13 @@ Concernは次のEventにも影響する持続状態であり、Context選択は�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既存の持続状態の定義を実装修正が満たす | 不要 |
-| `spec/personal-agent-implementation-design-v2.md` C-23, C-24 | Context選択とRuntime検証の既存定義を実装修正が満たす | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-06 | 既存の持続状態の定義を実装修正が満たす | 不要 |
+| `docs/D2/design/system-implementation.md` D-04, D-05 | Context選択とRuntime検証の既存定義を実装修正が満たす | 不要 |
 
 ## 実装メモ
 
 - ContextBuilderはConcern集合をRuntime commitの基準として完全に保持し、モデルへ送らない`state`はContext token budgetから除外した。
-- C-06, C-23, C-24の回帰を`tests/unit/memory-context.test.ts`と`tests/integration/persistence.test.ts`で検証した。
+- OV-06, D-04, D-05の回帰を`tests/unit/memory-context.test.ts`と`tests/integration/persistence.test.ts`で検証した。
 - 検証: `pnpm test -- --runInBand`（199件）、PostgreSQL integration（29件）、`pnpm typecheck`、対象ESLint。
 - ID機械検査には既存の重複定義ERROR 5件とWARN 2件があるが、本Issueによる追加はない。
 - レビュー記録: `docs/work/reviews/2026-11-08-issue-019.md`。

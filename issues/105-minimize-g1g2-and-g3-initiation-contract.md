@@ -39,7 +39,7 @@ G1/G2は予測誤差を補助信号として扱う小さな追加callである�
 
 | 種別 | ID | 内容 | 文書 |
 | --- | --- | --- | --- |
-| MODIFIED | C-34〜C-38, C-50〜C-53, C-62, C-70 | 最小G1/G2入力、単一候補、最小評価、investigationを定義する | spec/prediction-error-design.md |
+| MODIFIED | D-15〜D-19, D-31〜D-34, D-43, D-51 | 最小G1/G2入力、単一候補、最小評価、investigationを定義する | docs/D2/design/prediction.md |
 | MODIFIED | FR-48, FR-49, FR-62, FR-83, NFR-14, NFR-16, NFR-20 | G1/G2の入出力・Context・検証契約を同期する | docs/D2/REQUIREMENTS.md |
 
 ## 影響範囲
@@ -61,7 +61,7 @@ G1/G2は予測誤差を補助信号として扱う小さな追加callである�
 
 | 文書 | 反映内容 | 状態 |
 | --- | --- | --- |
-| `spec/prediction-error-design.md` | 最小Prediction契約 | 承認済み（2026-11-27） |
+| `docs/D2/design/prediction.md` | 最小Prediction契約 | 承認済み（2026-11-27） |
 | `docs/D2/REQUIREMENTS.md` | FR-48 / FR-49 / FR-62等 | 承認済み（2026-11-27） |
 
 ## Acceptance criteria

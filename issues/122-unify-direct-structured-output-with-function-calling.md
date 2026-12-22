@@ -58,7 +58,7 @@ Conversation Goal Composerは実aka設定で、`format`によるJSON Schema指�
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` FR-65 / NFR-20 / NFR-23 | function callingの統一契約 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` ADR-20 | 通常Ollamaの構造出力経路 | 反映済み |
-| `spec/personal-agent-implementation-design-v2.md` | Agent Core構造化出力の経路 | 反映済み |
+| `docs/D2/design/system-implementation.md` | Agent Core構造化出力の経路 | 反映済み |
 
 ## Acceptance criteria
 

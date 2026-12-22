@@ -1354,7 +1354,7 @@ describeDatabase("PostgreSQL persistence", () => {
     expect((await pool.query<{ status: string }>("SELECT status FROM concerns WHERE id='kept-concern'")).rows[0]?.status).toBe("active");
   });
 
-  it("C-10, C-55, FR-10, FR-57: commits only the Memory Reflector's selected evidence from a 32 Event Session", async () => {
+  it("OV-10, D-36, FR-10, FR-57: commits only the Memory Reflector's selected evidence from a 32 Event Session", async () => {
     const agentId = "reflection-memory-evidence-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
     await pool.query("INSERT INTO agent_states(agent_id) VALUES ($1)", [agentId]);

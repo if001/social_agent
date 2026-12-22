@@ -93,7 +93,7 @@ describe("domain contracts", () => {
     expect(() => initialSelfFromConfig(InitialSelfConfigSchema.parse({ ...config, personModels: [{ subjectId: "agent", aspects: { character: { summary: "共通の傾向\n初期傾向" }, values: { summary: "あ".repeat(501) + "\n" + "い".repeat(501) } } }] }))).toThrow();
   });
 
-  it("C-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {
+  it("OV-06, FR-93: enforces the bounded Concern contract for persisted and model-facing reads", () => {
     expect(ConcernSchema.safeParse({ id: "legacy", focus: "d".repeat(1_000), motiveKinds: [], status: "active" }).success).toBe(false);
     expect(ConcernSchema.safeParse({ id: "closed", focus: "", motiveKinds: [], status: "inactive" }).success).toBe(false);
     expect(ConcernSchema.safeParse({ id: "valid", focus: "関心", motiveKinds: ["curiosity"], status: "active" }).success).toBe(true);

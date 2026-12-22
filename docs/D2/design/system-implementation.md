@@ -1,12 +1,12 @@
 > 2026-12-18 注記: 現行実装では`identity`、`disposition`、`selfStory`、`relationships`を独立フィールドとして持たない。自己認識は自分に対する`person_model`、Relationshipは相手に対する`person_model`、Valuesはperson_modelの`values` aspectとして扱う。本仕様の該当記述は設計経緯として残す。`commitments`も独立fieldとして持たず、明示的な約束はMemory、進行中の義務はConcern、期限付き義務はScheduled Taskで扱う。
 
-> 2026-12-19 注記: 感情は対象付きEmotionEpisodeとして保持し、Agent Coreは対象付きの感情評価と解消を返す。RuntimeがEventごとに減衰・解消・残響を適用し、ProcessStateは現在の活動や会話の状況への評価を作る。本仕様のFeeling、Mood、AffectDynamicsに関する記述は旧設計の経緯として残す。現行仕様は[感情の概念整理](../docs/work/notes/2026-12-19-emotion-concept.md)と`docs/D2/REQUIREMENTS.md`のFR-9を参照する。
+> 2026-12-19 注記: 感情は対象付きEmotionEpisodeとして保持し、Agent Coreは対象付きの感情評価と解消を返す。RuntimeがEventごとに減衰・解消・残響を適用し、ProcessStateは現在の活動や会話の状況への評価を作る。本仕様のFeeling、Mood、AffectDynamicsに関する記述は旧設計の経緯として残す。現行仕様は[感情の概念整理](../../work/notes/2026-12-19-emotion-concept.md)と`docs/D2/REQUIREMENTS.md`のFR-9を参照する。
 
 # 自律パーソナルエージェント — 実装に向けた設計
 
 ## 1. 位置づけ
 
-本ドキュメントは、概念設計 `personal-agent-concept-design-restructured-v2.md` を実装可能な構造へ落とし込む設計である。概念設計を上位とし、実装上の判断は `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` に従う。
+本ドキュメントは、概念設計[PROJECT_OVERVIEW.md](../../D1/PROJECT_OVERVIEW.md)を実装可能な構造へ落とし込む設計である。概念設計を上位とし、実装上の判断は `docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/AGENT_MOTIVATION_MODEL.md` に従う。
 
 本ドキュメントでは主に以下を定義する。
 
@@ -24,7 +24,7 @@
 
 ## 2. 実装上の基本構成
 
-- C-20：AgentをAgent Runtime、Context Builder、Agent Core、Agent Stateの4ブロックで構成し、応答後の後処理を応答配送から分離する。
+- D-01：AgentをAgent Runtime、Context Builder、Agent Core、Agent Stateの4ブロックで構成し、応答後の後処理を応答配送から分離する。
 
 ```text
 ┌──────────────────────────────┐
@@ -95,7 +95,7 @@ flowchart TD
 
 ## 4. Stateの時間スケール
 
-- C-21：StateをSelf、State、Recent Experiences、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
+- D-02：StateをSelf、State、Recent Experiences、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
 
 ```text
 長期:
@@ -234,7 +234,7 @@ Values、Interests、Preferences、Role、Raison d'être、Self Continuityは、
 
 ## 8. Event
 
-- C-22：EventとObservationを分離し、Observationに意味解釈を含めない。
+- D-03：EventとObservationを分離し、Observationに意味解釈を含めない。
 
 Agent Loopの起点を `Event` とする。
 
@@ -581,7 +581,7 @@ Relationship
 
 ## 18. Agent Core Input
 
-- C-23：Agent Coreは選択済みのContextを受け、feeling、desire、actionを構造化出力する。
+- D-04：Agent Coreは選択済みのContextを受け、feeling、desire、actionを構造化出力する。
 
 Agent CoreへAgentState全体を毎回渡さず、Context Builderが関連情報を選択する。
 
@@ -648,7 +648,7 @@ Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent Core
 
 ## 20. State Patch と Concern Lifecycle
 
-- C-24：Agent CoreはStateを直接更新せず、State PatchをRuntimeが検証して反映する。Concernは`ConcernLifecycle.create` / `deactivate`が別のlifecycle commitで確定する。
+- D-05：Agent CoreはStateを直接更新せず、State PatchをRuntimeが検証して反映する。Concernは`ConcernLifecycle.create` / `deactivate`が別のlifecycle commitで確定する。
 
 Agent CoreがPersistent Stateを直接書き換えない。
 
@@ -710,7 +710,7 @@ Self変更の監査Memory
 
 ## 22. Reflection Input
 
-- C-25：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。Culture層は持たず、SelfChange（`self_changes` / `self_change_records`）とAgentSubstrateをReflection / Agent Core / Concern作成で扱う。
+- D-06：長期状態の変更はCandidateを経由せず、Event駆動のReflectionがMemory根拠と理由を伴って確定する。Culture層は持たず、SelfChange（`self_changes` / `self_change_records`）とAgentSubstrateをReflection / Agent Core / Concern作成で扱う。
 
 Reflectionは、一定量の経験が蓄積したこと自体をEventとして発行するmaintenance処理である。通常Action、外部探索、日常的なConcern消化は担わない。旧Candidate DetectionとLong-term Reviewの二段階処理は持たない。
 
@@ -914,7 +914,7 @@ Toolはユーザー命令実行装置ではなく、Agent自身が世界へ働�
 
 ## 27. 複数botの構成
 
-- C-26：Family共通情報と個体情報を分離し、個体間はMemory同期ではなく情報伝達とする。
+- D-07：Family共通情報と個体情報を分離し、個体間はMemory同期ではなく情報伝達とする。
 
 複数botを作る場合、Family共通情報と個体情報を分離する。
 
@@ -954,7 +954,7 @@ Agent B:
 
 ## 29. LLMと通常コードの責務分担
 
-- C-27：意味判断はLLM、時刻・権限・永続化・安全・自己ループ防止は通常コードが担う。
+- D-08：意味判断はLLM、時刻・権限・永続化・安全・自己ループ防止は通常コードが担う。
 
 ### LLMに任せる
 
@@ -997,7 +997,7 @@ Agent B:
 
 ## 30. 安全性・権限制約
 
-- C-28：人格的判断とシステム上のSafety / Permissionを分離し、Agent判断は権限を上書きしない。
+- D-09：人格的判断とシステム上のSafety / Permissionを分離し、Agent判断は権限を上書きしない。
 
 人格・感情・自律性による判断と、システム上のSafety / Permissionを分離する。
 
@@ -1015,7 +1015,7 @@ Self Continuityによる「初期化されたくない」という意味解釈�
 
 ## 31. 最小実装単位
 
-- C-29：最小実装単位と初期検証シナリオを定め、未決の実装方式は実験で決める。
+- D-10：最小実装単位と初期検証シナリオを定め、未決の実装方式は実験で決める。
 
 初期実装では、以下だけでも概念を検証できる。
 

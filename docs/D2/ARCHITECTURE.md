@@ -1,6 +1,6 @@
 # Architecture
 
-本書は現在の実装および追加設計を説明する二次資料である。概念と要求の一次資料は[`spec/`](../../spec/)、動機・感情・行動モデルは[`AGENT_MOTIVATION_MODEL.md`](AGENT_MOTIVATION_MODEL.md)を正とする。本書と実装が異なる場合は、出荷時点の挙動をコードとテストで確認し、文書の差分を解消する。過去文書の `old_docs/` は本書の対象外である。
+本書は現在の実装および追加設計を説明する二次資料である。概念は[PROJECT_OVERVIEW](../D1/PROJECT_OVERVIEW.md)、要件は[REQUIREMENTS.md](REQUIREMENTS.md)、動機・感情・行動モデルは[AGENT_MOTIVATION_MODEL.md](AGENT_MOTIVATION_MODEL.md)を正とする。本書と実装が異なる場合は、出荷時点の挙動をコードとテストで確認し、文書の差分を解消する。過去文書の `old_docs/` は本書の対象外である。
 
 ## 設計判断の背景
 

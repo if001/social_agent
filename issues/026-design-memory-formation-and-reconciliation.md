@@ -3,7 +3,7 @@ created_at: 2026-11-13
 status: done
 type: change
 plan: []
-requirements: [C-03, C-10, C-15, C-55, FR-41, FR-42, FR-55, FR-57, FR-58, FR-60, FR-71, FR-72, FR-73, FR-74]
+requirements: [OV-03, OV-10, OV-15, D-36, FR-41, FR-42, FR-55, FR-57, FR-58, FR-60, FR-71, FR-72, FR-73, FR-74]
 requires: agent
 ---
 
@@ -15,7 +15,7 @@ requires: agent
 
 現行Memory Reflectorは最大32 Eventのbatchごとに最新32 Memoryを全文入力して比較する。そのため既存Memory本文が増えるとモデル入力が8,000推定tokenを超え、Reflection全体が停止する。また、古い未処理Eventが新しいMemory候補を内容一致だけで更新でき、経験の時系列を巻き戻し得る。
 
-Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory処理を二つに分離する。
+Agentの経験を長期的に統合するというOV-03 / OV-10に沿い、Memory処理を二つに分離する。
 
 - A. **Memory Formation**：未統合Eventを古い順に16件ずつ扱い、将来再利用すべき新しい経験を形成する。
 - B. **Memory Reconciliation**：再活性化された既存Memoryを起点に、関連Memory・関連Eventをagent的に取得し、Memory種別に応じて補強・訂正・分割・維持を判断する。
@@ -49,8 +49,8 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 
 ## Acceptance criteria
 
-- [x] C-03, C-10：A/Bが経験の形成と既存経験の再統合を分離し、どちらがSelf / Relationship / Concernへ渡す根拠を作るかを定義した。
-- [x] C-15, FR-41, FR-60：古いEventが新しいMemoryを内容一致だけで上書きしない更新権限・時系列規則を定義した。
+- [x] OV-03, OV-10：A/Bが経験の形成と既存経験の再統合を分離し、どちらがSelf / Relationship / Concernへ渡す根拠を作るかを定義した。
+- [x] OV-15, FR-41, FR-60：古いEventが新しいMemoryを内容一致だけで上書きしない更新権限・時系列規則を定義した。
 - [x] FR-55, FR-74：BのMemory検索とEvent検索のRAG境界、流用可能な現行Retrievalと追加が必要な保存・検索経路を定義した。
 - [x] FR-42, FR-57, FR-58：A/Bのstructured output、MemoryWriteService、監査、retry境界を定義した。
 - [x] FR-72：再活性化対象の選定が全件走査や最新偏重だけに依存せず、有限の予算で説明可能である。
@@ -72,7 +72,7 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-03 / C-10 / C-15との整合 | 確認する。概念変更が必要な場合のみ承認を得る |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-03 / OV-10 / OV-15との整合 | 確認する。概念変更が必要な場合のみ承認を得る |
 | `docs/D2/REQUIREMENTS.md` | A/Bの要件と更新権限 | 更新する |
 | `docs/D2/ARCHITECTURE.md` | Event→Formation→Reactivation→Reconciliationの関係 | 更新する |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | ReflectionとMemoryの関係図 | 更新する |
@@ -90,7 +90,7 @@ Agentの経験を長期的に統合するというC-03 / C-10に沿い、Memory�
 | `docs/D2/ARCHITECTURE.md` | A/B処理とMemory種別ごとの更新経路 | 反映済み |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | MemoryとReflectionの関係図 | 反映済み |
 | `docs/D2/TEST_STRATEGY.md` | A/BとEvent projectionの検証境界 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | 概念変更が必要な場合のみ | 不要（C-03 / C-10 / C-15の実装具体化） |
+| `docs/D1/PROJECT_OVERVIEW.md` | 概念変更が必要な場合のみ | 不要（OV-03 / OV-10 / OV-15の実装具体化） |
 
 ## 実装メモ
 

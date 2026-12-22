@@ -3,7 +3,7 @@ created_at: 2026-11-30
 status: done
 type: change
 plan: []
-requirements: [FR-95, FR-121, FR-123, C-25]
+requirements: [FR-95, FR-121, FR-123, D-06]
 requires: agent
 ---
 
@@ -80,7 +80,7 @@ requires: agent
 - FR-95: LLM が close を返した場合に inactive と Activity が同一 transaction で書かれる。
 - FR-95: 停滞・退屈のシグナルが review 入力に含まれる。
 - FR-95: 進展がある場合は keep する。
-- C-25: close reason が Activity に残り、次の create が理由を参照できる。
+- D-06: close reason が Activity に残り、次の create が理由を参照できる。
 - integration: 二重 active を作らない。transaction 失敗時に inactive が rollback される。
 
 ## 実装メモ

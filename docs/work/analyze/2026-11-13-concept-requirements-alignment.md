@@ -2,7 +2,7 @@
 
 ## Scope
 
-- Primary: `spec/personal-agent-concept-design-restructured-v2.md`
+- Primary: `docs/D1/PROJECT_OVERVIEW.md`
 - Downstream: `docs/D2/REQUIREMENTS.md`, `docs/D2/ARCHITECTURE.md`,
   `docs/D2/AGENT_MOTIVATION_MODEL.md`
 
@@ -28,9 +28,9 @@ implemented yet.
   Runtime-resolved evidence.  Expand Issue 031 beyond Reflection to
   Experience Integration, G1/G2 and G3.
 
-### HIGH — `concern-due` is forced to speak despite C-17
+### HIGH — `concern-due` is forced to speak despite OV-17
 
-- Primary C-17 says Tool use and external speech are independently chosen and
+- Primary OV-17 says Tool use and external speech are independently chosen and
   an autonomous Event may choose not to speak.  Only `idle` is explicitly
   excluded from `no-external-action`.
 - FR-67 requires both `idle` and `concern-due` to speak every time.
@@ -57,7 +57,7 @@ implemented yet.
 
 ### MEDIUM — mandatory user-context checking narrows autonomous topic choice
 
-- Primary C-14/C-17 permits departure, play and unrelated interest from the
+- Primary OV-14/OV-17 permits departure, play and unrelated interest from the
   Agent's own state.  FR-66 correctly makes user context optional for topic
   selection.
 - FR-70 nevertheless requires every `idle` Event to check the user's plans,
@@ -71,13 +71,13 @@ implemented yet.
 ## Confirmed aligned decisions
 
 - Concern is broader than a task and may be closed deterministically only
-  after retrieval/review opportunities (C-06/C-15, FR-25).
+  after retrieval/review opportunities (OV-06/OV-15, FR-25).
 - `idle` may be proactive and is not suppressed by user non-response
-  (C-17, FR-67).
+  (OV-17, FR-67).
 - Exploration-domain breadth is an explicit product decision, not an implicit
   user-service rule (FR-68 / FR-28).
 - Reflection is a separate maintenance boundary; its target-specific partial
-  retry does not itself conflict with the small normal Agent Loop (C-16).
+  retry does not itself conflict with the small normal Agent Loop (OV-16).
 
 ## Review outcome
 

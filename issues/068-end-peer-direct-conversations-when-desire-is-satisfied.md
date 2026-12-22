@@ -3,7 +3,7 @@ created_at: 2026-11-21
 status: done
 type: change
 plan: []
-requirements: [FR-21, FR-76, FR-88, FR-90, C-17]
+requirements: [FR-21, FR-76, FR-88, FR-90, OV-17]
 ui: []
 requires: agent
 ---
@@ -47,13 +47,13 @@ run-local `desire`で表し、会話専用の永続Goalや状態は追加しな�
 
 - FR-21 / FR-76 / FR-90：peer/directの終了判断が`no-external-action`を許可し、配送を作らないことをcontract/system testする。
 - FR-88：新しい具体的対象を持つpeer/directが従来どおりmention返信として配送されることをsystem testする。
-- C-17：skillと構造化出力descriptionが、Desireの充足と形式的な終話を明確に区別することをunit testする。
+- OV-17：skillと構造化出力descriptionが、Desireの充足と形式的な終話を明確に区別することをunit testする。
 
 ## 差分
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-17 | `no-external-action`を会話目的が満たされたpeer/directにも許可する | `spec/personal-agent-concept-design-restructured-v2.md` |
+| MODIFIED | OV-17 | `no-external-action`を会話目的が満たされたpeer/directにも許可する | `docs/D1/PROJECT_OVERVIEW.md` |
 | MODIFIED | FR-21, FR-76, FR-88, FR-90 | peer/directの発話義務、終了、監査を定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | ADR-5, ADR-21 | 最終Actionとsocial ingressの責務を同期する | `docs/D2/ARCHITECTURE.md` |
 | MODIFIED | Event overview, Test strategy | peer/directの会話目的と検証を同期する | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md`, `docs/D2/TEST_STRATEGY.md` |
@@ -75,8 +75,8 @@ run-local `desire`で表し、会話専用の永続Goalや状態は追加しな�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | C-17のAction適用範囲 | 承認済み |
-| `spec/personal-agent-implementation-design-v2.md` | Desire / Actionの詳細 | 承認済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-17のAction適用範囲 | 承認済み |
+| `docs/D2/design/system-implementation.md` | Desire / Actionの詳細 | 承認済み |
 | `docs/D2/REQUIREMENTS.md` | peer/directの会話終了契約 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | Action・social ingress境界 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Eventの流れ | 反映済み |

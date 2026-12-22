@@ -41,7 +41,7 @@ requires: agent
 | docs/D2/REQUIREMENTS.md | FR-37 / FR-82 / FR-95 / NFR-8 | 更新する |
 | docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Integrationの後続更新図と説明 | 更新する |
 | docs/D2/TEST_STRATEGY.md | 実LLM / 実DBの検証範囲 | 更新する |
-| spec/personal-agent-concept-design-restructured-v2.md | commit後の保存判断専用という原則 | 更新しない。複数callを禁止していないため |
+| docs/D1/PROJECT_OVERVIEW.md | commit後の保存判断専用という原則 | 更新しない。複数callを禁止していないため |
 | src/application/experience-integration.ts | output contract、repair、対象別commit | 更新する |
 | src/infrastructure/agent/experience-integration-harness.ts | 最小入力、責務別model call、prompt | 更新する |
 | src/infrastructure/agent/tool-result-model-view.ts | 共通Tool投影のIntegration evidence選別 | 更新する |
@@ -112,7 +112,7 @@ requires: agent
 | docs/D2/REQUIREMENTS.md | 最小入力、対象別Integration、Memory no-op、部分失敗 | 未反映 |
 | docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | 後続保存判断の分割 | 未反映 |
 | docs/D2/TEST_STRATEGY.md | 実LLM replay検証 | 未反映 |
-| spec/personal-agent-concept-design-restructured-v2.md | 変更不要 | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md | 変更不要 | 不要 |
 
 ## 実装メモ
 

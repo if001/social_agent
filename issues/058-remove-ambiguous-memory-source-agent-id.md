@@ -66,7 +66,7 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09 / C-10 / C-24に従う。一次仕様変更不要 | 不要 |
+| `spec/` | OV-09 / OV-10 / D-05に従う。一次仕様変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-89 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-22 | 反映済み |
 

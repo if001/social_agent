@@ -3,7 +3,7 @@ created_at: 2026-10-19
 status: done
 type: change
 plan: []
-requirements: [C-01, C-02, C-11, C-12, FR-46]
+requirements: [OV-01, OV-02, OV-11, OV-12, FR-46]
 requires: agent
 ---
 
@@ -104,19 +104,19 @@ requires: agent
 | docs/D2/REQUIREMENTS.md | FR-46、AC-8 | 更新する |
 | docs/D2/ARCHITECTURE.md | prompt構成 | 変更しない（構造変更なし） |
 | docs/D2/TEST_STRATEGY.md | 対人関心の検証対応 | 更新する |
-| spec/personal-agent-concept-design-restructured-v2.md | C-01、C-02、C-11、C-12 | 更新しない（個体差の考え方と整合） |
-| spec/personal-agent-implementation-design-v2.md | §11、§12、§15 | 更新しない（実装上の会話作法として扱う） |
+| docs/D1/PROJECT_OVERVIEW.md | OV-01、OV-02、OV-11、OV-12 | 更新しない（個体差の考え方と整合） |
+| docs/D2/design/system-implementation.md | §11、§12、§15 | 更新しない（実装上の会話作法として扱う） |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-01 | 一個体としての人格 | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-02 | 個性を固定行動パターンにしない | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-11 | 好奇心と関係性 | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-12 | 承認・所属・役割 | 不要 |
-| spec/personal-agent-implementation-design-v2.md §11 | Feeling / Mood | 不要 |
-| spec/personal-agent-implementation-design-v2.md §15 | Relationship | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-01 | 一個体としての人格 | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-02 | 個性を固定行動パターンにしない | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-11 | 好奇心と関係性 | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-12 | 承認・所属・役割 | 不要 |
+| docs/D2/design/system-implementation.md §11 | Feeling / Mood | 不要 |
+| docs/D2/design/system-implementation.md §15 | Relationship | 不要 |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 共通の社会基盤と深さ制御 | 反映済み |
 | docs/D2/REQUIREMENTS.md | FR-46、AC-8 | 反映済み |
 | docs/D2/ARCHITECTURE.md | prompt構成 | 不要（prompt内の規則追加で構造変更なし） |

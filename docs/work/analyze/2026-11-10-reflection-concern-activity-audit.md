@@ -56,6 +56,6 @@ Issue 021の提案どおり、Concern本体を肥大化させず、commit層が�
 2. **legacy Concernを減衰判定から除外する**: 新規Activityが生じるまで既存Concernを閉じない。安全だが、触れられないactive Concernが残り続ける可能性がある。
 3. **既存snapshotから時刻を推定する**: `state_changes`やReflection出力を探索して仮の最終活動を作る。ID対応が不完全であり、本監査の「推測で補わない」条件に反するため推奨しない。
 
-また、一次仕様C-15の「時間のみでConcernを削除しない」は、十分な取得・再検討機会後にRuntimeが決定論的に`abandoned`へ移す設計へ更新する必要がある。これは人の承認なしに変更できない。
+また、一次仕様OV-15の「時間のみでConcernを削除しない」は、十分な取得・再検討機会後にRuntimeが決定論的に`abandoned`へ移す設計へ更新する必要がある。これは人の承認なしに変更できない。
 
 この承認が得られるまで、後続Issue 022（Activity / stale close）と023（対象別Reflector）を開始しない。

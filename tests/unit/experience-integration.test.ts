@@ -280,7 +280,7 @@ describe("ExperienceIntegration", () => {
     expect(invoked).toBe(0);
   });
 
-  it("C-03: repairs one invalid MemoryIntent output with its validation issues before applying it", async () => {
+  it("OV-03: repairs one invalid MemoryIntent output with its validation issues before applying it", async () => {
     const request = input(); const applied: unknown[] = []; const repairs: unknown[] = [];
     const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: (_input, output) => { applied.push(output); return Promise.resolve(); }, fail: () => Promise.resolve() }, {
       integrate: () => Promise.resolve({ memories: [{ content: "ユーザーは週末に展示へ行く予定", perspective: "user", purpose: "user-context" }] } as never),
@@ -291,7 +291,7 @@ describe("ExperienceIntegration", () => {
     expect(applied).toHaveLength(1);
   });
 
-  it("C-16: records a failed Integration when its one schema repair is still invalid", async () => {
+  it("OV-16: records a failed Integration when its one schema repair is still invalid", async () => {
     const request = input(); const failed: unknown[] = [];
     const integration = new ExperienceIntegration({ begin: () => Promise.resolve("created" as const), apply: () => Promise.resolve(), fail: (_input, error) => { failed.push(error); return Promise.resolve(); } }, {
       integrate: () => Promise.resolve({ memories: [{ content: "不完全な記憶" }] } as never),

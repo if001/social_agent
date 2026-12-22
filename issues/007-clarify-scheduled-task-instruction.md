@@ -78,15 +78,15 @@ requires: agent
 | skills/scheduled-task/SKILL.md | 期限到来後の実行規則 | 変更しない。予約時のfield記述規則を重複させないため |
 | src/application/scheduler.ts | instructionをSystem Eventへ渡す処理 | 変更しない。field内容の契約変更であり伝播処理は変わらないため |
 | src/infrastructure/persistence/postgres-schedule-repository.ts | instructionの保存と取得 | 変更しない。DB型と取得処理は変わらないため |
-| spec/personal-agent-concept-design-restructured-v2.md C-08 | Scheduled Taskの概念 | 変更しない。既存の責務分離を具体化する下流変更のため |
-| spec/personal-agent-implementation-design-v2.md §14 | Scheduled Taskの実装設計 | 変更しない。正のdocsでfield入力契約を具体化するため |
+| docs/D1/PROJECT_OVERVIEW.md OV-08 | Scheduled Taskの概念 | 変更しない。既存の責務分離を具体化する下流変更のため |
+| docs/D2/design/system-implementation.md §14 | Scheduled Taskの実装設計 | 変更しない。正のdocsでfield入力契約を具体化するため |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-08 | 既存のScheduled Task責務を変更しない | 不要 |
-| spec/personal-agent-implementation-design-v2.md §14 | 型と実行経路を変更しない | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-08 | 既存のScheduled Task責務を変更しない | 不要 |
+| docs/D2/design/system-implementation.md §14 | 型と実行経路を変更しない | 不要 |
 
 ## 実装メモ
 

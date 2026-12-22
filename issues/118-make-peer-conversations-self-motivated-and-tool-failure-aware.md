@@ -44,7 +44,7 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06, C-16, C-17 | Concernを単一の現在動機として形成・非active化し、Tool結果を発話・会話課題へ機械的に昇格させず、部分成功・外部制約・自律的な話題転換を扱う | `spec/personal-agent-concept-design-restructured-v2.md` |
+| MODIFIED | OV-06, OV-16, OV-17 | Concernを単一の現在動機として形成・非active化し、Tool結果を発話・会話課題へ機械的に昇格させず、部分成功・外部制約・自律的な話題転換を扱う | `docs/D1/PROJECT_OVERVIEW.md` |
 | MODIFIED | FR-20, FR-21, FR-76, FR-87 | Tool失敗の会話上の扱い、Feelingによる継続・終了・脱線を定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-90, FR-91, FR-94 | Conversation mode、Goalの分岐、会話Memory経由の文脈継承、継続／終了を定義する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-114 | Tool Resultの自然言語viewに意味分類を反映し、raw HTTP / provider errorをAgentへ直接公開しない | `docs/D2/REQUIREMENTS.md` |
@@ -75,8 +75,8 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | Tool失敗を会話目的へ誤変換しないことと、遊び・相手への好奇心を含む会話動機 | 承認済み |
-| `spec/personal-agent-implementation-design-v2.md` | Conversation Goal mode、Tool結果分類、Context Builderの詳細 | 承認済み |
+| `docs/D1/PROJECT_OVERVIEW.md` | Tool失敗を会話目的へ誤変換しないことと、遊び・相手への好奇心を含む会話動機 | 承認済み |
+| `docs/D2/design/system-implementation.md` | Conversation Goal mode、Tool結果分類、Context Builderの詳細 | 承認済み |
 | `docs/D2/REQUIREMENTS.md` | FR-20 / 21 / 76 / 87 / 90 / 91 / 94 / 114 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-20 / 21 / 26 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | social Event とConversation flow | 反映済み |
@@ -112,7 +112,7 @@ shiro / aka の直近の返信連鎖では、論文本文の一部取得をき�
 ## Tests
 
 - FR-20, FR-114：Web Toolの成功、空結果、403、404、5xx、timeout、読取り上限を分類し、Agent向けviewが自然言語で区別されること。
-- C-06, C-10, FR-90, FR-94：意味のある別ConversationがMemory化される場合だけ、軽量LLMが作る短いqueryを通じてそのMemoryが後続のGoal ComposerでRAG取得されること。会話本文・Conversation表を直接検索して補完しないこと。受信起点と自律peer開始で同一のRetrievalServiceを使うこと。query生成が失敗しても、機械的fallbackで通常処理を継続できること。
+- OV-06, OV-10, FR-90, FR-94：意味のある別ConversationがMemory化される場合だけ、軽量LLMが作る短いqueryを通じてそのMemoryが後続のGoal ComposerでRAG取得されること。会話本文・Conversation表を直接検索して補完しないこと。受信起点と自律peer開始で同一のRetrievalServiceを使うこと。query生成が失敗しても、機械的fallbackで通常処理を継続できること。
 - FR-21, FR-76, FR-87：外部制約を受けたpeer会話が無応答、話題転換、短い感情表現を選べ、再試行・代行依頼・自動予約へ機械的に進まないこと。
 - FR-90, FR-91, FR-94：`inquiry` / `share` / `play` / `know-peer` のGoal作成、継続replyでの復元、通常受信と自律rootでの会話MemoryのRAG取得、Memory化されていない別Conversationを参照しないこと、同じGoalのroot頻発を`conversation_goal_compositions`監査から上流経路の不備として調査できることをUnit / System / Integrationで確認すること。
 - NFR-8：Conversation mode、outbox、message対応、監査が同じtransactionで確定すること。

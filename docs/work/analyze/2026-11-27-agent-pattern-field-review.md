@@ -218,9 +218,9 @@ type AgentPrompt = {
 | 優先 | 変更 | 効果 | 仕様影響 |
 |---|---|---|---|
 | 1 | `importance` / `retrievalPriority` / `perspective` / `purpose` / `sourceAgentId` / `version` の整理 | Memory の field 11 → 9、書込みロジックと migration が縮む | FR-10、FR-89 |
-| 2 | `MotiveKind` と `DesireIntention` の統合 | 19 値 → 6〜7 値。prompt / schema / 評価が同時に縮む | C-06、C-11、FR-8 |
+| 2 | `MotiveKind` と `DesireIntention` の統合 | 19 値 → 6〜7 値。prompt / schema / 評価が同時に縮む | OV-06、OV-11、FR-8 |
 | 3 | ConcernProposal の 6 → 3 field | `transition` / `operation` / `explorationMode` / `derivationReason` の分岐が消える | FR-24、FR-69 |
-| 4 | AgentCoreInput を model view と runtime に分離 | 14 → 7、ID 漏洩リスクと prompt 構築の分岐が減る | C-23、FR-77 |
+| 4 | AgentCoreInput を model view と runtime に分離 | 14 → 7、ID 漏洩リスクと prompt 構築の分岐が減る | D-04、FR-77 |
 | 5 | Self の上限と `dispositionTendency` 削除 | 正規表現による意味切り出しが消える | NFR-22、FR-6 |
 | 6 | Memory / Concern の操作を 1 つの `relation` + `status` に集約 | create/update/merge/fork/delete を 2 field で表現 | FR-57、FR-79、FR-73 |
 | 7 | `memory-update` Event・`concern-due` 4 table・G3 Event の統合 | 42 → 30 前後 | 複数 |

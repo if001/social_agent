@@ -45,7 +45,7 @@ requires: agent
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` NFR-12、AC-27 | Conversation Treeの観測表示 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` | Agentの認知・保存契約は変えない | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | Agentの認知・保存契約は変えない | 不要 |
 
 ## Scope
 

@@ -84,11 +84,11 @@ requires: agent
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09 / C-18 / C-20に従う。一次仕様の変更は不要 | 不要 |
+| `spec/` | OV-09 / OV-18 / D-01に従う。一次仕様の変更は不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | peer subject、resolver、Discord peer配送 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | peer設定所有・resolver・配送metadata境界 | 反映済み |
 
-## C-17との整合
+## OV-17との整合
 
 解消済み。`contact-peer`を追加せず、既存`respond.peer`に自然言語のpeer宛先を伴わせ、
-Runtimeが配送先だけを切り替える。C-17の最終Action 4種類を維持する。
+Runtimeが配送先だけを切り替える。OV-17の最終Action 4種類を維持する。

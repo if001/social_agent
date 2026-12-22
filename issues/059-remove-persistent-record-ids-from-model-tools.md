@@ -64,7 +64,7 @@ peer actorのcanonical subject解決はRuntimeへ閉じたが、既存の`concer
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-09に従う。一次仕様変更不要 | 不要 |
+| `spec/` | OV-09に従う。一次仕様変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-77の既存文言で要求済み | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-20の既存文言で設計済み | 反映済み |
 

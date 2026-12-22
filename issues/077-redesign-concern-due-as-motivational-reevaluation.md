@@ -68,7 +68,7 @@ Concernを期限付きTaskではなく、複数Eventに残る関心・動機と�
 
 | 文書 | 反映 |
 |---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-06 / C-17 | `reconsiderAt`を削除し、作成・派生・整理・発話の境界を更新済み |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-06 / OV-17 | `reconsiderAt`を削除し、作成・派生・整理・発話の境界を更新済み |
 | `docs/D2/REQUIREMENTS.md` | FR-8、24、25、44、66、67、69、76、AC-6、AC-21を更新済み |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | Event起点とConcern lifecycle図を更新済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | Event責務・発話区分・Reflection責務を更新済み |

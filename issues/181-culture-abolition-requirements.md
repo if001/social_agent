@@ -36,13 +36,13 @@ Culture を独立した runtime context 層として持つ設計を廃止する�
 | ADDED | FR-128 | ゴースト定義を system prompt に置き、問いを列挙しない | docs/D2/REQUIREMENTS.md |
 | ADDED | FR-129 | `state_changes` から SelfChange を生成し、Reflection / Agent Core / Concern で使う | docs/D2/REQUIREMENTS.md |
 | ADDED | FR-130 | AgentSubstrate を自己記述として Context に含める | docs/D2/REQUIREMENTS.md |
-| MODIFIED | C-10 | Culture の Memory seed / cultureStance の記述を削除 | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-72 | 共有文化の節を廃止し、自己更新とゴーストの創発へ置換 | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-25 | cultureStance preserve の記述を削除 | spec/personal-agent-implementation-design-v2.md |
+| MODIFIED | OV-10 | Culture の Memory seed / cultureStance の記述を削除 | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | OV-20 | 共有文化の節を廃止し、自己更新とゴーストの創発へ置換 | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | D-06 | cultureStance preserve の記述を削除 | docs/D2/design/system-implementation.md |
 
 ## 影響範囲
 
-検索語：Culture、culture、文化、cultureStance、FR-117、FR-118、FR-119、FR-120、FR-124、C-72
+検索語：Culture、culture、文化、cultureStance、FR-117、FR-118、FR-119、FR-120、FR-124、OV-20
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
@@ -50,16 +50,16 @@ Culture を独立した runtime context 層として持つ設計を廃止する�
 | docs/D2/REQUIREMENTS.md AC-30 | cultureStance test | 廃止し、AC-34〜36を追加 |
 | docs/D2/TEST_STRATEGY.md | FR-124 行 | FR-128〜130へ置換 |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 文化の固定入力 / 共有文化節 | 自己更新とゴーストへ置換 |
-| spec/personal-agent-concept-design-restructured-v2.md C-10 / C-72 | Culture の Memory seed / 共有文化 | 廃止・置換 |
-| spec/personal-agent-implementation-design-v2.md C-25 | cultureStance preserve | 削除 |
+| docs/D1/PROJECT_OVERVIEW.md OV-10 / OV-20 | Culture の Memory seed / 共有文化 | 廃止・置換 |
+| docs/D2/design/system-implementation.md D-06 | cultureStance preserve | 削除 |
 | issues/178〜180 | Culture 前提の停止理由 | 新要件を参照して再開可能にする |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-10 / C-72 | Culture 廃止と自己更新への置換 | 反映済み（ユーザー承認 2026-12-05） |
-| spec/personal-agent-implementation-design-v2.md C-25 | cultureStance preserve の削除 | 反映済み（ユーザー承認 2026-12-05） |
+| docs/D1/PROJECT_OVERVIEW.md OV-10 / OV-20 | Culture 廃止と自己更新への置換 | 反映済み（ユーザー承認 2026-12-05） |
+| docs/D2/design/system-implementation.md D-06 | cultureStance preserve の削除 | 反映済み（ユーザー承認 2026-12-05） |
 
 ## Out of scope
 
@@ -79,7 +79,7 @@ Culture を独立した runtime context 層として持つ設計を廃止する�
 - [x] AC-181-1: 旧 Culture 要件が廃止されている。
 - [x] AC-181-2: ゴースト定義・SelfChange・substrate の新要件がある。
 - [x] AC-181-3: TEST_STRATEGY が新要件へ更新されている。
-- [x] AC-181-4: 一次仕様の C-10 / C-72 / C-25 が更新されている。
+- [x] AC-181-4: 一次仕様の OV-10 / OV-20 / D-06 が更新されている。
 - [x] AC-181-5: ユーザー承認が記録されている。
 
 ## Tests

@@ -5,7 +5,7 @@
 | 項目 | 内容 |
 |---|---|
 | 段階 | change |
-| 基準 | `spec/personal-agent-implementation-design-v2.md` |
+| 基準 | `docs/D2/design/system-implementation.md` |
 | 照合した成果物 | FR-65 / NFR-20 / NFR-23、ADR-20、Issue #122、通常Ollama provider、契約・unit・system test |
 | 対象のコミット | `cd561d5` を基準にした作業差分 |
 

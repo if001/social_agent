@@ -1,6 +1,6 @@
 # Reflection 詳細設計の未決事項
 
-対象: `spec/personal-agent-concept-design-restructured-v2.md` C-10 / C-15 / C-25、`docs/D2/REQUIREMENTS.md` FR-41 / FR-42 / FR-58 / FR-71--75、`docs/D2/ARCHITECTURE.md` のReflection節、Issue 031。
+対象: `docs/D1/PROJECT_OVERVIEW.md` OV-10 / OV-15 / D-06、`docs/D2/REQUIREMENTS.md` FR-41 / FR-42 / FR-58 / FR-71--75、`docs/D2/ARCHITECTURE.md` のReflection節、Issue 031。
 
 ## 結論
 

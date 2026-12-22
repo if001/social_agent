@@ -14,7 +14,7 @@ requires: agent
 
 ## Background
 
-C-06とFR-8はConcernを、Desireのような今回限りの意図ではなく、複数EventにまたがってAgentが気に掛け、将来の意味づけと行動へ影響する関心・動機として定義している。未解決の問いだけでなく、知りたい、確かめたい、共有したい、守りたい、関係を続けたいことを含む。
+OV-06とFR-8はConcernを、Desireのような今回限りの意図ではなく、複数EventにまたがってAgentが気に掛け、将来の意味づけと行動へ影響する関心・動機として定義している。未解決の問いだけでなく、知りたい、確かめたい、共有したい、守りたい、関係を続けたいことを含む。
 
 一方、現在の詳細設計では次の不整合がある。
 
@@ -85,7 +85,7 @@ C-06とFR-8はConcernを、Desireのような今回限りの意図ではなく�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既にConcernを次Eventにも残る気掛かりとして定義し、description / whyItMattersの責務も持つため変更不要 | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-06 | 既にConcernを次Eventにも残る気掛かりとして定義し、description / whyItMattersの責務も持つため変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` FR-8 | 内容所有境界を明確化 | 承認済み（本Issueの方針） |
 | `docs/D2/ARCHITECTURE.md` ADR-23 | reader / writer・LLM / Runtime責務を追加 | 承認済み（本Issueの方針） |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | 関係図の説明へ反映 | 承認済み（本Issueの方針） |

@@ -3,7 +3,7 @@ created_at: 2026-10-19
 status: done
 type: change
 plan: []
-requirements: [C-04, C-06, C-07, C-11, FR-33]
+requirements: [OV-04, OV-06, OV-07, OV-11, FR-33]
 requires: agent
 ---
 
@@ -38,8 +38,8 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 - user-messageのTool可視性testを新しい契約へ更新する。
 - 上記のprompt修正をこのIssue内で行う。
 - user-messageのConcern非取得・非作成を一次ドキュメントへ反映する。
-  - `spec/personal-agent-concept-design-restructured-v2.md` C-06へuser-messageの例外を追記する。
-  - `spec/personal-agent-implementation-design-v2.md` §12、§13、§18へ同じ例外を追記する。
+  - `docs/D1/PROJECT_OVERVIEW.md` OV-06へuser-messageの例外を追記する。
+  - `docs/D2/design/system-implementation.md` §12、§13、§18へ同じ例外を追記する。
 
 ## Out of scope
 
@@ -93,8 +93,8 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | user-messageでは保存済みConcernの取得・作成を行わず、Event、Self、Memory、Relationship、MoodからDesireを形成する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | （IDなし）§12、§13、§18 | user-messageのConcern非取得・非作成、Desire形成、Tool公開境界 | spec/personal-agent-implementation-design-v2.md |
+| MODIFIED | OV-06 | user-messageでは保存済みConcernの取得・作成を行わず、Event、Self、Memory、Relationship、MoodからDesireを形成する | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | （IDなし）§12、§13、§18 | user-messageのConcern非取得・非作成、Desire形成、Tool公開境界 | docs/D2/design/system-implementation.md |
 | MODIFIED | FR-33 | Event種別に応じて公開するToolを制限する。user-messageでは`self_get`を許可し、Concern系Toolを公開せず、直接呼ばれても実行しない | docs/D2/REQUIREMENTS.md |
 | ADDED | AC-5 | user-messageの`self_get`利用、Concern系Tool非公開、直接呼び出しの非実行を検証する | docs/D2/REQUIREMENTS.md |
 
@@ -116,20 +116,20 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 | src/infrastructure/tools/agent-context-tools.ts | Tool description | 変更しない（既存説明で足りる） |
 | src/infrastructure/agent/deep-agent-harness.ts | 初期promptInput | 変更しない |
 | tests/integration/persistence.test.ts | Registryの`availableTools` | 変更しない |
-| spec/personal-agent-concept-design-restructured-v2.md | C-06 | 更新する |
-| spec/personal-agent-implementation-design-v2.md | §12、§13、§18 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md | OV-06 | 更新する |
+| docs/D2/design/system-implementation.md | §12、§13、§18 | 更新する |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-04 | 状態を主観的意味に使う | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | user-messageでは保存済みConcernの取得・作成を行わない例外 | 反映する（ユーザー承認済み 2026-10-21） |
-| spec/personal-agent-concept-design-restructured-v2.md C-07 | Moodを複数Eventへ影響する背景気分とする | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-11 | 好奇心と関係性をDesire / Concernへつなげる | 不要 |
-| spec/personal-agent-implementation-design-v2.md §12 | user-messageのConcern非取得・非作成 | 反映する |
-| spec/personal-agent-implementation-design-v2.md §13 | user-messageのDesire形成 | 反映する |
-| spec/personal-agent-implementation-design-v2.md §18 | user-messageで公開しないTool | 反映する |
+| docs/D1/PROJECT_OVERVIEW.md OV-04 | 状態を主観的意味に使う | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | user-messageでは保存済みConcernの取得・作成を行わない例外 | 反映する（ユーザー承認済み 2026-10-21） |
+| docs/D1/PROJECT_OVERVIEW.md OV-07 | Moodを複数Eventへ影響する背景気分とする | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-11 | 好奇心と関係性をDesire / Concernへつなげる | 不要 |
+| docs/D2/design/system-implementation.md §12 | user-messageのConcern非取得・非作成 | 反映する |
+| docs/D2/design/system-implementation.md §13 | user-messageのDesire形成 | 反映する |
+| docs/D2/design/system-implementation.md §18 | user-messageで公開しないTool | 反映する |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | user-messageのTool境界 | 反映する |
 | docs/D2/REQUIREMENTS.md | FR-33、AC-5 | 反映する |
 | docs/D2/ARCHITECTURE.md | Event種別ごとのTool公開 | 反映する |
@@ -141,7 +141,7 @@ user-messageでは`self_get`、`concern_list`、`concern_get`がmiddlewareで非
 - `deep-agent-prompt.ts`へuser-messageの取得・作成境界を1文追加した。
 - `tests/system/tool-loop.test.ts`でuser-messageの可視Toolと、idle / concern-dueのConcern系Tool公開、Focus取得後の抑制を確認した。
 - `tests/unit/agent-prompts.test.ts`でprompt境界を確認した。
-- 一次ドキュメント`spec/personal-agent-concept-design-restructured-v2.md` C-06と`spec/personal-agent-implementation-design-v2.md` §12、§13、§18を更新した。
+- 一次ドキュメント`docs/D1/PROJECT_OVERVIEW.md` OV-06と`docs/D2/design/system-implementation.md` §12、§13、§18を更新した。
 - 正の文書`docs/D2/AGENT_MOTIVATION_MODEL.md`、`docs/D2/REQUIREMENTS.md`、`docs/D2/ARCHITECTURE.md`、`docs/D2/TEST_STRATEGY.md`を更新した。
 - 検証: typecheck、lint、unit 141件、system 41件、evaluation 14件、integration persistence 25件が通過。integration `reset-runtime`は`POSTGRES_URL`未設定で実行不能。
 - レビュー記録: [docs/work/reviews/2026-10-21-issue-001.md](../docs/work/reviews/2026-10-21-issue-001.md)

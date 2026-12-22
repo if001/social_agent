@@ -119,12 +119,12 @@ requires: human
 | `src/domain/contracts.ts` | Current Self / Relationship上限 | 更新する |
 | `scripts/` | migration・compaction command | 追加する |
 | `docs/D2/REQUIREMENTS.md`, `docs/D2/ARCHITECTURE.md` | Runtime責務・上限 | 更新する |
-| `spec/` | 既存のC-09、C-18、C-20に整合する詳細化 | 更新しない |
+| `spec/` | 既存のOV-09、OV-18、D-01に整合する詳細化 | 更新しない |
 
 ## 上流への反映
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | なし。C-09とC-18 / C-20の既存原則に従う | 不要 |
+| `spec/` | なし。OV-09とOV-18 / D-01の既存原則に従う | 不要 |
 | `docs/D2/REQUIREMENTS.md` | Current Self / canonical subject / ID-free Reflectorの詳細化 | 未着手 |
 | `docs/D2/ARCHITECTURE.md` | canonical subject resolverのRuntime所有 | 未着手 |

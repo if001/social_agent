@@ -3,7 +3,7 @@ created_at: 2026-10-29
 status: done
 type: feature
 plan: []
-requirements: [C-44, C-45, C-47, FR-53, FR-54, NFR-19, AC-14]
+requirements: [D-25, D-26, D-28, FR-53, FR-54, NFR-19, AC-14]
 requires: human
 ---
 

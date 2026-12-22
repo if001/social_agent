@@ -86,7 +86,7 @@ describe("Agent Debug UI", () => {
     expect(pageSource).toContain("Emotion なし");
   });
 
-  it("C-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
+  it("OV-06, FR-8: projects current Concern fields rather than legacy writer fields", () => {
     expect(debugPage).not.toContain("whyItMatters");
     expect(debugPage).not.toContain("reconsiderAt");
     expect(debugPage).not.toContain("derivationReason");

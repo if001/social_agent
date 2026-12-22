@@ -99,7 +99,7 @@ Agent Coreへ入る。投稿を観測すること自体は必要だが、毎回D
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/` | C-16 / C-17の実行予算とEvent詳細化であり変更不要 | 不要 |
+| `spec/` | OV-16 / OV-17の実行予算とEvent詳細化であり変更不要 | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-1 / FR-2 / FR-76 / FR-88 / FR-90とFR-91 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | ADR-16 / ADR-21 | 反映済み |
 | `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | observed Gateの図と表 | 反映済み |

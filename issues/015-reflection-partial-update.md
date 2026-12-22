@@ -3,7 +3,7 @@ created_at: 2026-10-29
 status: done
 type: change
 plan: []
-requirements: [C-64, C-68, FR-60, NFR-17, AC-15]
+requirements: [D-45, D-49, FR-60, NFR-17, AC-15]
 requires: agent
 ---
 

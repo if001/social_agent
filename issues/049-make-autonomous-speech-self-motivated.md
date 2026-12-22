@@ -3,7 +3,7 @@ created_at: 2026-11-19
 status: done
 type: change
 plan: []
-requirements: [C-01, C-04, C-06, C-07, C-14, C-17]
+requirements: [OV-01, OV-04, OV-06, OV-07, OV-14, OV-17]
 requires: agent
 ---
 
@@ -43,9 +43,9 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-17 | 自律探索の目的を共有価値ではなくAgent自身のDesireとFeelingに置き、発話を独り言・問い掛け・反論・途中経過として扱う | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | C-14 | 怠ける・脱線する・先送りすることを、虚偽を伴わない主体的な行動選択として明確化する | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | 実装設計 §25/§26 | idleとscheduled-taskの動機・発話判断を分離する | spec/personal-agent-implementation-design-v2.md |
+| MODIFIED | OV-17 | 自律探索の目的を共有価値ではなくAgent自身のDesireとFeelingに置き、発話を独り言・問い掛け・反論・途中経過として扱う | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | OV-14 | 怠ける・脱線する・先送りすることを、虚偽を伴わない主体的な行動選択として明確化する | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | 実装設計 §25/§26 | idleとscheduled-taskの動機・発話判断を分離する | docs/D2/design/system-implementation.md |
 | MODIFIED | 動機モデル / Event概要 | 自律探索、ユーザーへの質問、Commitmentの役割を区別する | docs/D2/AGENT_MOTIVATION_MODEL.md, docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md |
 
 ## 影響範囲
@@ -54,8 +54,8 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md §1, §23 | 個体性・自律発話の一次原則 | 更新する |
-| spec/personal-agent-implementation-design-v2.md §25, §26 | Event別の実装判断 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md §1, §23 | 個体性・自律発話の一次原則 | 更新する |
+| docs/D2/design/system-implementation.md §25, §26 | Event別の実装判断 | 更新する |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | 動機・Eventの関係図 | 更新する |
 | docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md | Eventの入出力・目的 | 更新する |
 | docs/D2/ARCHITECTURE.md | Agent Coreの発話判断 | 更新する |
@@ -71,8 +71,8 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md | C-14、C-17の修正 | ユーザー承認済み |
-| spec/personal-agent-implementation-design-v2.md | Event別の詳細設計 | ユーザー承認済み |
+| docs/D1/PROJECT_OVERVIEW.md | OV-14、OV-17の修正 | ユーザー承認済み |
+| docs/D2/design/system-implementation.md | Event別の詳細設計 | ユーザー承認済み |
 
 ## Implementation notes
 
@@ -97,12 +97,12 @@ idleの探索はユーザー報告を目的にしない。Agent自身の知り�
 
 ## Tests
 
-- C-01 / C-04 / C-06 / C-07 / C-17：prompt / skillの静的検証で、発話の動機・質問の根拠・感情の行動影響を確認する。
-- C-14 / C-17：`tests/unit/agent-prompts.test.ts` が、idle / concern-due / scheduled-taskの判断契約と、虚偽なしの先送り・脱線を検証する。
+- OV-01 / OV-04 / OV-06 / OV-07 / OV-17：prompt / skillの静的検証で、発話の動機・質問の根拠・感情の行動影響を確認する。
+- OV-14 / OV-17：`tests/unit/agent-prompts.test.ts` が、idle / concern-due / scheduled-taskの判断契約と、虚偽なしの先送り・脱線を検証する。
 - FR-6：`tests/unit/config-lifecycle.test.ts` が、shiroの初期Selfに無邪気な脱線と先送りの種が含まれることを検証する。
 
 ## 実装メモ
 
-- `C-19` は既存の設計原則IDだったため新設せず、遊び・退屈・逸脱を定義する `C-14` を具体化した。
+- `OV-19` は既存の設計原則IDだったため新設せず、遊び・退屈・逸脱を定義する `OV-14` を具体化した。
 - 自律発話の意味は prompt / Event skill が公開する判断契約として検証する。LLMの文面を固定するのではなく、`tests/unit/agent-prompts.test.ts` が自律発話・質問・先送り・Commitmentの境界を検証する。
 - 検証: `pnpm test`（243件）、`pnpm typecheck`、変更TypeScriptへの `pnpm exec eslint`、IDトレース検査（ERROR 0）。リポジトリ全体の `pnpm lint` は `.agent-shell` を含む作業用ディレクトリ走査が30秒の実行枠を超えるため、変更対象へ限定した。

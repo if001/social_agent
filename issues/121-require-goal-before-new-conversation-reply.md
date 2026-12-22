@@ -11,7 +11,7 @@ requires: agent
 
 ## Background
 
-`e5e58422-8400-46d3-a01e-00fc4f7495e6`では、Observation Gateが`engage`後にGoal Composerが失敗したが、Agent Coreが`respond`を返しDiscord配送された。このため物理的なreply chainは進んだ一方で、Conversation Goal・`conversations`・Conversation Lifecycleが存在しなかった。これはFR-94 / C-06の、新規会話は開始AgentのGoalをComposerで形成してから実際の外部発話commitで開始する契約と一致しない。
+`e5e58422-8400-46d3-a01e-00fc4f7495e6`では、Observation Gateが`engage`後にGoal Composerが失敗したが、Agent Coreが`respond`を返しDiscord配送された。このため物理的なreply chainは進んだ一方で、Conversation Goal・`conversations`・Conversation Lifecycleが存在しなかった。これはFR-94 / OV-06の、新規会話は開始AgentのGoalをComposerで形成してから実際の外部発話commitで開始する契約と一致しない。
 
 ## Dependencies
 
@@ -53,7 +53,7 @@ requires: agent
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` FR-94 | 新規会話のGoal必須・repair失敗時no-external-action | 反映済み |
 | `docs/D2/TEST_STRATEGY.md` | FR-94の開始・継続・失敗の検証を明記 | 反映済み |
-| `spec/personal-agent-concept-design-restructured-v2.md` C-06 | 既存の「Composerで作る」契約の実装詳細化であり変更不要 | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-06 | 既存の「Composerで作る」契約の実装詳細化であり変更不要 | 不要 |
 
 ## Acceptance criteria
 

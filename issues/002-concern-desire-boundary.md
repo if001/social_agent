@@ -3,7 +3,7 @@ created_at: 2026-10-19
 status: done
 type: change
 plan: []
-requirements: [C-04, C-06, C-07, C-15, C-25, FR-3, FR-8, FR-25, FR-43, FR-44]
+requirements: [OV-04, OV-06, OV-07, OV-15, D-06, FR-3, FR-8, FR-25, FR-43, FR-44]
 requires: agent
 ---
 
@@ -19,7 +19,7 @@ requires: agent
 - **Desire**：今回のEventで「今、何をしたいか」を表す、現在のコミットメント。永続状態ではない。
 - 順序は **Concern → Desire → Action**。
 
-概念設計でも、Concernは「現在気に掛けていて、次のEventにも影響する未解決事項」、Desireは「今回のEventを受けて『今、何をしたいか』を表す今回限りの判断」とされる（[概念設計 §8](../spec/personal-agent-concept-design-restructured-v2.md#L234-L261)）。保存済みConcernが空でも行動を止めないとも明記されている（[実装設計 §12](../spec/personal-agent-implementation-design-v2.md#L327-L347)）。
+概念設計でも、Concernは「現在気に掛けていて、次のEventにも影響する未解決事項」、Desireは「今回のEventを受けて『今、何をしたいか』を表す今回限りの判断」とされる（[概念設計 §8](../docs/D1/PROJECT_OVERVIEW.md#L234-L261)）。保存済みConcernが空でも行動を止めないとも明記されている（[実装設計 §12](../docs/D2/design/system-implementation.md#L327-L347)）。
 
 現状には次の3つの問題がある。
 
@@ -43,25 +43,25 @@ Feelingは`previousAssessment`としてMeaning / Feeling / `occurredAt`を次の
 
 ### 1. specの修正
 
-- `spec/personal-agent-concept-design-restructured-v2.md` C-06を修正する。
+- `docs/D1/PROJECT_OVERVIEW.md` OV-06を修正する。
   - Concernは、感情・価値・関係・未完了課題を含む「気に掛けていること」であり、未解決課題だけではない。
   - Desireは、Concern・現在Event・Self・Memory・Feeling / Mood・Relationship・`previousDesire`から形成する、今回の現在のコミットメントである。
   - Desireは永続状態ではないが、直前stepのDesireを`occurredAt`付きで次の判断へ1件渡してよい。
   - 次のEventでは、経過時間、前回Actionの結果、現在Eventとの関連から、まだ現在のDesireか判断する。
   - DesireはConcernの言い換えではなく、具体的な対象と今回の行為を持つ。
-  - C-06内の「Concern = 未解決事項」「`description`: 何が未解決か」を、未解決課題に限らない「気に掛けていること」へ合わせる。
-  - `previousDesire`は独立したDesire状態ではなく、直前runの出力を1件渡すtransient inputであり、C-06の「独立したDesire状態は使用しない」と矛盾しない。
+  - OV-06内の「Concern = 未解決事項」「`description`: 何が未解決か」を、未解決課題に限らない「気に掛けていること」へ合わせる。
+  - `previousDesire`は独立したDesire状態ではなく、直前runの出力を1件渡すtransient inputであり、OV-06の「独立したDesire状態は使用しない」と矛盾しない。
   - Concern作成はuser-messageでは行わず、idle / concern-due / Reflectionで行う。
-- `spec/personal-agent-implementation-design-v2.md` §5.2、§12、§13、§18、§19を修正する。
+- `docs/D2/design/system-implementation.md` §5.2、§12、§13、§18、§19を修正する。
   - `AgentCoreInput`へ`previousDesire`を追加する。
   - ConcernとDesireの入力契約、時間軸、永続性の違いを明記する。
   - `previousDesire`は直前の成功runから導出し、新しい永続DB fieldやtableを追加しない。
   - Desireが現在のEventに優先されないこと、前回Actionで満たされたDesireを繰り返さないことを明記する。
-- `spec/personal-agent-implementation-design-v2.md` §23.2を修正する。
+- `docs/D2/design/system-implementation.md` §23.2を修正する。
   - Reflectionは、既存Concernの整理・統合・具体化・終了に加え、Memory根拠と`whyItMatters`を伴う新しいConcernを1回1〜3件まで作成できる。
   - 入力にない事実・ID・関係から作らない。既存Concernとの重複を統合する。
   - 新規Concernの作成はReflectionの明示的な`create`操作とし、RuntimeがIDを付与する。
-- C-06と§23.2の変更はユーザー承認済み（2026-10-20）として扱う。
+- OV-06と§23.2の変更はユーザー承認済み（2026-10-20）として扱う。
 
 ### 2. 実装
 
@@ -160,16 +160,16 @@ type PreviousDesire = {
 - 追加要件（Concern/Desire）：DesireがConcernの言い換えにならず、具体的な対象と行為を含む（evaluation fixture）。
 - FR-3：`desire`のschema descriptionとpromptが、今回の現在のコミットメントを要求する。
 - FR-8、FR-25：既存のConcern lifecycle testが引き続き通る。
-- C-06、C-07：`previousAssessment`と`previousDesire`の時刻の扱いが同じ規則になっている。
+- OV-06、OV-07：`previousAssessment`と`previousDesire`の時刻の扱いが同じ規則になっている。
 - typecheck、lint、関連unit / integration / system / evaluation test。
 
 ## 差分
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-06 | Concernは感情・価値・関係を含む気に掛けていること。Desireは現在のコミットメント。`previousDesire`をtimestamp付きで引き継ぐ | spec/personal-agent-concept-design-restructured-v2.md |
-| MODIFIED | （IDなし）§5.2、§12、§13、§18、§19 | Concern / Desireの入力契約、`previousDesire`、永続性の区別 | spec/personal-agent-implementation-design-v2.md |
-| MODIFIED | （IDなし）§23.2 | Reflectionによる新規Concern作成を許可し、Memory根拠・`whyItMatters`・1回1〜3件の上限を設ける | spec/personal-agent-implementation-design-v2.md |
+| MODIFIED | OV-06 | Concernは感情・価値・関係を含む気に掛けていること。Desireは現在のコミットメント。`previousDesire`をtimestamp付きで引き継ぐ | docs/D1/PROJECT_OVERVIEW.md |
+| MODIFIED | （IDなし）§5.2、§12、§13、§18、§19 | Concern / Desireの入力契約、`previousDesire`、永続性の区別 | docs/D2/design/system-implementation.md |
+| MODIFIED | （IDなし）§23.2 | Reflectionによる新規Concern作成を許可し、Memory根拠・`whyItMatters`・1回1〜3件の上限を設ける | docs/D2/design/system-implementation.md |
 | ADDED | FR-44 | ReflectionはMemory根拠付きで新しいConcernを1回1〜3件まで作成できる | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-8 | Concernは複数Eventにまたがる気に掛けていることで、Desireと区別する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | FR-25 | Concernの永続化判断に、行動後の未解決性と次Eventへの影響を含める | docs/D2/REQUIREMENTS.md |
@@ -182,14 +182,14 @@ type PreviousDesire = {
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | Concern / Desireの定義と永続性 | 更新する |
-| spec/personal-agent-concept-design-restructured-v2.md C-07 | Feeling / Moodの時間変化 | 影響を確認する（既存のpreviousAssessment方針は維持） |
-| spec/personal-agent-implementation-design-v2.md §5.2 | Concernを未解決事項に限らない「気に掛けていること」へ | 更新する |
-| spec/personal-agent-implementation-design-v2.md §12 | DesireとConcern | 更新する |
-| spec/personal-agent-implementation-design-v2.md §13 | DesireとAction | 更新する |
-| spec/personal-agent-implementation-design-v2.md §18 | Agent Core Input | `previousDesire`を追加する |
-| spec/personal-agent-implementation-design-v2.md §19 | Agent Core Output | Desireの意味と引き継ぎを追記する |
-| spec/personal-agent-implementation-design-v2.md §23.2 | ReflectionのConcern作成制限 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | Concern / Desireの定義と永続性 | 更新する |
+| docs/D1/PROJECT_OVERVIEW.md OV-07 | Feeling / Moodの時間変化 | 影響を確認する（既存のpreviousAssessment方針は維持） |
+| docs/D2/design/system-implementation.md §5.2 | Concernを未解決事項に限らない「気に掛けていること」へ | 更新する |
+| docs/D2/design/system-implementation.md §12 | DesireとConcern | 更新する |
+| docs/D2/design/system-implementation.md §13 | DesireとAction | 更新する |
+| docs/D2/design/system-implementation.md §18 | Agent Core Input | `previousDesire`を追加する |
+| docs/D2/design/system-implementation.md §19 | Agent Core Output | Desireの意味と引き継ぎを追記する |
+| docs/D2/design/system-implementation.md §23.2 | ReflectionのConcern作成制限 | 更新する |
 | src/domain/contracts.ts | `AgentCoreInput`、`AgentDesire` | 更新する |
 | src/application/context-builder.ts | `previousDesire`のboundと入力 | 更新する |
 | src/infrastructure/persistence/postgres-agent-context-loader.ts | 直前成功runから`previousDesire`を構築 | 更新する |
@@ -219,16 +219,16 @@ type PreviousDesire = {
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| spec/personal-agent-concept-design-restructured-v2.md C-04 | 状態を主観的意味に使う | 不要 |
-| spec/personal-agent-concept-design-restructured-v2.md C-06 | Concern / Desireの定義、previousDesireの引き継ぎ | 反映する（ユーザー承認済み 2026-10-20） |
-| spec/personal-agent-concept-design-restructured-v2.md C-07 | Feeling / Moodの時間変化 | 不要（previousAssessmentの既存方針を使う） |
-| spec/personal-agent-concept-design-restructured-v2.md C-15 | 時間経過による変化 | 不要 |
-| spec/personal-agent-implementation-design-v2.md §12 | DesireとConcern | 反映する |
-| spec/personal-agent-implementation-design-v2.md §13 | DesireとAction | 反映する |
-| spec/personal-agent-implementation-design-v2.md §18 | Agent Core Input | 反映する |
-| spec/personal-agent-implementation-design-v2.md §19 | Agent Core Output | 反映する |
-| spec/personal-agent-implementation-design-v2.md §23.2 | Reflectionの新規Concern作成 | 反映する（ユーザー承認済み 2026-10-20） |
-| spec/personal-agent-implementation-design-v2.md C-25（§22） | Reflectionが長期状態を確定する | 不要（Memory根拠と理由の原則は維持） |
+| docs/D1/PROJECT_OVERVIEW.md OV-04 | 状態を主観的意味に使う | 不要 |
+| docs/D1/PROJECT_OVERVIEW.md OV-06 | Concern / Desireの定義、previousDesireの引き継ぎ | 反映する（ユーザー承認済み 2026-10-20） |
+| docs/D1/PROJECT_OVERVIEW.md OV-07 | Feeling / Moodの時間変化 | 不要（previousAssessmentの既存方針を使う） |
+| docs/D1/PROJECT_OVERVIEW.md OV-15 | 時間経過による変化 | 不要 |
+| docs/D2/design/system-implementation.md §12 | DesireとConcern | 反映する |
+| docs/D2/design/system-implementation.md §13 | DesireとAction | 反映する |
+| docs/D2/design/system-implementation.md §18 | Agent Core Input | 反映する |
+| docs/D2/design/system-implementation.md §19 | Agent Core Output | 反映する |
+| docs/D2/design/system-implementation.md §23.2 | Reflectionの新規Concern作成 | 反映する（ユーザー承認済み 2026-10-20） |
+| docs/D2/design/system-implementation.md D-06（§22） | Reflectionが長期状態を確定する | 不要（Memory根拠と理由の原則は維持） |
 | docs/D2/AGENT_MOTIVATION_MODEL.md | Concern / Desire / previousDesire | 反映する |
 | docs/D2/REQUIREMENTS.md | FR-8、FR-25、追加要件、AC | 反映する |
 | docs/D2/ARCHITECTURE.md | Context Loader / Builder / Input | 反映する |

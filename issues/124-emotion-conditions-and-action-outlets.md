@@ -3,7 +3,7 @@ created_at: 2026-11-29
 status: done
 type: change
 plan: []
-requirements: [C-07, C-14, C-15, FR-9, FR-17, FR-66, FR-67, FR-87]
+requirements: [OV-07, OV-14, OV-15, FR-9, FR-17, FR-66, FR-67, FR-87]
 requires: agent
 ---
 
@@ -94,9 +94,9 @@ Feelingのenumには怒り・悲しみ・退屈・警戒などがあるが、実
 
 ## Tests
 
-- C-07, FR-9: promptに「妨害」「帰属」「修復」「反復」の観点がある。
+- OV-07, FR-9: promptに「妨害」「帰属」「修復」「反復」の観点がある。
 - FR-17: prompt/skillに「断る」「後回し」「脱線」「茶化す」「不満」の選択肢がある。
-- C-14: 完了・予約・根拠を偽らない規則が残る。
+- OV-14: 完了・予約・根拠を偽らない規則が残る。
 - FR-87: idle/social skillに、負のFeelingを行動へ反映する例がある。
 - FR-66: idleで調査報告以外の不満・遊び・独り言を選べる。
 
@@ -105,7 +105,7 @@ Feelingのenumには怒り・悲しみ・退屈・警戒などがあるが、実
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` | 既存のC-07 / C-14 / C-15の範囲内で、prompt/skillの適用を明確にした。概念の変更はない | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | 既存のOV-07 / OV-14 / OV-15の範囲内で、prompt/skillの適用を明確にした。概念の変更はない | 不要 |
 | `docs/D2/REQUIREMENTS.md` | FR-9 / FR-17 / FR-66 / FR-87の範囲内で、行動の選択肢を明確にした。受入要件の変更はない | 不要 |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | モデルの記述変更はない | 不要 |
 

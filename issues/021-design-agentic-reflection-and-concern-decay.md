@@ -3,7 +3,7 @@ created_at: 2026-11-10
 status: done
 type: change
 plan: []
-requirements: [C-06, C-15, C-25, FR-25, FR-41, FR-42, FR-44, FR-60, NFR-7, NFR-17, 追加]
+requirements: [OV-06, OV-15, D-06, FR-25, FR-41, FR-42, FR-44, FR-60, NFR-7, NFR-17, 追加]
 requires: human
 ---
 
@@ -93,9 +93,9 @@ Reflection Session（根拠窓を保存）
 ## Acceptance criteria
 
 - [x] 追加：現行の保存データと保存経路を、実DBを含む読み取り専用監査で確認した。`docs/work/analyze/2026-11-10-reflection-concern-activity-audit.md`。
-- [x] 追加：保存設計、baseline migration、C-15更新の選択肢と影響を提示し、ユーザー承認を得た。
-- [x] C-25：Reflectionの責務を、長期的なMemory、Concern、Relationship、Self、Moodの統合・確定と定義し、通常Action・外部探索・日常的なConcern消化を対象外として一次文書へ反映した。
-- [x] C-06, C-15：C-06のDesireとConcernの区別は既存定義を維持し、C-15へActivity、migration baseline、agent的な履歴取得、環境設定可能な決定論的`abandoned`移行の条件を反映した。
+- [x] 追加：保存設計、baseline migration、OV-15更新の選択肢と影響を提示し、ユーザー承認を得た。
+- [x] D-06：Reflectionの責務を、長期的なMemory、Concern、Relationship、Self、Moodの統合・確定と定義し、通常Action・外部探索・日常的なConcern消化を対象外として一次文書へ反映した。
+- [x] OV-06, OV-15：OV-06のDesireとConcernの区別は既存定義を維持し、OV-15へActivity、migration baseline、agent的な履歴取得、環境設定可能な決定論的`abandoned`移行の条件を反映した。
 - [x] FR-25, FR-41, FR-42, FR-44, FR-60：対象別Reflector、順序、Tool境界、対象別retry、完全Stateへの差分commitをRequirementsとArchitectureへ反映した。
 - [x] NFR-7, NFR-17：Concern Activityと決定論的クローズが監査・再試行可能であることをRequirementsとTest Strategyへ反映した。
 - [x] 一次文書の承認後、後続の実装Issue 022、023の上流への反映を「反映済み」に更新した。
@@ -109,8 +109,8 @@ Reflection Session（根拠窓を保存）
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | C-15 | 一律時間だけでの削除を禁止する記述を、十分な取得・再検討機会後の決定論的クローズを許容する記述へ変更する | `spec/personal-agent-implementation-design-v2.md` |
-| MODIFIED | C-25 | 一括Reflectionを対象別Reflectorと根拠Sessionへ分ける | `spec/personal-agent-implementation-design-v2.md` |
+| MODIFIED | OV-15 | 一律時間だけでの削除を禁止する記述を、十分な取得・再検討機会後の決定論的クローズを許容する記述へ変更する | `docs/D2/design/system-implementation.md` |
+| MODIFIED | D-06 | 一括Reflectionを対象別Reflectorと根拠Sessionへ分ける | `docs/D2/design/system-implementation.md` |
 | MODIFIED | FR-25, FR-41, FR-42, FR-44, FR-60 | Concern lifecycleとReflectionの処理・検証を更新する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | NFR-7, NFR-17 | Concern Activity、Session、対象別retryの監査を追加する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | ADR-7, ADR-17 | Reflectionの構成と対象別commit / retryを更新する | `docs/D2/ARCHITECTURE.md` |
@@ -123,7 +123,7 @@ Reflection Session（根拠窓を保存）
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `spec/personal-agent-implementation-design-v2.md` §21-23 | Reflection入力・責務・制約 | 更新する（承認後） |
+| `docs/D2/design/system-implementation.md` §21-23 | Reflection入力・責務・制約 | 更新する（承認後） |
 | `docs/D2/REQUIREMENTS.md` R4, R7, R8 | Concern lifecycle、Reflection、監査 | 更新する（承認後） |
 | `docs/D2/ARCHITECTURE.md` ADR-7, ADR-17, Reflection節 | 処理順、Tool境界、commit / retry | 更新する（承認後） |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | ReflectionとConcern lifecycle | 更新する（承認後） |
@@ -139,8 +139,8 @@ Reflection Session（根拠窓を保存）
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `spec/personal-agent-concept-design-restructured-v2.md` C-15 | 十分な再検討後の決定論的closeを許容 | 反映済み |
-| `spec/personal-agent-implementation-design-v2.md` C-25 | 分割Reflection、agent的取得、Concern Activity、決定論的クローズ | 反映済み |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-15 | 十分な再検討後の決定論的closeを許容 | 反映済み |
+| `docs/D2/design/system-implementation.md` D-06 | 分割Reflection、agent的取得、Concern Activity、決定論的クローズ | 反映済み |
 | `docs/D2/REQUIREMENTS.md` | 上記を実装要件・受け入れ条件へ展開 | 反映済み |
 | `docs/D2/ARCHITECTURE.md` | Session、Reflector、commit、retry、Tool境界 | 反映済み |
 | `docs/D2/AGENT_MOTIVATION_MODEL.md` | Reflectionの責務とConcern減衰 | 反映済み |
@@ -151,8 +151,8 @@ Reflection Session（根拠窓を保存）
 - 受け入れ条件「現行保存データと保存経路を実DBを含めて読み取り監査」は完了した。記録: `docs/work/analyze/2026-11-10-reflection-concern-activity-audit.md`。
 - shiroの既存DBでは、current Concern 66件（active 53）にIDはあるが、Concern単位の作成・更新・review・最終活動の時刻・因果は保存されていない。Reflection create 77件にもRuntime採番後のConcern ID対応が残らない。
 - Memory根拠Event、Memory mutation、直接観測Eventのactor / causationは部分的に利用できる。一方、Relationship履歴と対象別Reflection retry / auditは新設が必要である。
-- **停止理由**: Concern Activity table、既存Concernのbaseline migration、C-15の決定論的`abandoned`移行には実質的な方針選択と一次文書の承認が必要である。推測による既存履歴の補完は行わない。
-- ユーザーはmigration baselineとC-15更新を承認済み。既存active Concernはmigration時点からstale時計を開始し、過去履歴を推測しない。
+- **停止理由**: Concern Activity table、既存Concernのbaseline migration、OV-15の決定論的`abandoned`移行には実質的な方針選択と一次文書の承認が必要である。推測による既存履歴の補完は行わない。
+- ユーザーはmigration baselineとOV-15更新を承認済み。既存active Concernはmigration時点からstale時計を開始し、過去履歴を推測しない。
 
 ## 実装メモ
 
