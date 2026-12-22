@@ -13,7 +13,7 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
       status: text(conversation.status),
       ...(optionalText(conversation.counterpart) === undefined ? {} : { counterpart: optionalText(conversation.counterpart) }),
       ...(optionalText(conversation.lastActivityAt) === undefined ? {} : { lastActivityAt: optionalText(conversation.lastActivityAt) }),
-      ...(conversation.outboundTurns === undefined ? {} : { outboundTurns: count(conversation.outboundTurns) }),
+      ...(conversation.responseTurns === undefined ? {} : { responseTurns: count(conversation.responseTurns) }),
       ...(conversation.burstTurns === undefined ? {} : { burstTurns: count(conversation.burstTurns) }),
       ...(optionalText(conversation.replyCooldownUntil) === undefined ? {} : { replyCooldownUntil: optionalText(conversation.replyCooldownUntil) }),
       ...(optionalText(conversation.burstCooldownUntil) === undefined ? {} : { burstCooldownUntil: optionalText(conversation.burstCooldownUntil) }),
@@ -24,8 +24,18 @@ export function conversationSummary(conversations: readonly ConversationRow[]) {
   };
 }
 
-/** Builds an audit-only reply forest from persisted Discord message parents.
- * A lone root is not a conversation rally, so only roots with a reply are shown. */
+
+/** Counts active Conversations. Only bot-bot Conversations are the active
+ * Conversation limit; user-bot Conversations are reported separately. */
+export function conversationActiveCounts(conversations: readonly ConversationRow[]) {
+  const active = conversations.filter((conversation) => conversation.status === "active");
+  const userBot = active.filter((conversation) => conversation.counterpart === "user-main").length;
+  const botBot = active.filter((conversation) => typeof conversation.counterpart === "string" && conversation.counterpart.trim() !== "" && conversation.counterpart !== "user-main").length;
+  return { botBot, userBot, other: active.length - botBot - userBot };
+}
+
+/** Builds an audit-only reply forest from persisted Discord message relations.
+ * Every message root is shown, including lone roots and parent-unknown roots. */
 export function conversationTree(messages: readonly ConversationRow[]): readonly ConversationTreeNode[] {
   const text = (value: unknown, fallback = ""): string => typeof value === "string" ? value : fallback;
   const known = (value: unknown): boolean => value === true;
@@ -53,7 +63,6 @@ export function conversationTree(messages: readonly ConversationRow[]): readonly
   // Keep each rally readable from its first post to later replies, while putting
   // the newest rally at the top of the page.
   return roots
-    .filter((root) => root.children.length > 0)
     .sort((left, right) => text(right.createdAt).localeCompare(text(left.createdAt)) || text(right.messageId).localeCompare(text(left.messageId)))
     .map((root) => ({ ...root, children: chronological([...root.children]) }));
 }

@@ -260,7 +260,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-18 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | ownership、budget、旧後処理不在、call予算 |
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
-| AC-38 | Unit, Integration, System | `tests/unit/debug-ui.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/idle-resume.test.ts` | Conversation TreeのCT-1〜CT-12 |
+| AC-38 | Unit, Integration | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts` | Conversation TreeのCT-1〜CT-12 |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 

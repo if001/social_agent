@@ -293,7 +293,7 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 - Conversation rootと返信ツリー全体のrootを区別する。
 - 送受信方向の表示は持たず、senderを表示する。
 - inactive Conversationのメッセージも履歴として表示できる。
-- 返信が続いた rally だけを表示する。
+- すべてのメッセージrootと返信relationを表示する。
 - active Conversation数はbot-botのみを数え、user-botは含めない。
 - Idle Conversation Gate の `ignore | initiate | resume` を表示する。
 
