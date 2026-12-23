@@ -194,22 +194,104 @@ describe("Conversation Tree CT patterns", () => {
     expect(forest[0]?.children[0]?.children.map((child) => child.messageId)).toEqual(["A2"]);
   });
 
-  it("AC-38, NFR-12: CT-14 starts Conversations when a bot replies to a user or bot normal message", () => {
-    const before = conversationTree([message("U0"), message("B0")]);
-    expect(before).toHaveLength(2);
-    expect(before.every((root) => root.conversationId === undefined)).toBe(true);
+  it("AC-38, NFR-12: CT-14 starts a bot-bot Conversation from a bot normal message", () => {
+    const before = conversationTree([message("A0")]);
+    expect(before[0]?.conversationId).toBeUndefined();
     const forest = conversationTree([
-      message("U0"),
-      message("B0"),
-      message("U0", { conversationId: "a:user", conversationStatus: "active", conversationRootMessageId: "U0" }),
-      message("A1", { parentMessageId: "U0", conversationId: "a:user", conversationStatus: "active" }),
-      message("B0", { conversationId: "a:peer", conversationStatus: "active", conversationRootMessageId: "B0" }),
-      message("B1", { parentMessageId: "B0", conversationId: "a:peer", conversationStatus: "active" })
+      message("A0", { conversationId: "a:peer", conversationStatus: "active", conversationRootMessageId: "A0" }),
+      message("B1", { parentMessageId: "A0", conversationId: "a:peer", conversationStatus: "active" })
     ]);
-    expect(forest).toHaveLength(2);
-    expect(forest.find((root) => root.messageId === "U0")?.children.map((child) => child.messageId)).toEqual(["A1"]);
-    expect(forest.find((root) => root.messageId === "B0")?.children.map((child) => child.messageId)).toEqual(["B1"]);
-    expect(forest.find((root) => root.messageId === "U0")?.records).toEqual(expect.arrayContaining([expect.objectContaining({ conversationRootMessageId: "U0" })]));
-    expect(forest.find((root) => root.messageId === "B0")?.records).toEqual(expect.arrayContaining([expect.objectContaining({ conversationRootMessageId: "B0" })]));
+    expect(forest).toHaveLength(1);
+    expect(forest[0]?.messageId).toBe("A0");
+    expect(forest[0]?.children.map((child) => child.messageId)).toEqual(["B1"]);
+    expect(forest[0]?.records).toEqual(expect.arrayContaining([expect.objectContaining({ conversationRootMessageId: "A0" })]));
+    expect(conversationActiveCounts([{ status: "active", counterpart: "b" }])).toEqual({ botBot: 1, userBot: 0, other: 0 });
+  });
+
+  it("AC-38, NFR-12: CT-15 branches a bot-started Conversation from the last botA message into botA-botB", () => {
+    const forest = conversationTree([
+      message("A1", { conversationId: "ua", conversationStatus: "active", conversationRootMessageId: "A1" }),
+      message("U1", { parentMessageId: "A1", conversationId: "ua", conversationStatus: "active" }),
+      message("A2", { parentMessageId: "U1", conversationId: "ua", conversationStatus: "active" }),
+      message("A2", { conversationId: "ab", conversationStatus: "active", conversationRootMessageId: "A2" }),
+      message("A3", { parentMessageId: "A2", conversationId: "ua", conversationStatus: "active" }),
+      message("U3", { parentMessageId: "A3", conversationId: "ua", conversationStatus: "active" }),
+      message("B1", { parentMessageId: "A2", conversationId: "ab", conversationStatus: "active" }),
+      message("A4", { parentMessageId: "B1", conversationId: "ab", conversationStatus: "active" })
+    ]);
+    const a2 = forest[0]?.children[0]?.children[0];
+    expect(forest).toHaveLength(1);
+    expect(forest[0]?.messageId).toBe("A1");
+    expect(a2?.messageId).toBe("A2");
+    expect(a2?.records).toHaveLength(2);
+    expect(a2?.records).toEqual(expect.arrayContaining([
+      expect.objectContaining({ conversationId: "ua" }),
+      expect.objectContaining({ conversationId: "ab", conversationRootMessageId: "A2" })
+    ]));
+    expect(a2?.children.map((child) => child.messageId)).toEqual(["A3", "B1"]);
+    expect(a2?.children.map((child) => child.conversationId)).toEqual(["ua", "ab"]);
+    expect(a2?.children[0]?.children.map((child) => child.messageId)).toEqual(["U3"]);
+    expect(a2?.children[1]?.children.map((child) => child.messageId)).toEqual(["A4"]);
+    expect(conversationActiveCounts([{ status: "active", counterpart: "user-main" }, { status: "active", counterpart: "b" }])).toEqual({ botBot: 1, userBot: 1, other: 0 });
+  });
+
+  it("AC-38, NFR-12: CT-16 branches a bot-started Conversation from the last user message into user-botB", () => {
+    const forest = conversationTree([
+      message("A1", { conversationId: "ua", conversationStatus: "active", conversationRootMessageId: "A1" }),
+      message("U1", { parentMessageId: "A1", conversationId: "ua", conversationStatus: "active" }),
+      message("A2", { parentMessageId: "U1", conversationId: "ua", conversationStatus: "active" }),
+      message("U3", { parentMessageId: "A2", conversationId: "ua", conversationStatus: "active" }),
+      message("U3", { conversationId: "ub", conversationStatus: "active", conversationRootMessageId: "U3" }),
+      message("A3", { parentMessageId: "U3", conversationId: "ua", conversationStatus: "active" }),
+      message("U4", { parentMessageId: "A3", conversationId: "ua", conversationStatus: "active" }),
+      message("B1", { parentMessageId: "U3", conversationId: "ub", conversationStatus: "active" }),
+      message("U5", { parentMessageId: "B1", conversationId: "ub", conversationStatus: "active" })
+    ]);
+    const u3 = forest[0]?.children[0]?.children[0]?.children[0];
+    expect(forest).toHaveLength(1);
+    expect(forest[0]?.messageId).toBe("A1");
+    expect(u3?.messageId).toBe("U3");
+    expect(u3?.records).toHaveLength(2);
+    expect(u3?.records).toEqual(expect.arrayContaining([
+      expect.objectContaining({ conversationId: "ua" }),
+      expect.objectContaining({ conversationId: "ub", conversationRootMessageId: "U3" })
+    ]));
+    expect(u3?.children.map((child) => child.messageId)).toEqual(["A3", "B1"]);
+    expect(u3?.children.map((child) => child.conversationId)).toEqual(["ua", "ub"]);
+    expect(u3?.children[0]?.children.map((child) => child.messageId)).toEqual(["U4"]);
+    expect(u3?.children[1]?.children.map((child) => child.messageId)).toEqual(["U5"]);
+    expect(conversationActiveCounts([{ status: "active", counterpart: "user-main" }, { status: "active", counterpart: "user-main" }])).toEqual({ botBot: 0, userBot: 2, other: 0 });
+  });
+
+  it("AC-38, NFR-12: CT-17 branches a long bot-started Conversation from its last user message into user-botB", () => {
+    const forest = conversationTree([
+      message("A1", { conversationId: "ua", conversationStatus: "active", conversationRootMessageId: "A1" }),
+      message("U1", { parentMessageId: "A1", conversationId: "ua", conversationStatus: "active" }),
+      message("A2", { parentMessageId: "U1", conversationId: "ua", conversationStatus: "active" }),
+      message("U3", { parentMessageId: "A2", conversationId: "ua", conversationStatus: "active" }),
+      message("A3", { parentMessageId: "U3", conversationId: "ua", conversationStatus: "active" }),
+      message("U4", { parentMessageId: "A3", conversationId: "ua", conversationStatus: "active" }),
+      message("U4", { conversationId: "ub", conversationStatus: "active", conversationRootMessageId: "U4" }),
+      message("A5", { parentMessageId: "U4", conversationId: "ua", conversationStatus: "active" }),
+      message("U6", { parentMessageId: "A5", conversationId: "ua", conversationStatus: "active" }),
+      message("B1", { parentMessageId: "U4", conversationId: "ub", conversationStatus: "active" }),
+      message("U5", { parentMessageId: "B1", conversationId: "ub", conversationStatus: "active" })
+    ]);
+    const a2 = forest[0]?.children[0]?.children[0];
+    const a3 = a2?.children[0]?.children[0];
+    const u4 = a3?.children[0];
+    expect(forest).toHaveLength(1);
+    expect(forest[0]?.messageId).toBe("A1");
+    expect(u4?.messageId).toBe("U4");
+    expect(u4?.records).toHaveLength(2);
+    expect(u4?.records).toEqual(expect.arrayContaining([
+      expect.objectContaining({ conversationId: "ua" }),
+      expect.objectContaining({ conversationId: "ub", conversationRootMessageId: "U4" })
+    ]));
+    expect(u4?.children.map((child) => child.messageId)).toEqual(["A5", "B1"]);
+    expect(u4?.children.map((child) => child.conversationId)).toEqual(["ua", "ub"]);
+    expect(u4?.children[0]?.children.map((child) => child.messageId)).toEqual(["U6"]);
+    expect(u4?.children[1]?.children.map((child) => child.messageId)).toEqual(["U5"]);
+    expect(conversationActiveCounts([{ status: "active", counterpart: "user-main" }, { status: "active", counterpart: "user-main" }])).toEqual({ botBot: 0, userBot: 2, other: 0 });
   });
 });

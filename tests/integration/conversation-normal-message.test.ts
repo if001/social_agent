@@ -66,7 +66,7 @@ describeDatabase("normal-message Conversation start", () => {
     expect((await pool.query<{ root_message_id: string }>("SELECT root_message_id FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-parent-message" }]);
   });
 
-  it("CT-13, AC-38, FR-125: starts a bot-bot Conversation when a bot replies to the Agent's normal message", async () => {
+  it("CT-14, AC-38, FR-125: starts a bot-bot Conversation when a bot replies to the Agent's normal message", async () => {
     await database.prepare();
     const pool = database.pool;
     const agentId = "normal-bot-parent";
@@ -85,7 +85,7 @@ describeDatabase("normal-message Conversation start", () => {
     await expectOutboundReplyLinked(pool, agentId, "normal-bot-parent-response", "normal-bot-reply", ["normal-parent-message", "normal-bot-reply", "normal-bot-parent-response"]);
   });
 
-  it("CT-14, AC-38, FR-125: starts a user-bot Conversation when a bot replies to a user normal message", async () => {
+  it("AC-38, FR-125: starts a user-bot Conversation when a bot replies to a user normal message", async () => {
     await database.prepare();
     const pool = database.pool;
     const agentId = "normal-to-user";

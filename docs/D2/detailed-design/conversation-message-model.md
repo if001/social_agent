@@ -115,6 +115,8 @@ Conversation TreeはConversation行の親子ではなく、Discordの返信relat
 
 Conversationに属さない通常会話メッセージへの返信は、その通常会話メッセージをrootとする新しい2人会話を開始する。通常会話メッセージはbotとuserのどちらが送信してもよい。通常会話メッセージへ返信するbot、または通常会話メッセージへ返信されたbotが応答する場合に、新しいConversationを開始する。受信した返信Eventから新しいConversationを開始できるのは、返信先の通常会話メッセージが現在のAgent自身の送信したものである場合に限る。通常会話メッセージへbotが返信する経路では、通常会話メッセージの送信元がbotでもuserでもよい。返信先が既存Conversationに属する場合は、そのConversationの参加者と最後のメッセージの規則を適用する。
 
+通常会話メッセージから始まったConversationも、開始後の継続と分岐ではこの規則を使う。新しいConversationへ分岐できるのは、分岐時点で元のConversationの最後のメッセージだけである。
+
 ### 基本テストケース
 
 **CT-1 同一メッセージは1ノード**
@@ -205,7 +207,7 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 入力:
 
 ```text
-U1（user-botAとuser-botBのroot）
+U1（userの通常会話メッセージ、user-botAとuser-botBのroot）
 ├─ A1（user-botA）
 └─ B1（user-botB）
 ```
@@ -315,6 +317,16 @@ A1 -> B1 -> A2 -> B2
 
 ### 通常会話メッセージからのConversation開始
 
+通常会話メッセージから始まるConversationは、最初の通常会話メッセージの送信者と最初の返信者で分類する。
+
+| 分類 | 最初の通常会話メッセージ | 最初の返信 | ケース |
+|---|---|---|---|
+| user-bot | user | bot | CT-6 |
+| bot-user | bot | user | CT-13 |
+| bot-bot | bot | bot | CT-14 |
+
+既存Conversationの最後のメッセージから新しいConversationを開始するケースは、CT-5、CT-7、CT-12、CT-15〜CT-17で扱う。通常会話メッセージから始まったConversationの後の分岐は、CT-15〜CT-17である。
+
 **CT-13 Conversation外のbot通常会話メッセージへのuser返信**
 
 入力:
@@ -335,21 +347,88 @@ A0（botAの通常会話メッセージ）
 - 返信relationの連結成分のrootは`A0`
 - `user-botA`はactiveでも、active Conversation数に含めない
 
-**CT-14 通常会話メッセージへのbot返信**
+**CT-14 bot通常会話メッセージへのbot返信**
+
+userの通常会話メッセージへのbot返信はCT-6で扱う。
 
 入力:
 
 ```text
-[user-botA] U0（userの通常会話メッセージ） -> A1（botAの返信）
 [botA-botB] A0（botAの通常会話メッセージ） -> B1（botBの返信）
 ```
 
 期待:
 
-- `U0`が`user-botA`のConversation root、`A1`がその子になる
 - `A0`が`botA-botB`のConversation root、`B1`がその子になる
-- botAはuserの通常会話メッセージへ返信でき、botBはbotAの通常会話メッセージへ返信できる
-- それぞれのConversationは2人の参与者を持ち、active Conversation数はbotA-botBだけを数える
+- botBはbotAの通常会話メッセージへ返信できる
+- `botA-botB`は2人の参与者を持ち、active Conversation数はbotA-botBだけを数える
+
+### 通常会話メッセージから始まったConversationの分岐
+
+CT-13で始まったConversationでも、最後のメッセージへの返信で新しいConversationを開始できる。分岐時点の最後のメッセージがどの参与者のものかで、新しい2人会話のpairが変わる。
+
+**CT-15 最後のbotAメッセージからbotA-botBを開始**
+
+入力:
+
+```text
+[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2
+                                                  ├─ A3 -> U3（user-botAの継続）
+                                                  └─ B1 -> A4（botA-botB）
+[botA-botB] A2(root) -> B1 -> A4
+```
+
+期待:
+
+- `A1`が`user-botA`のConversation root
+- `A2`が`user-botA`の最後のメッセージである時点で、`A2`が`botA-botB`のConversation rootになる
+- `A2`は2つのConversationに属する
+- `user-botA`は`A3 -> U3`で継続できる
+- `botA-botB`は`B1 -> A4`で継続できる
+- `A2`の子は`A3`と`B1`に分岐するが、それぞれ別のConversationに属する
+- `user-botA`はactiveでも、active Conversation数に含めない
+
+**CT-16 最後のuserメッセージからuser-botBを開始**
+
+入力:
+
+```text
+[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2 -> U3
+                                                         ├─ A3 -> U4（user-botAの継続）
+                                                         └─ B1 -> U5（user-botB）
+[user-botB] U3(root) -> B1 -> U5
+```
+
+期待:
+
+- `A1`が`user-botA`のConversation root
+- `U3`が`user-botB`のConversation rootになる
+- `U3`は2つのConversationに属する
+- `user-botA`は`A3 -> U4`で継続できる
+- `user-botB`は`B1 -> U5`で継続できる
+- `U3`の子は`A3`と`B1`に分岐するが、それぞれ別のConversationに属する
+- `user-botA`と`user-botB`はactiveでも、active Conversation数に含めない
+
+**CT-17 長く続いた通常会話の最後のuserメッセージからuser-botBを開始**
+
+入力:
+
+```text
+[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2 -> U3 -> A3 -> U4
+                                                                     ├─ A5 -> U6（user-botAの継続）
+                                                                     └─ B1 -> U5（user-botB）
+[user-botB] U4(root) -> B1 -> U5
+```
+
+期待:
+
+- `A1`が`user-botA`のConversation root
+- `U4`が`user-botA`の最後のメッセージである時点で、`U4`が`user-botB`のConversation rootになる
+- `U4`は2つのConversationに属する
+- 分岐は会話の長さに依存せず、`user-botA`は`A5 -> U6`で継続できる
+- `user-botB`は`B1 -> U5`で継続できる
+- `U4`の子は`A5`と`B1`に分岐するが、それぞれ別のConversationに属する
+- `user-botA`と`user-botB`はactiveでも、active Conversation数に含めない
 
 ## counters
 
