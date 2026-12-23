@@ -24,10 +24,10 @@ describeDatabase("conversation runtime model", () => {
     await database.pool.query("INSERT INTO app.message_relations(child_message_id,parent_message_id) VALUES ('pair-last','pair-mid')");
 
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(database.pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
-    await expect(persistence.conversationByExternalMessage("a", "pair-last", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last" });
-    await expect(persistence.conversationByExternalMessage("a", "pair-mid", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last" });
-    await expect(persistence.conversationByExternalMessage("a", "pair-last", "c")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last" });
-    await expect(persistence.conversationByExternalMessage("a", "old-message", "b")).resolves.toEqual({ id: "a:old", status: "inactive", counterpartSubjectId: "b", lastMessageId: "old-message" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-last", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-mid", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-last", "c")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "old-message", "b")).resolves.toEqual({ id: "a:old", status: "inactive", counterpartSubjectId: "b", lastMessageId: "old-message", lastMessageSenderId: "b" });
   });
 
   it("AC-32, FR-126: includes only Conversations whose next speaker is this Agent and reports the last message sender/content", async () => {
@@ -53,14 +53,14 @@ describeDatabase("conversation runtime model", () => {
     await database.prepare();
     const now = new Date("2026-01-01T00:00:00.000Z");
     await database.pool.query("INSERT INTO app.agent_families(id,name) VALUES ('lineage-family','Lineage')");
-    await database.pool.query("INSERT INTO app.agents(id,family_id) VALUES ('a','lineage-family')");
-    await database.pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('lineage-old-root','a',$1),('lineage-shared','b',$2),('lineage-source-user','user-main',$3),('lineage-source-last','b',$4),('lineage-other-root','a',$1),('lineage-other-last','c',$2),('lineage-independent-root','a',$1),('lineage-independent-last','b',$2)", [now, new Date(now.getTime() + 1_000), new Date(now.getTime() + 2_000), new Date(now.getTime() + 3_000)]);
-    await database.pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('a:ancestor','a','active','discord:channel','b','lineage-old-root',$1,$1),('a:source','a','active','discord:channel','user-main','lineage-shared',$1,$1),('a:other','a','active','discord:channel','c','lineage-other-root',$1,$1),('a:independent','a','active','discord:channel','b','lineage-independent-root',$1,$1)", [now]);
-    await database.pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('a:ancestor','lineage-old-root'),('a:ancestor','lineage-shared'),('a:source','lineage-shared'),('a:source','lineage-source-user'),('a:source','lineage-source-last'),('a:other','lineage-other-root'),('a:other','lineage-other-last'),('a:independent','lineage-independent-root'),('a:independent','lineage-independent-last')");
+    await database.pool.query("INSERT INTO app.agents(id,family_id) VALUES ('a','lineage-family'),('b','lineage-family')");
+    await database.pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('lineage-source-root','a',$1),('lineage-source-user','user-main',$2),('lineage-source-last','a',$3),('lineage-middle-root','c',$1),('lineage-middle-link','c',$2),('lineage-ancestor-link','a',$1),('lineage-independent-root','a',$1),('lineage-independent-last','b',$2),('lineage-other-root','a',$1),('lineage-other-last','c',$2)", [now, new Date(now.getTime() + 1_000), new Date(now.getTime() + 2_000)]);
+    await database.pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('a:source','a','active','discord:channel','user-main','lineage-source-root',$1,$1),('a:middle','a','active','discord:channel','c','lineage-source-root',$1,$1),('b:ancestor','b','active','discord:channel','a','lineage-middle-link',$1,$1),('a:independent','a','active','discord:channel','b','lineage-independent-root',$1,$1),('a:other','a','active','discord:channel','c','lineage-other-root',$1,$1)", [now]);
+    await database.pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('a:source','lineage-source-root'),('a:source','lineage-source-user'),('a:source','lineage-source-last'),('a:middle','lineage-source-root'),('a:middle','lineage-middle-root'),('a:middle','lineage-middle-link'),('b:ancestor','lineage-middle-link'),('b:ancestor','lineage-ancestor-link'),('a:independent','lineage-independent-root'),('a:independent','lineage-independent-last'),('a:other','lineage-other-root'),('a:other','lineage-other-last')");
 
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(database.pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
     await expect(persistence.conversationBranchContainsPair("a", "a:source", "b")).resolves.toBe(true);
     await expect(persistence.conversationBranchContainsPair("a", "a:other", "b")).resolves.toBe(false);
-    await expect(persistence.conversationBranchContainsPair("a", "a:source", "c")).resolves.toBe(false);
+    await expect(persistence.conversationBranchContainsPair("a", "a:source", "d")).resolves.toBe(false);
   });
 });

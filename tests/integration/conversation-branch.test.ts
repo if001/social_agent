@@ -87,4 +87,62 @@ describeDatabase("peer conversation branch guard", () => {
     expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations WHERE agent_id='lineage-b' ORDER BY id")).rows).toEqual([{ id: "lineage-b:ab" }, { id: "lineage-b:user" }]);
     expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='lineage-b'")).rowCount).toBe(0);
   });
+
+  it("CT-10, AC-33, FR-125: uses the last sender for the branch pair and blocks when this Agent is not a participant", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('sender-family','Sender')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('sender-a','sender-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('sender-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('sender-root','sender-a',$1),('sender-last','sender-b',$2)", [at(-2000), at(-1000)]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('sender-a:peer','sender-a','active','discord:channel','sender-b','sender-root',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('sender-a:peer','sender-root'),('sender-a:peer','sender-last')");
+
+    const input = agentCoreInputFixture();
+    input.run = { runId: "sender-run", eventId: "sender-event", agentId: "sender-a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "sender-a", version: 1 };
+    input.state = { ...input.state, agentId: "sender-a", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "sender-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["sender-event", "sender-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "sender-message", agentId: "sender-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "別のpairの返信", senderKind: "human", addressing: "direct", subjectId: "user-main", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "sender-message", referencedMessageId: "sender-last" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(run).not.toHaveBeenCalled();
+    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations WHERE agent_id='sender-a' ORDER BY id")).rows).toEqual([{ id: "sender-a:peer" }]);
+    expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='sender-a'")).rowCount).toBe(0);
+  });
+
+  it("CT-10, AC-33, FR-125: allows a third-party branch when the same pair exists only outside the branch family", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('allow-family','Allow')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('allow-a','allow-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('allow-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('allow-source-root','user-main',$1),('allow-source-last','allow-a',$2),('allow-independent-root','allow-a',$1),('allow-independent-last','allow-b',$2)", [at(-2000), at(-1000)]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('allow-a:user','allow-a','active','discord:channel','user-main','allow-source-root',$1,$1),('allow-a:independent','allow-a','active','discord:channel','allow-b','allow-independent-root',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('allow-a:user','allow-source-root'),('allow-a:user','allow-source-last'),('allow-a:independent','allow-independent-root'),('allow-a:independent','allow-independent-last')");
+
+    const input = agentCoreInputFixture();
+    input.run = { runId: "allow-run", eventId: "allow-event", agentId: "allow-a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "allow-a", version: 1 };
+    input.state = { ...input.state, agentId: "allow-a", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "allow-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["allow-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "allow-branch-message", agentId: "allow-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "独立したpairから戻る返信", senderKind: "peer", addressing: "direct", peerName: "allow-b", subjectId: "allow-b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "allow-branch-message", referencedMessageId: "allow-source-last" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "respond" });
+    expect(run).toHaveBeenCalledTimes(1);
+    const rows = (await pool.query<{ id: string; root_message_id: string | null; counterpart_subject_id: string | null }>("SELECT id,root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id='allow-a' ORDER BY id")).rows;
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((row) => row.root_message_id === "allow-source-last")).toEqual([expect.objectContaining({ counterpart_subject_id: "allow-b" })]);
+    expect(rows.find((row) => row.id === "allow-a:independent")).toEqual(expect.objectContaining({ root_message_id: "allow-independent-root" }));
+  });
 });
