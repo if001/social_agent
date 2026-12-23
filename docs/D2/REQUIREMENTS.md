@@ -359,7 +359,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-35：self person_model / other person_model / concernsの変更時だけSelfChangeが生成され、`self_changes` / `self_change_records`に保存され、rawな差分やIDがモデルへ渡らないことをUnit / Integration testで確認する。（FR-129）
 - AC-36：substrateがReflection / Concern作成のContextに含まれ、Agent Coreが`substrate_get` Toolで取得でき、structured profileと自然言語viewが一致することをUnit / Integration testで確認する。（FR-130）
 - AC-37：Concern作成とfocus更新でprofile subject / basicGaps / weightsが選択され、self-only Eventではprofileを付けず、profileが変わってもactive Concernが変更されないことをUnit / Integration / Evaluation testで確認する。（FR-97, FR-90, FR-94）
-- AC-38：Conversation TreeのCT-1〜CT-19をUnit / Integration / System testで確認する。（FR-125, FR-126, NFR-12）
+- AC-38：Conversation TreeのCT-1〜CT-12をUnit / Integration / System testで確認する。（FR-125, FR-126, NFR-12）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、感情Episode、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（OV-03, OV-13, OV-14, D-10, D-34, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）
