@@ -224,7 +224,7 @@ U1（userの通常会話メッセージ、user-botAとuser-botBのroot）
 入力:
 
 ```text
-[user-botA]: U1 -> A1 -> U2 -> A3 -> U4 -> A5
+[user-botA]: U1（userの通常会話メッセージ） -> A1 -> U2 -> A3 -> U4 -> A5
 [botA-botB]: A3(root) -> B1 -> A4
 
 返信relation全体:
@@ -317,7 +317,7 @@ A1 -> B1 -> A2 -> B2
 
 ### 通常会話メッセージからのConversation開始
 
-通常会話メッセージから始まるConversationは、最初の通常会話メッセージの送信者と最初の返信者で分類する。
+通常会話メッセージからの開始だけを主題にするケースは、最初の通常会話メッセージの送信者と最初の返信者で分類する。
 
 | 分類 | 最初の通常会話メッセージ | 最初の返信 | ケース |
 |---|---|---|---|
@@ -325,7 +325,7 @@ A1 -> B1 -> A2 -> B2
 | bot-user | bot | user | CT-13 |
 | bot-bot | bot | bot | CT-14 |
 
-既存Conversationの最後のメッセージから新しいConversationを開始するケースは、CT-5、CT-7、CT-12、CT-15〜CT-17で扱う。通常会話メッセージから始まったConversationの後の分岐は、CT-15〜CT-17である。
+既存Conversationの最後のメッセージから新しいConversationを開始するケースは、CT-5、CT-7、CT-12、CT-15〜CT-17で扱う。
 
 **CT-13 Conversation外のbot通常会話メッセージへのuser返信**
 
