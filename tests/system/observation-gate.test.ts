@@ -27,7 +27,7 @@ describe("peer observed Observation Gate", () => {
 
   it("AC-33, FR-94, FR-125: attaches an active peer Conversation before Agent Core", async () => {
     const persistence = new InMemoryRuntimePersistence((event) => { const input = agentCoreInputFixture(); input.run.eventId = event.id; input.run.agentId = event.agentId; input.currentSelf.agentId = event.agentId; input.state.agentId = event.agentId; return input; });
-    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "shiro:active-conversation", status: "active", counterpartSubjectId: "aka", lastMessageId: "active-last" }) });
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "shiro:active-conversation", status: "active", ownerAgentId: "shiro", counterpartSubjectId: "aka", lastMessageId: "active-last", lastMessageSenderId: "shiro" }) });
     const run = vi.fn(() => Promise.resolve({ output: { desire: { focus: "続き", intention: "express" as const }, action: { type: "respond" as const, content: "続きを話す" } }, toolExecutions: [] }));
     let consume: ((message: MessageEnvelope) => Promise<void>) | undefined;
     const queue = { publish: () => Promise.resolve(), subscribe: (_destination: string, next: (message: MessageEnvelope) => Promise<void>) => { consume = next; return Promise.resolve(); } };

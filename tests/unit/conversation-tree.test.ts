@@ -123,9 +123,9 @@ describe("Conversation Tree CT patterns", () => {
   });
 
   it("AC-38, NFR-12: CT-8 rejects a branch from a non-last message and continues a participant at the last message", () => {
-    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: true, targetIsLastMessage: false, activePeerConversationCount: 1, maxActive: 3 })).toBe("blocked");
-    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: false, activePeerConversationCount: 0, maxActive: 3 })).toBe("blocked");
-    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: true, targetIsLastMessage: true, activePeerConversationCount: 1, maxActive: 3 })).toBe("continue");
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: true, targetIsLastMessage: false, activePeerConversationCount: 1, maxActive: 3 })).toBe("blocked");
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: false, targetIsLastMessage: false, activePeerConversationCount: 0, maxActive: 3 })).toBe("blocked");
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: true, targetIsLastMessage: true, activePeerConversationCount: 1, maxActive: 3 })).toBe("continue");
   });
 
   it("AC-38, NFR-12: CT-9 keeps three people in separate two-person Conversations", () => {

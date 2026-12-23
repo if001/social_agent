@@ -1574,7 +1574,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await setConcerns("a", []);
     await pool.query("UPDATE conversations SET status='inactive' WHERE agent_id='a' AND status='active'");
     const now = new Date(fixtureInstant);
-    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('third-old-root','a',$1),('third-old-last','b',$2)", [new Date(now.getTime() - 2_000), new Date(now.getTime() - 1_000)]);
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('third-old-root','a',$1),('third-old-last','a',$2)", [new Date(now.getTime() - 2_000), new Date(now.getTime() - 1_000)]);
     await pool.query("INSERT INTO app.message_relations(child_message_id,parent_message_id) VALUES ('third-old-last','third-old-root')");
     await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('a:third-old','a','active','discord:channel','b','third-old-root',$1,$1)", [now]);
     await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('a:third-old','third-old-root'),('a:third-old','third-old-last')");
