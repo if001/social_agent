@@ -98,7 +98,7 @@ describe("Conversation branch preference", () => {
     expect(await persistence.pendingOutbox(10)).not.toEqual([]);
   });
 
-  it("CT-13, AC-33, FR-125: starts a new Conversation when a bot replies to the Agent's normal message", async () => {
+  it("CT-14, AC-33, FR-125: starts a new Conversation when a bot replies to the Agent's normal message", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
@@ -111,7 +111,7 @@ describe("Conversation branch preference", () => {
     expect(await persistence.pendingOutbox(10)).not.toEqual([]);
   });
 
-  it("CT-14, AC-33, FR-125: starts a Conversation when a bot replies to a user normal message", async () => {
+  it("FR-94, FR-125: starts a Conversation when a bot replies to a user normal message", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;

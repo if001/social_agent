@@ -177,7 +177,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-88, FR-92 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/discord.test.ts`, `tests/system/observation-gate.test.ts` | Bot間応答はsource投稿へのreply、channelは非mention通常投稿、Bot表示名recipientとBot mention生成は拒否 |
 | FR-91 | Unit, System, Integration, Live | `tests/unit/observation-gate.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts`, `tests/live/ollama-observation-gate.test.ts` | GateのSelf・Mood・直近自己発話を含む小さいID-free入力、具体的動機、同意だけのignoreと新しい具体質問のengage、ignoreの監査のみ保存、direct bypass、fail-closed |
 | FR-94 | Unit, Contract, System, Integration | `tests/unit/observation-gate.test.ts`, `tests/unit/conversation-memory-context.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/observation-gate.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/debug-ui-repository.test.ts` | Observation Gate、reply commit時だけのConversation開始、永続message対応による再起動後のdirect解決、通常会話メッセージからのConversation開始、現在のAgent自身の通常会話メッセージへの返信だけを許可、Conversation MemoryのRAGと同じ相手の直近最大4発話だけの短期対話view、active Conversation row再利用 |
-| FR-125 | Unit, System, Integration | `tests/unit/peer-conversation-branch.test.ts`, `tests/unit/conversation-tree.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-normal-message.test.ts` | 2人の参与者、交互発言、root、途中分岐禁止、第三者の新規Conversation開始、通常会話メッセージへの返信（現在のAgent自身の通常会話メッセージに限る）で新規Conversation開始、response turn 15、burst 5/30分、active数（bot-botのみ）、24時間TTL、human会話の対象外、counter backfill |
+| FR-125 | Unit, System, Integration | `tests/unit/peer-conversation-branch.test.ts`, `tests/unit/conversation-tree.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-normal-message.test.ts` | 2人の参与者、交互発言、root、途中分岐禁止、第三者の新規Conversation開始、通常会話メッセージへの返信（現在のAgent自身の通常会話メッセージに限る）で新規Conversation開始、通常会話から始まった会話の後の継続と分岐、response turn 15、burst 5/30分、active数（bot-botのみ）、24時間TTL、human会話の対象外、counter backfill |
 | FR-126 | Unit, Integration | `tests/unit/idle-conversation-gate.test.ts`, `tests/integration/persistence.test.ts` | idle前のID-free候補、ignore / initiate / resume、次発言者条件、candidateIndex、thread、counterpart、turn、cooldown、statusの解決、通常選択肢の維持 |
 | FR-127 | Unit, System, Integration | `tests/unit/message-queue.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts` | 受信cooldownのAgent Core前遅延、他のdue Eventの処理、TTL進行、burst cooldown、observed root / re-rooted direct replyのcounterpart解決 |
 | FR-78 | Unit, Integration, System | `tests/unit/reflection-evidence-resolver.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/reflection-partial.test.ts` | Formationの固定batch制約、Hybrid Retrieval根拠、未支持no-op、技術失敗だけのbatch再試行 |
@@ -260,7 +260,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-18 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | ownership、budget、旧後処理不在、call予算 |
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
-| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-14 |
+| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-17 |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 
@@ -307,7 +307,10 @@ pnpm test:live
 | CT-11 | inactiveなConversationのメッセージも返信ツリーに表示し、active数に含めない |
 | CT-12 | 第三者は最後のメッセージへ返信して新しい2人会話を開始できる |
 | CT-13 | 通常会話メッセージへのuser返信とbotの応答で、user-bot Conversationを開始する |
-| CT-14 | userまたはbotの通常会話メッセージへのbot返信で、Conversationを開始する |
+| CT-14 | botの通常会話メッセージへのbot返信で、bot-bot Conversationを開始する |
+| CT-15 | 通常会話から始まったuser-botAの最後のbotAメッセージから、botA-botBを開始する |
+| CT-16 | 通常会話から始まったuser-botAの最後のuserメッセージから、user-botBを開始する |
+| CT-17 | 長く続いた通常会話から始まった会話の最後のuserメッセージから、user-botBを開始する |
 
 ## Release conditions
 
