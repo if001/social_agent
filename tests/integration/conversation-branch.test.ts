@@ -270,4 +270,61 @@ describeDatabase("peer conversation branch guard", () => {
     expect(run).not.toHaveBeenCalled();
     expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations ORDER BY id")).rows).toEqual([{ id: "foreign-b:pair" }]);
   });
+
+  it("CT-11, AC-33, FR-125: lets a third party start a new pair from the last message sent by the current Agent in another Agent's Conversation", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('foreign-family','Foreign')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('foreign-a','foreign-family'),('foreign-b','foreign-family'),('foreign-c','foreign-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('foreign-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('foreign-root','foreign-b',$1),('foreign-last','foreign-a',$2)", [at(-1000), now]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('foreign-b:pair','foreign-b','active','discord:channel','foreign-a','foreign-root',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('foreign-b:pair','foreign-root'),('foreign-b:pair','foreign-last')");
+    const input = agentCoreInputFixture();
+    input.run = { runId: "foreign-run", eventId: "foreign-event", agentId: "foreign-a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "foreign-a", version: 1 };
+    input.state = { ...input.state, agentId: "foreign-a", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "foreign-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["foreign-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "foreign-a-message", agentId: "foreign-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "最後への第三者返信", senderKind: "peer", addressing: "direct", peerName: "foreign-c", subjectId: "foreign-c", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "foreign-a-message", referencedMessageId: "foreign-last" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "respond" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((await pool.query<{ root_message_id: string | null; counterpart_subject_id: string | null; status: string }>("SELECT root_message_id,counterpart_subject_id,status FROM app.conversations WHERE agent_id='foreign-a'")).rows).toEqual([
+      { root_message_id: "foreign-last", counterpart_subject_id: "foreign-c", status: "active" }
+    ]);
+  });
+
+  it("CT-10, AC-33, FR-125: blocks a mirror start when the current Agent already has a Conversation of the same pair in the branch family", async () => {
+    for (const status of ["active", "inactive"] as const) {
+      await database.prepare();
+      const pool = database.pool;
+      const now = new Date(fixtureInstant);
+      const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+      await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('mirror-family','Mirror')");
+      await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('mirror-a','mirror-family'),('mirror-b','mirror-family')");
+      await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('mirror-a',1)");
+      await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('mirror-root','mirror-a',$1),('mirror-mid','mirror-b',$2),('mirror-old','mirror-a',$3),('mirror-m4','mirror-a',$4)", [at(-3000), at(-2000), at(-1000), at(0)]);
+      await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('mirror-a:pair','mirror-a',$1,'discord:channel','mirror-b','mirror-root',$2,$2),('mirror-b:pair','mirror-b','active','discord:channel','mirror-a','mirror-root',$2,$2)", [status, now]);
+      await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('mirror-a:pair','mirror-root'),('mirror-a:pair','mirror-mid'),('mirror-a:pair','mirror-old'),('mirror-b:pair','mirror-root'),('mirror-b:pair','mirror-mid'),('mirror-b:pair','mirror-old'),('mirror-b:pair','mirror-m4')");
+
+      const input = agentCoreInputFixture();
+      input.run = { runId: "mirror-run", eventId: "mirror-event", agentId: "mirror-a", occurredAt: fixtureInstant };
+      input.currentSelf = { ...input.currentSelf, agentId: "mirror-a", version: 1 };
+      input.state = { ...input.state, agentId: "mirror-a", concerns: [] };
+      const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+      const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+      const runtime = new AgentRuntime({ destination: "mirror-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["mirror-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+      const action = await runtime.process({ id: "mirror-a-message", agentId: "mirror-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "mirror開始の試行", senderKind: "peer", addressing: "direct", peerName: "mirror-b", subjectId: "mirror-b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "mirror-a-message", referencedMessageId: "mirror-m4" } } }, new AbortController().signal);
+
+      expect(action).toMatchObject({ type: "no-external-action" });
+      expect(run).not.toHaveBeenCalled();
+      expect((await pool.query<{ id: string; status: string }>("SELECT id,status FROM app.conversations WHERE agent_id='mirror-a' ORDER BY id")).rows).toEqual([{ id: "mirror-a:pair", status }]);
+    }
+  });
 });

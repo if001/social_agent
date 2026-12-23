@@ -219,16 +219,19 @@ export class AgentRuntime {
       const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
       let replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
       if (replied !== undefined && replied.ownerAgentId !== event.agentId) {
-        const sourceParticipants = [replied.ownerAgentId, replied.counterpartSubjectId];
+        const sourceParticipants = [replied.ownerAgentId, replied.counterpartSubjectId].filter((subjectId): subjectId is string => subjectId !== null && subjectId !== undefined);
         if (sourceParticipants.includes(event.agentId)) {
           const senderIsOtherSourceParticipant = senderSubjectId !== undefined && senderSubjectId !== event.agentId && sourceParticipants.includes(senderSubjectId);
           if (replied.status === "active" && senderIsOtherSourceParticipant) {
+            const mirrorCounterpart = sourceParticipants.find((subjectId) => subjectId !== event.agentId);
+            const duplicatePair = mirrorCounterpart !== undefined && ((await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, mirrorCounterpart)) ?? false);
+            if (duplicatePair) {
+              eventLogger.log("info", "peer_conversation.foreign_participant_duplicate_pair", { conversationId: replied.id, repliedTo, mirrorCounterpart });
+              const blockedInput = { ...input, conversation: undefined };
+              return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, "同じpairのConversationが分岐系統に既にあるため、新しい会話を開始しない");
+            }
             eventLogger.log("info", "peer_conversation.foreign_participant_mirror_start", { conversationId: replied.id, repliedTo });
             replied = undefined;
-          } else {
-            eventLogger.log("info", "peer_conversation.foreign_participant_rejected", { conversationId: replied.id, repliedTo, status: replied.status, senderSubjectId });
-            const blockedInput = { ...input, conversation: undefined };
-            return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, replied.status === "inactive" ? "返信先Conversationがinactiveのため、新しい会話を開始しない" : "participantのConversationへの分岐のため返信しない");
           }
         }
       }
