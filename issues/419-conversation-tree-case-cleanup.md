@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, AC-38]
@@ -49,11 +49,11 @@ Conversation TreeのテストケースはCT-1〜CT-19まで追加され、通常
 
 ## Acceptance criteria
 
-- [ ] AC-419-1: 分岐規則を先に示し、テストケースが規則ごとに読める構成になっている。
-- [ ] AC-419-2: 同じ規則の派生例は1つのcase内の入力表にまとめ、同じ図を繰り返さない。
-- [ ] AC-419-3: 通常会話からの開始、通常会話起点の分岐、複数回の分岐、同じpairの禁止、独立したsame pair、inactiveを新しいCT一覧で扱う。
-- [ ] AC-419-4: 正の文書にあるCT番号と範囲が新しいCT一覧に一致する。
-- [ ] AC-419-5: Runtime、test、設定ファイルを変更していない。
+- [x] AC-419-1: 分岐規則を先に示し、テストケースが規則ごとに読める構成になっている。
+- [x] AC-419-2: 同じ規則の派生例は1つのcase内の入力表にまとめ、同じ図を繰り返さない。
+- [x] AC-419-3: 通常会話からの開始、通常会話起点の分岐、複数回の分岐、同じpairの禁止、独立したsame pair、inactiveを新しいCT一覧で扱う。
+- [x] AC-419-4: 正の文書にあるCT番号と範囲が新しいCT一覧に一致する。
+- [x] AC-419-5: Runtime、test、設定ファイルを変更していない。
 
 ## Tests
 
@@ -92,3 +92,4 @@ Conversation TreeのテストケースはCT-1〜CT-19まで追加され、通常
   - 同じpairの独立した新規Conversationを許す条件（既存のactive上限との関係）
   - 分岐後も元Conversationをparticipantの返信で継続できること
 - 現在の組み合わせでは「直接同じpairへの分岐禁止」は、最後の送信者sと真の第三者tからpair={s,t}を作る規則から自動的に従う。明記して損はない。
+- レビュー記録: `docs/work/reviews/2026-12-23-issue-419.md`
