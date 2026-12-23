@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: stop
 type: change
 plan: []
 requirements: [FR-125, AC-33, AC-38]
@@ -113,3 +113,11 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - `tests/unit/peer-conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party branch when the new pair does not contain this Agent
 - 既存のthird-party branch testで、分岐系統に同じpairがなければ新しいConversationを開始できることを確認する
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-420.md`
+
+## 保留（2026-12-23）
+
+spec-analyze change（`docs/work/analyze/2026-12-23-420-change.md`）で HIGH が1件出た。
+
+- HIGH: 最後のメッセージの送信者sが現在のAgentではなく、現在のAgentが第三者tとしてpair `{s,t}` の新しいConversationを開始する正例が未実装・未テスト。現在の実装は他のAgentが所有するConversationをまたいで分岐元を解決できず、保存時のpairも最後の送信者を相手にしない。
+- ユーザーは「一旦保留し、後ほど例と共に説明する」と指示した。Issue 420は再開待ちとし、mainへはマージしない。
+- 今回の依頼分（CT-12・CT-11hの削除、CT-11hの分岐が起きないことのtest、詳細設計の見出し2つと本文の削除）は実装・検証済み。
