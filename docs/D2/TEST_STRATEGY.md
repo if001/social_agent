@@ -260,7 +260,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-18 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | ownership、budget、旧後処理不在、call予算 |
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
-| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-19 |
+| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-12 |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 
@@ -296,24 +296,16 @@ pnpm test:live
 |---|---|
 | CT-1 | 同じ外部メッセージはAgentごとに複数nodeにせず、1nodeに処理traceを集約する |
 | CT-2 | 複数rootと親不明rootをforestとして表示する |
-| CT-3 | user-botの2本が独立している。user-botはactive Conversation数に含めない |
-| CT-4 | bot-botの2本が独立している。active Conversation数は各Agentで2 |
-| CT-5 | 最後のメッセージへの返信で新しいConversationを開始する |
-| CT-6 | 同じメッセージを両方のConversationのrootとして共有する |
-| CT-7 | 最後のメッセージを次のConversationのrootとして共有し、元Conversationも継続する |
-| CT-8 | 最後のメッセージ以外からは、参与者も第三者も分岐できない。参与者の最後への返信は継続する |
-| CT-9 | 3人の参与者を持つConversationを作らない |
-| CT-10 | user-botをactive Conversation数に含めない |
-| CT-11 | inactiveなConversationのメッセージも返信ツリーに表示し、active数に含めない |
-| CT-12 | 第三者は最後のメッセージへ返信して、最後の送信者と第三者の2人会話を開始できる |
-| CT-13 | 通常会話メッセージへのuser返信とbotの応答で、user-bot Conversationを開始する |
-| CT-14 | botの通常会話メッセージへのbot返信で、bot-bot Conversationを開始する |
-| CT-15 | 通常会話から始まったuser-botAの最後のbotAメッセージから、botA-botBを開始する |
-| CT-16 | 通常会話から始まったuser-botAの最後のuserメッセージから、user-botBを開始する |
-| CT-17 | 長く続いた通常会話から始まった会話の最後のuserメッセージから、user-botBを開始する |
-| CT-18 | user-botBの最初のbotメッセージB1をrootに、botA-botBを開始する |
-| CT-19 | botA-botBの最後のbotAメッセージから、第三者のuserがuser-botAを開始する |
-
+| CT-3 | 3人の参与者を持つConversationを作らない |
+| CT-4 | user-botをactive Conversation数に含めない |
+| CT-5 | inactiveなConversationのメッセージを表示し、active数に含めず、継続・分岐させない |
+| CT-6 | 同じpairの独立したConversationは分岐ではなく、user-botもbot-botも並存できる |
+| CT-7 | userの通常会話メッセージからuser-bot Conversationを開始し、同じメッセージを2つのrootとして共有する |
+| CT-8 | botの通常会話メッセージへのuser返信とbot応答で、bot-user Conversationを開始する |
+| CT-9 | botの通常会話メッセージへのbot返信で、bot-bot Conversationを開始する |
+| CT-10 | 分岐は最後のメッセージへの第三者の返信だけ。participantの最後への返信は継続し、同じpairへ直接分岐しない |
+| CT-11 | 第三者の最後への返信は、最後の送信者と第三者のpairを作る。最後のメッセージを共有rootとし、通常会話起点・複数turn後・別pair経由の再到着も扱う |
+| CT-12 | 第三者の返信メッセージを新しいConversationのrootにする |
 ## Release conditions
 
 Conversation変更では、ConversationがGoal / mode / Goal Compositionを持たず、thread、counterpart、root、turn、burst、cooldown、statusだけを保持することをunit / integrationで確認する。Conversationは2人の参与者が交互に発言し、途中で分岐せず、第三者が最後のメッセージから新しい2人会話を開始できることを確認する。通常会話メッセージへの返信でも新しい2人会話を開始できることを確認する。分岐は最後のメッセージからだけ行い、直接同じpairへは分岐せず、最後の送信者と第三者のpairへ分岐できることを確認する。active Conversation数はbot-bot Conversationだけを数え、user-bot Conversationを含めない。idleではIdleConversationGateの`ignore | initiate | resume`、resume時の次発言者が自分・24時間以内・maxTurns未満・cooldown外、Conversation単位のcandidateIndex、counterpart_subject_id解決を確認する。外部発話は既定2文以内・120文字以内、1メッセージ1論点、質問最大1件、長文例外の条件をprompt / skill testで確認する。peer directのcooldownはAgent Core前のQueueで遅延し、他のdue Eventを止めず、TTLが進むことを確認する。
