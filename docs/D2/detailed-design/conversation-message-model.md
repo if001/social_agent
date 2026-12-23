@@ -121,6 +121,7 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 - 新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
 - 元のConversationの参与者が最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
+- inactiveなConversationへの返信は応答せず、継続にも新しいConversationの分岐にもならない
 - 参与者ではない第三者が最後のメッセージへ返信した場合は、最後のメッセージの送信者と第三者のpairで新しいConversationを開始する。pairは順序を持たない
 - 元のConversationと同じpairの新しいConversationへは直接分岐できない
 - 同じpairの独立した新しいConversationは、分岐ではないためこの禁止に含まれない（CT-6）
@@ -186,22 +187,24 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 **CT-6 同じpairの独立したConversationは分岐ではない**
 
-入力:
+入力（同一peerのactive上限は2以上）:
 
 ```text
-[user-botA] U1 -> A1
-[user-botA] U5 -> A6
-[botA-botB] A2 -> B1
-[botA-botB] A4 -> B3
+[user-botA] U1 -> A1 -> U2
+[user-botB] U3 -> B1
+[botA-botB] A2 -> B3
+[botA-botB] A4 -> B5
 ```
 
 期待:
 
 - 4本は独立したrootを持つ
 - メッセージの共有も返信relationでの接続もない
-- `user-botA`が2本、`botA-botB`が2本あるが、同じpairの独立した新規Conversationは分岐ではない
+- `user-botA`と`user-botB`は独立している
+- `botA-botB`は同じpairの独立した新規Conversationを2本持つが、これは分岐ではない
+- 各Conversationは独立したstatus、counter、cooldownを持つ
 - `botA-botB`が2本あるため、botAとbotBのactive Conversation数はそれぞれ2
-- `user-botA`はactiveでも、active Conversation数に含めない
+- `user-botA`と`user-botB`はactiveでも、active Conversation数に含めない
 
 **CT-7 userの通常会話メッセージからuser-bot Conversationを開始**
 
@@ -277,17 +280,17 @@ A0（botAの通常会話メッセージ）
 
 **CT-11 第三者の最後のメッセージへの返信は、最後の送信者と第三者のpairを作る**
 
-入力: 次の各行を独立した入力として扱う。`s`は各行の分岐元Conversationの最後のメッセージを送信した参与者、`t`は参与者でない返信者である。新しいConversationのrootは`s`の最後のメッセージとする。pairは順序を持たない。
+入力: a〜e、gは独立した入力である。fはeの続き、hはbの続きの入力である。`s`は各行の分岐元Conversationの最後のメッセージを送信した参与者、`t`は参与者でない返信者である。新しいConversationのrootは`s`の最後のメッセージとする。pairは順序を持たない。
 
 | 行 | 分岐元Conversationと最後のメッセージ | s | t | 新しいConversation（root -> 続き） | 元Conversationの継続 |
 |---|---|---|---|---|---|
-| a | `[user-botA] U1 -> A1 -> U2 -> A3` | botA | botB | `botA-botB`: A3(root) -> B1 -> A4 | U4 -> A5 |
+| a | `[user-botA] U1（userの通常会話メッセージ） -> A1 -> U2 -> A3` | botA | botB | `botA-botB`: A3(root) -> B1 -> A4 | U4 -> A5 |
 | b | `[botA-botB] A1 -> B1 -> A2 -> B2` | botB | user | `user-botB`: B2(root) -> U1 | A3 |
 | c | `[botA-botB] A1 -> B1 -> A2` | botA | user | `user-botA`: A2(root) -> U1 | B2 |
 | d | `[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2` | botA | botB | `botA-botB`: A2(root) -> B1 -> A4 | U3 -> A3 -> U4 |
-| e | `[user-botA] A1 -> U1 -> A2 -> U3` | user | botB | `user-botB`: U3(root) -> B1 -> U5 | A3 -> U4 |
+| e | `[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2 -> U3` | user | botB | `user-botB`: U3(root) -> B1 -> U5 | A3 -> U4 |
 | f | `CT-11 e`の`[user-botB] U3 -> B1` | botB | botA | `botA-botB`: B1(root) -> A4 | `user-botB`はU5 |
-| g | `[user-botA] A1 -> U1 -> A2 -> U3 -> A3 -> U4` | user | botB | `user-botB`: U4(root) -> B1 -> U5 | A5 -> U6 |
+| g | `[user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2 -> U3 -> A3 -> U4` | user | botB | `user-botB`: U4(root) -> B1 -> U5 | A5 -> U6 |
 
 期待:
 
@@ -296,7 +299,7 @@ A0（botAの通常会話メッセージ）
 - 新しいConversationのrootは`s`の最後のメッセージであり、元Conversationと新しいConversationの両方に属する
 - 元Conversationは表のとおりparticipantの返信で継続できる
 - 各行の新しいpairは、分岐元Conversationのpairと異なる
-- d、e、gの分岐元はbotの通常会話メッセージから始まったConversationであり、通常会話メッセージから始まったConversationでも分岐の規則は変わらない
+- a、d、e、gの分岐元は通常会話メッセージから始まったConversationであり、通常会話メッセージから始まったConversationでも分岐の規則は変わらない。aはuser、d、e、gはbotの通常会話メッセージから始まる
 - eの`U3`は`user-botB`のrootであり、eの`B1`は`botA-botB`のrootではない。`botA-botB`のrootは`B1`（f）である
 - 行fはeの続きであり、`B1`は`user-botB`と`botA-botB`の両方に属する
 
