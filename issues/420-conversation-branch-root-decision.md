@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, AC-33, AC-38]
@@ -94,7 +94,7 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - 分岐前の最後のmessageが現在のAgent以外の送信者であることを確認するintegration testと、messageを共有しない独立したsame pairでは分岐できるintegration testを追加した。
 - 分岐元を現在のAgent所有のConversationだけに限定せず、shared messageから他Agent所有のConversationも探す。返す結果へ所有者IDを追加し、pair=`{owner, counterpart}`を再利用する。
 - 他Agent所有Conversationは、現在のAgentがpairのparticipantでない場合は第三者の分岐元として使う。現在のAgentがparticipantの場合はそのrowを継続に使わず、自分のConversation rowで解決する。
-- 現在のAgentがparticipantで自分のrowがない場合は、activeで相手participantからの通常メッセージ返信なら自分のConversation stateを開始する。inactiveまたは第三者への新しいpairになる返信はblockする。
+- 現在のAgentがparticipantで自分のrowがない場合は、activeで相手participantからの通常メッセージ返信なら自分のConversation stateを開始する。ただし現在のAgentの分岐系統に同じpairのConversationが既にある場合は開始しない。inactiveなConversationへの返信はblockする。第三者の最後への返信は通常の分岐規則を適用する。
 - 候補が複数ある場合は、現在のAgentと送信者の両方をparticipantに含むConversationを優先する。
 - 現在のAgentが分岐元のparticipantでない場合は、event senderが最後のmessageの送信者であるときに現在のAgentを第三者として扱い、pair=`{lastSender, currentAgent}`で開始する。所有者のためだけの属性や参与者一覧は追加しない。
 - `senderIsParticipant`入力を、現在のAgentのConversationをparticipantが継続するかどうかを表す`participantReply`へ改名した。
@@ -104,16 +104,16 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 
 ## Acceptance criteria
 
-- [ ] AC-420-1: 分岐先のrootは分岐元の最後のメッセージとし、CT-12が正の文書とtest matrixから削除されている。
-- [ ] AC-420-2: 新しいConversationを開始する現在のAgentの分岐系統に同じpairのConversationが既にある場合、第三者の返信でもmirror開始でも新しいConversationを開始しない。CT-11hの分岐が起きないことをtestで確認する。
-- [ ] AC-420-3: messageを共有しない同じpairの独立した新しいConversationは、引き続き許可される。
-- [ ] AC-420-4: `conversation-message-model.md`から「現在の問題」「移行」の見出しと本文が削除されている。
-- [ ] AC-420-5: 差分の各IDと影響範囲の「更新する」項目が正の文書に反映され、CT範囲がCT-1〜CT-11で一致する。
-- [ ] AC-420-6: 追加・変更したtest、型検査、ID検査が成功し、spec-analyze changeでCRITICAL/HIGHがない。
-- [ ] AC-420-7: 新しいpairは最後のメッセージの送信者と第三者のpairであり、現在のAgentがそのpairに含まれない場合は新しいConversationを開始しない。
-- [ ] AC-420-8: 最後のメッセージの送信者が別の主体で、現在のAgentが第三者tとして返信する場合も、pair `{s,t}`、root=最後のメッセージ、所有者=tのConversationを開始できる。
-- [ ] AC-420-9: 現在のAgentが分岐元Conversationのparticipantである場合、他Agent所有のConversationを継続に使わず、自分のConversationで継続または拒否する。
-- [ ] AC-420-10: 現在のAgentがparticipantで自分のConversation rowがない場合、activeな同一pairの通常会話開始を許可し、inactiveまたは最後でないmessageへの返信はblockする。第三者の最後への返信には通常の分岐規則を適用する。
+- [x] AC-420-1: 分岐先のrootは分岐元の最後のメッセージとし、CT-12が正の文書とtest matrixから削除されている。
+- [x] AC-420-2: 新しいConversationを開始する現在のAgentの分岐系統に同じpairのConversationが既にある場合、第三者の返信でもmirror開始でも新しいConversationを開始しない。CT-11hの分岐が起きないことをtestで確認する。
+- [x] AC-420-3: messageを共有しない同じpairの独立した新しいConversationは、引き続き許可される。
+- [x] AC-420-4: `conversation-message-model.md`から「現在の問題」「移行」の見出しと本文が削除されている。
+- [x] AC-420-5: 差分の各IDと影響範囲の「更新する」項目が正の文書に反映され、CT範囲がCT-1〜CT-11で一致する。
+- [x] AC-420-6: 追加・変更したtest、型検査、ID検査が成功し、spec-analyze changeでCRITICAL/HIGHがない。
+- [x] AC-420-7: 新しいpairは最後のメッセージの送信者と第三者のpairであり、現在のAgentがそのpairに含まれない場合は新しいConversationを開始しない。
+- [x] AC-420-8: 最後のメッセージの送信者が別の主体で、現在のAgentが第三者tとして返信する場合も、pair `{s,t}`、root=最後のメッセージ、所有者=tのConversationを開始できる。
+- [x] AC-420-9: 現在のAgentがparticipantで他Agent所有のConversationに同じmessageが含まれていても、そのrowを現在のAgentのConversationとして継続しない。
+- [x] AC-420-10: 現在のAgentがparticipantで自分のConversation rowがない場合、activeな同一pairの通常会話開始を許可し、inactiveまたは最後でないmessageへの返信はblockする。第三者の最後への返信には通常の分岐規則を適用する。
 
 ## Tests
 
@@ -142,3 +142,4 @@ spec-analyze change（`docs/work/analyze/2026-12-23-420-change.md`）で HIGH �
 - 今回の依頼分（CT-12・CT-11hの削除、CT-11hの分岐が起きないことのtest、詳細設計の見出し2つと本文の削除）は実装・検証済み。
 
 ユーザーはその後、仕様どおりに第三者Agentが分岐を開始できるよう実装する方針を指示した。第三者Agentの正例を追加し、Issueを再開した。
+- spec-analyze: `docs/work/analyze/2026-12-23-420-change.md`
