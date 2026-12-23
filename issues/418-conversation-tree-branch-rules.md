@@ -94,3 +94,4 @@ Conversation Treeの分岐規則を次の2点で整理する。
 - CT-18、CT-19はTree構造のUnit testで確認する。Runtime分岐実装はScope外とする。
 - 検証: `./node_modules/.bin/tsc --noEmit`成功、対象Unit 19件成功、全Unit 70ファイル・497件成功。trace_checkの既存ERROR 3件/WARN 15件は変更前からのもの。
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-418.md`
+- spec-analyze: `docs/work/analyze/2026-12-23-418-change.md`
