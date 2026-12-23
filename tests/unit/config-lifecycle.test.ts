@@ -39,7 +39,7 @@ describe("configuration and lifecycle", () => {
     const loaded = await loadInitialSelfFile(fixture);
     expect(loaded.family).toEqual({ id: "fixture-family", name: "Fixture Family" });
     expect(loaded.agent).toEqual({ id: "fixture-agent" });
-    expect(loaded.personModels.find(({ subjectId }) => subjectId === "fixture-agent")?.aspects.character?.summary).toBe("テスト用の自己像");
+    expect(loaded.personModels.find(({ subjectId }) => subjectId === "fixture-agent")?.aspects).toEqual({ character: { summary: "テスト用の自己像" }, values: { summary: "テスト用の価値" } });
     expect(loaded.attention).toEqual({ name: 0.11, basic: 0.22, person: 0.33, concern: 0.44, breadth: 0.55, depth: 0.66, model: 0.77, basicRamp: 0.88 });
     expect(loaded.substrate).toEqual({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { body: "テスト用の身体の連続", model: "テスト用の思考の連続", memory: "テスト用の記憶の連続", tools: "テスト用の道具の連続", knowledge: "テスト用の知識の連続" } });
     await scope.close();
