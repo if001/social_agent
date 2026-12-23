@@ -394,13 +394,17 @@ inactive:
   maxTurns到達
   → inactive
 
-その後、新しいrootまたはidle Eventから
+その後、新しいroot、通常会話メッセージへの返信、またはidle Eventから
 論文についてのConversation 2が始まる
   → Conversation 2は独立した新しいConversation
 ```
 
 これはConversation 1の再開でも、引き継ぎでもない。
 同じConcernを背景にした別のConversationである。
+
+### 通常会話メッセージへの返信
+
+Conversationに属さない通常会話メッセージへの返信は、その通常会話メッセージをrootとする新しい2人会話を開始する。通常会話メッセージはbotとuserのどちらが送信してもよい。botが通常会話メッセージへ返信する場合も、userがbotの通常会話メッセージへ返信してbotが応答する場合も、新しいConversationを開始する。受信した返信Eventから新しいConversationを開始できるのは、返信先の通常会話メッセージが現在のAgent自身の送信したものである場合に限る。通常会話メッセージへbotが返信する経路では、通常会話メッセージの送信元がbotでもuserでもよい。
 
 ### inactive Conversationへの返信
 
@@ -412,9 +416,8 @@ inactive Conversationへの返信
   → 新しいConversationも開始しない
 ```
 
-返信を契機に新しいConversationを作ることはしない。
-新しいConversationは、新しいrootまたはidle Eventなど、
-独立したEventからだけ開始する。
+inactive Conversationへの返信を契機に新しいConversationを作ることはしない。
+新しいConversationは、新しいroot、通常会話メッセージへの返信、idle Eventなどから開始する。
 
 同じConcernの話題であっても、
 旧Conversationの履歴・turn数・cooldownを引き継がない。

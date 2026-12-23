@@ -316,8 +316,8 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
   - Conversation Tree / Idle Gate / 親不明root
   - 4ページ shell と routing
   - summary helper の定義
-- `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts`
-  - Conversation TreeのCT-1〜CT-12
+- `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
+  - Conversation TreeのCT-1〜CT-14
   - message_relations / conversation_messages / message_processingのjoin
   - Conversation rootと返信ツリーrootの区別
 - page script の構文チェック

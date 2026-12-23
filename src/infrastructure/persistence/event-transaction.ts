@@ -68,7 +68,10 @@ export class PostgresEventTransaction {
         }
         if (input.conversation.rootMessageId !== undefined) {
           const root = (await client.select({ id: messages.id }).from(messages).where(eq(messages.id, input.conversation.rootMessageId)).limit(1))[0];
-          if (root !== undefined) await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: input.conversation.rootMessageId }).onConflictDoNothing();
+          if (root !== undefined) {
+            await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: input.conversation.rootMessageId }).onConflictDoNothing();
+            await client.update(conversations).set({ rootMessageId: sql`coalesce(${conversations.rootMessageId}, ${input.conversation.rootMessageId})` }).where(eq(conversations.id, input.conversation.id));
+          }
         }
         const processed = await client.select({ messageId: messageProcessing.messageId }).from(messageProcessing).where(and(eq(messageProcessing.agentId, input.event.agentId), eq(messageProcessing.correlationId, input.conversation.correlationId)));
         for (const row of processed) await client.insert(conversationMessages).values({ conversationId: input.conversation.id, messageId: row.messageId }).onConflictDoNothing();

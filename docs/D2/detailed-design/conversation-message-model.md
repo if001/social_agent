@@ -113,6 +113,8 @@ Conversation TreeはConversation行の親子ではなく、Discordの返信relat
 
 ここでいう返信relation全体は、全Agent・全Conversationのメッセージを`message_relations`で接続したforestを指す。1つのConversationではなく、複数のrootを持ち得る。以下のテストケースで「返信ツリーのroot」と書く場合は、対象の連結成分のrootを指す。
 
+Conversationに属さない通常会話メッセージへの返信は、その通常会話メッセージをrootとする新しい2人会話を開始する。通常会話メッセージはbotとuserのどちらが送信してもよい。通常会話メッセージへ返信するbot、または通常会話メッセージへ返信されたbotが応答する場合に、新しいConversationを開始する。受信した返信Eventから新しいConversationを開始できるのは、返信先の通常会話メッセージが現在のAgent自身の送信したものである場合に限る。通常会話メッセージへbotが返信する経路では、通常会話メッセージの送信元がbotでもuserでもよい。返信先が既存Conversationに属する場合は、そのConversationの参加者と最後のメッセージの規則を適用する。
+
 ### 基本テストケース
 
 **CT-1 同一メッセージは1ノード**
@@ -310,6 +312,44 @@ A1 -> B1 -> A2 -> B2
 - `botA-botB`は`A3`で継続できる
 - `B2`の子は`A3`と`U1`に分岐するが、それぞれ別のConversationに属する
 - `user-botB`はactiveでも、active Conversation数に含めない
+
+### 通常会話メッセージからのConversation開始
+
+**CT-13 Conversation外のbot通常会話メッセージへのuser返信**
+
+入力:
+
+```text
+[user-botA]
+A0（botAの通常会話メッセージ）
+└─ U1（userがA0へ返信）
+   └─ A2（botAがU1へ返信）
+```
+
+期待:
+
+- `A0`はもともとどのConversationにも属していない
+- `A0`が`user-botA`のConversation rootになる
+- `U1`は`A0`の子で、`user-botA`に属する
+- `A2`は`U1`の子で、botAの応答として`user-botA`に属する
+- 返信relationの連結成分のrootは`A0`
+- `user-botA`はactiveでも、active Conversation数に含めない
+
+**CT-14 通常会話メッセージへのbot返信**
+
+入力:
+
+```text
+[user-botA] U0（userの通常会話メッセージ） -> A1（botAの返信）
+[botA-botB] A0（botAの通常会話メッセージ） -> B1（botBの返信）
+```
+
+期待:
+
+- `U0`が`user-botA`のConversation root、`A1`がその子になる
+- `A0`が`botA-botB`のConversation root、`B1`がその子になる
+- botAはuserの通常会話メッセージへ返信でき、botBはbotAの通常会話メッセージへ返信できる
+- それぞれのConversationは2人の参与者を持ち、active Conversation数はbotA-botBだけを数える
 
 ## counters
 
