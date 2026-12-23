@@ -112,3 +112,4 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - `tests/integration/conversation-runtime-model.test.ts`: CT-10, AC-33, FR-125: checks the same pair only inside Conversations connected by shared messages
 - `tests/unit/peer-conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party branch when the new pair does not contain this Agent
 - 既存のthird-party branch testで、分岐系統に同じpairがなければ新しいConversationを開始できることを確認する
+- レビュー記録: `docs/work/reviews/2026-12-23-issue-420.md`
