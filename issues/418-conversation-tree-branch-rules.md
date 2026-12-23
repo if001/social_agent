@@ -35,13 +35,15 @@ Conversation Treeの分岐規則を次の2点で整理する。
 ## Out of scope
 
 - Runtimeの分岐実装変更とSystem / Integration test追加。
-- CT-1〜CT-17の既存の図の意味変更。
+- CT-1〜CT-7、CT-9〜CT-11、CT-13〜CT-17の既存の図の意味変更。
 - `docs/D1/`の変更。
 
 ## 差分
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
+| MODIFIED | FR-125 | 最後のメッセージだけの分岐、参与者の継続、第三者のpair、直接同じpairへの分岐禁止を明記する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | AC-33 | participantの継続、third-party pair、同じpairへの直接分岐禁止を確認する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | AC-38 | CTの範囲をCT-1〜CT-19へ更新する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | CT-8 | 第三者の過去メッセージへの返信も分岐できないこと、participantの最後のメッセージへの返信は継続であることを明記する | docs/D2/detailed-design/conversation-message-model.md |
 | MODIFIED | CT-12 | 第三者が作る新しいpairは最後のメッセージの送信者と第三者であることを明記する | docs/D2/detailed-design/conversation-message-model.md |
@@ -55,7 +57,7 @@ Conversation Treeの分岐規則を次の2点で整理する。
 | 場所 | 内容 | 対応 |
 |---|---|---|
 | `docs/D2/detailed-design/conversation-message-model.md` | 分岐規則とCT-8、CT-12、CT-18、CT-19 | 更新、追加 |
-| `docs/D2/REQUIREMENTS.md` | AC-38のCT範囲 | CT-1〜CT-19へ更新 |
+| `docs/D2/REQUIREMENTS.md` | FR-125、AC-33、AC-38 | 分岐規則とCT範囲を更新 |
 | `docs/D2/TEST_STRATEGY.md` | AC-38とCT test matrix | 更新、CT-18/19追加 |
 | `docs/D2/DEBUG_UI.md` | Conversation TreeのCT範囲 | CT-1〜CT-19へ更新 |
 | `tests/unit/conversation-tree.test.ts` | CT-8、CT-12、CT-18、CT-19 | 更新、追加 |
