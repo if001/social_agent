@@ -72,6 +72,19 @@ describe("Conversation branch preference", () => {
     expect(await persistence.pendingOutbox(10)).toEqual([]);
   });
 
+  it("FR-125: does not start a new Conversation when the reply parent is another Agent's normal message", async () => {
+    const input = agentCoreInputFixture();
+    const persistence = new InMemoryRuntimePersistence(() => input);
+    let ran = false;
+    persistence.messageSenders.set("other-agent-normal-message", "agent-b");
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve(undefined), activePeerConversationCount: () => Promise.resolve(0) });
+    const runtime = runtimeFor(persistence, ["other-parent-event", "other-parent-output"], () => { ran = true; });
+    const action = await runtime.process({ id: "other-parent-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "他Agentの通常会話メッセージへの返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "other-parent-message", referencedMessageId: "other-agent-normal-message" } } }, new AbortController().signal);
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(ran).toBe(false);
+    expect(await persistence.pendingOutbox(10)).toEqual([]);
+  });
+
   it("CT-13, AC-33, FR-125: starts a new Conversation when a user replies to the Agent's normal message", async () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);

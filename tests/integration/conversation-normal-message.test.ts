@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
+import { PostgresConversationRepository } from "../../src/infrastructure/persistence/postgres-conversation-repository.js";
 import { PostgresRuntimePersistence } from "../../src/infrastructure/persistence/postgres-runtime-persistence.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
@@ -28,6 +29,18 @@ const runtimeFor = (agentId: string, pool: Parameters<typeof createRuntimeDataba
   };
 };
 
+const expectOutboundReplyLinked = async (pool: Parameters<typeof createRuntimeDatabase>[0], agentId: string, responseMessageId: string, expectedParent: string, expectedConversationMessages: readonly string[]) => {
+  const outbox = await pool.query<{ envelope: { correlationId?: string; payload?: { replyContext?: { messageId?: string } } } }>("SELECT envelope FROM app.outbox_messages WHERE agent_id=$1 ORDER BY created_at LIMIT 1", [agentId]);
+  const envelope = outbox.rows[0]?.envelope;
+  const correlationId = envelope?.correlationId;
+  const parentExternalMessageId = envelope?.payload?.replyContext?.messageId;
+  expect(typeof correlationId).toBe("string");
+  expect(parentExternalMessageId).toBe(expectedParent);
+  await new PostgresConversationRepository(createRuntimeDatabase(pool)).registerOutbound(agentId, responseMessageId, correlationId!, parentExternalMessageId);
+  expect((await pool.query<{ parent_message_id: string }>("SELECT parent_message_id FROM app.message_relations WHERE child_message_id=$1", [responseMessageId])).rows).toEqual([{ parent_message_id: expectedParent }]);
+  expect(new Set((await pool.query<{ message_id: string }>("SELECT message_id FROM app.conversation_messages WHERE conversation_id=(SELECT id FROM app.conversations WHERE agent_id=$1)", [agentId])).rows.map((row) => row.message_id))).toEqual(new Set(expectedConversationMessages));
+};
+
 describeDatabase("normal-message Conversation start", () => {
   const database = createIntegrationDatabase();
   afterAll(async () => { await database.close(); });
@@ -49,6 +62,8 @@ describeDatabase("normal-message Conversation start", () => {
     expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string; status: string }>("SELECT root_message_id,counterpart_subject_id,status FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-parent-message", counterpart_subject_id: "user-main", status: "active" }]);
     expect((await pool.query<{ child_message_id: string }>("SELECT child_message_id FROM app.message_relations WHERE parent_message_id='normal-parent-message'")).rows).toEqual([{ child_message_id: "normal-user-reply" }]);
     expect((await pool.query<{ message_id: string }>("SELECT message_id FROM app.conversation_messages WHERE conversation_id=(SELECT id FROM app.conversations WHERE agent_id=$1) ORDER BY message_id", [agentId])).rows).toEqual([{ message_id: "normal-parent-message" }, { message_id: "normal-user-reply" }]);
+    await expectOutboundReplyLinked(pool, agentId, "normal-user-response", "normal-user-reply", ["normal-parent-message", "normal-user-reply", "normal-user-response"]);
+    expect((await pool.query<{ root_message_id: string }>("SELECT root_message_id FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-parent-message" }]);
   });
 
   it("CT-13, AC-38, FR-125: starts a bot-bot Conversation when a bot replies to the Agent's normal message", async () => {
@@ -67,6 +82,7 @@ describeDatabase("normal-message Conversation start", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string; status: string }>("SELECT root_message_id,counterpart_subject_id,status FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-parent-message", counterpart_subject_id: "peer-agent", status: "active" }]);
     expect((await pool.query<{ child_message_id: string }>("SELECT child_message_id FROM app.message_relations WHERE parent_message_id='normal-parent-message'")).rows).toEqual([{ child_message_id: "normal-bot-reply" }]);
+    await expectOutboundReplyLinked(pool, agentId, "normal-bot-parent-response", "normal-bot-reply", ["normal-parent-message", "normal-bot-reply", "normal-bot-parent-response"]);
   });
 
   it("CT-14, AC-38, FR-125: starts a user-bot Conversation when a bot replies to a user normal message", async () => {
@@ -81,6 +97,7 @@ describeDatabase("normal-message Conversation start", () => {
     await runtime.process({ id: "normal-user-event", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "通常メッセージ", senderKind: "human", addressing: "direct", subjectId: "user-main", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "normal-user-message" } } }, new AbortController().signal);
 
     expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string }>("SELECT root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-user-message", counterpart_subject_id: "user-main" }]);
+    await expectOutboundReplyLinked(pool, agentId, "normal-user-bot-response", "normal-user-message", ["normal-user-message", "normal-user-bot-response"]);
   });
 
   it("CT-14, AC-38, FR-125: starts a bot-bot Conversation when a bot replies to a bot normal message", async () => {
@@ -95,5 +112,6 @@ describeDatabase("normal-message Conversation start", () => {
     await runtime.process({ id: "normal-bot-event", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "通常メッセージ", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "peer-agent", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "normal-bot-message" } } }, new AbortController().signal);
 
     expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string }>("SELECT root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-bot-message", counterpart_subject_id: "peer-agent" }]);
+    await expectOutboundReplyLinked(pool, agentId, "normal-bot-bot-response", "normal-bot-message", ["normal-bot-message", "normal-bot-bot-response"]);
   });
 });
