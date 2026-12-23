@@ -373,7 +373,7 @@ CT-13で始まったConversationでも、最後のメッセージへの返信で
 
 ```text
 [user-botA] A1（botAの通常会話メッセージ） -> U1 -> A2
-                                                  ├─ A3 -> U3（user-botAの継続）
+                                                  ├─ U3 -> A3（user-botAの継続）
                                                   └─ B1 -> A4（botA-botB）
 [botA-botB] A2(root) -> B1 -> A4
 ```
@@ -383,9 +383,9 @@ CT-13で始まったConversationでも、最後のメッセージへの返信で
 - `A1`が`user-botA`のConversation root
 - `A2`が`user-botA`の最後のメッセージである時点で、`A2`が`botA-botB`のConversation rootになる
 - `A2`は2つのConversationに属する
-- `user-botA`は`A3 -> U3`で継続できる
+- `user-botA`は`U3 -> A3`で継続できる
 - `botA-botB`は`B1 -> A4`で継続できる
-- `A2`の子は`A3`と`B1`に分岐するが、それぞれ別のConversationに属する
+- `A2`の子は`U3`と`B1`に分岐するが、それぞれ別のConversationに属する
 - `user-botA`はactiveでも、active Conversation数に含めない
 
 **CT-16 最後のuserメッセージからuser-botBを開始**

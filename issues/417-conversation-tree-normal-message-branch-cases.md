@@ -23,8 +23,8 @@ CT-13で始まったuser-botA会話の後に、最後のmessageから新しいCo
 
 - CT-14からuser通常会話メッセージ→bot返信の重複部分を除き、bot通常会話メッセージ→bot返信だけにする。
 - 通常会話メッセージから始まったuser-botA会話の分岐として、CT-15、CT-16、CT-17を追加する。
-  - CT-15: 最後のbotAメッセージ`A2`からbotA-botBを開始する。`A2`は両方のConversation root。
-  - CT-16: 最後のuserメッセージ`U3`からuser-botBを開始する。`U3`は両方のConversation root。
+  - CT-15: 最後のbotAメッセージ`A2`からbotA-botBを開始する。`A2`は新しいConversationのrootであり、両方のConversationに属する。
+  - CT-16: 最後のuserメッセージ`U3`からuser-botBを開始する。`U3`は新しいConversationのrootであり、両方のConversationに属する。
   - CT-17: 長く続いた通常会話から始まった会話の最後のuserメッセージ`U4`から、CT-16と同じ形でuser-botBを開始する。
 - 通常会話メッセージから始まるケースの分類（user-bot、bot-user、bot-bot）と、通常会話から始まった会話も継続・分岐規則を適用することを明記する。
 - CTの範囲をCT-1〜CT-17へ更新し、Unit / Integration / Systemのtrace表を合わせる。
@@ -83,6 +83,7 @@ CT-13で始まったuser-botA会話の後に、最後のmessageから新しいCo
 - CT番号は既存の参照を壊さないよう振り直さない。CT-14を限定し、CT-15〜CT-17を追加した。
 - 通常会話メッセージから始まる会話を最初の返信方向で分類する表を追加した。
 - CT-15〜CT-17はConversation Treeの構造Unit testだけを追加する。Runtimeの新しい分岐実装はScope外とする。
+- AC-38のUnit / Integration / SystemはCT集合の各層でのTraceを指し、各CTを全層でtestする意味ではない。CT-15〜17はTree構造のUnit testで確認する。CT-15〜17のRuntime分岐実装はScope外とする。
 - user通常会話メッセージへのbot返信を扱っていたtestはCT-14を名乗らないようにした。CT-14を名乗るtestはbot通常会話メッセージへのbot返信に限定した。
 - 検証: `./node_modules/.bin/tsc --noEmit`成功、対象Unit 17件成功、全Unit 70ファイル・495件成功。
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-417.md`

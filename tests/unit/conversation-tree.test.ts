@@ -214,8 +214,8 @@ describe("Conversation Tree CT patterns", () => {
       message("U1", { parentMessageId: "A1", conversationId: "ua", conversationStatus: "active" }),
       message("A2", { parentMessageId: "U1", conversationId: "ua", conversationStatus: "active" }),
       message("A2", { conversationId: "ab", conversationStatus: "active", conversationRootMessageId: "A2" }),
-      message("A3", { parentMessageId: "A2", conversationId: "ua", conversationStatus: "active" }),
-      message("U3", { parentMessageId: "A3", conversationId: "ua", conversationStatus: "active" }),
+      message("U3", { parentMessageId: "A2", conversationId: "ua", conversationStatus: "active" }),
+      message("A3", { parentMessageId: "U3", conversationId: "ua", conversationStatus: "active" }),
       message("B1", { parentMessageId: "A2", conversationId: "ab", conversationStatus: "active" }),
       message("A4", { parentMessageId: "B1", conversationId: "ab", conversationStatus: "active" })
     ]);
@@ -228,9 +228,9 @@ describe("Conversation Tree CT patterns", () => {
       expect.objectContaining({ conversationId: "ua" }),
       expect.objectContaining({ conversationId: "ab", conversationRootMessageId: "A2" })
     ]));
-    expect(a2?.children.map((child) => child.messageId)).toEqual(["A3", "B1"]);
+    expect(a2?.children.map((child) => child.messageId)).toEqual(["U3", "B1"]);
     expect(a2?.children.map((child) => child.conversationId)).toEqual(["ua", "ab"]);
-    expect(a2?.children[0]?.children.map((child) => child.messageId)).toEqual(["U3"]);
+    expect(a2?.children[0]?.children.map((child) => child.messageId)).toEqual(["A3"]);
     expect(a2?.children[1]?.children.map((child) => child.messageId)).toEqual(["A4"]);
     expect(conversationActiveCounts([{ status: "active", counterpart: "user-main" }, { status: "active", counterpart: "b" }])).toEqual({ botBot: 1, userBot: 1, other: 0 });
   });
