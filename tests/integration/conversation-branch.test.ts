@@ -58,4 +58,33 @@ describeDatabase("peer conversation branch guard", () => {
     await expect(persistence.activePeerConversationCount("count-a")).resolves.toBe(1);
     await pool.query("DELETE FROM app.conversations WHERE agent_id='count-a'");
   });
+
+  it("CT-10, AC-33, FR-125: blocks the CT-11h branch when the same pair already exists in the branch family", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('lineage-family','Lineage')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('lineage-b','lineage-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('lineage-b',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('lineage-a1','lineage-a',$1),('lineage-b1','lineage-b',$2),('lineage-a2','lineage-a',$3),('lineage-b2','lineage-b',$4),('lineage-u1','user-main',$5),('lineage-b3','lineage-b',$6)", [at(-5000), at(-4000), at(-3000), at(-2000), at(-1000), at(0)]);
+    await pool.query("INSERT INTO app.message_relations(child_message_id,parent_message_id) VALUES ('lineage-b1','lineage-a1'),('lineage-a2','lineage-b1'),('lineage-b2','lineage-a2'),('lineage-u1','lineage-b2'),('lineage-b3','lineage-u1')");
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('lineage-b:ab','lineage-b','active','discord:channel','lineage-a','lineage-a1',$1,$1),('lineage-b:user','lineage-b','active','discord:channel','user-main','lineage-b2',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('lineage-b:ab','lineage-a1'),('lineage-b:ab','lineage-b1'),('lineage-b:ab','lineage-a2'),('lineage-b:ab','lineage-b2'),('lineage-b:user','lineage-b2'),('lineage-b:user','lineage-u1'),('lineage-b:user','lineage-b3')");
+
+    const input = agentCoreInputFixture();
+    input.run = { runId: "lineage-run", eventId: "lineage-event", agentId: "lineage-b", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "lineage-b", version: 1 };
+    input.state = { ...input.state, agentId: "lineage-b", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "lineage-b", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["lineage-event", "lineage-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "lineage-message", agentId: "lineage-b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "同じpairへ戻る返信", senderKind: "peer", addressing: "direct", peerName: "lineage-a", subjectId: "lineage-a", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "lineage-message", referencedMessageId: "lineage-b3" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(run).not.toHaveBeenCalled();
+    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations WHERE agent_id='lineage-b' ORDER BY id")).rows).toEqual([{ id: "lineage-b:ab" }, { id: "lineage-b:user" }]);
+    expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='lineage-b'")).rowCount).toBe(0);
+  });
 });

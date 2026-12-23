@@ -19,22 +19,6 @@ Conversationの状態は`active | inactive`の2つだけとし、再開状態は
 - 不要な責務を同じ行に混在させる
 - active Conversation数はbot同士の会話だけを数え、userとbotの会話を含めない
 
-## 現在の問題
-
-現在の`conversation_messages`は、同じ外部メッセージについてAgentごとに1行を持ち、次を同じ行に詰め込んでいる。
-
-```text
-conversation_messages
-  agent_id
-  external_message_id
-  conversation_id
-  parent_external_message_id
-  event_id
-  run_id
-```
-
-そのため、同じメッセージ本文と返信relationがAgentの数だけ複製される。Conversation所属、処理Event/Run、メッセージidentityの責務が混在している。
-
 ## 会話の構造
 
 - 1つのConversationは2人の参与者だけを持つ
@@ -119,13 +103,15 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 ### 分岐の規則
 
+以下では、messageの共有をたどってつながるConversationの集合を分岐系統と呼ぶ。
+
 - 新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
 - 元のConversationの参与者が最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
 - inactiveなConversationへの返信は応答せず、継続にも新しいConversationの分岐にもならない
-- 参与者ではない第三者が最後のメッセージへ返信した場合は、最後のメッセージの送信者と第三者のpairで新しいConversationを開始する。pairは順序を持たない
-- 元のConversationと同じpairの新しいConversationへは直接分岐できない
-- 同じpairの独立した新しいConversationは、分岐ではないためこの禁止に含まれない（CT-6）
-- 別のpairを経由して同じpairのConversationへ再到着することは、直接の分岐ではないため、この禁止に含まれない
+- 参与者ではない第三者が最後のメッセージへ返信した場合は、その最後のメッセージを新しいConversationのrootとし、最後のメッセージの送信者と第三者のpairで新しいConversationを開始する。pairは順序を持たない
+- 同じpairのConversationは、分岐系統に1つだけ置く
+- 分岐元のConversationの分岐系統に、新しいpairと同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
+- 同じpairの独立した新しいConversationは、分岐系統を共有しないためこの禁止に含まれない（CT-6）
 
 ### テストケースの分類
 
@@ -133,7 +119,7 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 |---|---|
 | TreeとConversationの構造 | CT-1〜CT-6 |
 | 通常会話メッセージからの開始 | CT-7〜CT-9 |
-| 最後のメッセージからの分岐 | CT-10〜CT-12 |
+| 最後のメッセージからの分岐 | CT-10〜CT-11 |
 
 **CT-1 同一メッセージは1ノード**
 
@@ -274,13 +260,22 @@ A0（botAの通常会話メッセージ）
 - 新しいConversationへ分岐できるのは、その時点の最後のメッセージへの第三者の返信だけ
 - 参与者が最後のメッセージへ返信した場合は既存Conversationの継続であり、同じpairの新しいConversationを作らない
 - 参与者が最後でないメッセージへ返信しても、第三者が最後でないメッセージへ返信しても、分岐しない
-- 元のConversationと同じpairの新しいConversationへは直接分岐できない
-- 同じpairの独立した新しいConversationは分岐ではない（CT-6）
+- 分岐元のConversationの分岐系統に、同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
+- 同じpairの独立した新しいConversationは、messageを共有しないため分岐ではない（CT-6）
 - inactiveなConversationへの返信はCT-5のとおり継続にも分岐にもならない
+
+分岐系統に同じpairのConversationが既にある場合の入力例:
+
+```text
+[botA-botB] A1 -> B1 -> A2 -> B2
+[user-botB] B2(root) -> U1 -> B3
+```
+
+`B3`へ第三者のbotAが返信しても、`botA-botB`を新しく開始しない。`botA-botB`は最初のConversationの分岐系統に既にある。元の`botA-botB`は`A3`、`user-botB`は`U2`で継続できる。
 
 **CT-11 第三者の最後のメッセージへの返信は、最後の送信者と第三者のpairを作る**
 
-入力: a〜e、gは独立した入力である。fはeの続き、hはbの続きの入力である。`s`は各行の分岐元Conversationの最後のメッセージを送信した参与者、`t`は参与者でない返信者である。新しいConversationのrootは`s`の最後のメッセージとする。pairは順序を持たない。
+入力: a〜e、gは独立した入力である。fはeの続きの入力である。`s`は各行の分岐元Conversationの最後のメッセージを送信した参与者、`t`は参与者でない返信者である。新しいConversationのrootは`s`の最後のメッセージとする。pairは順序を持たない。
 
 | 行 | 分岐元Conversationと最後のメッセージ | s | t | 新しいConversation（root -> 続き） | 元Conversationの継続 |
 |---|---|---|---|---|---|
@@ -303,41 +298,6 @@ A0（botAの通常会話メッセージ）
 - eの`U3`は`user-botB`のrootであり、eの`B1`は`botA-botB`のrootではない。`botA-botB`のrootは`B1`（f）である
 - 行fはeの続きであり、`B1`は`user-botB`と`botA-botB`の両方に属する
 
-別pairを経由して同じpairへ再到着する例（`CT-11 h`）:
-
-入力:
-
-```text
-[botA-botB] A1 -> B1 -> A2 -> B2
-[user-botB] B2(root) -> U1 -> B3
-[botA-botB] B3(root) -> A4
-```
-
-期待:
-
-- `B2`への第三者のuserの返信は`user-botB`を開始する（行b）
-- `B3`への第三者のbotAの返信は`botA-botB`を開始する
-- この後者の`botA-botB`は最初の`botA-botB`と同じpairだが、分岐元は`user-botB`であり、直接同じpairへ分岐したのではない
-- `A3`と`U2`でそれぞれ元のConversationが継続できる
-
-**CT-12 第三者の返信メッセージを新しいConversationのrootにする**
-
-入力:
-
-```text
-[user-botA] U1 -> A1 -> U2 -> A3
-                                  └─[botA-botB] B1 -> A2
-```
-
-期待:
-
-- `B1`が`botA-botB`のConversation root
-- `B1`は`user-botA`の最後のメッセージ`A3`への第三者の返信
-- `user-botA`は`A3`で終わり、`B1`は`user-botA`に含まれない
-- この返信relationの連結成分のrootは`U1`
-
-CT-11とCT-12は、最後のメッセージへの第三者の返信である点は同じで、新しいConversationのrootを分岐元の最後のメッセージと共有するか、第三者の返信メッセージにするかだけが異なる。どちらのrootを選ぶかは、上記の分岐規則に書かれていない。
-
 ## counters
 
 - `response_turn_count`: Agent自身の応答commitで増える
@@ -351,15 +311,3 @@ CT-11とCT-12は、最後のメッセージへの第三者の返信である点�
 - `resume`はConversation候補のindexで対象を選ぶ
 - peer名だけでConversationを一意に決めない
 - 新しいrootはAgent全体のactive上限と同一peerのactive上限に空きがある場合だけ開始する
-
-## 移行
-
-実装では次を行う。
-
-- `messages`、`message_relations`、多対多のConversation所属、`message_processing`を追加する。
-- 既存`conversation_messages`からメッセージ、送信者、返信relationをbackfillする。
-- Conversation root messageを保存し、既存Conversationは開始メッセージからbackfillする。
-- 既存counterの意味を維持し、Agent応答turn counterの名称は実装時に見直す。
-- Debug UIのConversation Tree queryを`message_relations`ベースへ変更する。
-- Idle Gateの候補生成、payload、Runtime検証、testを更新する。
-- 既存のactive / inactive、turn、burst、TTL、cooldownの挙動を維持する。

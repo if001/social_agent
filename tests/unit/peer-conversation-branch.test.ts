@@ -38,4 +38,8 @@ describe("peer conversation branch", () => {
   it("AC-33, FR-125: blocks a third party's new Conversation when capacity is full", () => {
     expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: true, activePeerConversationCount: 2, maxActive: 2 })).toBe("blocked");
   });
+
+  it("CT-10, AC-33, FR-125: blocks a third party when the same pair already exists in the branch family", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "active", senderIsParticipant: false, targetIsLastMessage: true, pairAlreadyInBranch: true, activePeerConversationCount: 1, maxActive: 2 })).toBe("blocked");
+  });
 });

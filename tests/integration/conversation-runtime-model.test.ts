@@ -48,4 +48,19 @@ describeDatabase("conversation runtime model", () => {
     expect(candidates).toHaveLength(1);
     expect(candidates[0]).toMatchObject({ conversationId: "a:resume", peerAgentId: "b", replyTo: "resume-last", lastMessage: { sender: "counterpart", content: "続きがある" } });
   });
+
+  it("CT-10, AC-33, FR-125: checks the same pair only inside Conversations connected by shared messages", async () => {
+    await database.prepare();
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    await database.pool.query("INSERT INTO app.agent_families(id,name) VALUES ('lineage-family','Lineage')");
+    await database.pool.query("INSERT INTO app.agents(id,family_id) VALUES ('a','lineage-family')");
+    await database.pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('lineage-old-root','a',$1),('lineage-shared','b',$2),('lineage-source-user','user-main',$3),('lineage-source-last','b',$4),('lineage-other-root','a',$1),('lineage-other-last','c',$2),('lineage-independent-root','a',$1),('lineage-independent-last','b',$2)", [now, new Date(now.getTime() + 1_000), new Date(now.getTime() + 2_000), new Date(now.getTime() + 3_000)]);
+    await database.pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('a:ancestor','a','active','discord:channel','b','lineage-old-root',$1,$1),('a:source','a','active','discord:channel','user-main','lineage-shared',$1,$1),('a:other','a','active','discord:channel','c','lineage-other-root',$1,$1),('a:independent','a','active','discord:channel','b','lineage-independent-root',$1,$1)", [now]);
+    await database.pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('a:ancestor','lineage-old-root'),('a:ancestor','lineage-shared'),('a:source','lineage-shared'),('a:source','lineage-source-user'),('a:source','lineage-source-last'),('a:other','lineage-other-root'),('a:other','lineage-other-last'),('a:independent','lineage-independent-root'),('a:independent','lineage-independent-last')");
+
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(database.pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
+    await expect(persistence.conversationBranchContainsPair("a", "a:source", "b")).resolves.toBe(true);
+    await expect(persistence.conversationBranchContainsPair("a", "a:other", "b")).resolves.toBe(false);
+    await expect(persistence.conversationBranchContainsPair("a", "a:source", "c")).resolves.toBe(false);
+  });
 });

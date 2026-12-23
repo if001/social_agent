@@ -59,6 +59,7 @@ export interface RuntimePersistence {
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
   conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null } | undefined>;
+  conversationBranchContainsPair?(agentId: string, conversationId: string, counterpartSubjectId: string): Promise<boolean>;
   normalMessageByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
@@ -231,16 +232,25 @@ export class AgentRuntime {
       const targetIsLastMessage = replied !== undefined && replied.lastMessageId === repliedTo;
       const mayCreateNew = !(targetConversationStatus === "active" && senderIsParticipant && targetIsLastMessage) && event.payload.senderKind === "peer";
       const activeCount = mayCreateNew && this.options.persistence.activePeerConversationCount !== undefined ? await this.options.persistence.activePeerConversationCount(event.agentId) : 0;
+      const pairAlreadyInBranch = replied !== undefined && targetConversationStatus === "active" && targetIsLastMessage && senderSubjectId !== undefined && !senderIsParticipant
+        ? (await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, senderSubjectId)) ?? false
+        : false;
       const branch = decidePeerConversationBranch({
         ...(targetConversationStatus === undefined ? {} : { targetConversationStatus }),
         ...(replied === undefined ? {} : { senderIsParticipant, targetIsLastMessage }),
         activePeerConversationCount: activeCount,
+        pairAlreadyInBranch,
         ...(event.payload.senderKind === "peer" && this.options.peerConversationMaxActive !== undefined ? { maxActive: this.options.peerConversationMaxActive } : {})
       });
       if (branch === "blocked") {
-        eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: replied?.id, repliedTo, targetConversationStatus });
+        eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: replied?.id, repliedTo, targetConversationStatus, pairAlreadyInBranch });
         const blockedInput = { ...input, conversation: undefined };
-        return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, targetConversationStatus === "inactive" ? "返信先Conversationがinactiveのため、新しい会話を開始しない" : "Conversationの途中分岐またはactive上限のため返信しない");
+        const blockedReason = targetConversationStatus === "inactive"
+          ? "返信先Conversationがinactiveのため、新しい会話を開始しない"
+          : pairAlreadyInBranch
+            ? "同じpairのConversationが分岐系統に既にあるため、新しい会話を開始しない"
+            : "Conversationの途中分岐またはactive上限のため返信しない";
+        return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, blockedReason);
       }
       if (branch === "continue" && replied !== undefined) {
         input = { ...input, conversation: { status: "active", ...(typeof event.payload.peerName === "string" ? { counterpart: event.payload.peerName } : {}) } };
