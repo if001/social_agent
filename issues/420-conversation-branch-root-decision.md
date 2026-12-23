@@ -32,8 +32,8 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
-| MODIFIED | FR-125 | 分岐先のrootを分岐元の最後のメッセージとし、pairを最後の送信者と第三者のpairにし、分岐系統に同じpairのConversationがある場合は分岐しない | docs/D2/REQUIREMENTS.md |
-| MODIFIED | AC-33 | 分岐先のroot、pairの参与者、同じpairのConversationがある場合の分岐禁止を確認する | docs/D2/REQUIREMENTS.md |
+| MODIFIED | FR-125 | 分岐先のrootを分岐元の最後のメッセージとし、pairを最後の送信者と第三者のpairにし、同じAgentの分岐系統に同じpairのConversationがある場合は分岐しない | docs/D2/REQUIREMENTS.md |
+| MODIFIED | AC-33 | 分岐先のroot、pairの参与者、同じAgentのConversationに同じpairがある場合の分岐禁止を確認する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | AC-38 | CT-1〜CT-11へ更新する | docs/D2/REQUIREMENTS.md |
 | MODIFIED | ADR-26 | 分岐先のrootと同一pair再入禁止を反映する | docs/D2/ARCHITECTURE.md |
 | MODIFIED | DD-01 | 分岐規則とCT-1〜CT-11のケースを更新し、不要な2節を削除する | docs/D2/detailed-design/conversation-message-model.md |
@@ -70,7 +70,7 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 ## Scope
 
 - D2の分岐規則、要件、受入条件、アーキテクチャ決定、test戦略を更新する。
-- Conversation分岐の判定で、分岐元とmessageを共有するConversation群に同じpairのConversationがあれば新しいConversationを作らない。
+- Conversation分岐の判定で、分岐元とmessageを共有する同じAgentのConversation群に同じpairのConversationがあれば新しいConversationを作らない。
 - CT-11hで示した分岐が発生しないことを、Unit/Integration testで確認する。
 - 同じpairの独立した新規Conversationが引き続き許可されることを確認する。
 - 詳細設計から「現在の問題」「移行」を削除する。
@@ -86,12 +86,16 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 
 - rootは`conversation.root_message_id`が指すmessage。共有rootは、元Conversationの最後のmessageを新しいConversationの最初のmessageとしても含めることである。
 - 分岐系統は、messageを共有するConversationのまとまりとする。一方のpairが同じでもmessageを共有しない独立したConversationは含めない。
-- same-pairの検出は、分岐元のConversationから共有messageをたどったConversation群のうち、所有者と相手の集合が新しいpairと一致するConversationを確認する。pairは順序を持たない。
+- same-pairの検出は、分岐元のConversationから共有messageをたどったConversation群のうち、現在のAgentが所有し、所有者と相手の集合が新しいpairと一致するConversationを確認する。pairは順序を持たない。
+- ConversationはAgentごとに独立した状態を持つため、別のAgentが持つ同じpairのConversationは重複としない。同じpair・同じmessageを共有するAgentごとのConversation stateは許容する。
 - 同じpairの履歴は、participantが最後のmessageへ返信して継続する場合は禁止しない。第三者の返信で新しいConversationを作る場合だけ確認する。
 - 分岐先のpairは最後のmessageの送信者と第三者で作る。現在のAgentがそのpairの参与者でない場合は、そのAgentは新しいConversationを開始しない。
 - `conversationByExternalMessage`は最後のmessageの送信者IDも返す。pairの判定に現在のAgentやcounterpartを使わず、最後の送信者から計算する。
 - 分岐前の最後のmessageが現在のAgent以外の送信者であることを確認するintegration testと、messageを共有しない独立したsame pairでは分岐できるintegration testを追加した。
-- 分岐元を現在のAgent所有のConversationだけに限定せず、shared messageから他Agent所有のConversationも探す。返す結果へ所有者IDを追加し、pair=`{owner, counterpart}`を再利用する。ただし他Agent所有Conversationを使えるのは、現在のAgentがそのpairのparticipantでない場合だけにし、participantの継続は自分のConversation rowで解決する。
+- 分岐元を現在のAgent所有のConversationだけに限定せず、shared messageから他Agent所有のConversationも探す。返す結果へ所有者IDを追加し、pair=`{owner, counterpart}`を再利用する。
+- 他Agent所有Conversationは、現在のAgentがpairのparticipantでない場合は第三者の分岐元として使う。現在のAgentがparticipantの場合はそのrowを継続に使わず、自分のConversation rowで解決する。
+- 現在のAgentがparticipantで自分のrowがない場合は、activeで相手participantからの通常メッセージ返信なら自分のConversation stateを開始する。inactiveまたは第三者への新しいpairになる返信はblockする。
+- 候補が複数ある場合は、現在のAgentと送信者の両方をparticipantに含むConversationを優先する。
 - 現在のAgentが分岐元のparticipantでない場合は、event senderが最後のmessageの送信者であるときに現在のAgentを第三者として扱い、pair=`{lastSender, currentAgent}`で開始する。所有者のためだけの属性や参与者一覧は追加しない。
 - `senderIsParticipant`入力を、現在のAgentのConversationをparticipantが継続するかどうかを表す`participantReply`へ改名した。
 - CT-9で他Agentが作ったConversationへfallbackして継続を壊さないよう、参加者としての継続を確認するtestと、第三者が作ったpairへ最後の送信者側のAgentが自分のConversationを開始できるtestを追加した。
@@ -101,14 +105,15 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 ## Acceptance criteria
 
 - [ ] AC-420-1: 分岐先のrootは分岐元の最後のメッセージとし、CT-12が正の文書とtest matrixから削除されている。
-- [ ] AC-420-2: 分岐系統に同じpairのConversationが既にある場合、第三者の返信でも新しいConversationを開始しない。CT-11hの分岐が起きないことをtestで確認する。
+- [ ] AC-420-2: 分岐元のConversationを所有するAgentの分岐系統に同じpairのConversationが既にある場合、第三者の返信でも新しいConversationを開始しない。CT-11hの分岐が起きないことをtestで確認する。
 - [ ] AC-420-3: messageを共有しない同じpairの独立した新しいConversationは、引き続き許可される。
 - [ ] AC-420-4: `conversation-message-model.md`から「現在の問題」「移行」の見出しと本文が削除されている。
 - [ ] AC-420-5: 差分の各IDと影響範囲の「更新する」項目が正の文書に反映され、CT範囲がCT-1〜CT-11で一致する。
 - [ ] AC-420-6: 追加・変更したtest、型検査、ID検査が成功し、spec-analyze changeでCRITICAL/HIGHがない。
 - [ ] AC-420-7: 新しいpairは最後のメッセージの送信者と第三者のpairであり、現在のAgentがそのpairに含まれない場合は新しいConversationを開始しない。
 - [ ] AC-420-8: 最後のメッセージの送信者が別の主体で、現在のAgentが第三者tとして返信する場合も、pair `{s,t}`、root=最後のメッセージ、所有者=tのConversationを開始できる。
-- [ ] AC-420-9: 現在のAgentが分岐元Conversationのparticipantである場合、他Agent所有のConversationへfallbackせず、自分のConversationで継続または拒否する。
+- [ ] AC-420-9: 現在のAgentが分岐元Conversationのparticipantである場合、他Agent所有のConversationを継続に使わず、自分のConversationで継続または拒否する。
+- [ ] AC-420-10: 現在のAgentがparticipantで自分のConversation rowがない場合、activeな同一pairの通常メッセージ開始だけを許可し、inactiveまたは第三者への新しいpairになる返信はblockする。
 
 ## Tests
 
@@ -119,6 +124,8 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - `tests/integration/conversation-branch.test.ts`: CT-11, AC-33, FR-125: starts the pair when the current Agent is the third party replying to another Agent's Conversation
 - `tests/integration/conversation-branch.test.ts`: CT-11, AC-33, FR-125: lets the last sender bot start its own Conversation after the third-party Agent opens the pair
 - `tests/integration/conversation-normal-message.test.ts`: CT-9, AC-33, FR-125: lets the other bot start its own Conversation after a bot replies to a normal message
+- `tests/integration/conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party reply to an earlier message of another Agent's Conversation
+- `tests/integration/conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party reply when the other Agent's Conversation with this Agent is inactive
 - `tests/integration/conversation-runtime-model.test.ts`: CT-10, AC-33, FR-125: checks the same pair only inside Conversations connected by shared messages
 - `tests/unit/peer-conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party branch when the new pair does not contain this Agent
 - 既存のthird-party branch testで、分岐系統に同じpairがなければ新しいConversationを開始できることを確認する

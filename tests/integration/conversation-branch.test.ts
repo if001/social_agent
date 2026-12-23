@@ -220,4 +220,54 @@ describeDatabase("peer conversation branch guard", () => {
       { id: "follow-s:internal:follow-s-message", root_message_id: "follow-last", counterpart_subject_id: "follow-t" }
     ]);
   });
+
+  it("CT-10, AC-33, FR-125: blocks a third-party reply to an earlier message of another Agent's Conversation", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('foreign-family','Foreign')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('foreign-a','foreign-family'),('foreign-b','foreign-family'),('foreign-c','foreign-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('foreign-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('foreign-m','foreign-a',$1),('foreign-n','foreign-b',$2)", [new Date(now.getTime() - 1000), now]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('foreign-b:pair','foreign-b','active','discord:channel','foreign-a','foreign-m',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('foreign-b:pair','foreign-m'),('foreign-b:pair','foreign-n')");
+    const input = agentCoreInputFixture();
+    input.run = { runId: "foreign-run", eventId: "foreign-event", agentId: "foreign-a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "foreign-a", version: 1 };
+    input.state = { ...input.state, agentId: "foreign-a", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "foreign-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["foreign-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "foreign-a-message", agentId: "foreign-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "過去への返信", senderKind: "peer", addressing: "direct", peerName: "foreign-c", subjectId: "foreign-c", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "foreign-a-message", referencedMessageId: "foreign-m" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(run).not.toHaveBeenCalled();
+    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations ORDER BY id")).rows).toEqual([{ id: "foreign-b:pair" }]);
+  });
+
+  it("CT-10, AC-33, FR-125: blocks a third-party reply when the other Agent's Conversation with this Agent is inactive", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('foreign-family','Foreign')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('foreign-a','foreign-family'),('foreign-b','foreign-family'),('foreign-c','foreign-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('foreign-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('foreign-m','foreign-a',$1),('foreign-n','foreign-b',$2)", [new Date(now.getTime() - 1000), now]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('foreign-b:pair','foreign-b','inactive','discord:channel','foreign-a','foreign-m',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('foreign-b:pair','foreign-m'),('foreign-b:pair','foreign-n')");
+    const input = agentCoreInputFixture();
+    input.run = { runId: "foreign-run", eventId: "foreign-event", agentId: "foreign-a", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "foreign-a", version: 1 };
+    input.state = { ...input.state, agentId: "foreign-a", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "foreign-a", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["foreign-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "foreign-a-message", agentId: "foreign-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "inactiveへの返信", senderKind: "peer", addressing: "direct", peerName: "foreign-c", subjectId: "foreign-c", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "foreign-a-message", referencedMessageId: "foreign-m" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "no-external-action" });
+    expect(run).not.toHaveBeenCalled();
+    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations ORDER BY id")).rows).toEqual([{ id: "foreign-b:pair" }]);
+  });
 });

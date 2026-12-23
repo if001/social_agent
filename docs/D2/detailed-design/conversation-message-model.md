@@ -103,7 +103,7 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 ### 分岐の規則
 
-以下では、messageの共有をたどってつながるConversationの集合を分岐系統と呼ぶ。
+以下では、messageの共有をたどってつながるConversationの集合を分岐系統と呼ぶ。同じpairの重複は、同じAgentが持つConversationだけを対象に判定する。別のAgentが同じpairのConversationを持っていても、そのAgentのConversationの重複とは扱わない。
 
 - 新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
 - 元のConversationの参与者が最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
@@ -112,8 +112,9 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 - 新しいConversationを開始するAgentは、そのpairの参与者でなければならない
 - 分岐元のConversationが属するAgentと、新しいConversationを開始するAgentは同じでなくてよい
 - 最後のメッセージの送信者が現在のAgentでない場合でも、新しく開始するConversationのpairは最後のメッセージの送信者と第三者のpairとする
-- 同じpairのConversationは、分岐系統に1つだけ置く
-- 分岐元のConversationの分岐系統に、新しいpairと同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
+- 同じpairのConversationは、Agentごとの分岐系統に1つだけ置く
+- 分岐元のConversationを所有するAgentの分岐系統に、新しいpairと同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
+- 別のAgentが所有する同じpairのConversationは、この禁止に含めない
 - 同じpairの独立した新しいConversationは、分岐系統を共有しないためこの禁止に含まれない（CT-6）
 
 ### テストケースの分類
@@ -263,11 +264,11 @@ A0（botAの通常会話メッセージ）
 - 新しいConversationへ分岐できるのは、その時点の最後のメッセージへの第三者の返信だけ
 - 参与者が最後のメッセージへ返信した場合は既存Conversationの継続であり、同じpairの新しいConversationを作らない
 - 参与者が最後でないメッセージへ返信しても、第三者が最後でないメッセージへ返信しても、分岐しない
-- 分岐元のConversationの分岐系統に、同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
+- 分岐元のConversationを所有するAgentの分岐系統に、同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
 - 同じpairの独立した新しいConversationは、messageを共有しないため分岐ではない（CT-6）
 - inactiveなConversationへの返信はCT-5のとおり継続にも分岐にもならない
 
-分岐系統に同じpairのConversationが既にある場合の入力例:
+分岐元のConversationを所有するAgentの分岐系統に同じpairのConversationが既にある場合の入力例:
 
 ```text
 [botA-botB] A1 -> B1 -> A2 -> B2

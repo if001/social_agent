@@ -61,8 +61,6 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       .from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
       .where(eq(conversationMessages.messageId, externalMessageId)).orderBy(desc(conversations.updatedAt));
     const ownRows = allRows.filter((row) => row.ownerAgentId === agentId);
-    // Another Agent's Conversation is a branch source only for a third party. A participant uses their own row.
-    if (ownRows.length === 0 && allRows.some((row) => row.counterpartSubjectId === agentId)) return undefined;
     const rows = ownRows.length > 0 ? ownRows : allRows;
     if (rows.length === 0) return undefined;
     const targets = await Promise.all(rows.map(async (row) => {
@@ -71,9 +69,12 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       return { ...row, lastMessageId: last?.id ?? null, lastMessageSenderId: last?.senderId ?? null };
     }));
     const participant = senderSubjectId === undefined ? undefined : targets.find((row) => (row.ownerAgentId === senderSubjectId || row.counterpartSubjectId === senderSubjectId) && row.status === "active") ?? targets.find((row) => row.ownerAgentId === senderSubjectId || row.counterpartSubjectId === senderSubjectId);
+    const containsParticipant = (row: (typeof targets)[number], subjectId: string): boolean => row.ownerAgentId === subjectId || row.counterpartSubjectId === subjectId;
+    const foreignParticipantRows = targets.filter((row) => containsParticipant(row, agentId));
+    const rowsWithCurrentAndSender = senderSubjectId === undefined ? [] : foreignParticipantRows.filter((row) => containsParticipant(row, senderSubjectId));
     const chosen = ownRows.length > 0
       ? participant ?? targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? targets.find((row) => row.status === "active") ?? targets[0]
-      : targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? participant ?? targets.find((row) => row.status === "active") ?? targets[0];
+      : rowsWithCurrentAndSender.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? rowsWithCurrentAndSender.find((row) => row.status === "active") ?? rowsWithCurrentAndSender[0] ?? foreignParticipantRows.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? foreignParticipantRows.find((row) => row.status === "active") ?? foreignParticipantRows[0] ?? targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? targets.find((row) => row.status === "active") ?? targets[0];
     if (chosen === undefined) return undefined;
     return { id: chosen.id, status: chosen.status === "active" ? "active" as const : "inactive" as const, ownerAgentId: chosen.ownerAgentId, counterpartSubjectId: chosen.counterpartSubjectId, lastMessageId: chosen.lastMessageId, lastMessageSenderId: chosen.lastMessageSenderId };
   }
@@ -84,12 +85,13 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   }
 
   async conversationBranchContainsPair(agentId: string, conversationId: string, counterpartSubjectId: string): Promise<boolean> {
+    // A Conversation state is Agent-owned, so only the current Agent's states can duplicate its pair.
     const seen = new Set<string>([conversationId]);
     let frontier = [conversationId];
     while (frontier.length > 0) {
       const group = await this.database.db.select({ ownerId: conversations.agentId, counterpartId: conversations.counterpartSubjectId })
         .from(conversations).where(inArray(conversations.id, frontier));
-      if (group.some((row) => (row.ownerId === agentId && row.counterpartId === counterpartSubjectId) || (row.ownerId === counterpartSubjectId && row.counterpartId === agentId))) return true;
+      if (group.some((row) => row.ownerId === agentId && row.counterpartId === counterpartSubjectId)) return true;
       const messageRows = await this.database.db.select({ messageId: conversationMessages.messageId })
         .from(conversationMessages).where(inArray(conversationMessages.conversationId, frontier));
       const messageIds = [...new Set(messageRows.map((row) => row.messageId))];

@@ -217,7 +217,21 @@ export class AgentRuntime {
     if (event.kind === "message-received" && this.options.persistence.conversationByExternalMessage !== undefined) {
       const replyContext = typeof event.payload.replyContext === "object" && event.payload.replyContext !== null ? event.payload.replyContext as Record<string, unknown> : undefined;
       const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
-      const replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
+      let replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
+      if (replied !== undefined && replied.ownerAgentId !== event.agentId) {
+        const sourceParticipants = [replied.ownerAgentId, replied.counterpartSubjectId];
+        if (sourceParticipants.includes(event.agentId)) {
+          const senderIsOtherSourceParticipant = senderSubjectId !== undefined && senderSubjectId !== event.agentId && sourceParticipants.includes(senderSubjectId);
+          if (replied.status === "active" && senderIsOtherSourceParticipant) {
+            eventLogger.log("info", "peer_conversation.foreign_participant_mirror_start", { conversationId: replied.id, repliedTo });
+            replied = undefined;
+          } else {
+            eventLogger.log("info", "peer_conversation.foreign_participant_rejected", { conversationId: replied.id, repliedTo, status: replied.status, senderSubjectId });
+            const blockedInput = { ...input, conversation: undefined };
+            return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, replied.status === "inactive" ? "返信先Conversationがinactiveのため、新しい会話を開始しない" : "participantのConversationへの分岐のため返信しない");
+          }
+        }
+      }
       if (repliedTo !== undefined && replied === undefined) {
         const normalParent = await this.options.persistence.normalMessageByExternalMessage?.(event.agentId, repliedTo);
         if (normalParent === undefined || normalParent.senderId !== event.agentId) {
