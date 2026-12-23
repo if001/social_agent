@@ -93,3 +93,5 @@ Conversation TreeのテストケースはCT-1〜CT-19まで追加され、通常
   - 分岐後も元Conversationをparticipantの返信で継続できること
 - 現在の組み合わせでは「直接同じpairへの分岐禁止」は、最後の送信者sと真の第三者tからpair={s,t}を作る規則から自動的に従う。明記して損はない。
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-419.md`
+- spec-analyze: `docs/work/analyze/2026-12-23-419-change.md`
+- rootの選び方などの未決はIssue 420として切り出した。
