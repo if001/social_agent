@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, AC-38]
@@ -68,11 +68,11 @@ CT-13で始まったuser-botA会話の後に、最後のmessageから新しいCo
 
 ## Acceptance criteria
 
-- [ ] AC-417-1: CT-14はbot通常会話メッセージ→bot返信だけを扱い、user通常会話メッセージ→bot返信はCT-6を参照する。
-- [ ] AC-417-2: CT-15、CT-16、CT-17が会話ツリーの図と期待結果を持つ。
-- [ ] AC-417-3: 通常会話メッセージから始まるstartの分類と、通常会話から始まった会話の継続・分岐規則が明記される。
-- [ ] AC-417-4: CT-15〜17のConversation Tree構造testが独立して成功する。
-- [ ] AC-417-5: CT-1〜CT-17の参照が正の文書とtest名で一致する。
+- [x] AC-417-1: CT-14はbot通常会話メッセージ→bot返信だけを扱い、user通常会話メッセージ→bot返信はCT-6を参照する。
+- [x] AC-417-2: CT-15、CT-16、CT-17が会話ツリーの図と期待結果を持つ。
+- [x] AC-417-3: 通常会話メッセージから始まるstartの分類と、通常会話から始まった会話の継続・分岐規則が明記される。
+- [x] AC-417-4: CT-15〜17のConversation Tree構造testが独立して成功する。
+- [x] AC-417-5: CT-1〜CT-17の参照が正の文書とtest名で一致する。
 
 ## Tests
 
@@ -85,5 +85,6 @@ CT-13で始まったuser-botA会話の後に、最後のmessageから新しいCo
 - CT-15〜CT-17はConversation Treeの構造Unit testだけを追加する。Runtimeの新しい分岐実装はScope外とする。
 - AC-38のUnit / Integration / SystemはCT集合の各層でのTraceを指し、各CTを全層でtestする意味ではない。CT-15〜17はTree構造のUnit testで確認する。CT-15〜17のRuntime分岐実装はScope外とする。
 - user通常会話メッセージへのbot返信を扱っていたtestはCT-14を名乗らないようにした。CT-14を名乗るtestはbot通常会話メッセージへのbot返信に限定した。
-- 検証: `./node_modules/.bin/tsc --noEmit`成功、対象Unit 17件成功、全Unit 70ファイル・495件成功。
+- 検証: `./node_modules/.bin/tsc --noEmit`成功、対象Unit 17件成功、全Unit 70ファイル・495件成功、対象System 11件成功、対象Integration 4件成功。
+- trace_checkのERROR 3件・WARN 15件は既存の別Issue・既存test由来。今回の変更ファイルにはない。
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-417.md`
