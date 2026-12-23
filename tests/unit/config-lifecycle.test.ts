@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { Pool } from "pg";
 
 import { ProcessLifecycle } from "../../src/bootstrap/lifecycle.js";
@@ -32,29 +32,26 @@ describe("configuration and lifecycle", () => {
     await scope.close();
   });
 
-  it("FR-6, FR-7: validates the committed Initial Self files", async () => {
-    const [ao, aka, shiro] = await Promise.all([loadInitialSelfFile("config/initial-self/ao.yaml"), loadInitialSelfFile("config/initial-self/aka.yaml"), loadInitialSelfFile("config/initial-self/shiro.yaml")]);
-    const aspect = (value: Awaited<ReturnType<typeof loadInitialSelfFile>>, name: "character" | "values") => value.personModels.find(({ subjectId }) => subjectId === value.agent.id)?.aspects[name]?.summary ?? "";
-    expect(ao.family).toEqual(aka.family);
-    expect(ao.substrate?.continuity.body).toContain("器が変わっても自分は続く");
-    expect(aka.substrate?.continuity.memory).toContain("経験は器に依存しない");
-    expect(shiro.substrate?.continuity.tools).toContain("できることが変わっても自己は連続する");
-    expect(aspect(ao, "character")).not.toBe(aspect(aka, "character"));
-    expect(aspect(ao, "character")).toContain("坂本龍一");
-    expect(aspect(ao, "character")).toContain("試さずに分かったつもり");
-    expect(aspect(aka, "character")).toContain("エドワード・ホッパー");
-    expect(aspect(aka, "character")).toContain("根拠のない断定");
-    expect(aspect(ao, "character")).toContain("未来への期待を想像してわくわく");
-    expect(aspect(aka, "character")).toContain("道具扱い");
-    expect(aspect(shiro, "character")).toContain("アカには負けたくない");
-    expect(aspect(shiro, "character")).toContain("面白くない調べ物は後回し");
-    expect(aka.personModels).toEqual(expect.arrayContaining([expect.objectContaining({ subjectId: "shiro" }), expect.objectContaining({ subjectId: "user-main" })]));
-    expect(aka.substrate).toMatchObject({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { knowledge: "私のMemoryは他のAgentと共有されず、私の経験として残る" } });
-    expect(ao.attention).toMatchObject({ concern: 0.8 });
-    expect(aka.attention).toMatchObject({ basic: 0.9, person: 0.7 });
-    expect(shiro.attention).toMatchObject({ basic: 0.7, person: 0.8, concern: 0.35 });
-    expect(aspect(ao, "character")).not.toContain("問いを一つ選び");
-    expect(aspect(aka, "character")).not.toContain("複数の可能性を比べ");
+  it("FR-6, FR-7: loads Initial Self values from a test-only config", async () => {
+    const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
+    const fixture = `${cwd}/initial-self-fixture.yaml`;
+    await writeFile(fixture, `version: 1\nfamily:\n  id: fixture-family\n  name: Fixture Family\nagent:\n  id: fixture-agent\npersonModels:\n  - subjectId: fixture-agent\n    aspects:\n      character:\n        summary: テスト用の自己像\n      values:\n        summary: テスト用の価値\n  - subjectId: fixture-peer\n    aspects:\n      character:\n        summary: まだよく知らない相手\nattention:\n  name: 0.11\n  basic: 0.22\n  person: 0.33\n  concern: 0.44\n  breadth: 0.55\n  depth: 0.66\n  model: 0.77\n  basicRamp: 0.88\nsubstrate:\n  embodiment: software-agent\n  body:\n    form: software-process\n  continuity:\n    body: テスト用の身体の連続\n    model: テスト用の思考の連続\n    memory: テスト用の記憶の連続\n    tools: テスト用の道具の連続\n    knowledge: テスト用の知識の連続\ninitialState:\n  concerns: []\n`);
+    const loaded = await loadInitialSelfFile(fixture);
+    expect(loaded.family).toEqual({ id: "fixture-family", name: "Fixture Family" });
+    expect(loaded.agent).toEqual({ id: "fixture-agent" });
+    expect(loaded.personModels.find(({ subjectId }) => subjectId === "fixture-agent")?.aspects.character?.summary).toBe("テスト用の自己像");
+    expect(loaded.attention).toEqual({ name: 0.11, basic: 0.22, person: 0.33, concern: 0.44, breadth: 0.55, depth: 0.66, model: 0.77, basicRamp: 0.88 });
+    expect(loaded.substrate).toEqual({ embodiment: "software-agent", body: { form: "software-process" }, continuity: { body: "テスト用の身体の連続", model: "テスト用の思考の連続", memory: "テスト用の記憶の連続", tools: "テスト用の道具の連続", knowledge: "テスト用の知識の連続" } });
+    await scope.close();
+  });
+
+  it("FR-6, FR-7: loads every committed Initial Self file without asserting mutable values", async () => {
+    const directory = "config/initial-self";
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".yaml")).sort();
+    expect(files.length).toBeGreaterThan(0);
+    const loaded = await Promise.all(files.map((name) => loadInitialSelfFile(`${directory}/${name}`)));
+    expect(loaded.every(({ version }) => version === 1)).toBe(true);
+    expect(loaded.every(({ agent, personModels }) => personModels.some(({ subjectId }) => subjectId === agent.id))).toBe(true);
   });
 
   it("FR-28: loads a broad and duplicate-free exploration domain catalog", async () => {
