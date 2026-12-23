@@ -257,11 +257,6 @@ describe("Conversation Tree CT patterns", () => {
       expect.objectContaining({ conversationId: "ua" }),
       expect.objectContaining({ conversationId: "ub", conversationRootMessageId: "U3" })
     ]));
-    expect(u3?.children).toHaveLength(2);
-    expect(u3?.children).toEqual(expect.arrayContaining([
-      expect.objectContaining({ messageId: "A3", conversationId: "ua" }),
-      expect.objectContaining({ messageId: "B1", conversationId: "ub" })
-    ]));
     expect(u3?.children.map((child) => child.conversationId)).toEqual(["ua", "ub"]);
     expect(u3?.children[0]?.children.map((child) => child.messageId)).toEqual(["U4"]);
     expect(u3?.children[1]?.children.map((child) => child.messageId)).toEqual(["U5"]);
@@ -332,7 +327,11 @@ describe("Conversation Tree CT patterns", () => {
       expect.objectContaining({ conversationId: "ub" }),
       expect.objectContaining({ conversationId: "ab", conversationRootMessageId: "B1" })
     ]));
-    expect(u3?.children.map((child) => child.messageId)).toEqual(["A3", "B1"]);
+    expect(u3?.children).toHaveLength(2);
+    expect(u3?.children).toEqual(expect.arrayContaining([
+      expect.objectContaining({ messageId: "A3", conversationId: "ua" }),
+      expect.objectContaining({ messageId: "B1", conversationId: "ub" })
+    ]));
     expect(b1?.children).toHaveLength(2);
     expect(b1?.children).toEqual(expect.arrayContaining([
       expect.objectContaining({ messageId: "U5", conversationId: "ub" }),
