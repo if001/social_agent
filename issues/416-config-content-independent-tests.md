@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: done
 type: fix
 plan: []
 requirements: [FR-6, FR-7]
@@ -30,18 +30,20 @@ requires: agent
 - `config/initial-self/`の値の変更。
 - personaやBackground Experienceなど、別のテストが現在の設定内容を要件として確認している箇所の見直し。
 
-## Implementation notes
+## 実装メモ
 
 - テスト専用YAMLでは、attentionの各値、substrate、self person modelを固定値として指定し、`loadInitialSelfFile`が値を保持することを確認する。
 - 実configの確認は、`config/initial-self/`の`.yaml`を列挙してすべて読み込むだけにする。設定を追加・変更しても、スキーマ上妥当なら成功する。
 - テスト名では引き続きFR-6、FR-7を参照する。
+- コミット済みYAMLの確認は、ディレクトリ内の`.yaml`を列挙し、全件が`loadInitialSelfFile`でスキーマ検証を通ることを確認する形にした。
+- レビュー記録: `docs/work/reviews/2026-12-23-issue-416.md`
 
 ## Acceptance criteria
 
-- [ ] AC-416-1: config-lifecycle testは、コミット済みInitial Selfのattention値や本文を固定値として期待しない。
-- [ ] AC-416-2: テスト専用YAML fixtureで、attention、substrate、self person modelの指定値を`loadInitialSelfFile`が保持することを確認する。
-- [ ] AC-416-3: `config/initial-self/`の全YAMLが読み込めることを、個別の値に依存せず確認する。
-- [ ] AC-416-4: `config/initial-self/`と製品コードを変更せず、Unit test全体が成功する。
+- [x] AC-416-1: config-lifecycle testは、コミット済みInitial Selfのattention値や本文を固定値として期待しない。
+- [x] AC-416-2: テスト専用YAML fixtureで、attention、substrate、self person modelの指定値を`loadInitialSelfFile`が保持することを確認する。
+- [x] AC-416-3: `config/initial-self/`の全YAMLが読み込めることを、個別の値に依存せず確認する。
+- [x] AC-416-4: `config/initial-self/`と製品コードを変更せず、Unit test全体が成功する。
 
 ## Tests
 
