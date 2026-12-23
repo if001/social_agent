@@ -59,6 +59,7 @@ export interface RuntimePersistence {
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
   conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null } | undefined>;
+  normalMessageByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
@@ -217,9 +218,13 @@ export class AgentRuntime {
       const repliedTo = typeof replyContext?.referencedMessageId === "string" ? replyContext.referencedMessageId : undefined;
       const replied = repliedTo === undefined ? undefined : await this.options.persistence.conversationByExternalMessage(event.agentId, repliedTo, senderSubjectId);
       if (repliedTo !== undefined && replied === undefined) {
-        eventLogger.log("info", "peer_conversation.reply_parent_outside_conversations", { repliedTo });
-        const blockedInput = { ...input, conversation: undefined };
-        return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, "返信先messageがactive Conversationに含まれないため、新しい会話を開始しない");
+        const normalParent = await this.options.persistence.normalMessageByExternalMessage?.(event.agentId, repliedTo);
+        if (normalParent === undefined || normalParent.senderId !== event.agentId) {
+          eventLogger.log("info", "peer_conversation.reply_parent_outside_conversations", { repliedTo });
+          const blockedInput = { ...input, conversation: undefined };
+          return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, "返信先messageがactive Conversationに含まれないため、新しい会話を開始しない");
+        }
+        eventLogger.log("info", "peer_conversation.normal_message_parent", { repliedTo });
       }
       const targetConversationStatus = replied?.status;
       const senderIsParticipant = replied !== undefined && senderSubjectId !== undefined && replied.counterpartSubjectId === senderSubjectId;

@@ -260,7 +260,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-18 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | ownership、budget、旧後処理不在、call予算 |
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
-| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-12 |
+| AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-14 |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 
@@ -306,10 +306,12 @@ pnpm test:live
 | CT-10 | user-botをactive Conversation数に含めない |
 | CT-11 | inactiveなConversationのメッセージも返信ツリーに表示し、active数に含めない |
 | CT-12 | 第三者は最後のメッセージへ返信して新しい2人会話を開始できる |
+| CT-13 | 通常会話メッセージへのuser返信とbotの応答で、user-bot Conversationを開始する |
+| CT-14 | userまたはbotの通常会話メッセージへのbot返信で、Conversationを開始する |
 
 ## Release conditions
 
-Conversation変更では、ConversationがGoal / mode / Goal Compositionを持たず、thread、counterpart、root、turn、burst、cooldown、statusだけを保持することをunit / integrationで確認する。Conversationは2人の参与者が交互に発言し、途中で分岐せず、第三者が最後のメッセージから新しい2人会話を開始できることを確認する。active Conversation数はbot-bot Conversationだけを数え、user-bot Conversationを含めない。idleではIdleConversationGateの`ignore | initiate | resume`、resume時の次発言者が自分・24時間以内・maxTurns未満・cooldown外、Conversation単位のcandidateIndex、counterpart_subject_id解決を確認する。外部発話は既定2文以内・120文字以内、1メッセージ1論点、質問最大1件、長文例外の条件をprompt / skill testで確認する。peer directのcooldownはAgent Core前のQueueで遅延し、他のdue Eventを止めず、TTLが進むことを確認する。
+Conversation変更では、ConversationがGoal / mode / Goal Compositionを持たず、thread、counterpart、root、turn、burst、cooldown、statusだけを保持することをunit / integrationで確認する。Conversationは2人の参与者が交互に発言し、途中で分岐せず、第三者が最後のメッセージから新しい2人会話を開始できることを確認する。通常会話メッセージへの返信でも新しい2人会話を開始できることを確認する。active Conversation数はbot-bot Conversationだけを数え、user-bot Conversationを含めない。idleではIdleConversationGateの`ignore | initiate | resume`、resume時の次発言者が自分・24時間以内・maxTurns未満・cooldown外、Conversation単位のcandidateIndex、counterpart_subject_id解決を確認する。外部発話は既定2文以内・120文字以内、1メッセージ1論点、質問最大1件、長文例外の条件をprompt / skill testで確認する。peer directのcooldownはAgent Core前のQueueで遅延し、他のdue Eventを止めず、TTLが進むことを確認する。
 
 - 変更範囲に対応する自動suiteがすべて成功する。
 - schema、migration、repository、prompt、文書の用語と不変条件が一致する。
