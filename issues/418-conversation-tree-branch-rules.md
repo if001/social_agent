@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, AC-38]
@@ -72,11 +72,11 @@ Conversation Treeの分岐規則を次の2点で整理する。
 
 ## Acceptance criteria
 
-- [ ] AC-418-1: 分岐は最後のメッセージからだけ行い、直接同じparticipant pairへの分岐はできないことが正の文書に明記される。
-- [ ] AC-418-2: CT-8とCT-12の期待に、最後のメッセージ以外の拒否、participantの継続、第三者pairの規則が反映されている。
-- [ ] AC-418-3: CT-18で、user-botBのB1をrootにbotA-botBを開始できる。U3をrootにするbotA-botBは作らない。
-- [ ] AC-418-4: CT-19で、botA-botBの最後のbotAメッセージから第三者のuserがuser-botAを開始できる。
-- [ ] AC-418-5: CTの範囲とtest matrixがCT-1〜CT-19で一致し、Unit testが成功する。
+- [x] AC-418-1: 分岐は最後のメッセージからだけ行い、直接同じparticipant pairへの分岐はできないことが正の文書に明記される。
+- [x] AC-418-2: CT-8とCT-12の期待に、最後のメッセージ以外の拒否、participantの継続、第三者pairの規則が反映されている。
+- [x] AC-418-3: CT-18で、user-botBのB1をrootにbotA-botBを開始できる。U3をrootにするbotA-botBは作らない。
+- [x] AC-418-4: CT-19で、botA-botBの最後のbotAメッセージから第三者のuserがuser-botAを開始できる。
+- [x] AC-418-5: CTの範囲とtest matrixがCT-1〜CT-19で一致し、Unit testが成功する。
 
 ## Tests
 
