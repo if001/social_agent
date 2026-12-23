@@ -24,10 +24,10 @@ describeDatabase("conversation runtime model", () => {
     await database.pool.query("INSERT INTO app.message_relations(child_message_id,parent_message_id) VALUES ('pair-last','pair-mid')");
 
     const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(database.pool), () => Promise.resolve(agentCoreInputFixture()), new SequenceIdGenerator([]), () => now);
-    await expect(persistence.conversationByExternalMessage("a", "pair-last", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
-    await expect(persistence.conversationByExternalMessage("a", "pair-mid", "b")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
-    await expect(persistence.conversationByExternalMessage("a", "pair-last", "c")).resolves.toEqual({ id: "a:pair", status: "active", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
-    await expect(persistence.conversationByExternalMessage("a", "old-message", "b")).resolves.toEqual({ id: "a:old", status: "inactive", counterpartSubjectId: "b", lastMessageId: "old-message", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-last", "b")).resolves.toEqual({ id: "a:pair", status: "active", ownerAgentId: "a", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-mid", "b")).resolves.toEqual({ id: "a:pair", status: "active", ownerAgentId: "a", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "pair-last", "c")).resolves.toEqual({ id: "a:pair", status: "active", ownerAgentId: "a", counterpartSubjectId: "b", lastMessageId: "pair-last", lastMessageSenderId: "b" });
+    await expect(persistence.conversationByExternalMessage("a", "old-message", "b")).resolves.toEqual({ id: "a:old", status: "inactive", ownerAgentId: "a", counterpartSubjectId: "b", lastMessageId: "old-message", lastMessageSenderId: "b" });
   });
 
   it("AC-32, FR-126: includes only Conversations whose next speaker is this Agent and reports the last message sender/content", async () => {

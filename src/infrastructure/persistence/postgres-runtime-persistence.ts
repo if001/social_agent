@@ -56,20 +56,24 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     return Number(row?.count ?? 0);
   }
 
-  async conversationByExternalMessage(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined> {
-    const rows = await this.database.db.select({ id: conversations.id, status: conversations.status, counterpartSubjectId: conversations.counterpartSubjectId, updatedAt: conversations.updatedAt })
+  async conversationByExternalMessage(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly ownerAgentId: string; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined> {
+    const allRows = await this.database.db.select({ id: conversations.id, status: conversations.status, ownerAgentId: conversations.agentId, counterpartSubjectId: conversations.counterpartSubjectId, updatedAt: conversations.updatedAt })
       .from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
-      .where(and(eq(conversations.agentId, agentId), eq(conversationMessages.messageId, externalMessageId))).orderBy(desc(conversations.updatedAt));
+      .where(eq(conversationMessages.messageId, externalMessageId)).orderBy(desc(conversations.updatedAt));
+    const ownRows = allRows.filter((row) => row.ownerAgentId === agentId);
+    const rows = ownRows.length > 0 ? ownRows : allRows;
     if (rows.length === 0) return undefined;
     const targets = await Promise.all(rows.map(async (row) => {
       const last = (await this.database.db.select({ id: messages.id, senderId: messages.senderId }).from(conversationMessages).innerJoin(messages, eq(messages.id, conversationMessages.messageId))
         .where(eq(conversationMessages.conversationId, row.id)).orderBy(desc(messages.createdAt), desc(messages.id)).limit(1))[0];
       return { ...row, lastMessageId: last?.id ?? null, lastMessageSenderId: last?.senderId ?? null };
     }));
-    const participant = senderSubjectId === undefined ? undefined : targets.find((row) => row.counterpartSubjectId === senderSubjectId && row.status === "active") ?? targets.find((row) => row.counterpartSubjectId === senderSubjectId);
-    const chosen = participant ?? targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? targets.find((row) => row.status === "active") ?? targets[0];
+    const participant = senderSubjectId === undefined ? undefined : targets.find((row) => (row.ownerAgentId === senderSubjectId || row.counterpartSubjectId === senderSubjectId) && row.status === "active") ?? targets.find((row) => row.ownerAgentId === senderSubjectId || row.counterpartSubjectId === senderSubjectId);
+    const chosen = ownRows.length > 0
+      ? participant ?? targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? targets.find((row) => row.status === "active") ?? targets[0]
+      : targets.find((row) => row.status === "active" && row.lastMessageId === externalMessageId) ?? participant ?? targets.find((row) => row.status === "active") ?? targets[0];
     if (chosen === undefined) return undefined;
-    return { id: chosen.id, status: chosen.status === "active" ? "active" as const : "inactive" as const, counterpartSubjectId: chosen.counterpartSubjectId, lastMessageId: chosen.lastMessageId, lastMessageSenderId: chosen.lastMessageSenderId };
+    return { id: chosen.id, status: chosen.status === "active" ? "active" as const : "inactive" as const, ownerAgentId: chosen.ownerAgentId, counterpartSubjectId: chosen.counterpartSubjectId, lastMessageId: chosen.lastMessageId, lastMessageSenderId: chosen.lastMessageSenderId };
   }
 
   async conversationContainsExternalMessage(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean> {

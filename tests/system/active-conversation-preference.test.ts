@@ -23,7 +23,7 @@ describe("Conversation branch preference", () => {
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      conversationByExternalMessage: () => Promise.resolve({ id: "agent-a:target-correlation", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
+      conversationByExternalMessage: () => Promise.resolve({ id: "agent-a:target-correlation", status: "active", ownerAgentId: "agent-a", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
     });
     const runtime = runtimeFor(persistence, ["participant-event", "participant-output"], () => { ran = true; });
     await runtime.process({ id: "participant-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "wrong-correlation", payload: { text: "続き", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "participant-message", referencedMessageId: "parent-last" } } }, new AbortController().signal);
@@ -38,7 +38,7 @@ describe("Conversation branch preference", () => {
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
+      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", ownerAgentId: "agent-a", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
     });
     const runtime = runtimeFor(persistence, ["branch-block-event", "branch-block-output"], () => { ran = true; });
     const action = await runtime.process({ id: "branch-block-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "途中への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "branch-block-message", referencedMessageId: "not-last" } } }, new AbortController().signal);
@@ -51,7 +51,7 @@ describe("Conversation branch preference", () => {
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
     Object.assign(persistence, {
-      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
+      conversationByExternalMessage: () => Promise.resolve({ id: "target", status: "active", ownerAgentId: "agent-a", counterpartSubjectId: "b", lastMessageId: "parent-last", lastMessageSenderId: "agent-a" })
     });
     const runtime = runtimeFor(persistence, ["third-party-event", "third-party-output"], () => { ran = true; });
     await runtime.process({ id: "third-party-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, correlationId: "target-correlation", payload: { text: "参加する", senderKind: "peer", addressing: "direct", peerName: "c", subjectId: "c", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "third-party-message", referencedMessageId: "parent-last" } } }, new AbortController().signal);
@@ -135,7 +135,7 @@ describe("Conversation branch preference", () => {
     const input = agentCoreInputFixture();
     const persistence = new InMemoryRuntimePersistence(() => input);
     let ran = false;
-    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "old-inactive", status: "inactive", counterpartSubjectId: "b", lastMessageId: "old-parent", lastMessageSenderId: "agent-a" }) });
+    Object.assign(persistence, { conversationByExternalMessage: () => Promise.resolve({ id: "old-inactive", status: "inactive", ownerAgentId: "agent-a", counterpartSubjectId: "b", lastMessageId: "old-parent", lastMessageSenderId: "agent-a" }) });
     const runtime = runtimeFor(persistence, ["inactive-reply-event", "inactive-reply-output"], () => { ran = true; });
     const action = await runtime.process({ id: "inactive-reply-message", agentId: "agent-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "旧会話への返信", senderKind: "peer", addressing: "direct", peerName: "peer", subjectId: "b", sourceType: "discord", replyContext: { channelId: "channel", messageId: "inactive-reply-message", referencedMessageId: "old-parent" } } }, new AbortController().signal);
     expect(action).toMatchObject({ type: "no-external-action" });

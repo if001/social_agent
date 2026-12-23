@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-23
-status: stop
+status: doing
 type: change
 plan: []
 requirements: [FR-125, AC-33, AC-38]
@@ -91,6 +91,9 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - 分岐先のpairは最後のmessageの送信者と第三者で作る。現在のAgentがそのpairの参与者でない場合は、そのAgentは新しいConversationを開始しない。
 - `conversationByExternalMessage`は最後のmessageの送信者IDも返す。pairの判定に現在のAgentやcounterpartを使わず、最後の送信者から計算する。
 - 分岐前の最後のmessageが現在のAgent以外の送信者であることを確認するintegration testと、messageを共有しない独立したsame pairでは分岐できるintegration testを追加した。
+- 分岐元を現在のAgent所有のConversationだけに限定せず、shared messageから他Agent所有のConversationも探す。返す結果へ所有者IDを追加し、pair=`{owner, counterpart}`を再利用する。
+- 現在のAgentが分岐元のparticipantでない場合は、event senderが最後のmessageの送信者であるときに現在のAgentを第三者として扱い、pair=`{lastSender, currentAgent}`で開始する。所有者のためだけの属性や参与者一覧は追加しない。
+- `senderIsParticipant`入力を、現在のAgentのConversationをparticipantが継続するかどうかを表す`participantReply`へ改名した。
 - testはCT-11hの再現に加え、messageを共有しない独立したsame pairでは誤って拒否しないことを確認する。
 
 ## Acceptance criteria
@@ -102,6 +105,7 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - [ ] AC-420-5: 差分の各IDと影響範囲の「更新する」項目が正の文書に反映され、CT範囲がCT-1〜CT-11で一致する。
 - [ ] AC-420-6: 追加・変更したtest、型検査、ID検査が成功し、spec-analyze changeでCRITICAL/HIGHがない。
 - [ ] AC-420-7: 新しいpairは最後のメッセージの送信者と第三者のpairであり、現在のAgentがそのpairに含まれない場合は新しいConversationを開始しない。
+- [ ] AC-420-8: 最後のメッセージの送信者が別の主体で、現在のAgentが第三者tとして返信する場合も、pair `{s,t}`、root=最後のメッセージ、所有者=tのConversationを開始できる。
 
 ## Tests
 
@@ -109,6 +113,7 @@ Issue 419のテストケース再整理で、第三者が最後のメッセー�
 - `tests/integration/conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks the CT-11h branch when the same pair already exists in the branch family
 - `tests/integration/conversation-branch.test.ts`: CT-10, AC-33, FR-125: uses the last sender for the branch pair and blocks when this Agent is not a participant
 - `tests/integration/conversation-branch.test.ts`: CT-10, AC-33, FR-125: allows a third-party branch when the same pair exists only outside the branch family
+- `tests/integration/conversation-branch.test.ts`: CT-11, AC-33, FR-125: starts the pair when the current Agent is the third party replying to another Agent's Conversation
 - `tests/integration/conversation-runtime-model.test.ts`: CT-10, AC-33, FR-125: checks the same pair only inside Conversations connected by shared messages
 - `tests/unit/peer-conversation-branch.test.ts`: CT-10, AC-33, FR-125: blocks a third-party branch when the new pair does not contain this Agent
 - 既存のthird-party branch testで、分岐系統に同じpairがなければ新しいConversationを開始できることを確認する
@@ -121,3 +126,5 @@ spec-analyze change（`docs/work/analyze/2026-12-23-420-change.md`）で HIGH �
 - HIGH: 最後のメッセージの送信者sが現在のAgentではなく、現在のAgentが第三者tとしてpair `{s,t}` の新しいConversationを開始する正例が未実装・未テスト。現在の実装は他のAgentが所有するConversationをまたいで分岐元を解決できず、保存時のpairも最後の送信者を相手にしない。
 - ユーザーは「一旦保留し、後ほど例と共に説明する」と指示した。Issue 420は再開待ちとし、mainへはマージしない。
 - 今回の依頼分（CT-12・CT-11hの削除、CT-11hの分岐が起きないことのtest、詳細設計の見出し2つと本文の削除）は実装・検証済み。
+
+ユーザーはその後、仕様どおりに第三者Agentが分岐を開始できるよう実装する方針を指示した。第三者Agentの正例を追加し、Issueを再開した。

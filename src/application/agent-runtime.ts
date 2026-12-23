@@ -58,7 +58,7 @@ export interface RuntimePersistence {
   resumableConversations?(event: DomainEvent): Promise<readonly ResumableConversation[]>;
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
-  conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined>;
+  conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly ownerAgentId: string; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined>;
   conversationBranchContainsPair?(agentId: string, conversationId: string, counterpartSubjectId: string): Promise<boolean>;
   normalMessageByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
@@ -228,19 +228,27 @@ export class AgentRuntime {
         eventLogger.log("info", "peer_conversation.normal_message_parent", { repliedTo });
       }
       const targetConversationStatus = replied?.status;
-      const senderIsParticipant = replied !== undefined && senderSubjectId !== undefined && replied.counterpartSubjectId === senderSubjectId;
+      const sourcePairMembers = replied === undefined ? [] : [replied.ownerAgentId, replied.counterpartSubjectId].filter((subjectId): subjectId is string => subjectId !== null && subjectId !== undefined);
+      const senderIsSourceParticipant = senderSubjectId !== undefined && sourcePairMembers.includes(senderSubjectId);
+      const currentAgentIsSourceParticipant = sourcePairMembers.includes(event.agentId);
+      const participantReply = senderIsSourceParticipant && currentAgentIsSourceParticipant;
       const targetIsLastMessage = replied !== undefined && replied.lastMessageId === repliedTo;
-      const mayCreateNew = !(targetConversationStatus === "active" && senderIsParticipant && targetIsLastMessage) && event.payload.senderKind === "peer";
+      const mayCreateNew = !(targetConversationStatus === "active" && participantReply && targetIsLastMessage) && event.payload.senderKind === "peer";
       const activeCount = mayCreateNew && this.options.persistence.activePeerConversationCount !== undefined ? await this.options.persistence.activePeerConversationCount(event.agentId) : 0;
       const lastMessageSenderId = replied?.lastMessageSenderId ?? undefined;
-      const pairContainsCurrentAgent = senderSubjectId !== undefined && lastMessageSenderId !== undefined && (lastMessageSenderId === event.agentId || senderSubjectId === event.agentId);
-      const pairCounterpartSubjectId = lastMessageSenderId === event.agentId ? senderSubjectId : senderSubjectId === event.agentId ? lastMessageSenderId : undefined;
-      const pairAlreadyInBranch = replied !== undefined && targetConversationStatus === "active" && targetIsLastMessage && senderSubjectId !== undefined && !senderIsParticipant && pairCounterpartSubjectId !== undefined
-        ? (await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, pairCounterpartSubjectId)) ?? false
+      const currentAgentCanBranchAsThirdParty = !currentAgentIsSourceParticipant && senderSubjectId !== undefined && senderSubjectId === lastMessageSenderId;
+      const thirdPartySubjectId = participantReply ? undefined
+        : currentAgentIsSourceParticipant ? senderSubjectId
+        : currentAgentCanBranchAsThirdParty ? event.agentId
+        : undefined;
+      const pairContainsCurrentAgent = lastMessageSenderId !== undefined && thirdPartySubjectId !== undefined && (lastMessageSenderId === event.agentId || thirdPartySubjectId === event.agentId);
+      const branchPairCounterpart = pairContainsCurrentAgent ? (lastMessageSenderId === event.agentId ? thirdPartySubjectId : lastMessageSenderId) : undefined;
+      const pairAlreadyInBranch = replied !== undefined && targetConversationStatus === "active" && targetIsLastMessage && !participantReply && branchPairCounterpart !== undefined
+        ? (await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, branchPairCounterpart)) ?? false
         : false;
       const branch = decidePeerConversationBranch({
         ...(targetConversationStatus === undefined ? {} : { targetConversationStatus }),
-        ...(replied === undefined ? {} : { senderIsParticipant, targetIsLastMessage }),
+        ...(replied === undefined ? {} : { participantReply, targetIsLastMessage }),
         activePeerConversationCount: activeCount,
         pairAlreadyInBranch,
         pairContainsCurrentAgent,

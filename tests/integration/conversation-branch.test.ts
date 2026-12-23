@@ -145,4 +145,39 @@ describeDatabase("peer conversation branch guard", () => {
     expect(rows.filter((row) => row.root_message_id === "allow-source-last")).toEqual([expect.objectContaining({ counterpart_subject_id: "allow-b" })]);
     expect(rows.find((row) => row.id === "allow-a:independent")).toEqual(expect.objectContaining({ root_message_id: "allow-independent-root" }));
   });
+
+  it("CT-11, AC-33, FR-125: starts the pair when the current Agent is the third party replying to another Agent's Conversation", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('invite-family','Invite')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('invite-a','invite-family'),('invite-b','invite-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('invite-b',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('invite-a1','invite-a',$1),('invite-u1','user-main',$2),('invite-a2','invite-a',$3),('invite-u3','user-main',$4)", [at(-4000), at(-3000), at(-2000), at(-1000)]);
+    await pool.query("INSERT INTO app.message_relations(child_message_id,parent_message_id) VALUES ('invite-u1','invite-a1'),('invite-a2','invite-u1'),('invite-u3','invite-a2')");
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('invite-a:user','invite-a','active','discord:channel','user-main','invite-a1',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('invite-a:user','invite-a1'),('invite-a:user','invite-u1'),('invite-a:user','invite-a2'),('invite-a:user','invite-u3')");
+
+    const input = agentCoreInputFixture();
+    input.run = { runId: "invite-run", eventId: "invite-event", agentId: "invite-b", occurredAt: fixtureInstant };
+    input.currentSelf = { ...input.currentSelf, agentId: "invite-b", version: 1 };
+    input.state = { ...input.state, agentId: "invite-b", concerns: [] };
+    const persistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(input), new SequenceIdGenerator([]), () => now);
+    const run = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const runtime = new AgentRuntime({ destination: "invite-b", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run }, persistence, ids: new SequenceIdGenerator(["invite-outbox"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await runtime.process({ id: "invite-branch-message", agentId: "invite-b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "botBも参加する", senderKind: "human", addressing: "direct", subjectId: "user-main", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "invite-branch-message", referencedMessageId: "invite-u3" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "respond" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((await pool.query<{ id: string; agent_id: string; counterpart_subject_id: string | null; root_message_id: string | null; status: string }>("SELECT id,agent_id,counterpart_subject_id,root_message_id,status FROM app.conversations ORDER BY id")).rows).toEqual([
+      { id: "invite-a:user", agent_id: "invite-a", counterpart_subject_id: "user-main", root_message_id: "invite-a1", status: "active" },
+      { id: "invite-b:internal:invite-branch-message", agent_id: "invite-b", counterpart_subject_id: "user-main", root_message_id: "invite-u3", status: "active" }
+    ]);
+    expect((await pool.query<{ conversation_id: string }>("SELECT conversation_id FROM app.conversation_messages WHERE message_id='invite-u3' ORDER BY conversation_id")).rows).toEqual([
+      { conversation_id: "invite-a:user" },
+      { conversation_id: "invite-b:internal:invite-branch-message" }
+    ]);
+  });
 });
