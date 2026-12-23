@@ -114,4 +114,24 @@ describeDatabase("normal-message Conversation start", () => {
     expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string }>("SELECT root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "normal-bot-message", counterpart_subject_id: "peer-agent" }]);
     await expectOutboundReplyLinked(pool, agentId, "normal-bot-bot-response", "normal-bot-message", ["normal-bot-message", "normal-bot-bot-response"]);
   });
+
+  it("CT-9, AC-33, FR-125: lets the other bot start its own Conversation after a bot replies to a normal message", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const agentId = "ct9-a";
+    const now = new Date(fixtureInstant);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('ct9-family','CT9')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ($1,'ct9-family'),('ct9-b','ct9-family')", [agentId]);
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ($1,1)", [agentId]);
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('ct9-root',$1,$2),('ct9-reply','ct9-b',$3)", [agentId, now, new Date(now.getTime() + 1_000)]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('ct9-b:peer','ct9-b','active','discord:channel',$1,'ct9-root',$2,$2)", [agentId, now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('ct9-b:peer','ct9-root'),('ct9-b:peer','ct9-reply')");
+    const { runtime, run } = runtimeFor(agentId, pool);
+
+    const action = await runtime.process({ id: "ct9-next-reply", agentId, kind: "message-received", occurredAt: fixtureInstant, payload: { text: "次の発言", senderKind: "peer", addressing: "direct", peerName: "ct9-b", subjectId: "ct9-b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "ct9-next-reply", referencedMessageId: "ct9-root" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "respond" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((await pool.query<{ root_message_id: string; counterpart_subject_id: string; status: string }>("SELECT root_message_id,counterpart_subject_id,status FROM app.conversations WHERE agent_id=$1", [agentId])).rows).toEqual([{ root_message_id: "ct9-root", counterpart_subject_id: "ct9-b", status: "active" }]);
+  });
 });

@@ -61,6 +61,8 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
       .from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
       .where(eq(conversationMessages.messageId, externalMessageId)).orderBy(desc(conversations.updatedAt));
     const ownRows = allRows.filter((row) => row.ownerAgentId === agentId);
+    // Another Agent's Conversation is a branch source only for a third party. A participant uses their own row.
+    if (ownRows.length === 0 && allRows.some((row) => row.counterpartSubjectId === agentId)) return undefined;
     const rows = ownRows.length > 0 ? ownRows : allRows;
     if (rows.length === 0) return undefined;
     const targets = await Promise.all(rows.map(async (row) => {

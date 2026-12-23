@@ -180,4 +180,44 @@ describeDatabase("peer conversation branch guard", () => {
       { conversation_id: "invite-b:internal:invite-branch-message" }
     ]);
   });
+
+  it("CT-11, AC-33, FR-125: lets the last sender bot start its own Conversation after the third-party Agent opens the pair", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('follow-family','Follow')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('follow-a','follow-family'),('follow-s','follow-family'),('follow-t','follow-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('follow-s',1),('follow-t',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('follow-root','follow-a',$1),('follow-last','follow-s',$2)", [at(-2000), at(-1000)]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('follow-a:pair','follow-a','active','discord:channel','follow-s','follow-root',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('follow-a:pair','follow-root'),('follow-a:pair','follow-last')");
+
+    const tInput = agentCoreInputFixture();
+    tInput.run = { runId: "follow-t-run", eventId: "follow-t-event", agentId: "follow-t", occurredAt: fixtureInstant };
+    tInput.currentSelf = { ...tInput.currentSelf, agentId: "follow-t", version: 1 };
+    tInput.state = { ...tInput.state, agentId: "follow-t", concerns: [] };
+    const tPersistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(tInput), new SequenceIdGenerator([]), () => now);
+    const tRun = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const tRuntime = new AgentRuntime({ destination: "follow-t", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run: tRun }, persistence: tPersistence, ids: new SequenceIdGenerator(["follow-t-out"]), now: () => now, peerConversationMaxActive: 3 });
+    await tRuntime.process({ id: "follow-t-message", agentId: "follow-t", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "参加する", senderKind: "peer", addressing: "direct", peerName: "follow-s", subjectId: "follow-s", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "follow-t-message", referencedMessageId: "follow-last" } } }, new AbortController().signal);
+    expect(tRun).toHaveBeenCalledTimes(1);
+    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations WHERE agent_id='follow-t' AND counterpart_subject_id='follow-s' AND root_message_id='follow-last'")).rows).toHaveLength(1);
+
+    const sInput = agentCoreInputFixture();
+    sInput.run = { runId: "follow-s-run", eventId: "follow-s-event", agentId: "follow-s", occurredAt: fixtureInstant };
+    sInput.currentSelf = { ...sInput.currentSelf, agentId: "follow-s", version: 1 };
+    sInput.state = { ...sInput.state, agentId: "follow-s", concerns: [] };
+    const sPersistence = new PostgresRuntimePersistence(createRuntimeDatabase(pool), () => Promise.resolve(sInput), new SequenceIdGenerator([]), () => now);
+    const sRun = vi.fn().mockResolvedValue({ output: { desire: { focus: "返信", intention: "express" }, action: { type: "respond", content: "返信" } }, toolExecutions: [] });
+    const sRuntime = new AgentRuntime({ destination: "follow-s", defaultOutputDestination: "terminal", queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() }, harness: { run: sRun }, persistence: sPersistence, ids: new SequenceIdGenerator(["follow-s-out"]), now: () => now, peerConversationMaxActive: 3 });
+
+    const action = await sRuntime.process({ id: "follow-s-message", agentId: "follow-s", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "次の発言", senderKind: "peer", addressing: "direct", peerName: "follow-t", subjectId: "follow-t", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "follow-s-message", referencedMessageId: "follow-last" } } }, new AbortController().signal);
+
+    expect(action).toMatchObject({ type: "respond" });
+    expect(sRun).toHaveBeenCalledTimes(1);
+    expect((await pool.query<{ id: string; root_message_id: string | null; counterpart_subject_id: string | null }>("SELECT id,root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id='follow-s' ORDER BY id")).rows).toEqual([
+      { id: "follow-s:internal:follow-s-message", root_message_id: "follow-last", counterpart_subject_id: "follow-t" }
+    ]);
+  });
 });
