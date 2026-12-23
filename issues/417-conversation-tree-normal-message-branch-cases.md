@@ -88,3 +88,4 @@ CT-13で始まったuser-botA会話の後に、最後のmessageから新しいCo
 - 検証: `./node_modules/.bin/tsc --noEmit`成功、対象Unit 17件成功、全Unit 70ファイル・495件成功、対象System 11件成功、対象Integration 4件成功。
 - trace_checkのERROR 3件・WARN 15件は既存の別Issue・既存test由来。今回の変更ファイルにはない。
 - レビュー記録: `docs/work/reviews/2026-12-23-issue-417.md`
+- spec-analyze: `docs/work/analyze/2026-12-23-417-change.md`
