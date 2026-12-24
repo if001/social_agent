@@ -538,8 +538,8 @@ self person_modelを現在の自己理解として使う。
 personBasicValuesから既知の呼び名・仕事・所属を自然な会話に使う。
 Stageを直接見ない。
 `persona.communication`は固定の言語・一人称・口調・応答スタイル・禁止表現を定める。
-`self.communicationStyle`と`self.boundaries`は経験で更新される自己理解として書き、
-personaの固定の表現指示と同じ文を重複させない。
+`self.communicationStyle`は経験で更新される受け取り方・解釈の傾向を書き、出力の口調・一人称・応答手順を書かない。
+`self.boundaries`は本人が嫌うこと・避けたいこと・敏感なことを書き、personaの禁止表現を重複させない。
 
 ## Clustering
 
@@ -651,7 +651,10 @@ personModels:
   - subjectId: shiro
     aspects: ...
 
+commitments: []
+
 initialState:
+  mood: ...
   concerns: []
 
 attention: ...
@@ -660,7 +663,6 @@ substrate: ...
 
 self person_modelには`character`、`values`、`communicationStyle`、`boundaries`を置く。selfの`stance`は省略できる。`character`には感情の動きやすさを含む安定した行動・思考の傾向を書き、具体的な好きなものはMemoryのtopic clusterへ置く。嫌いなもの・避けたいこと・敏感なことは`boundaries`へ書く。まだ知らないparticipantのaspectは省略し、`character`に「まだよく知らない」と書く。
 
-`initialState.mood`とrootの`commitments`は持たない。
 
 `initialState.relationships` /
 `baseInstruction` / `initialDisposition` /

@@ -36,7 +36,7 @@ requires: agent
 | MODIFIED | config/initial-self/aka.yaml | selfのcharacterを傾向に整理し、communicationStyle、boundariesを設定する | config/initial-self/aka.yaml |
 | MODIFIED | config/initial-self/ao.yaml | selfのcharacterを傾向に整理し、communicationStyle、boundariesを設定する | config/initial-self/ao.yaml |
 | MODIFIED | config/initial-self/shiro.yaml | selfのcharacterを傾向に整理し、communicationStyle、boundariesを設定する | config/initial-self/shiro.yaml |
-| MODIFIED | docs/D2/detailed-design/person-knowing.md | initial-selfの現行schemaとaspectの記述場所を明記する | docs/D2/detailed-design/person-knowing.md |
+| MODIFIED | docs/D2/detailed-design/person-knowing.md | initial-selfのaspectの記述場所とpersonaとの分離を明記する | docs/D2/detailed-design/person-knowing.md |
 | MODIFIED | README.md | 旧disposition用語の説明を現行のpersonModels aspectsへ置き換える | README.md |
 
 ## 影響範囲
@@ -50,7 +50,7 @@ requires: agent
 | config/initial-self/shiro.yaml | 同上 | 更新する |
 | tests/unit/tachikoma-persona.test.ts | dispositionの確認範囲とaspect設定のtest | 更新・追加する |
 | tests/integration/reset-runtime.test.ts | self aspectが4つになったことへ期待値を更新する | 更新する |
-| docs/D2/detailed-design/person-knowing.md | initial-self節の古い`commitments`・`mood`例とaspectの説明 | 更新する |
+| docs/D2/detailed-design/person-knowing.md | initial-selfのaspectの記述場所とpersonaとの分離 | 更新する |
 | README.md | 旧`sharedDisposition`・`initialDisposition`の説明 | 更新する |
 | src/domain/contracts.ts | InitialSelfConfigSchemaは既存aspectを表現できる | 変更しない |
 | src/operations/operations.ts | initial-selfのaspect登録は既存実装で対応する | 変更しない |
@@ -71,7 +71,7 @@ requires: agent
 - personaの固定の表現指示とself aspectの記述を分ける。
 - characterに感情の動きやすさを自然言語で記述する。
 - selfのstanceと、ほかのparticipantの未知aspectは追加しない。
-- initial-selfの文書とconfigの説明を現行schemaへ揃える。
+- initial-selfのaspect記述とpersonaとの分離を文書へ明記する。
 - config/personasとbackground-experiencesは変更しない。
 
 ## Out of scope
@@ -95,8 +95,8 @@ requires: agent
 - [ ] AC-423-1: aka、ao、shiroのself person_modelにcharacter、values、communicationStyle、boundariesがある。
 - [ ] AC-423-2: characterには具体的な好きなものの一覧を置かず、感情の動きやすさを含む安定した行動・思考の傾向だけを書く。嫌いなもの・避けたいことはboundariesにある。
 - [ ] AC-423-3: 既知のparticipantのother person_modelは`character`に「まだよく知らない」を持ち、未確認aspectを追加していない。selfのstanceも追加していない。
-- [ ] AC-423-4: initial-selfの正しいschemaとaspectの記述場所が詳細設計にあり、READMEの旧disposition説明が残っていない。
-- [ ] AC-423-6: personaとself person_modelの責務が分かれ、selfのcommunicationStyle・boundariesはpersonaの固定表現指示を重複して含まない。
+- [ ] AC-423-4: initial-selfのaspectの記述場所とpersonaとの分離が詳細設計にあり、READMEの旧disposition説明が残っていない。
+- [ ] AC-423-6: personaとself person_modelの責務が分かれ、selfのcommunicationStyleは受け取り方・解釈の傾向だけを書き、personaの出力表現指示を重複して含まない。
 - [ ] AC-423-5: 設定test、型検査、document検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
