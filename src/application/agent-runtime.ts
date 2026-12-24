@@ -45,7 +45,7 @@ export type RuntimeExecutionInput = AgentCoreInput & {
 };
 export interface RuntimePersistence {
   hasReceipt(destination: string, messageId: string): Promise<boolean>;
-  loadInput(event: DomainEvent): Promise<AgentCoreInput | RuntimeExecutionInput>;
+  loadInput(event: DomainEvent, context?: { readonly conversation?: AgentCoreInput["conversation"] }): Promise<AgentCoreInput | RuntimeExecutionInput>;
   claimObservationGate(destination: string, messageId: string): Promise<boolean>;
   releaseObservationGate(destination: string, messageId: string): Promise<void>;
   commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], subjectIds?: readonly string[], observationGate?: ObservationGateAudit, receiptPreclaimed?: boolean, conversationRoute?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate">;
@@ -347,8 +347,8 @@ export class AgentRuntime {
     const subjectId = event.payload.targetKind === "idle" ? currentPeerSubjectId ?? userMainSubjectId : currentPeerSubjectId;
     if (subjectId !== undefined && typeof event.payload.subjectId !== "string") {
       const subjectEvent: DomainEvent = { ...event, payload: { ...event.payload, subjectId } };
-      const reloaded = await this.options.persistence.loadInput(subjectEvent);
       const previousConversation = input.conversation;
+      const reloaded = await this.options.persistence.loadInput(subjectEvent, previousConversation === undefined ? undefined : { conversation: previousConversation });
       const reloadedCore = { ...reloaded };
       Reflect.deleteProperty(reloadedCore, "persistentState");
       Reflect.deleteProperty(reloadedCore, "conversationId");

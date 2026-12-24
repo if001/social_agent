@@ -17,7 +17,7 @@ import { PostgresConcernEmbeddingLifecycle } from "./postgres-concern-embedding.
 import { ConcernLifecycleService } from "../../application/concern-lifecycle.js";
 import type { ConversationRouteAudit, ResumableConversation } from "../../application/idle-conversation-gate.js";
 
-type RuntimeInputLoader = (event: DomainEvent) => Promise<AgentCoreInput | RuntimeExecutionInput>;
+type RuntimeInputLoader = (event: DomainEvent, context?: { readonly conversation?: AgentCoreInput["conversation"] }) => Promise<AgentCoreInput | RuntimeExecutionInput>;
 const concernLifecycle = new ConcernLifecycleService();
 /** The canonical pre-execution Agent Core input used by audit and Integration. */
 function decisionInputSnapshot(input: AgentCoreInput): AgentCoreInput { return input; }
@@ -50,7 +50,7 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   }
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { return this.#transaction.claimObservationGate(destination, messageId); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { return this.#transaction.releaseObservationGate(destination, messageId); }
-  loadInput(event: DomainEvent): Promise<AgentCoreInput> { return this.inputLoader(event); }
+  loadInput(event: DomainEvent, context?: { readonly conversation?: AgentCoreInput["conversation"] }): Promise<AgentCoreInput> { return this.inputLoader(event, context); }
   async activePeerConversationCount(agentId: string): Promise<number> {
     const row = (await this.database.db.select({ count: sql<number>`count(*)::int` }).from(conversations).where(and(eq(conversations.agentId, agentId), eq(conversations.status, "active"), and(isNotNull(conversations.counterpartSubjectId), ne(conversations.counterpartSubjectId, userMainSubjectId)))))[0];
     return Number(row?.count ?? 0);

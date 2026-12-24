@@ -21,7 +21,7 @@ describe("Agent Core prompt view", () => {
     expect(JSON.stringify(view)).not.toContain("metacognition");
   });
 
-  it("FR-9: limits the model episode view to 12 while retaining all update episodes in the input", () => {
+  it("FR-9: limits the model episode view to the five-episode working set while retaining all update episodes", () => {
     const input = agentCoreInputFixture();
     input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({
       id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`,
@@ -29,7 +29,7 @@ describe("Agent Core prompt view", () => {
     }));
     const view = buildAgentCorePromptView(input);
     expect(input.emotionEpisodes).toHaveLength(13);
-    expect(view.emotionEpisodes).toHaveLength(12);
+    expect(view.emotionEpisodes).toHaveLength(5);
   });
 
   it("FR-9: includes FutureProximity in Agent Core prompt view", () => {

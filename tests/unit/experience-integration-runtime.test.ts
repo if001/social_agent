@@ -3,6 +3,7 @@ import { AgentCoreInputSchema } from "../../src/domain/contracts.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import { InMemoryRuntimePersistence } from "../../src/testing/in-memory-runtime-persistence.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
+import { PeerInitiationGate } from "../../src/application/peer-initiation-gate.js";
 
 describe("Experience Integration Runtime boundary", () => {
   it("AC-017-3: commits the response even when post-commit Integration cannot be enqueued", async () => {
@@ -45,6 +46,25 @@ describe("Experience Integration Runtime boundary", () => {
     expect(harnessInput).toBeDefined();
     expect(harnessInput).not.toHaveProperty("attentionCandidatePool");
     expect(harnessInput).not.toHaveProperty("subjectAliases");
+  });
+
+  it("FR-9: reload for idle peer initiation carries the candidate conversation into the working-set context", async () => {
+    const persistence = new InMemoryRuntimePersistence((event) => {
+      const input = agentCoreInputFixture();
+      input.run = { ...input.run, eventId: event.id, agentId: event.agentId };
+      input.state = { ...input.state, agentId: event.agentId, concerns: [] };
+      return input;
+    });
+    const gate = new PeerInitiationGate({ decide: () => Promise.resolve({ decision: "initiate" as const, peerName: "シロ", reason: "話したい" }) });
+    const runtime = new AgentRuntime({
+      destination: "agent-a", defaultOutputDestination: "terminal",
+      queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() },
+      harness: { run: () => Promise.resolve({ output: { desire: { focus: "返答", intention: "express" }, action: { type: "respond", content: "返答" } }, toolExecutions: [] }) },
+      persistence, ids: new SequenceIdGenerator(["response"]), now: () => new Date("2026-01-01T00:00:00Z"),
+      peerInitiationGate: gate, peers: [{ agentId: "shiro", displayName: "シロ", discordUserId: "shiro-discord", channelId: "channel" }]
+    });
+    await runtime.process({ id: "idle-init-event", agentId: "agent-a", kind: "internal", occurredAt: "2026-01-01T00:00:00Z", payload: { targetKind: "idle", destination: "terminal" } }, new AbortController().signal);
+    expect(persistence.loadInputContexts.at(-1)?.context).toEqual({ conversation: { status: "candidate", counterpart: "シロ" } });
   });
 
   it("FR-95: does not pass a Focus Concern outcome to post-commit Integration", async () => {

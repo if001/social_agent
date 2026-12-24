@@ -1,6 +1,7 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
-import { desireExpressionPolicy, desireIntentPolicy, type DesireExpressionContext, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
+import { desireExpressionPolicy, desireIntentPolicy, relationshipKnowledge as classifyRelationshipKnowledge, relationshipPolicyGuidance, type DesireExpressionContext, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
 import { toEmotionEpisodeView } from "../../domain/emotion.js";
+import { emotionTargetContext, selectEventEmotionWorkingSet } from "../../application/emotion-target-context.js";
 import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
@@ -95,6 +96,13 @@ export const desireSelectorSystemPrompt = `あなたはAgentの今回のDesire�
 - 同じ内容の依頼でも、相手との関係や現在の気分で対応を変える。関係が近いから常に従う、遠いから常に断る、ではない。
 - 宛先はActionの配送先であり、Desireの優先順位を決めない。
 
+# 相手の知識と関係の継続
+- personBasicKnowledge.stableは基本情報が既知の会話状態、personKnowingProfileのbasicCoverage / personModelCoverageは知識量。otherPersonModelsのstance / boundaries / communicationStyleは関係の態度・境界・好みを表す。知識量を信頼・親密さ・敵意と同一視しない。
+- relationshipKnowledge=limited（stable=falseでcoverageが低い）の間は、感情や単発の観測だけで強い拒否・攻撃・関係断絶を選ばず、verify / understand / connectと短い確認を優先する。
+- 関係がknownの相手では、関係の継続を既定の選好とする。単一のEventの感情だけで関係を断つintentionを選ばず、まず確認・説明・修復を検討する。
+- 明示的な境界侵害、同意の不足、危険がある場合は、関係継続より境界・安全・Selfのvalues / boundariesを優先する。関係維持は服従ではない。
+- 感情Episodeは通常どおり扱う。感情の表れ方はexpressionPolicyが調整する。
+
 # predictionContext
 - 前回予測と実際が一致: 現在のDesireを維持しやすい。
 - predictionEvaluation=surprise: verify / understand / exploreを候補にする。
@@ -123,12 +131,12 @@ motiveKindは「focusに対して何をしたいか」であり、intentionそ�
 motiveKindが複数ある場合は、attentionCandidates、currentConcern、emotionEpisodes、selfから今回のDesireに最も強く働くものを主motiveとする。Eventは判断材料の一つであり、Eventが直接刺激することを理由に主motiveを決めない。主motiveに対応するintentionを第一候補にし、otherPersonModelsが別のintentionを要求する場合だけ別候補を選ぶ。Eventと関係しないmotiveKindを使わない。motiveKindだけでfocusやintentionを決めない。motiveKindは長期Concernから今回の行動への重みである。
 
 # 感情Episode
-感情Episodeだけでfocusやintentionを決めない。感情Episodeは事実・命令・Eventの代替ではない。currentConcern、attentionCandidates、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
+感情Episodeだけでfocusやintentionを決めない。「相手の知識と関係の継続」を先に適用し、次の感情別の記述は候補づくりの規則として使う。感情Episodeは事実・命令・Eventの代替ではない。currentConcern、attentionCandidates、Self、otherPersonModelsを確認した後、候補の選び方と語調を調整するために使う。
 - 同じplay・同じConcernが新しい事実・問い・変化なしにhistoriesで続く場合、boredomのEpisodeが低くても同じplayを続けず、explore / understand / restを候補にする。
 - boredomが高い: 同じplay・同じConcern・同じ検索の反復を避け、explore / understand / restを優先する。
 - curiosityが高い: explore / understand / playを優先。
 - fear / anxietyが高い: verify / understand / protectを優先。不確実性を減らす。
-- anger / jealousyが高い: challenge / protect / expressを優先。攻撃ではなく境界・反論・方法変更へ。
+- anger / jealousyが高い: challenge / protect / expressを候補にする。攻撃ではなく境界・反論・方法変更へ。relationshipKnowledge=limitedの間は単一の感情だけでchallengeを選ばず、verify / understand / connectを先に検討する。
 - sadness / loneliness / regret / shame / guiltが高い: connect / express / restを優先。前向きな結論を強制しない。
 - joy / pride / satisfaction / affection / gratitudeが高い: express / play / connectを優先。
 - reliefが高い: rest / express / connectを優先。
@@ -170,7 +178,8 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     },
     attentionCandidates: input.attentionCandidates,
     memories: input.memories.slice(0, 7).map(({ content, occurredAt, kind, version, changedAt, historical }) => ({ content: content.slice(0, 600), occurredAt, kind, ...(version === undefined ? {} : { version }), ...(changedAt === undefined ? {} : { changedAt }), ...(historical === true ? { historical: true } : {}) })),
-    emotionEpisodes: input.emotionEpisodes.filter(({ status }) => status === "active" || status === "residual").slice(0, 12).map(toEmotionEpisodeView),
+    ...(input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId ? {} : { relationshipKnowledge: classifyRelationshipKnowledge(input) }),
+    emotionEpisodes: selectEventEmotionWorkingSet(input).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
     ...(input.futureProximity === undefined ? {} : { futureProximity: input.futureProximity }),
     ...(input.metacognition === undefined ? {} : { metacognition: input.metacognition }),
@@ -180,49 +189,16 @@ export function desireSelectorPayload(input: AgentCoreInput) {
 }
 
 export function desireExpressionContext(input: AgentCoreInput, currentDesire?: AgentDesire): DesireExpressionContext {
-  const content = typeof input.observation.content === "object" && input.observation.content !== null ? input.observation.content as Record<string, unknown> : {};
-  const labels = new Set<string>();
-  const ids = new Set<string>();
-  const addLabel = (value: unknown): void => {
-    if (typeof value !== "string") return;
-    const trimmed = value.trim().slice(0, 240);
-    if (trimmed !== "") labels.add(trimmed);
-  };
-  for (const concern of input.state.concerns.filter(({ status }) => status === "active")) addLabel(concern.focus);
-  addLabel(input.processState?.lastIntention);
-  if (input.processState !== undefined && input.processState.continuousEngagement >= 3 && input.processState.selfInitiatedRatio <= 0.25) addLabel("現在の会話の進み方");
-  addLabel(currentDesire?.focus);
+  const target = emotionTargetContext(input, currentDesire);
   const isSelfTarget = input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId;
-  if (isSelfTarget) {
-    addLabel("自分");
-    ids.add(input.currentSelf.agentId);
-  } else {
-    addLabel(content.peerName);
-    addLabel(input.conversation?.counterpart);
-    if (content.senderKind === "human" || input.personBasicKnowledge?.subjectKind === "user") {
-      addLabel("ユーザー");
-      addLabel("user");
-    }
-    if (content.senderKind === "peer" || input.personBasicKnowledge?.subjectKind === "peer") addLabel("相手");
-    if (input.observation.actor?.id !== undefined) {
-      addLabel(input.observation.actor.id);
-      ids.add(input.observation.actor.id);
-    }
-    for (const field of input.personBasicKnowledge?.fields ?? []) {
-      if (field.field === "callName" && field.status === "known") addLabel(field.value);
-    }
-    if (input.personKnowingProfile?.subjectId !== undefined) ids.add(input.personKnowingProfile.subjectId);
-    if (typeof content.targetKind === "string" && content.targetKind.toLowerCase().includes("concern")) {
-      addLabel(input.state.concerns.find(({ status }) => status === "active")?.focus);
-    }
-  }
   const subjectId = input.personKnowingProfile?.subjectId;
   const relationshipBoundary = subjectId === undefined ? undefined : input.otherPersonModels.find((model) => model.subjectId === subjectId)?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
+  const relationshipKnowledge = isSelfTarget ? undefined : classifyRelationshipKnowledge(input);
   return {
-    ...(labels.size === 0 ? {} : { targetLabels: [...labels] }),
-    ...(ids.size === 0 ? {} : { targetIds: [...ids] }),
+    ...target,
     ...(input.currentSelf.boundaries === undefined || input.currentSelf.boundaries.trim() === "" ? {} : { selfBoundaries: input.currentSelf.boundaries }),
-    ...(relationshipBoundary === undefined || relationshipBoundary.trim() === "" ? {} : { relationshipBoundary })
+    ...(relationshipBoundary === undefined || relationshipBoundary.trim() === "" ? {} : { relationshipBoundary }),
+    ...(relationshipKnowledge === undefined ? {} : { relationshipKnowledge })
   };
 }
 
@@ -234,7 +210,14 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
       try {
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
-        return { desire, policy: desireIntentPolicy(desire.intention), expressionPolicy: desireExpressionPolicy(input.emotionEpisodes, desire.intention, desireExpressionContext(input, desire)) };
+        const expressionContext = desireExpressionContext(input, desire);
+        const workingEmotions = selectEventEmotionWorkingSet(input);
+        const relationshipGuidance = relationshipPolicyGuidance(expressionContext.relationshipKnowledge);
+        return {
+          desire,
+          policy: `${desireIntentPolicy(desire.intention)}${relationshipGuidance === "" ? "" : ` ${relationshipGuidance}`}`,
+          expressionPolicy: desireExpressionPolicy(workingEmotions, desire.intention, expressionContext)
+        };
       } catch (error) {
         const failure = providerFailure("Desire Selector", error, signal);
         logger.log("warn", "desire_selector.failed", { ...errorLogContext(failure) });

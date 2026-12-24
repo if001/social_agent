@@ -67,6 +67,16 @@ Relationshipは2〜4文の人物像であり、
 values / boundaries / communication styleは
 Relationshipだけに置く。
 
+### 知識量とRelationship
+
+PersonBasicKnowledgeとPersonKnowingProfileのcoverageは、相手について知っている情報の量を表す。信頼・親密さ・敵意・関係継続の意思を表さない。
+
+- `stable=true`は基本情報が会話に使える程度にknownであることを示す。関係の安全を保証しない。
+- `basicCoverage`と`personModelCoverage`は知識量である。trustやdistanceの数値ではない。
+- 関係の態度・距離はperson_modelの`stance`、許容範囲は`boundaries`、好みは`communicationStyle`から読む。
+- 社会性による感情の表れ方の調整は、これらのknowledge状態とperson_modelを入力にする。
+- PersonBasicKnowledgeを更新しても、Relationshipや感情Episodeを直接変更しない。
+
 ## PersonBasicKnowledge
 
 PersonBasicKnowledgeは、

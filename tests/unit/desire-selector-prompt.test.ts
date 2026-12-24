@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { desireExpressionPolicy, desireIntentPolicy } from "../../src/application/desire-selector.js";
+import { desireExpressionPolicy, desireIntentPolicy, relationshipKnowledge, relationshipPolicyGuidance } from "../../src/application/desire-selector.js";
 import { desireExpressionContext, desireSelectorPayload, desireSelectorSystemPrompt } from "../../src/infrastructure/agent/desire-selector-model.js";
 import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import type { EmotionEpisode } from "../../src/domain/emotion.js";
@@ -37,6 +37,8 @@ describe("Desire Selector prompt", () => {
     expect(desireSelectorSystemPrompt).toContain("自然なhook");
     expect(desireSelectorSystemPrompt).toContain("| callName | 相手の呼び名 | connect |");
     expect(desireSelectorSystemPrompt).toContain("stable=false");
+    expect(desireSelectorSystemPrompt).toContain("# 相手の知識と関係の継続");
+    expect(desireSelectorSystemPrompt).toContain("関係の継続を既定の選好");
     expect(desireSelectorSystemPrompt).toContain("subjectKind=peer");
     expect(desireSelectorSystemPrompt).toContain("known value");
     expect(desireSelectorSystemPrompt).not.toContain("Conversation Goal");
@@ -134,6 +136,35 @@ describe("Desire Selector prompt", () => {
     expect(desireExpressionPolicy([situation], "challenge", situationContext).guidance).toContain("反発");
   });
 
+  it("FR-9: applies limited and known relationship guidance without changing emotion episodes", () => {
+    const episode = { id: "anger", agentId: "a", emotion: "anger", targetKind: "subject", targetLabel: "アカ", sourceKinds: ["external"], intensity: 80, status: "active", origin: "agent", createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" } as never;
+    const limited = desireExpressionPolicy([episode], "challenge", { targetLabels: ["アカ"], relationshipKnowledge: "limited" });
+    expect(limited).toMatchObject({ tone: "angry", intensity: "low" });
+    expect(limited.guidance).toContain("相手をまだ十分に知らない");
+    expect(episode).toMatchObject({ intensity: 80 });
+    const residual = { ...(episode as Record<string, unknown>), id: "anger-residual", status: "residual" } as never;
+    expect(desireExpressionPolicy([residual], "challenge", { targetLabels: ["アカ"], relationshipKnowledge: "limited" }).intensity).toBe("low");
+    const activity = { ...(episode as Record<string, unknown>), id: "boredom", emotion: "boredom", targetKind: "activity", targetLabel: "作業", intensity: 80 } as never;
+    expect(desireExpressionPolicy([activity], "challenge", { targetLabels: ["作業"], relationshipKnowledge: "limited" }).intensity).toBe("low");
+    const known = desireExpressionPolicy([episode], "challenge", { targetLabels: ["アカ"], relationshipKnowledge: "known" });
+    expect(known).toMatchObject({ tone: "angry", intensity: "high" });
+    expect(known.guidance).toContain("関係を継続している相手");
+    expect(relationshipPolicyGuidance("limited")).toContain("相手をまだ十分に知らない");
+    expect(relationshipPolicyGuidance("known")).toContain("関係を継続している相手");
+    expect(relationshipPolicyGuidance(undefined)).toBe("");
+  });
+
+  it("FR-9: classifies relationship knowledge from existing PersonKnowledge states", () => {
+    const input = agentCoreInputFixture();
+    input.personBasicKnowledge = { subjectKind: "user", stable: false, fields: [] };
+    input.personKnowingProfile = { subjectId: "user-main", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 };
+    expect(relationshipKnowledge(input)).toBe("limited");
+    expect(desireExpressionContext(input).relationshipKnowledge).toBe("limited");
+    input.personKnowingProfile = { ...input.personKnowingProfile, personModelCoverage: 0.5 };
+    expect(relationshipKnowledge(input)).toBe("known");
+    expect(desireExpressionContext(input).relationshipKnowledge).toBe("known");
+  });
+
   it("FR-9: derives target labels and relationship boundaries from the current input", () => {
     const input = agentCoreInputFixture();
     input.observation = { ...input.observation, content: { peerName: "アカ" } };
@@ -193,7 +224,7 @@ describe("Desire Selector prompt", () => {
     }));
     const payload = desireSelectorPayload(input);
     expect(payload.predictionContext).toEqual(input.predictionContext);
-    expect(payload.emotionEpisodes).toHaveLength(12);
+    expect(payload.emotionEpisodes).toHaveLength(5);
   });
 
   it("FR-9: passes FutureProximity to the Desire Selector", () => {

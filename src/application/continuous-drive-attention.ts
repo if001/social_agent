@@ -1,5 +1,6 @@
 import { AttentionCandidateSchema, type AttentionCandidate, type MetaCognition, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext, type ProcessState, type RewardSignal } from "../domain/contracts.js";
 import type { EmotionEpisode } from "../domain/emotion.js";
+import { selectEmotionWorkingSet } from "./emotion-working-set.js";
 import { computeContinuousDrive, type ContinuousDriveWeights } from "./continuous-drive.js";
 
 export type AttentionSignal = RewardSignal;
@@ -132,9 +133,10 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
   if (input.selfBoundaries !== undefined && input.selfBoundaries.trim() !== "") {
     candidates.push(AttentionCandidateSchema.parse({ source: "self", kind: "self-boundary", targetKind: "self", targetLabel: "自己の境界", label: "自己の境界", reason: "自己の境界を判断材料にする", score: normalized(0.45) }));
   }
+  const activeEmotionWorkingSet = selectEmotionWorkingSet((input.emotionEpisodes ?? []).filter(({ status }) => status === "active"));
   const negativeEmotions = new Set(["anger", "fear", "anxiety", "sadness", "jealousy", "guilt", "shame", "loneliness", "regret"]);
   const repairSubjectId = input.subjectId ?? (input.profile.subjectId.trim() === "" ? undefined : input.profile.subjectId);
-  if (repairSubjectId !== undefined && (input.emotionEpisodes ?? []).some((episode) => episode.status === "active" && episode.targetKind === "subject" && episode.targetId === repairSubjectId && episode.targetId !== episode.agentId && negativeEmotions.has(episode.emotion))) {
+  if (repairSubjectId !== undefined && activeEmotionWorkingSet.some((episode) => episode.status === "active" && episode.targetKind === "subject" && episode.targetId === repairSubjectId && episode.targetId !== episode.agentId && negativeEmotions.has(episode.emotion))) {
     candidates.push(AttentionCandidateSchema.parse({ source: "relationship", kind: "relationship-repair", targetKind: "subject", targetLabel: "現在の相手", label: "関係の緊張を確認", reason: "否定的な感情が現在の相手へ向いている", score: normalized(0.5) }));
   }
   if (input.metacognition?.selfChange !== undefined && input.metacognition.selfChange.trim() !== "") {
@@ -143,8 +145,7 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
       reason: input.metacognition.selfChange.slice(0, 400), score: normalized(0.45)
     }));
   }
-  for (const episode of input.emotionEpisodes ?? []) {
-    if (episode.status !== "active") continue;
+  for (const episode of activeEmotionWorkingSet) {
     const targetLabel = episode.targetLabel.slice(0, 240);
     if (targetLabel.trim() === "") continue;
     const cause = episode.causeLabel === undefined ? "" : `: ${episode.causeLabel}`;
