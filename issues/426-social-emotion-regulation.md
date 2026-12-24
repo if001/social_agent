@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-25
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-3, FR-9, FR-43, FR-66, FR-87]
@@ -73,14 +73,14 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-426-1: 感情の作動集合は最大5件で、同じ感情・対象をまとめ、保存上のEpisodeを削除しない。
-- [ ] AC-426-2: AttentionCandidateとDesire Selectorの入力が全active Episodeではなく作動集合を使う。
-- [ ] AC-426-3: expressionPolicyは対象に一致する作動集合を使い、対象外の残響も扱う。
-- [ ] AC-426-4: 相手の知識状態を既存のPersonKnowingProfile、PersonBasicKnowledge、person_modelから判定し、新しい永続fieldを追加していない。
-- [ ] AC-426-5: 知識がlimitedのとき、感情Episodeとintensityは変えず、expressionPolicyの表出強度を下げる。
-- [ ] AC-426-6: 関係がknownのとき、関係継続と境界侵害の例外がDesirePolicy guidanceに入る。
-- [ ] AC-426-7: Agent CoreはexpressionPolicyを再評価せず、決められた範囲で応答する。layer modelの記述が現在の感情設計と一致する。
-- [ ] AC-426-8: 追加したunit testと型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
+- [x] AC-426-1: 感情の作動集合は最大5件で、同じ感情・対象をまとめ、保存上のEpisodeを削除しない。
+- [x] AC-426-2: AttentionCandidateとDesire Selectorの入力が全active Episodeではなく作動集合を使う。
+- [x] AC-426-3: expressionPolicyは対象に一致する作動集合を使い、対象外の残響も扱う。
+- [x] AC-426-4: 相手の知識状態を既存のPersonKnowingProfile、PersonBasicKnowledge、person_modelから判定し、新しい永続fieldを追加していない。
+- [x] AC-426-5: 知識がlimitedのとき、感情Episodeとintensityは変えず、expressionPolicyの表出強度を下げる。
+- [x] AC-426-6: 関係がknownのとき、関係継続と境界侵害の例外がDesirePolicy guidanceに入る。
+- [x] AC-426-7: Agent CoreはexpressionPolicyを再評価せず、決められた範囲で応答する。layer modelの記述が現在の感情設計と一致する。
+- [x] AC-426-8: 追加したunit testと型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -94,3 +94,9 @@ requires: agent
 - `tests/unit/agent-core-procedure.test.ts`: Agent Core promptとresponse skillがDesire SelectorのPolicyを再評価しない
 - `tests/unit/experience-integration-runtime.test.ts`: idle peer開始の再読込で候補Conversationがloaderへ渡る
 - `tests/unit/emotion-target-context.test.ts`: active ConcernのIDでConcern対象のEpisodeが一致する
+
+## 実装メモ
+
+- レビュー記録: `docs/work/reviews/2026-12-25-issue-426.md`
+- spec-analyze change: `docs/work/analyze/2026-12-25-426-change.md`
+- `trace_check`は既存のERROR 3 / WARN 15 / INFO 44から増減していない。AC-426-8はその既存baselineを除く新しいERROR/WARNがないことを条件として確認した。
