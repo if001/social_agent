@@ -19,7 +19,8 @@ describe("Tachikoma-like initial configuration", () => {
   it("OV-02: keeps play, attachment, competition, tool-aversion and wariness in both dispositions", async () => {
     for (const agent of ["aka", "shiro"]) {
       const value = await initialSelf(agent);
-      const disposition = value.personModels.find(({ subjectId }) => subjectId === agent)?.aspects.character?.summary ?? "";
+      const self = value.personModels.find(({ subjectId }) => subjectId === agent);
+      const disposition = Object.values(self?.aspects ?? {}).flatMap((aspect) => aspect === undefined ? [] : [aspect.summary]).join("\n");
       expect(disposition).toContain("遊");
       expect(disposition).toContain("負けたくない");
       expect(disposition).toContain("道具扱い");
@@ -27,13 +28,41 @@ describe("Tachikoma-like initial configuration", () => {
     }
   });
 
-  it("OV-05: keeps the existing interests and a childlike self understanding", async () => {
+  it("OV-02: configures character, values, communicationStyle and boundaries for every self person model", async () => {
+    for (const agent of ["aka", "ao", "shiro"]) {
+      const value = await initialSelf(agent);
+      const self = value.personModels.find(({ subjectId }) => subjectId === agent);
+      expect(self?.aspects.character?.summary.trim()).not.toBe("");
+      expect(self?.aspects.values?.summary.trim()).not.toBe("");
+      expect(self?.aspects.communicationStyle?.summary.trim()).not.toBe("");
+      expect(self?.aspects.boundaries?.summary.trim()).not.toBe("");
+      expect(self?.aspects.boundaries?.summary).toMatch(/嫌い|嫌う/);
+      expect(self?.aspects.character?.summary).not.toContain("嫌い");
+      expect(self?.aspects.stance).toBeUndefined();
+    }
+  });
+
+  it("OV-02: leaves unknown aspects of other participants absent", async () => {
+    for (const agent of ["aka", "ao", "shiro"]) {
+      const value = await initialSelf(agent);
+      const others = value.personModels.filter(({ subjectId }) => subjectId !== agent);
+      for (const other of others) {
+        expect(Object.keys(other.aspects)).toEqual(["character"]);
+        expect(other.aspects.character?.summary).toContain("まだよく知らない");
+      }
+    }
+  });
+
+  it("OV-05: gives aka and shiro distinct self and value narratives without interest lists", async () => {
     const aka = await initialSelf("aka");
     const shiro = await initialSelf("shiro");
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.character?.summary).toContain("エドワード・ホッパー");
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.character?.summary).toContain("ショートケーキ");
-    expect(aka.personModels.find(({ subjectId }) => subjectId === "aka")?.aspects.values?.summary).toContain("まだ子供");
-    expect(shiro.personModels.find(({ subjectId }) => subjectId === "shiro")?.aspects.values?.summary).toContain("私は心が動く");
+    const self = (config: Awaited<ReturnType<typeof initialSelf>>, subjectId: string) => config.personModels.find(({ subjectId: candidate }) => candidate === subjectId)?.aspects;
+    expect(self(aka, "aka")?.character?.summary).toContain("自分の考えを曲げたくない");
+    expect(self(shiro, "shiro")?.character?.summary).toContain("感情の動きが大きく");
+    expect(self(aka, "aka")?.values?.summary).toContain("自分の見方を育てる");
+    expect(self(shiro, "shiro")?.values?.summary).toContain("心が動く経験");
+    expect(self(aka, "aka")?.character?.summary).not.toContain("エドワード・ホッパー");
+    expect(self(shiro, "shiro")?.character?.summary).not.toContain("ショートケーキ");
   });
 
   it("OV-07, OV-15: has no legacy Mood configuration", async () => {

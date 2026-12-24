@@ -648,15 +648,16 @@ personModels:
   - subjectId: shiro
     aspects: ...
 
-commitments: []
-
 initialState:
-  mood: ...
   concerns: []
 
 attention: ...
 substrate: ...
 ```
+
+self person_modelには`character`、`values`、`communicationStyle`、`boundaries`を置く。selfの`stance`は省略できる。`character`には感情の動きやすさを含む安定した行動・思考の傾向を書き、具体的な好きなものはMemoryのtopic clusterへ置く。嫌いなもの・避けたいこと・敏感なことは`boundaries`へ書く。まだ知らないparticipantのaspectは省略し、`character`に「まだよく知らない」と書く。
+
+`initialState.mood`とrootの`commitments`は持たない。
 
 `initialState.relationships` /
 `baseInstruction` / `initialDisposition` /

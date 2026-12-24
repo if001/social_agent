@@ -43,14 +43,13 @@ describeDatabase("reset runtime", () => {
     expect((await pool.query<{ version: number }>("SELECT version FROM agent_states")).rows[0]?.version).toBe(99);
     await access(`${root}/message.json`);
     await lock.query("SELECT pg_advisory_unlock_all()");
-    await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) SELECT id,'communicationStyle','learned' FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1", [config.agent.id]);
     await pool.query("UPDATE person_model_aspects SET summary='changed' WHERE person_model_id IN (SELECT id FROM person_models WHERE observer_agent_id=$1 AND subject_id=$1)", [config.agent.id]);
     const result = await resetRuntime(pool, [config], [root]);
     archived = result.archivedDirectories;
     const resetSelf = await pool.query<{ aspect: string; summary: string }>("SELECT pa.aspect,pa.summary FROM person_models pm JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 AND pm.subject_id=$1 ORDER BY pa.aspect", [config.agent.id]);
-    expect(resetSelf.rows).toMatchObject([{ aspect: "character" }, { aspect: "values" }]);
-    expect(resetSelf.rows).toHaveLength(2);
-    expect(resetSelf.rows[0]?.summary).not.toBe("changed");
+    expect(resetSelf.rows).toMatchObject([{ aspect: "boundaries" }, { aspect: "character" }, { aspect: "communicationStyle" }, { aspect: "values" }]);
+    expect(resetSelf.rows).toHaveLength(4);
+    expect(resetSelf.rows.every(({ summary }) => summary !== "changed")).toBe(true);
     const resetState = (await pool.query<{ version: number }>("SELECT version FROM agent_states")).rows[0];
     expect(resetState?.version).toBe(0);
     expect((await pool.query<{ config: unknown }>("SELECT config FROM agents")).rows[0]?.config).toEqual({ persona: "keep" });
