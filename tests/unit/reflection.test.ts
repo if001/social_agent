@@ -38,9 +38,10 @@ describe("Reflection", () => {
     expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う" }] }).success).toBe(true);
     expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ aspect: "character", operation: "upsert", summary: "予定を確かめ合う" }, { aspect: "character", operation: "upsert", summary: "再定義" }] }).success).toBe(false);
     expect(RelationshipReflectorOutputSchema.safeParse({ personModelChanges: [{ subjectId: "user-main", aspect: "character", operation: "upsert", summary: "予定を確かめ合う" }] }).success).toBe(false);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(true);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "", assertion: "affirmative", confidence: "confirmed" } }).success).toBe(false);
-    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", assertion: "weird", confidence: "confirmed" } }).success).toBe(false);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "京都" } }).success).toBe(true);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "" } }).success).toBe(false);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", assertion: "affirmative" } }).success).toBe(false);
+    expect(PersonBasicReflectorOutputSchema.safeParse({ claim: { value: "x", confidence: "confirmed" } }).success).toBe(false);
   });
 
   it("FR-25: requires a closeReason for Concern deactivation", () => {
@@ -88,7 +89,7 @@ describe("Reflection", () => {
     }, {
       reflect: (target) => {
         reflected.push(target);
-        return Promise.resolve({ output: target === "person-basic" ? { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } } : { personModelChanges: [] }, toolExecutions: [] });
+        return Promise.resolve({ output: target === "person-basic" ? { claim: { value: "京都" } } : { personModelChanges: [] }, toolExecutions: [] });
       }
     });
     await reflection.process("person-review:scope-test", "agent-a", new AbortController().signal, ["person-basic", "relationship"]);
@@ -191,11 +192,26 @@ describe("Reflection", () => {
       commitTarget: (_input, target, result) => { commits.push(`${target}:${((result as { readonly output?: { readonly claim?: { readonly value?: string } } }).output)?.claim?.value ?? "none"}`); return Promise.resolve(); },
       completeTarget: (_input, target) => { if (target === "person-basic") completed = true; return Promise.resolve(); },
       failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
-    }, { reflect: (target, value) => { calls.push(`${target}:${value.memories[0]?.id ?? "none"}`); return Promise.resolve({ output: { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }, toolExecutions: [] }); } });
+    }, { reflect: (target, value) => { calls.push(`${target}:${value.memories[0]?.id ?? "none"}`); return Promise.resolve({ output: { claim: { value: "京都" } }, toolExecutions: [] }); } });
     await reflection.process("reflection-1", "agent-a", new AbortController().signal);
     expect(calls).toEqual(["person-basic:person-memory-1", "person-basic:person-memory-2"]);
     expect(commits).toEqual(["person-basic:京都", "person-basic:京都"]);
     expect(completed).toBe(true);
+  });
+
+  it("FR-90: passes the current PersonBasic value and lastConfirmedAt to the bound target", async () => {
+    const memories = [{ id: "person-current-memory", summary: "ユーザーは大阪に住んでいる", subjects: ["user-main"], occurredAt: "2026-12-13T00:00:00Z", createdAt: "2026-12-13T00:00:00Z", kind: "semantic" as const }];
+    const units = [{ subjectId: "user-main", subjectKind: "user" as const, field: "location" as const, currentValue: "京都", lastConfirmedAt: "2026-10-01T00:00:00.000Z", memories }];
+    const targets: unknown[] = [];
+    const reflection = new TargetedReflection({
+      load: () => Promise.resolve({ ...input, memories }), refresh: (value) => Promise.resolve(value),
+      beginTarget: (_input, target) => Promise.resolve(target === "person-basic" ? "pending" : "completed"),
+      personBasicUnits: () => Promise.resolve(units),
+      memoryBatches: () => Promise.resolve([]), beginMemoryBatch: () => Promise.resolve("completed"), commitMemoryBatch: () => Promise.resolve(), failMemoryBatch: () => Promise.resolve(), completeMemoryTarget: () => Promise.resolve(),
+      commitTarget: () => Promise.resolve(), completeTarget: () => Promise.resolve(), failTarget: () => Promise.resolve(), blockTarget: () => Promise.resolve(), complete: () => Promise.resolve(), fail: () => Promise.resolve()
+    }, { reflect: (target, value) => { if (target === "person-basic") targets.push(value.personBasicTarget); return Promise.resolve({ output: { claim: { value: "大阪" } }, toolExecutions: [] }); } });
+    await reflection.process("reflection-person-current", "agent-a", new AbortController().signal, ["person-basic"]);
+    expect(targets).toEqual([{ subjectId: "user-main", subjectKind: "user", field: "location", currentValue: "京都", lastConfirmedAt: "2026-10-01T00:00:00.000Z" }]);
   });
 
   it("FR-42, FR-60: skips completed targets when a pending Session retries only its failed Concern", async () => {

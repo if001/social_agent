@@ -40,7 +40,7 @@ const reflectionReadToolNames = new Set(["skill_read", "memory_search", "event_s
 export function reflectionStructuredOutputRepairMessageFor(target?: ReflectionTarget): string {
   if (target === "memory") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は memories 配列だけで、最大4件です。5件以上の候補がある場合は重要度と根拠の強さで4件に選別してください。各 target は episodic / semantic / self-related / common-ground のいずれか一つを正確に指定し、self / user は perspective にだけ使います。保存不要なら {\"memories\":[]} を返してください。";
   if (target === "reconciliation") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は changes 配列だけです。変更根拠Eventはanchorより後のものだけを指定し、変更不要なら keep を返してください。";
-  if (target === "person-basic") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。claimはvalue / assertion / confidenceだけを持ち、対象fieldに値が作れなければclaimを省略してください。";
+  if (target === "person-basic") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。claimはvalueだけを持ち、対象fieldに値が作れなければclaimを省略してください。";
   if (target === "concern") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は concernChange だけです。変更不要なら concernChange を省略し、変更する場合は update または deactivate を1件だけ返してください。";
   if (target === "relationship") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は personModelChanges 配列だけです。変更不要なら空配列にしてください。";
   if (target === "self") return "最終出力がSchema不一致です。本文、Markdown、Action、入力metadataは返さず、構造化出力専用Toolを1回だけ呼んでください。出力は self だけです。変更不要なら self を省略してください。感情状態は出力しません。";
@@ -173,7 +173,7 @@ export function concernReflectionModelInput(input: Pick<ReflectionInput, "memori
 export function targetedReflectionSystemPrompt(target: ReflectionTarget): string {
   if (target === "self-change") return "あなたはReflectionのSelfChange担当です。最初に skill_read name=reflection-self-change を読み、その指示だけに従います。入力のstateChangesと現在のself / concerns、必要ならsubstrateから、今回のReflectionで何が変わり、何が残り、なぜ変わり、何が不明かを短くまとめる。recentSelfChangeがあれば、同じ説明を繰り返さず、継続した変化か新しい変化かを意識する。changed / reasonは200〜300文字以内、preserved / uncertaintyは200文字以内。現在のcharacter / values / communicationStyle / boundariesや自己紹介の言い換えを書かない。rawなbefore/after、ID、Event本文の複写を出力しない。変更がなければselfChangeを省略する。";
   const concernBoundary = target === "concern" ? "入力の唯一のactive Concernだけを扱う。新規Concernの作成・派生・分割はしない。concernChangeは省略（keep）、update（intent / reason）、deactivate（closeReason）のいずれか。focusとmotiveKindsは生成せず、詳細はreflection-concern skillに従う。emotionEpisodesは補助根拠として使い、単発の一時的な感情だけで終了しない。" : "";
-  const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.fieldと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。値を作れない場合はclaimを省略する。" : "";
+  const personBasicBoundary = target === "person-basic" ? "入力のpersonBasicTarget.field, currentValue, lastConfirmedAtと固定Memoryから、そのfieldの実際の値を最大1claimだけ抽出する。currentValueがある場合は、新しいMemoryが現在値を確認するなら同じvalue、新しい値を確定するなら新しいvalueを返す。valueは対象fieldの値だけにし、ID、推測、手順を書かない。旅行・論文・予定・興味・価値観・境界は抽出しない。仮定・推測など値を確定できないMemoryや、値が矛盾して確定できない場合はclaimを省略する。現在値を維持する否定だけのMemoryでは、currentValueと同じvalueをclaimとして返す。" : "";
   const selfBoundary = target === "self" ? "入力のselfと確定Memoryだけを使う。Selfを出すのは反復経験・強い経験・既存Selfとの明確な矛盾がある場合だけ。感情状態は出力しない。" : "";
   return `あなたはReflection Sessionの${target} Reflectorです。最初に skill_read name=reflection-${target} を読み、その指示だけに従います。${concernBoundary}${personBasicBoundary}${selfBoundary}通常Action、ユーザーへの発話、Web検索、外部副作用は行いません。必要な根拠を読んだら探索を終え、必ず指定された構造化出力Toolを一度呼んで完了してください。保存・変更不要なときも対象schemaに有効な構造化出力を返します。`;
 }
