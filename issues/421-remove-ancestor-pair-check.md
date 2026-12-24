@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-24
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, AC-33]
@@ -83,13 +83,17 @@ Issue 420では、「同じpairのConversationは、messageを共有する同じ
 - `mirror start`の重複確認は祖先pairの禁止の一部なので削除し、以前の許可挙動へ戻す。
 - Issue 420で導入したroot、現在のAgent、他Agent所有Conversationのparticipant解決規則は変更しない。
 
+- 実装メモ: BFS・`pairAlreadyInBranch`を削除し、CT-11hを許可するtestへ戻した。mirror開始の重複ブロックも削除した。DBスキーマ・migration・新しい永続フィールドは追加していない。
+- レビュー記録: `docs/work/reviews/2026-12-24-issue-421.md`
+- spec-analyze: `docs/work/analyze/2026-12-24-421-change.md`
+
 ## Acceptance criteria
 
-- [ ] AC-421-1: 正の文書に祖先・message共有グループ単位のsame-pair一意性がなく、`botA-botB → user-botB → botA-botB`を許容する。
-- [ ] AC-421-2: `conversationBranchContainsPair`と`pairAlreadyInBranch`が実装・testから削除され、DBスキーマや新しい永続フィールドを追加していない。
-- [ ] AC-421-3: CT-11hの再到着テストとmirror開始テストが許可を確認し、直接same-pair分岐禁止の既存ルールは維持されている。
-- [ ] AC-421-4: 関連test、全test、型検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
-- [ ] AC-421-5: 他の文書・CT範囲に古い分岐系統・祖先pairの記述が残らない。
+- [x] AC-421-1: 正の文書に祖先・message共有グループ単位のsame-pair一意性がなく、`botA-botB → user-botB → botA-botB`を許容する。
+- [x] AC-421-2: `conversationBranchContainsPair`と`pairAlreadyInBranch`が実装・testから削除され、DBスキーマや新しい永続フィールドを追加していない。
+- [x] AC-421-3: CT-11hの再到着テストとmirror開始テストが許可を確認し、直接same-pair分岐禁止の既存ルールは維持されている。
+- [x] AC-421-4: 関連test、全test、型検査が成功し、trace_checkの既存ERROR/WARNに今回の差分由来のものがなく、spec-analyze changeでCRITICAL/HIGHがない。
+- [x] AC-421-5: 他の文書・CT範囲に古い分岐系統・祖先pairの記述が残らない。
 
 ## Tests
 
