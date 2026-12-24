@@ -63,7 +63,7 @@ requires: agent
 - 同じ感情・同じ対象のEpisodeは、作動集合では1件にまとめる。原因ごとの解消は元のEpisodeで行う。
 - 作動集合は、Desireを選ぶ前のEvent Contextから一度だけ求める。現在のEventの対象に一致するEpisodeを優先し、次に強度と新しさを使う。対象にはactive ConcernのIDも含める。
 - 作動集合はAttentionCandidate、Desire Selectorのprompt入力、expressionPolicy、Agent Coreのprompt viewで同じ集合を使う。
-- 対象外の残響が存在し、対象一致のEpisodeが5件を占める場合は、残響を1件だけ作動集合へ残す。対象外のactive Episodeは残響として予約しない。
+- 対象一致のEpisode数にかかわらず、対象外の残響が存在すれば1件だけ作動集合へ残す。対象外のactive Episodeは残響として予約しない。
 - idleのpeer開始で会話Contextを復元して入力を作り直す場合は、候補Conversationもloaderへ渡し、AttentionとDesire以降で同じ作動集合を使う。
 - 相手の知識状態は既存の`PersonBasicKnowledge.stable`または`PersonKnowingProfile`のcoverageから判定する。新しい永続fieldは作らない。
 - knowledgeがlimitedのとき、感情Episodeとinternal intensityは変更しない。expressionPolicyのintensityをlowにし、強い断定・拒絶・過度な親密表現を抑えるguidanceを入れる。
