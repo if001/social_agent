@@ -16,7 +16,7 @@ import { estimateTokens } from "../../application/context-builder.js";
 import type { ToolRegistry } from "../../application/tool-registry.js";
 import { AgentCoreOutputSchema, AgentDesireSchema, DesireExpressionSchema, DomainError, EventAssessmentSchema, HistoryMessageSchema, ProcessStateSchema, type AgentCoreInput, type AgentRunResult, type EventAssessment, type ToolExecutionRecord } from "../../domain/contracts.js";
 import { EmotionAppraisalSchema, EmotionEpisodeViewSchema, EmotionResolutionSchema, EmotionCodes, toEmotionEpisodeView } from "../../domain/emotion.js";
-import { selectEmotionWorkingSet } from "../../application/emotion-working-set.js";
+import { selectEventEmotionWorkingSet } from "../../application/emotion-target-context.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { logDiscardedModelFields, normalizeModelOutput } from "./model-output-normalizer.js";
 
@@ -70,7 +70,7 @@ export function buildAgentCorePromptView(input: AgentCoreInput): AgentCorePrompt
     ...(input.desire === undefined ? {} : { desire: input.desire }),
     ...(input.desirePolicy === undefined ? {} : { desirePolicy: input.desirePolicy }),
     ...(input.expressionPolicy === undefined ? {} : { expressionPolicy: input.expressionPolicy }),
-    emotionEpisodes: selectEmotionWorkingSet(input.emotionEpisodes).map(toEmotionEpisodeView),
+    emotionEpisodes: selectEventEmotionWorkingSet(input).map(toEmotionEpisodeView),
     ...(input.processState === undefined ? {} : { processState: input.processState }),
     ...(input.rewardSignals === undefined ? {} : { rewardSignals: input.rewardSignals }),
     ...(input.futureProximity === undefined ? {} : { futureProximity: input.futureProximity }),

@@ -1,7 +1,7 @@
 import { AgentDesireSchema, type AgentDesire, type AgentCoreInput } from "../../domain/contracts.js";
 import { desireExpressionPolicy, desireIntentPolicy, relationshipKnowledge as classifyRelationshipKnowledge, relationshipPolicyGuidance, type DesireExpressionContext, type DesireSelector, type DesireSelection } from "../../application/desire-selector.js";
 import { toEmotionEpisodeView } from "../../domain/emotion.js";
-import { selectEmotionWorkingSet } from "../../application/emotion-working-set.js";
+import { emotionTargetContext, selectEventEmotionWorkingSet } from "../../application/emotion-target-context.js";
 import { softwareAgentActionBoundary } from "../../application/substrate.js";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 import { normalizeModelOutput } from "./model-output-normalizer.js";
@@ -179,7 +179,7 @@ export function desireSelectorPayload(input: AgentCoreInput) {
     attentionCandidates: input.attentionCandidates,
     memories: input.memories.slice(0, 7).map(({ content, occurredAt, kind, version, changedAt, historical }) => ({ content: content.slice(0, 600), occurredAt, kind, ...(version === undefined ? {} : { version }), ...(changedAt === undefined ? {} : { changedAt }), ...(historical === true ? { historical: true } : {}) })),
     ...(input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId ? {} : { relationshipKnowledge: classifyRelationshipKnowledge(input) }),
-    emotionEpisodes: selectEmotionWorkingSet(input.emotionEpisodes).map(toEmotionEpisodeView),
+    emotionEpisodes: selectEventEmotionWorkingSet(input).map(toEmotionEpisodeView),
     predictionContext: input.predictionContext,
     ...(input.futureProximity === undefined ? {} : { futureProximity: input.futureProximity }),
     ...(input.metacognition === undefined ? {} : { metacognition: input.metacognition }),
@@ -189,48 +189,13 @@ export function desireSelectorPayload(input: AgentCoreInput) {
 }
 
 export function desireExpressionContext(input: AgentCoreInput, currentDesire?: AgentDesire): DesireExpressionContext {
-  const content = typeof input.observation.content === "object" && input.observation.content !== null ? input.observation.content as Record<string, unknown> : {};
-  const labels = new Set<string>();
-  const ids = new Set<string>();
-  const addLabel = (value: unknown): void => {
-    if (typeof value !== "string") return;
-    const trimmed = value.trim().slice(0, 240);
-    if (trimmed !== "") labels.add(trimmed);
-  };
-  for (const concern of input.state.concerns.filter(({ status }) => status === "active")) addLabel(concern.focus);
-  addLabel(input.processState?.lastIntention);
-  if (input.processState !== undefined && input.processState.continuousEngagement >= 3 && input.processState.selfInitiatedRatio <= 0.25) addLabel("現在の会話の進み方");
-  addLabel(currentDesire?.focus);
+  const target = emotionTargetContext(input, currentDesire);
   const isSelfTarget = input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId;
-  if (isSelfTarget) {
-    addLabel("自分");
-    ids.add(input.currentSelf.agentId);
-  } else {
-    addLabel(content.peerName);
-    addLabel(input.conversation?.counterpart);
-    if (content.senderKind === "human" || input.personBasicKnowledge?.subjectKind === "user") {
-      addLabel("ユーザー");
-      addLabel("user");
-    }
-    if (content.senderKind === "peer" || input.personBasicKnowledge?.subjectKind === "peer") addLabel("相手");
-    if (input.observation.actor?.id !== undefined) {
-      addLabel(input.observation.actor.id);
-      ids.add(input.observation.actor.id);
-    }
-    for (const field of input.personBasicKnowledge?.fields ?? []) {
-      if (field.field === "callName" && field.status === "known") addLabel(field.value);
-    }
-    if (input.personKnowingProfile?.subjectId !== undefined) ids.add(input.personKnowingProfile.subjectId);
-    if (typeof content.targetKind === "string" && content.targetKind.toLowerCase().includes("concern")) {
-      addLabel(input.state.concerns.find(({ status }) => status === "active")?.focus);
-    }
-  }
   const subjectId = input.personKnowingProfile?.subjectId;
   const relationshipBoundary = subjectId === undefined ? undefined : input.otherPersonModels.find((model) => model.subjectId === subjectId)?.aspects.find(({ aspect }) => aspect === "boundaries")?.summary;
   const relationshipKnowledge = isSelfTarget ? undefined : classifyRelationshipKnowledge(input);
   return {
-    ...(labels.size === 0 ? {} : { targetLabels: [...labels] }),
-    ...(ids.size === 0 ? {} : { targetIds: [...ids] }),
+    ...target,
     ...(input.currentSelf.boundaries === undefined || input.currentSelf.boundaries.trim() === "" ? {} : { selfBoundaries: input.currentSelf.boundaries }),
     ...(relationshipBoundary === undefined || relationshipBoundary.trim() === "" ? {} : { relationshipBoundary }),
     ...(relationshipKnowledge === undefined ? {} : { relationshipKnowledge })
@@ -246,10 +211,7 @@ export function createOllamaDesireSelector(config: OllamaChatConfig, logger: Log
         const result = await model.invoke([{ role: "system", content: desireSelectorSystemPrompt }, { role: "user", content: JSON.stringify(payload) }], { signal });
         const desire = AgentDesireSchema.parse(normalizeModelOutput(AgentDesireSchema, result).value);
         const expressionContext = desireExpressionContext(input, desire);
-        const workingEmotions = selectEmotionWorkingSet(input.emotionEpisodes, {
-          ...(expressionContext.targetLabels === undefined ? {} : { targetLabels: expressionContext.targetLabels }),
-          ...(expressionContext.targetIds === undefined ? {} : { targetIds: expressionContext.targetIds })
-        });
+        const workingEmotions = selectEventEmotionWorkingSet(input);
         const relationshipGuidance = relationshipPolicyGuidance(expressionContext.relationshipKnowledge);
         return {
           desire,

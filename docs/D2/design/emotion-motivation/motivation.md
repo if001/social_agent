@@ -122,7 +122,7 @@ S_{t+1} = F_S(S_t, Memory_t, Reflection_t)
 G_{t+1} = F_G(S_t, C_t, B_t, SelfChange_t)
 ```
 
-`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。Agent Core promptは、未解消の原因・対象を今回Eventで再評価してよいこと、今回返す評価はAction決定後に保存され次Eventから効き現在のActionには使わないこと、現在のActionは入力済みemotionEpisodesとrewardSignalsを使うことを明記する。
+`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。Agent Core promptは、未解消の原因・対象を今回Eventで再評価してよいこと、今回返す評価はAction決定後に保存され次Eventから効き現在のActionには使わないことを明記する。入力済みemotionEpisodesとrewardSignalsは感情評価と未解消原因の再評価にだけ使い、Actionは決定済みのDesirePolicyとexpressionPolicyに従う。
 
 `E_t`と`S_t`がActionと表現へ与える直接の作用は、Desire Selectorが`DesirePolicy`と`expressionPolicy`を作る段階で反映する。Agent Coreは決定済みの方針を再評価せず、その範囲でActionを具体化する。
 
@@ -299,7 +299,7 @@ Event / Actionの結果
 
 ### 感情の作動集合
 
-複数の感情Episodeは保存する。一方、今回のAttention、Desire、表れ方に使うのは作動集合だけとする。
+複数の感情Episodeは保存する。一方、今回のAttention、Desire、表れ方に使うのは作動集合だけとする。作動集合はDesireを選ぶ前のEvent Contextから一度だけ求め、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewで同じ集合を使う。
 
 - active / residualのEpisodeから最大5件を選ぶ
 - 現在のEventの対象に一致するEpisodeを優先する

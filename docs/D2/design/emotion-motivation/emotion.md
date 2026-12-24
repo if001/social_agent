@@ -198,7 +198,7 @@ topic
 
 ## 行動で使う感情の作動集合
 
-感情Episodeはすべて保持する。これとは別に、今回のAttention、Desire、表れ方を決める「作動集合」を最大5件選ぶ。
+感情Episodeはすべて保持する。これとは別に、今回のAttention、Desire、表れ方を決める「作動集合」を最大5件選ぶ。作動集合はDesireを選ぶ前のEvent Contextから一度だけ求め、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewで同じ集合を使う。
 
 ```text
 作動集合:
@@ -211,6 +211,7 @@ topic
 - 作動集合に選ばれないEpisodeも内部の感情として保持する。
 - 作動集合に選ばれないEpisodeを、今回のAttentionCandidate、Desire Selector、expressionPolicy、Agent Coreの感情viewの根拠にしない。
 - 同じ感情・同じ対象の原因が複数ある場合、作動集合では代表1件にまとめる。原因ごとの解消は元のEpisode単位で行う。
+- 対象に一致するEpisodeが上限を埋める場合も、対象外の残響を1件は作動集合へ残す。
 - 作動集合の制限は、感情の発生や保存を止めるものではない。
 - 感情の強さや対象をまとめた単一の数値にはしない。
 

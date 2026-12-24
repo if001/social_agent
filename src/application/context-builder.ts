@@ -1,5 +1,5 @@
 import type { AgentCoreInput, BotPersona, HistoryMessage, Memory, MemoryRetrievalTrace, Observation, PredictionContext } from "../domain/contracts.js";
-import { selectEmotionWorkingSet } from "./emotion-working-set.js";
+import { selectEventEmotionWorkingSet } from "./emotion-target-context.js";
 import { noopLogger, type Logger } from "../observability/logger.js";
 
 export type ContextBudget = { readonly maxTokens: number; readonly maxMemories: number; readonly maxSocialContexts: number };
@@ -59,7 +59,7 @@ export class ContextBuilder {
       .filter(({ role }) => role === "user" || role === "assistant" || role === "peer")
       .slice(-6)
       .map((item) => ({ ...item, content: text(item.content, 1_000) }));
-    const requiredForModelBudget = { ...required, state: undefined, otherPersonModels: undefined, emotionEpisodes: selectEmotionWorkingSet(required.emotionEpisodes) };
+    const requiredForModelBudget = { ...required, state: undefined, otherPersonModels: undefined, emotionEpisodes: selectEventEmotionWorkingSet(source) };
     let used = estimateTokens(requiredForModelBudget);
     if (used > budget.maxTokens) throw new Error(`Context budget is too small for required state: required=${String(used)}, max=${String(budget.maxTokens)}`);
     used += estimateTokens(histories);

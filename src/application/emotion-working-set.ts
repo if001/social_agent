@@ -33,14 +33,27 @@ export function selectEmotionWorkingSet(
       || left.episode.id.localeCompare(right.episode.id)
       || left.index - right.index
     );
-  const selected: EmotionEpisode[] = [];
+  const unique: { readonly episode: EmotionEpisode; readonly matched: boolean }[] = [];
   const grouped = new Set<string>();
-  for (const { episode } of ranked) {
-    const key = `${episode.emotion}\u0000${episode.targetKind}\u0000${episode.targetId ?? `label:${episode.targetLabel}`}\u0000${episode.status}`;
+  for (const entry of ranked) {
+    const key = `${entry.episode.emotion}\u0000${entry.episode.targetKind}\u0000${entry.episode.targetId ?? `label:${entry.episode.targetLabel}`}\u0000${entry.episode.status}`;
     if (grouped.has(key)) continue;
     grouped.add(key);
-    selected.push(episode);
-    if (selected.length >= limit) break;
+    unique.push(entry);
   }
-  return selected;
+  if (!hasTarget) return unique.slice(0, limit).map(({ episode }) => episode);
+
+  const matching = unique.filter(({ matched }) => matched);
+  const outside = unique.filter(({ matched }) => !matched);
+  if (outside.length === 0) return matching.slice(0, limit).map(({ episode }) => episode);
+
+  const outsideLeak = outside.find(({ episode }) => episode.status === "residual") ?? outside[0];
+  const reservedOutside = limit > 1 ? outsideLeak : undefined;
+  const selected = matching.slice(0, limit - (reservedOutside === undefined ? 0 : 1)).map(({ episode }) => episode);
+  if (reservedOutside !== undefined) selected.push(reservedOutside.episode);
+  for (const { episode } of unique) {
+    if (selected.length >= limit) break;
+    if (!selected.includes(episode)) selected.push(episode);
+  }
+  return selected.slice(0, limit);
 }

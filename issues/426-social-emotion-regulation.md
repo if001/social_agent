@@ -40,6 +40,7 @@ requires: agent
 - 知識が少ない相手では、感情を消さず、強い表出を抑えるexpressionPolicyを作る
 - 継続関係では関係維持の既定と例外をDesire policy guidanceへ入れる
 - 上記のunit testを追加・更新する
+- Agent Core promptとresponse skillでDesire SelectorのPolicyを再評価しないことを明記する
 
 ## Out of scope
 
@@ -52,20 +53,22 @@ requires: agent
 
 ## 上流への反映
 
-- `emotion.md`、`motivation.md`、`person-knowledge.md`、`agent-layers.md`を更新する（反映済み）。
+- `emotion.md`、`motivation.md`、`person-knowledge.md`、`agent-layers.md`を更新した（反映済み）。
+- `REQUIREMENTS.md`のFR-9とR2.11、`ARCHITECTURE.md`のEmotionEpisode記述を、最大5件の作動集合へ更新した（反映済み）。
 - 既存のFR-3、FR-9、FR-43、FR-66、FR-87の範囲で変更し、D1の一次文書は変更しない。
 
 ## Implementation notes
 
 - 感情の作動集合は最大5件とする。保存上のEpisodeは削除しない。
 - 同じ感情・同じ対象のEpisodeは、作動集合では1件にまとめる。原因ごとの解消は元のEpisodeで行う。
-- 作動集合は、現在のEventの対象に一致するEpisodeを優先し、次に強度と新しさを使う。
-- 作動集合はAttentionCandidate、Desire Selectorのprompt入力、expressionPolicy、Agent Coreのprompt viewで使う。
+- 作動集合は、Desireを選ぶ前のEvent Contextから一度だけ求める。現在のEventの対象に一致するEpisodeを優先し、次に強度と新しさを使う。
+- 作動集合はAttentionCandidate、Desire Selectorのprompt入力、expressionPolicy、Agent Coreのprompt viewで同じ集合を使う。
+- 対象に一致するEpisodeが5件を占める場合も、対象外の残響を1件は作動集合へ残す。
 - 相手の知識状態は既存の`PersonBasicKnowledge.stable`または`PersonKnowingProfile`のcoverageから判定する。新しい永続fieldは作らない。
 - knowledgeがlimitedのとき、感情Episodeとinternal intensityは変更しない。expressionPolicyのintensityをlowにし、強い断定・拒絶・過度な親密表現を抑えるguidanceを入れる。
 - knownのときは関係継続を既定の選好とし、単一Eventの感情で関係を断つ判断をしないguidanceを入れる。
 - Selfのvalues / boundaries、substrate、明示的な境界侵害・同意不足の制約は上書きしない。
-- 社会性の規則はDesire SelectorがDesirePolicyとexpressionPolicyへ入れる。Agent Coreはそれを再決定しない。
+- 社会性の規則はDesire SelectorがDesirePolicyとexpressionPolicyへ入れる。Agent Core promptとresponse skillでも、Desire・DesirePolicy・expressionPolicyを再評価しないことを明記する。
 
 ## Acceptance criteria
 
@@ -80,9 +83,11 @@ requires: agent
 
 ## Tests
 
-- `tests/unit/emotion-working-set.test.ts`: 対象一致優先、強度・新しさ、同感情・同対象のまとめ、最大5件、Episodeを変更しない
+- `tests/unit/emotion-working-set.test.ts`: 対象一致優先、強度・新しさ、同感情・同対象のまとめ、最大5件、Episodeを変更しない。対象外の残響の保持、更新時刻のtie-breakを含む
 - `tests/unit/continuous-drive-attention.test.ts`: 20件のactive Episodeから5件だけが作動集合として候補になる
 - `tests/unit/desire-selector-prompt.test.ts`: 知識limitedで表出強度が下がり、感情Episodeのintensityは不変。knownで関係継続guidanceが入る
-- `tests/unit/desire-selector-prompt.test.ts`: Desire Selectorの入力とexpressionPolicyが作動集合を使う
+- `tests/unit/desire-selector-prompt.test.ts`: Desire Selectorの入力とexpressionPolicyが作動集合を使う。limitedでresidual・非subjectも表出強度が下がる
 - `tests/contract/agent-core-prompt-view.test.ts`: Agent Coreのprompt viewが作動集合を使う
 - `tests/unit/memory-context.test.ts`: ContextBuilderはruntime更新用の全Episodeを保持する
+- `tests/unit/emotion-target-context.test.ts`: Attention・Desire Selector・Agent Coreが同じ対象優先の作動集合を使う
+- `tests/unit/agent-core-procedure.test.ts`: Agent Core promptとresponse skillがDesire SelectorのPolicyを再評価しない

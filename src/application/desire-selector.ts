@@ -105,15 +105,16 @@ export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], inte
   const outsideResidual = strongestEpisode(outside.filter(({ status }) => status === "residual"));
   const top = strongestEpisode(matching.length > 0 ? matching : available);
   if (top === undefined) return { tone: "neutral", intensity: "low", guidance: "通常の語調で、事実とDesireに沿って応答する。" };
+  const relationshipLimited = context?.relationshipKnowledge === "limited";
   if (top.intensity < 20) {
     if (targetKnown && matching.length > 0) {
       const leak = strongestEpisode(outside);
       if (leak !== undefined && leak.intensity >= 20) {
         const leakTone = toneByEmotion[leak.emotion] ?? "neutral";
-        const leakIntensity: DesireExpression["intensity"] = leak.intensity >= 70 ? "high" : "medium";
-        const leakGuidance = leak.status === "residual"
+        const leakIntensity: DesireExpression["intensity"] = relationshipLimited ? "low" : leak.intensity >= 70 ? "high" : "medium";
+        const leakGuidance = `${leak.status === "residual"
           ? "対象一致の主感情は弱い。別の対象への残響が語調に漏れるが、直接の行動指示にはしない。"
-          : "対象一致の主感情は弱い。対象外の感情は直接の行動指示にせず、語調の漏れとしてだけ扱う。";
+          : "対象一致の主感情は弱い。対象外の感情は直接の行動指示にせず、語調の漏れとしてだけ扱う。"}${relationshipLimited ? " 相手をまだ十分に知らないため、強い感情の表出を控える。" : ""}`;
         return { tone: leakTone, intensity: leakIntensity, guidance: leakGuidance };
       }
     }
@@ -121,18 +122,18 @@ export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], inte
   }
   const tone = toneByEmotion[top.emotion] ?? "neutral";
   let intensity: DesireExpression["intensity"] = top.intensity >= 70 ? "high" : "medium";
+  if (relationshipLimited) intensity = "low";
   const strong = intensity === "high";
   const directIntention = directExpressionIntentions.has(intention);
   const hasBoundary = (context?.selfBoundaries !== undefined && context.selfBoundaries.trim() !== "") || (context?.relationshipBoundary !== undefined && context.relationshipBoundary.trim() !== "");
-  const relationshipLimited = !mismatch && top.targetKind === "subject" && context?.relationshipKnowledge === "limited";
+  const relationshipTargetLimited = relationshipLimited && !mismatch && top.targetKind === "subject";
   let guidance: string;
   if (mismatch) {
     guidance = "現在のEventと対象が一致しない感情は、直接の行動指示にせず、語調の残響としてだけ扱う。事実とDesireに沿う。";
   } else if (context !== undefined && top.status === "residual") {
     guidance = "残響は語調へ漏れるが、今回のDesireの対象にはしない。事実とDesireに沿う。";
-  } else if (relationshipLimited) {
-    intensity = "low";
-    guidance = "相手をまだ十分に知らない。感情はなくさず、強い断定・拒絶・過度な親密表現を表に出さず、確認・説明・短い表現に留める。";
+  } else if (relationshipTargetLimited) {
+    guidance = "感情はなくさず、強い断定・拒絶・過度な親密表現を表に出さず、確認・説明・短い表現に留める。";
   } else {
     guidance = baseExpressionGuidance(tone, intention, strong);
   }
@@ -154,6 +155,9 @@ export function desireExpressionPolicy(episodes: readonly EmotionEpisode[], inte
   }
   if (context !== undefined && hasBoundary) {
     guidance += " SelfのboundariesとRelationshipの境界を感情で変更しない。";
+  }
+  if (relationshipLimited) {
+    guidance += " 相手をまだ十分に知らないため、強い感情の表出を控え、確認・説明・短い表現に留める。感情自体はなくさない。";
   }
   if (!mismatch && top.targetKind === "subject" && context?.relationshipKnowledge === "known") {
     guidance += " 関係を継続している相手として、単一の感情だけで関係を断つ表現や強い断定を避け、確認と修復を先に検討する。明示的な境界侵害がある場合は境界と安全を優先する。";

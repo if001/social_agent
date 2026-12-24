@@ -142,6 +142,10 @@ describe("Desire Selector prompt", () => {
     expect(limited).toMatchObject({ tone: "angry", intensity: "low" });
     expect(limited.guidance).toContain("相手をまだ十分に知らない");
     expect(episode).toMatchObject({ intensity: 80 });
+    const residual = { ...(episode as Record<string, unknown>), id: "anger-residual", status: "residual" } as never;
+    expect(desireExpressionPolicy([residual], "challenge", { targetLabels: ["アカ"], relationshipKnowledge: "limited" }).intensity).toBe("low");
+    const activity = { ...(episode as Record<string, unknown>), id: "boredom", emotion: "boredom", targetKind: "activity", targetLabel: "作業", intensity: 80 } as never;
+    expect(desireExpressionPolicy([activity], "challenge", { targetLabels: ["作業"], relationshipKnowledge: "limited" }).intensity).toBe("low");
     const known = desireExpressionPolicy([episode], "challenge", { targetLabels: ["アカ"], relationshipKnowledge: "known" });
     expect(known).toMatchObject({ tone: "angry", intensity: "high" });
     expect(known.guidance).toContain("関係を継続している相手");

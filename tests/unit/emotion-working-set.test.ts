@@ -33,6 +33,23 @@ describe("emotion working set", () => {
     expect(episodes.map(({ id }) => id)).toEqual(["a1", "a2", "a3"]);
   });
 
+  it("FR-9: preserves the strongest out-of-target residual when five target matches exist", () => {
+    const target = (emotion: EmotionEpisode["emotion"]) => episode(`target-${emotion}`, emotion, "アカ", { intensity: 90 });
+    const episodes = [target("joy"), target("sadness"), target("anger"), target("fear"), target("anxiety"), episode("outside-residual", "pride", "別の相手", { intensity: 30, status: "residual" })];
+    const selected = selectEmotionWorkingSet(episodes, { targetLabels: ["アカ"] });
+    expect(selected).toHaveLength(5);
+    expect(selected.map(({ id }) => id)).toContain("outside-residual");
+    expect(selected.filter(({ targetLabel }) => targetLabel === "アカ")).toHaveLength(4);
+  });
+
+  it("FR-9: uses newest updatedAt as a tie-break after intensity", () => {
+    const episodes = [
+      episode("older", "anger", "アカ", { intensity: 60, updatedAt: "2026-12-20T00:00:00.000Z" }),
+      episode("newer", "anger", "別の相手", { intensity: 60, updatedAt: "2026-12-21T00:00:00.000Z" })
+    ];
+    expect(selectEmotionWorkingSet(episodes, { limit: 1 }).map(({ id }) => id)).toEqual(["newer"]);
+  });
+
   it("FR-9: keeps matching residual episodes as leak material without using inactive episodes", () => {
     const episodes = [
       episode("active", "anger", "アカ", { intensity: 80 }),

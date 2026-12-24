@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm"
 
 import { ContextBuilder, type ContextBudget } from "../../application/context-builder.js";
 import { buildContinuousDriveCandidates, buildRewardSignals } from "../../application/continuous-drive-attention.js";
+import { selectEventEmotionWorkingSet } from "../../application/emotion-target-context.js";
 import { unfilledPersonModelAspects } from "../../application/person-model.js";
 import type { RuntimeExecutionInput } from "../../application/agent-runtime.js";
 import type { EmbeddingProvider, IdGenerator, RetrievalService } from "../../application/ports.js";
@@ -249,6 +250,13 @@ export class PostgresAgentContextLoader {
       ...(activeConcern === undefined ? {} : { currentActivityLabel: activeConcern.focus }),
       ...(processState.lastIntention === undefined ? {} : { currentIntention: processState.lastIntention })
     });
+    const currentSelf = { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }) };
+    const emotionWorkingSet = selectEventEmotionWorkingSet({
+      observation, state, processState, currentSelf, emotionEpisodes,
+      ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
+      ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
+      ...(conversation === undefined ? {} : { conversation: { status: "active" as const } })
+    });
     const attentionSubjectId = personKnowing?.profile.subjectId ?? (personSubjectId === event.agentId ? undefined : personSubjectId);
     const attentionCandidatePool = buildContinuousDriveCandidates({
       profile: personKnowing?.profile ?? { subjectId: "", basicCoverage: 0, topicBreadth: 0, topicDepth: 0, personModelCoverage: 0 },
@@ -256,7 +264,7 @@ export class PostgresAgentContextLoader {
       basicFields: personKnowing === undefined ? [] : personBasic?.fields ?? [],
       personDepthLabels,
       ...(activeConcern === undefined ? {} : { concernFocus: activeConcern.focus }),
-      emotionEpisodes,
+      emotionEpisodes: emotionWorkingSet,
       ...(rewardSignals.length === 0 ? {} : { rewardSignals }),
       ...(predictionContext === undefined ? {} : { predictionContext }),
       metacognition,
@@ -272,7 +280,7 @@ export class PostgresAgentContextLoader {
       run: { runId: this.options.ids.next(), eventId: event.id, agentId: event.agentId, occurredAt: event.occurredAt, ...(runTransport === undefined ? {} : { transport: runTransport }) },
       observation, histories, processState,
       ...(this.options.persona === undefined ? {} : { persona: this.options.persona }),
-      currentSelf: { agentId: agent.id, version: agent.version, ...(selfCharacter === undefined ? {} : { character: selfCharacter }), ...(selfValues === undefined ? {} : { values: selfValues }), ...(selfCommunication === undefined ? {} : { communicationStyle: selfCommunication }), ...(selfBoundaries === undefined ? {} : { boundaries: selfBoundaries }) },
+      currentSelf,
       state,
       emotionEpisodes: [...emotionEpisodes],
       otherPersonModels: (await this.#personModels.list(event.agentId)).filter(({ subjectId }) => subjectId !== event.agentId),

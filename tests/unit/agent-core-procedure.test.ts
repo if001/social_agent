@@ -26,7 +26,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("物理的身体");
     expect(agentCoreSystemPrompt).toContain("再評価してよい");
     expect(agentCoreSystemPrompt).toContain("次Eventから効く");
-    expect(agentCoreSystemPrompt).toContain("入力済みemotionEpisodesとrewardSignalsを使い、今回返す評価は使わない");
+    expect(agentCoreSystemPrompt).toContain("emotionEpisodesとrewardSignalsは感情評価と未解消原因の再評価に使い");
+    expect(agentCoreSystemPrompt).toContain("Actionの感情・社会性の調整は決定済みPolicyに従う");
+    expect(agentCoreSystemPrompt).toContain("Desire/DesirePolicy/expressionPolicyを再評価しない");
     expect(agentCoreSystemPrompt).not.toContain("Event評価");
     expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
     expect(agentCoreSystemPrompt).toContain("situationへのanger");
@@ -69,7 +71,7 @@ describe("Agent Core procedure", () => {
     expect(response).toContain("idle");
     expect(response).toContain("no-external-action")
     expect(response).toContain("Concern又は約束の次行為")
-    expect(response).toContain("今回返す評価は使わない")
+    expect(response).toContain("今回返す評価は現在のActionに使わない")
     expect(response).toContain("入力済みのemotionEpisodesとrewardSignals")
     expect(skill("concern-due")).toContain("Agent Coreを呼ばず");
     expect(skill("concern-formation")).toContain("Agent Coreを経由しないruntime経路");

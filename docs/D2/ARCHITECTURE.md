@@ -91,7 +91,7 @@ UI層はEventの送受信だけを担い、認知・状態更新・永続化を�
 ## 正規Agent Loop
 
 1. Runtimeが受信EnvelopeをEventへ正規化し、重複受信、TTL、rate limit、Agent単位lockを検査する。
-2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、現在のactive/residual EmotionEpisode、Recent Experience、関連するConversation Memory、Background Experience、`histories`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
+2. Context BuilderがCurrent Self、Current State、唯一のactive Concernを整形した自然言語view、現在のactive/residual EmotionEpisodeから選ぶ作動集合、Recent Experience、関連するConversation Memory、Background Experience、`histories`、`predictionContext`、利用可能Tool、実行制約を読み込む。`message-received`では本文、相手の自然言語表示、`senderKind`、`addressing`だけを渡す。middlewareはEventとinteractionに応じてToolを制限し、Concernの一覧・選択Toolは通常Agent Coreへ公開しない。相手固有文脈はRuntimeが解決済みsubjectに束縛する。
 3. MainAgentがContextとDesire Selectorが決めた`desire`から、今回の感情評価と解消、最終`action`を一つの構造化出力で決める。Toolを使う場合も同じDeep Agent内でTool resultを受けて続行する。
 4. Runtimeが感情評価をAssessmentへ分離し、出力、参照、ActionとTool実績の整合性を検証する。
 5. Event、Run、Tool execution、State change、EmotionEpisodeの差分、Receipt、Outboxを一つのtransactionで確定する。長期経験はこの後のExperience IntegrationがMemoryWriteServiceを通して統合する。Runtimeが同じEventでFocusしたConcernがある場合だけ、Experience Integrationは共通Concern lifecycle commitを通してその1件の即時進展・満足・明確な放棄を確定できる。Integration失敗は初回commitを巻き戻さない。
@@ -108,7 +108,7 @@ ContextへAgentState全体を無制限に渡さず、現在の判断に必要な
 
 - Current Self: 自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`
 - Current State: `concerns`。Relationship概念は相手に対するperson_modelで表す
-- EmotionEpisode: active / residualの対象付き感情。Agent CoreとDesire Selectorへ渡し、Actionの後の評価で更新する
+- EmotionEpisode: active / residualの対象付き感情。保存する全Episodeから最大5件の作動集合を選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。Actionの後の評価で更新する
 - Concern: 内容、重要な理由、状態、任意の再検討時刻
 - Previous Desire: 直前の成功runのDesireと発生時刻。現在のEventにふさわしい場合だけ現在の意図として使う
 - Conversation Memory: episodic / semantic / self-related / common-ground、重要度、subject、EventまたはConversation Memoryの根拠、version
