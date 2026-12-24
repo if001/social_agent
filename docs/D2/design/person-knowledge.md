@@ -75,6 +75,7 @@ Memoryから抽出した基本情報の値とcoverageを持つ。
 ```ts
 type PersonBasicKnowledge = {
   subjectId: string;
+  subjectKind: "user" | "peer";
 
   stable: boolean;
 
@@ -83,6 +84,7 @@ type PersonBasicKnowledge = {
 
 type BasicField = {
   status: "unknown" | "known" | "stale";
+  value?: string;
   evidenceMemoryIds: string[];
   lastConfirmedAt?: string;
 };
@@ -102,6 +104,8 @@ type BasicFieldId =
 
 Memoryが根拠の正本であり、
 PersonBasicKnowledgeはfieldのvalueを保持する派生知識とする。
+fieldのrowがない場合はunknownとして扱い、unknownのrowを事前に作らなくてよい。
+PersonBasicKnowledgeを初期設定ファイルや受信Eventから直接書き込む経路は持たない。
 
 ### Memory schemaを変えない
 
@@ -276,7 +280,7 @@ staleのまま
 「引っ越していない」
 ```
 
-は現在のlocationを確認する材料になる。
+は現在のlocationを確認する材料になる。現在値と同じvalueをclaimとして返し、valueを変えずlastConfirmedAtだけを更新する。まだ値がunknownならclaimを返さない。
 
 ```text
 location:
@@ -333,25 +337,38 @@ Reflectionなら、
 - 再実行しやすい
 ```
 
+### 実行契機
+
+- 日次Reflectionは全targetを実行し、`person-basic`を含む
+- `person-review`は`person-basic`と`relationship`だけを実行する
+- PersonBasicKnowledgeは受信Eventから直接更新せず、Reflectionで更新する
+
+### 抽出単位
+
+- 1 unitはsubject×fieldとする
+- Runtimeが`personBasicTarget`でsubjectId、subjectKind、fieldを固定する
+- 現在値を比較できるよう、抽出単位に`currentValue`、`lastConfirmedAt`、根拠Memoryを渡す
+- 1回の抽出で1fieldだけ更新する
+- 1回のPersonBasicKnowledge抽出で複数unitを処理してよい
+- LLMの1出力は1claimのままとし、配列は返さない
+
 ### 出力は1claim
 
-LLM出力は配列にしない。
+claimはfieldの値を確定できた場合だけ返す。LLM出力は配列にしない。
 
 ```ts
 type PersonBasicClaimExtraction = {
-  subjectKind: "user" | "peer";
-  field: BasicFieldId | null;
-  statement: string;
-  assertion: "affirmative" | "negative" | "uncertain";
-  confidence: "confirmed" | "inferred" | "uncertain";
+  value: string;
 };
 ```
 
-1回の抽出で1fieldだけ更新する。
+subjectId、subjectKind、fieldはRuntimeが固定するため、modelは返さない。
 
-1回のPersonBasicKnowledge抽出で、
-Memoryごとの抽出単位を複数回呼んでよい。
-LLMの1出力は1claimのままとし、配列は返さない。
+- `claim`がある場合だけ、そのvalueを現在値と比較する
+- 仮定、推測、否定だけのMemoryではclaimを返さない
+- 値が現在値と同じなら確認、異なるなら更新候補として扱う
+
+`assertion`と`confidence`はclaimに持たせない。
 
 ### 抽出対象
 
@@ -366,6 +383,54 @@ LLMの1出力は1claimのままとし、配列は返さない。
 ```
 
 対象外はMemoryのままにする。
+
+## knownの更新
+
+### 更新対象
+
+knownのfieldも、次の条件を満たす場合はstaleを待たずに再抽出する。
+
+- そのsubjectについて、`lastConfirmedAt`より後に`occurredAt`を持つMemoryがある
+- そのMemoryから対象fieldの値を確定できる
+
+新しいMemoryがないknown fieldは再抽出しない。unknownとstaleのfieldは従来どおり抽出対象にする。
+
+### 抽出入力
+
+Reflectionへ次を渡す。
+
+- subjectId、subjectKind、field
+- 現在のvalue
+- lastConfirmedAt
+- 新しいMemoryを中心にした根拠Memory
+
+Reflection modelは現在値と新しい根拠を比較し、確定値がある場合だけ`claim`を返す。
+
+### 更新規則
+
+| 現在の状態 | claim | 結果 |
+|---|---|---|
+| unknown | valueあり | `known`として新規作成 |
+| known | 現在値と同じvalue | valueを維持し、evidenceMemoryIdsとlastConfirmedAtを更新 |
+| known | 現在値と異なるvalue | valueを上書きし、evidenceMemoryIdsとlastConfirmedAtを更新 |
+| known | claimなし | 変更しない |
+| known | 新しいMemoryが複数あり、値が矛盾 | 自動で上書きしない |
+
+同じ値の確認でも、`lastConfirmedAt`を根拠Memoryの`occurredAt`へ更新する。
+
+knownの値を上書きした場合、以前のvalueは保存しない。履歴tableやpreviousValue列は追加しない。古いMemory自体は削除しない。`evidenceMemoryIds`は新しい値を支持するMemoryへ置き換える。
+
+### staleとの関係
+
+staleはfieldの値の鮮度を示すstatusであり、knownの更新契機を待つ状態ではない。knownの更新は新しいMemoryを根拠に実行する。staleの閾値とstatusの保存方法は別に決める。
+
+## 他層との関係
+
+- Agent Coreはknownのvalueだけを`personBasicValues`として受け取る。coverageとaskPolicyは渡さない
+- Desire SelectorはPersonBasicKnowledge全体、PersonKnowingProfile、AttentionCandidateを受け取る。unknown/staleのfield、stable、askPolicyを使って質問や話題選択を判断する
+- AttentionはcallNameや基本情報のstatusからname-gap、basic-gapを作る。これらの候補はDesireを直接決めない
+- 感情はPersonBasicKnowledgeの値を強度の根拠にしない。knownのcallNameは感情のtargetLabelをsubjectへ解決するlabelに使う。subjectKindはユーザー・相手のlabel付けに使う
+- person_modelは基本情報とは別の人物像である。PersonBasicKnowledgeの更新でperson_modelを自動更新しない
 
 ## Desire Selectorとの接続
 
@@ -588,6 +653,14 @@ AttentionはDesireを直接決めず、
 10. botごとのMood
    - 慎重なbotは不安定時に人物理解を優先
    - 好奇心の強いbotは安定時に探索を優先
+
+11. knownの更新
+   - knownのcallNameに新しいMemoryで別の値が示される
+   → 以前の値を保存せず上書きする
+   - 新しいMemoryが現在値と同じ
+   → valueを維持し、lastConfirmedAtだけ更新する
+   - 新しいMemoryが仮定・不確実
+   → valueとlastConfirmedAtを変更しない
 ```
 
 ## 未決事項
@@ -599,7 +672,6 @@ AttentionはDesireを直接決めず、
 4. PersonBasicKnowledgeの再構築とMemory削除時の扱い。
 5. `stale`のfieldごとの閾値。
 6. Attentionの重みの初期値。
-7. Reflectionでの抽出単位。
 
 ## 結論
 
