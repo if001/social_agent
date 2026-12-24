@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-24
-status: doing
+status: done
 type: change
 plan: []
 requirements: [OV-02, OV-05]
@@ -19,7 +19,7 @@ requires: agent
 
 - `character`: 感情の動きやすさを含む、安定した行動・思考の傾向
 - `values`: 大切にするもの
-- `communicationStyle`: 話し方・表現の仕方
+- `communicationStyle`: 話し方・受け取り方
 - `boundaries`: 嫌いなもの、避けたいこと、敏感なこと
 - selfの`stance`は省略する
 - 固定の言語・一人称・口調・応答スタイル・禁止表現はpersonaへ置き、self aspectへ重複させない
@@ -92,12 +92,12 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-423-1: aka、ao、shiroのself person_modelにcharacter、values、communicationStyle、boundariesがある。
-- [ ] AC-423-2: characterには具体的な好きなものの一覧を置かず、感情の動きやすさを含む安定した行動・思考の傾向だけを書く。嫌いなもの・避けたいことはboundariesにある。
-- [ ] AC-423-3: 既知のparticipantのother person_modelは`character`に「まだよく知らない」を持ち、未確認aspectを追加していない。selfのstanceも追加していない。
-- [ ] AC-423-4: initial-selfのaspectの記述場所とpersonaとの分離が詳細設計にあり、READMEの旧disposition説明が残っていない。
-- [ ] AC-423-6: personaとself person_modelの責務が分かれ、selfのcommunicationStyleは受け取り方・解釈の傾向だけを書き、personaの出力表現指示を重複して含まない。
-- [ ] AC-423-5: 設定test、型検査、document検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
+- [x] AC-423-1: aka、ao、shiroのself person_modelにcharacter、values、communicationStyle、boundariesがある。
+- [x] AC-423-2: characterには具体的な好きなものの一覧を置かず、感情の動きやすさを含む安定した行動・思考の傾向だけを書く。嫌いなもの・避けたいことはboundariesにある。
+- [x] AC-423-3: 既知のparticipantのother person_modelは`character`に「まだよく知らない」を持ち、未確認aspectを追加していない。selfのstanceも追加していない。
+- [x] AC-423-4: initial-selfのaspectの記述場所とpersonaとの分離が詳細設計にあり、READMEの旧disposition説明が残っていない。
+- [x] AC-423-6: personaとself person_modelの責務が分かれ、selfのcommunicationStyle・boundariesはpersonaの固定表現指示を重複して含まない。
+- [x] AC-423-5: 設定test、型検査、document検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
 

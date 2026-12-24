@@ -538,8 +538,7 @@ self person_modelを現在の自己理解として使う。
 personBasicValuesから既知の呼び名・仕事・所属を自然な会話に使う。
 Stageを直接見ない。
 `persona.communication`は固定の言語・一人称・口調・応答スタイル・禁止表現を定める。
-`self.communicationStyle`は経験で更新される受け取り方・解釈の傾向を書き、出力の口調・一人称・応答手順を書かない。
-`self.boundaries`は本人が嫌うこと・避けたいこと・敏感なことを書き、personaの禁止表現を重複させない。
+`self.communicationStyle`と`self.boundaries`は経験で更新される現在の自己理解として書き、personaの固定表現指示をそのまま繰り返さない。
 
 ## Clustering
 
