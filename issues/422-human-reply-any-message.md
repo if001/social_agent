@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-24
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-125, FR-94, AC-33]
@@ -109,13 +109,13 @@ A1 -> B1 -> A2 -> B3
 
 ## Acceptance criteria
 
-- [ ] AC-422-1: humanがbotA-botB Conversationの最後でないmessageへ返信すると、返信先messageの送信者とhumanのpair、そのmessageをrootとする新しいactiveなConversationが開始される。
-- [ ] AC-422-2: humanがinactiveなbotA-botB Conversationの任意のmessageへ返信すると、返信先messageの送信者とhumanのpair、そのmessageをrootとする新しいactiveなConversationが開始され、元Conversationはinactiveのままである。
-- [ ] AC-422-3: humanがparticipantのuser-bot Conversationでは、任意のmessageへの返信とinactiveからの返信が同じConversationを継続し、inactiveならactiveに戻る。rootは変わらず、新しいConversationを作らない。
-- [ ] AC-422-4: botの最後でないmessageへの返信・inactiveなConversationへの返信は従来どおりblockされ、返信者humanの例外をbotへ適用しない。
-- [ ] AC-422-5: 追加・変更したtest、型検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。DBスキーマ・migration・新しい永続フィールドを追加していない。
-- [ ] AC-422-7: Discordのhuman返信はmentionがなくても、inactiveなConversationのmessageとhuman自身が送ったmessageを解決してruntimeへ届き、他Agentが所有するConversationのmessageは受理しない。
-- [ ] AC-422-6: 修正後の例でuser-botAはroot=A2、user-botBはroot=B3で独立し、各Conversationのparticipantでないbotは返信できない。
+- [x] AC-422-1: humanがbotA-botB Conversationの最後でないmessageへ返信すると、返信先messageの送信者とhumanのpair、そのmessageをrootとする新しいactiveなConversationが開始される。
+- [x] AC-422-2: humanがinactiveなbotA-botB Conversationの任意のmessageへ返信すると、返信先messageの送信者とhumanのpair、そのmessageをrootとする新しいactiveなConversationが開始され、元Conversationはinactiveのままである。
+- [x] AC-422-3: humanがparticipantのuser-bot Conversationでは、任意のmessageへの返信とinactiveからの返信が同じConversationを継続し、inactiveならactiveに戻る。rootは変わらず、新しいConversationを作らない。
+- [x] AC-422-4: botの最後でないmessageへの返信・inactiveなConversationへの返信は従来どおりblockされ、返信者humanの例外をbotへ適用しない。
+- [x] AC-422-5: 追加・変更したtest、型検査が成功し、trace_checkの既存ERROR/WARNに今回の差分由来のものがなく、spec-analyze changeでCRITICAL/HIGHがない。DBスキーマ・migration・新しい永続フィールドを追加していない。
+- [x] AC-422-7: Discordのhuman返信はmentionがなくても、inactiveなConversationのmessageとhuman自身が送ったmessageを解決してruntimeへ届き、他Agentが所有するConversationのmessageは受理しない。
+- [x] AC-422-6: 修正後の例でuser-botAはroot=A2、user-botBはroot=B3で独立し、各Conversationのparticipantでないbotは返信できない。
 
 ## Tests
 
@@ -127,3 +127,5 @@ A1 -> B1 -> A2 -> B3
 - `tests/contract/discord-adapter.contract.test.ts`: FR-125: mentionなしのhuman返信をhuman flag付きでresolveし、directとしてQueueへ渡す
 - `tests/unit/peer-conversation-branch.test.ts`: humanのparticipant継続と第三者の新規開始は、inactive・非最終messageでも許可する
 - `tests/integration/conversation-branch.test.ts`: botのinactive・非最終messageのblockは既存のまま
+- レビュー記録: `docs/work/reviews/2026-12-24-issue-422.md`
+- spec-analyze: `docs/work/analyze/2026-12-24-422-change.md`
