@@ -10,8 +10,9 @@ description: Reflection SessionでMemoryから人物の基本情報を最大1cla
 - 旅行・論文・プロジェクト・予定・興味・価値観・境界はこのtargetでは抽出しない。それらはMemoryのまま残す。
 - `personBasicTarget.field`が対象field。fieldは出力しない。
 - 対象fieldの値を作れない場合は`claim`自体を省略する。
-- `assertion`は `affirmative` / `negative` / `uncertain`。
-- `confidence`は `confirmed` / `inferred` / `uncertain`。`uncertain`は基本情報として確定しない。
+- `claim`は`{ value: string }`だけを持つ。
 - `value`はMemoryに基づく実際の値だけにする。名前なら呼ぶ名前、仕事なら役割、住まいなら場所。ID、推測、手順、根拠一覧を書かない。
+- `currentValue`がある場合は、新しいMemoryを根拠に現在値を確認するなら同じvalue、新しい値を確定するならそのvalueを返す。
+- 仮定・推測・否定だけのMemoryや、値が矛盾して確定できない場合は`claim`自体を省略する。
 - LLMの1回の出力は1claimだけ。
 - 1回のPersonBasicKnowledge抽出では、Memoryごとの抽出単位を複数回呼んでよい。配列では返さない。

@@ -870,10 +870,47 @@ describeDatabase("PostgreSQL persistence", () => {
       personBasicTarget: { subjectId: "user-main", subjectKind: "user", field: "location" },
       targetSnapshots: undefined
     };
-    await repository.commitTarget(input as never, "person-basic", { output: { claim: { value: "京都", assertion: "affirmative", confidence: "confirmed" } }, toolExecutions: [{ callId: "tool-1", runId: "reflection-person-basic", eventId: "reflection-person-basic", name: "skill_read", input: { name: "reflection-person-basic" }, ok: true, startedAt: at, finishedAt: at }] });
+    await repository.commitTarget(input as never, "person-basic", { output: { claim: { value: "京都" } }, toolExecutions: [{ callId: "tool-1", runId: "reflection-person-basic", eventId: "reflection-person-basic", name: "skill_read", input: { name: "reflection-person-basic" }, ok: true, startedAt: at, finishedAt: at }] });
     expect((await pool.query("SELECT field,status,value,evidence_memory_ids FROM person_basic_knowledge WHERE agent_id='a' AND subject_id='user-main' AND field='location'")).rows).toEqual([{ field: "location", status: "known", value: "京都", evidence_memory_ids: ["person-memory"] }]);
     expect((await pool.query("SELECT target,tool FROM reflection_tool_executions WHERE reflection_id='reflection-person-basic'")).rows).toEqual([{ target: "person-basic", tool: "skill_read" }]);
     await pool.query("DELETE FROM reflection_runs WHERE id='reflection-person-basic'");
+  });
+
+  it("FR-90, FR-94: re-extracts a known PersonBasic field when a newer Memory exists", async () => {
+    const agentId = "a";
+    const subjectId = "user-known-update-unit";
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date("2026-12-03T00:00:00.000Z"));
+    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ($1,$2,'location','known','京都',ARRAY['old-location-memory'],'2026-12-01T00:00:00Z') ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['old-location-memory'],last_confirmed_at='2026-12-01T00:00:00Z'", [agentId, subjectId]);
+    const base = { reflectionId: "person-known-unit", agentId, expectedVersion: 0, self: agentCoreInputFixture().currentSelf, state: { ...agentCoreInputFixture().state }, relationshipTargets: [{ subjectId, aspects: {} }], events: [], memories: [] };
+    const withoutNewMemory = await repository.personBasicUnits(base);
+    expect(withoutNewMemory.some(({ field }) => field === "location")).toBe(false);
+    const memory = { id: "new-location-memory", summary: "ユーザーは大阪に引っ越した", subjects: [subjectId], occurredAt: "2026-12-02T00:00:00Z", createdAt: "2026-12-02T00:00:00Z", kind: "semantic" as const };
+    const withNewMemory = await repository.personBasicUnits({ ...base, memories: [memory] });
+    expect(withNewMemory.find(({ field }) => field === "location")).toMatchObject({ currentValue: "京都", lastConfirmedAt: "2026-12-01T00:00:00.000Z", memories: [expect.objectContaining({ id: "new-location-memory" })] });
+    await pool.query("DELETE FROM person_basic_knowledge WHERE agent_id=$1 AND subject_id=$2", [agentId, subjectId]);
+  });
+
+  it("FR-90, FR-94: overwrites a known PersonBasic value and confirms the same value", async () => {
+    const agentId = "a";
+    const subjectId = "user-known-update-commit";
+    const at = "2026-12-13T00:00:00.000Z";
+    const repository = new PostgresReflectionRepository(createRuntimeDatabase(pool), new SequenceIdGenerator([]), () => new Date(at));
+    await pool.query("INSERT INTO person_basic_knowledge(agent_id,subject_id,field,status,value,evidence_memory_ids,last_confirmed_at) VALUES ($1,$2,'location','known','京都',ARRAY['old-location-memory'],'2026-11-01T00:00:00Z') ON CONFLICT (agent_id,subject_id,field) DO UPDATE SET status='known',value='京都',evidence_memory_ids=ARRAY['old-location-memory'],last_confirmed_at='2026-11-01T00:00:00Z'", [agentId, subjectId]);
+    await pool.query("INSERT INTO reflection_runs(id,agent_id,input_state_version,status,input) VALUES ('reflection-person-basic-update',$1,0,'pending','{}') ON CONFLICT (id) DO NOTHING", [agentId]);
+    const input = (memoryId: string, occurredAt: string) => ({ reflectionId: "reflection-person-basic-update", agentId, expectedVersion: 0, self: agentCoreInputFixture().currentSelf, state: { ...agentCoreInputFixture().state, agentId }, events: [], memories: [{ id: memoryId, summary: "ユーザーは大阪に引っ越した", subjects: [subjectId], occurredAt, createdAt: occurredAt, kind: "semantic" as const }], personBasicTarget: { subjectId, subjectKind: "user", field: "location", currentValue: "京都", lastConfirmedAt: "2026-11-01T00:00:00.000Z" } });
+    const rows = async () => (await pool.query<{ status: string; value: string; evidence_memory_ids: string[]; last_confirmed_at: Date }>("SELECT status,value,evidence_memory_ids,last_confirmed_at FROM person_basic_knowledge WHERE agent_id=$1 AND subject_id=$2 AND field='location'", [agentId, subjectId])).rows;
+    await repository.commitTarget(input("known-update-memory-1", "2026-12-13T00:00:00.000Z") as never, "person-basic", { output: { claim: { value: "大阪" } }, toolExecutions: [] });
+    const overwritten = await rows();
+    expect(overwritten).toMatchObject([{ status: "known", value: "大阪", evidence_memory_ids: ["known-update-memory-1"] }]);
+    expect(overwritten[0]?.last_confirmed_at.toISOString()).toBe("2026-12-13T00:00:00.000Z");
+    await repository.commitTarget(input("known-update-memory-2", "2026-12-14T00:00:00.000Z") as never, "person-basic", { output: { claim: { value: "大阪" } }, toolExecutions: [] });
+    const confirmed = await rows();
+    expect(confirmed).toMatchObject([{ status: "known", value: "大阪", evidence_memory_ids: ["known-update-memory-2"] }]);
+    expect(confirmed[0]?.last_confirmed_at.toISOString()).toBe("2026-12-14T00:00:00.000Z");
+    await repository.commitTarget(input("known-update-memory-3", "2026-12-15T00:00:00.000Z") as never, "person-basic", { output: {}, toolExecutions: [] });
+    expect(await rows()).toEqual(confirmed);
+    await pool.query("DELETE FROM reflection_runs WHERE id='reflection-person-basic-update'");
+    await pool.query("DELETE FROM person_basic_knowledge WHERE agent_id=$1 AND subject_id=$2", [agentId, subjectId]);
   });
 
   it("FR-89, FR-90: searches field-specific Memory through hybrid retrieval for PersonBasic units", async () => {

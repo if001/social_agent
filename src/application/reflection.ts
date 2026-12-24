@@ -53,7 +53,7 @@ export const ReflectionInputSchema = z.object({
    * canonical Session snapshot so out-of-window anchors remain audited. */
   reconciliationAnchors: z.array(EpisodicMemorySchema).optional(),
   /** Runtime-bound target for one PersonBasic extraction unit. */
-  personBasicTarget: z.object({ subjectId: Id, subjectKind: z.enum(["user", "peer"]), field: z.enum(["callName", "pronouns", "language", "timezone", "location", "occupation", "affiliation", "workStudyStatus", "livingSituation", "age"]) }).strict().optional(),
+  personBasicTarget: z.object({ subjectId: Id, subjectKind: z.enum(["user", "peer"]), field: z.enum(["callName", "pronouns", "language", "timezone", "location", "occupation", "affiliation", "workStudyStatus", "livingSituation", "age"]), currentValue: z.string().trim().min(1).max(400).optional(), lastConfirmedAt: z.iso.datetime({ offset: true }).optional() }).strict().optional(),
   /** Exact post-pass input snapshots live only on the parent Session. */
   targetSnapshots: z.record(z.string(), ReflectionTargetSnapshotSchema).optional()
 });
@@ -84,6 +84,8 @@ export type PersonBasicExtractionUnit = {
   readonly subjectId: string;
   readonly subjectKind: "user" | "peer";
   readonly field: z.infer<typeof PersonBasicFieldSchema>;
+  readonly currentValue?: string;
+  readonly lastConfirmedAt?: string;
   readonly memories: ReflectionInput["memories"];
 };
 const targetOrder: readonly ReflectionTarget[] = ["memory", "reconciliation", "person-basic", "concern", "relationship", "self", "self-change"];
@@ -138,9 +140,7 @@ export const RelationshipReflectorOutputSchema = z.object({
   if (new Set(aspects).size !== aspects.length) context.addIssue({ code: "custom", path: ["personModelChanges"], message: "aspects must be unique" });
 });
 export const PersonBasicClaimOutputSchema = z.object({
-  value: z.string().trim().min(1).max(400).describe("対象fieldに対する実際の値。名前なら呼ぶ名前、仕事なら役割、住まいなら場所。推測やIDを含めない"),
-  assertion: z.enum(["affirmative", "negative", "uncertain"]).describe("発言の性質"),
-  confidence: z.enum(["confirmed", "inferred", "uncertain"]).describe("Memoryからの確度")
+  value: z.string().trim().min(1).max(400).describe("対象fieldに対する実際の値。名前なら呼ぶ名前、仕事なら役割、住まいなら場所。推測やIDを含めない")
 }).strict();
 export const PersonBasicReflectorOutputSchema = z.object({ claim: PersonBasicClaimOutputSchema.optional() }).strict();
 export const SelfReflectorOutputSchema = z.object({
@@ -205,7 +205,7 @@ export class TargetedReflection {
       }
       if (target === "person-basic" && this.repository.personBasicUnits !== undefined) {
         for (const unit of await this.repository.personBasicUnits(input)) {
-          const unitInput = { ...input, memories: unit.memories, personBasicTarget: { subjectId: unit.subjectId, subjectKind: unit.subjectKind, field: unit.field } };
+          const unitInput = { ...input, memories: unit.memories, personBasicTarget: { subjectId: unit.subjectId, subjectKind: unit.subjectKind, field: unit.field, ...(unit.currentValue === undefined ? {} : { currentValue: unit.currentValue }), ...(unit.lastConfirmedAt === undefined ? {} : { lastConfirmedAt: unit.lastConfirmedAt }) } };
           try {
             const result = await this.model.reflect(target, unitInput, signal);
             this.#validateTargetOutput(target, result.output, unitInput);

@@ -296,22 +296,30 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
     const subjects = [...new Set([...(input.relationshipTargets ?? []).map(({ subjectId }) => subjectId), ...input.memories.flatMap(({ subjects: ids }) => ids)])]
       .slice(0, 3);
     if (subjects.length === 0) return [];
-    const existingRows = await this.database.db.select({ subjectId: personBasicKnowledge.subjectId, field: personBasicKnowledge.field, status: personBasicKnowledge.status, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, input.agentId), inArray(personBasicKnowledge.subjectId, subjects)));
+    const latestMemoryAtBySubject = new Map<string, number>();
+    for (const memory of input.memories) for (const subjectId of memory.subjects) {
+      const occurredAt = Date.parse(memory.occurredAt);
+      const current = latestMemoryAtBySubject.get(subjectId);
+      if (!Number.isNaN(occurredAt) && (current === undefined || occurredAt > current)) latestMemoryAtBySubject.set(subjectId, occurredAt);
+    }
+    const existingRows = await this.database.db.select({ subjectId: personBasicKnowledge.subjectId, field: personBasicKnowledge.field, status: personBasicKnowledge.status, value: personBasicKnowledge.value, lastConfirmedAt: personBasicKnowledge.lastConfirmedAt }).from(personBasicKnowledge).where(and(eq(personBasicKnowledge.agentId, input.agentId), inArray(personBasicKnowledge.subjectId, subjects)));
     const staleAfterDays: Readonly<Record<string, number>> = { callName: 3650, pronouns: 3650, language: 3650, timezone: 365, location: 365, occupation: 180, affiliation: 365, workStudyStatus: 180, livingSituation: 365, age: 3650 };
     const queryFor: Readonly<Record<string, string>> = { callName: "名前 呼び名 呼ばれ方", pronouns: "呼称 代名詞 呼ばれ方", language: "言語 話す言葉", timezone: "時間帯 タイムゾーン 生活時間", location: "住まい 居住地 住んでいる場所", occupation: "仕事 役職 職業 役割", affiliation: "所属 会社 学校 家族", workStudyStatus: "仕事 学業 働いている 学生", livingSituation: "暮らし 同居 一人暮らし", age: "年齢 誕生日" };
     const units: PersonBasicExtractionUnit[] = [];
     const fieldPriority = ["callName", "occupation", "location", "affiliation", "language", "timezone", "workStudyStatus", "pronouns", "livingSituation", "age"] as const;
     for (const subjectId of subjects) {
+      const latestMemoryAt = latestMemoryAtBySubject.get(subjectId);
       for (const field of fieldPriority) {
         const existing = existingRows.find((row) => row.subjectId === subjectId && row.field === field);
         const confirmedAt = existing?.lastConfirmedAt === null || existing?.lastConfirmedAt === undefined ? undefined : existing.lastConfirmedAt.getTime();
         const stale = confirmedAt === undefined || this.now().getTime() - confirmedAt > (staleAfterDays[field] ?? 365) * 86_400_000;
-        if (existing?.status === "known" && !stale) continue;
+        const hasNewMemory = latestMemoryAt !== undefined && (confirmedAt === undefined || latestMemoryAt > confirmedAt);
+        if (existing?.status === "known" && !stale && !hasNewMemory) continue;
         const retrieved = this.retrievalService === undefined
           ? input.memories.filter(({ subjects: ids }) => ids.length === 1 && ids[0] === subjectId).slice(0, 5)
           : await this.retrievalService.retrieve({ agentId: input.agentId, query: queryFor[field] ?? field, scope: "all", subjectIds: [subjectId], subjectFilter: true, exactSubject: true, limit: 6 }).then((items) => items.map((item) => ({ id: item.id, summary: item.content, subjects: [subjectId], occurredAt: item.occurredAt, createdAt: item.occurredAt, kind: item.kind as "episodic" | "semantic" | "self-related" | "self-change" | "common-ground", evidenceEventIds: [] }))).catch(() => []);
         if (retrieved.length === 0) continue;
-        units.push({ subjectId, subjectKind: subjectId === userMainSubjectId ? "user" : "peer", field, memories: retrieved });
+        units.push({ subjectId, subjectKind: subjectId === userMainSubjectId ? "user" : "peer", field, ...(existing?.value === null || existing?.value === undefined ? {} : { currentValue: existing.value }), ...(existing?.lastConfirmedAt === null || existing?.lastConfirmedAt === undefined ? {} : { lastConfirmedAt: existing.lastConfirmedAt.toISOString() }), memories: retrieved });
         if (units.length >= 4) return units;
       }
     }
@@ -629,7 +637,7 @@ export class PostgresReflectionRepository implements TargetedReflectionRepositor
   async #commitPersonBasicTarget(input: ReflectionInput, output: z.infer<typeof PersonBasicReflectorOutputSchema>): Promise<void> {
     const claim = output.claim;
     const target = input.personBasicTarget;
-    if (target === undefined || claim === undefined || claim.assertion !== "affirmative" || claim.confidence === "uncertain" || claim.value.trim() === "") return;
+    if (target === undefined || claim === undefined || claim.value.trim() === "") return;
     const evidenceIds = [...new Set(input.memories.map(({ id }) => id))];
     if (evidenceIds.length === 0) return;
     const latest = input.memories.map(({ occurredAt }) => occurredAt).sort().at(-1) ?? this.now().toISOString();
