@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-24
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-90, FR-94]
@@ -53,7 +53,7 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 ## 上流への反映
 
 - `docs/D2/design/person-knowledge.md`のclaim説明から、否定だけのMemoryではclaimを返さないという記述を修正した。現在値を維持する否定は、同じvalueのclaimとして確認に使う設計へ合わせた（反映済み）。
-- 既存の設計はknown fieldの新しいMemoryをsubject単位で判定するため、subjectごとのDB最大occurredAtを使う。抽出unit数の上限は設計にないため、実装上追加されていた4件上限を外す。
+- 既存の設計はknown fieldの新しいMemoryをsubject単位で判定するため、subjectごとのDB最大occurredAtを使う。抽出unit数の上限は設計にないため、実装上追加されていた4件上限を外す（反映済み）。
 
 ## Implementation notes
 
@@ -70,13 +70,13 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 
 ## Acceptance criteria
 
-- [ ] AC-425-1: `PersonBasicClaimOutputSchema`から`assertion`と`confidence`が削除され、claimはvalueだけになっている。
-- [ ] AC-425-2: PersonBasicKnowledgeの抽出単位に現在値とlastConfirmedAtが入り、Reflectionへ渡される。
-- [ ] AC-425-3: knownで新鮮なfieldも、lastConfirmedAtより後のoccurredAtを持つMemoryがあれば再抽出unitになる。
-- [ ] AC-425-4: knownの同じvalueは確認としてlastConfirmedAtとevidenceを更新し、異なるvalueは上書きする。claimなしは何もしない。
-- [ ] AC-425-5: 以前のvalueを保存するカラム・履歴tableを追加していない。
-- [ ] AC-425-6: reflection-person-basic skill、prompt、既存testsがassertion/confidenceを参照しない。
-- [ ] AC-425-7: test、型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
+- [x] AC-425-1: `PersonBasicClaimOutputSchema`から`assertion`と`confidence`が削除され、claimはvalueだけになっている。
+- [x] AC-425-2: PersonBasicKnowledgeの抽出単位に現在値とlastConfirmedAtが入り、Reflectionへ渡される。
+- [x] AC-425-3: knownで新鮮なfieldも、lastConfirmedAtより後のoccurredAtを持つMemoryがあれば再抽出unitになる。
+- [x] AC-425-4: knownの同じvalueは確認としてlastConfirmedAtとevidenceを更新し、異なるvalueは上書きする。claimなしは何もしない。
+- [x] AC-425-5: 以前のvalueを保存するカラム・履歴tableを追加していない。
+- [x] AC-425-6: reflection-person-basic skill、prompt、既存testsがassertion/confidenceを参照しない。
+- [x] AC-425-7: test、型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -88,3 +88,9 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 - `tests/integration/persistence.test.ts`: ReflectionのMemory snapshotが空でも、DBに新しいMemoryがあればknown fieldを再抽出する
 - `tests/integration/persistence.test.ts`: 4件を超えるknown fieldが新しいMemoryを持つ場合、すべてのfieldをunitにする
 - `tests/integration/persistence.test.ts`: 古いMemoryのclaimでlastConfirmedAtを戻さない
+
+## 実装メモ
+
+- レビュー記録: `docs/work/reviews/2026-12-25-issue-425.md`
+- spec-analyze change: `docs/work/analyze/2026-12-25-425-change.md`
+- `trace_check`は既存のERROR 3 / WARN 15 / INFO 44から増減していない。AC-425-7のtrace_check条件は、既存baselineを除く新しいERROR/WARNがないこととして確認した。
