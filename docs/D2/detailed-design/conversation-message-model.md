@@ -103,8 +103,6 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 ### 分岐の規則
 
-以下では、messageの共有をたどってつながるConversationの集合を分岐系統と呼ぶ。同じpairの重複は、新しいConversationを開始する現在のAgentが持つConversationだけを対象に判定する。別のAgentが同じpairのConversationを持っていても、そのAgentのConversationの重複とは扱わない。
-
 - 新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
 - 元のConversationの参与者が最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
 - inactiveなConversationへの返信は応答せず、継続にも新しいConversationの分岐にもならない
@@ -112,14 +110,11 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 - 新しいConversationを開始するAgentは、そのpairの参与者でなければならない
 - 分岐元のConversationが属するAgentと、新しいConversationを開始するAgentは同じでなくてよい
 - 最後のメッセージの送信者が現在のAgentでない場合でも、新しく開始するConversationのpairは最後のメッセージの送信者と第三者のpairとする
-- 同じpairのConversationは、現在のAgentの分岐系統に1つだけ置く
-- 現在のAgentの分岐系統に、新しいpairと同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
-- 別のAgentが所有する同じpairのConversationは、この禁止に含めない
+- 元のConversationと同じpairの新しいConversationへは直接分岐できない（別のpairを経由した再到着は許可する。CT-11 h）
 - 現在のAgentのConversation stateがない場合、他AgentのConversationに同じmessageがparticipantとして含まれていても、そのrowを現在のAgentのConversationとして継続しない
 - そのConversationがactiveで、もう一方のparticipantが現在のAgentの通常会話メッセージへ返信した場合は、現在のAgentは自分のConversationを開始する。inactiveなConversationからは開始しない
 - 第三者の返信には通常の分岐規則を適用する
 - 同じmessageを含むConversationが複数ある場合は、現在のAgentと返信者をparticipantに含むConversationを優先して分岐元にする
-- 同じpairの独立した新しいConversationは、分岐系統を共有しないためこの禁止に含まれない（CT-6）
 
 ### テストケースの分類
 
@@ -268,18 +263,7 @@ A0（botAの通常会話メッセージ）
 - 新しいConversationへ分岐できるのは、その時点の最後のメッセージへの第三者の返信だけ
 - 参与者が最後のメッセージへ返信した場合は既存Conversationの継続であり、同じpairの新しいConversationを作らない
 - 参与者が最後でないメッセージへ返信しても、第三者が最後でないメッセージへ返信しても、分岐しない
-- 現在のAgentの分岐系統に、同じpairのConversationが既にある場合は、第三者の返信でも新しいConversationを開始しない
-- 同じpairの独立した新しいConversationは、messageを共有しないため分岐ではない（CT-6）
 - inactiveなConversationへの返信はCT-5のとおり継続にも分岐にもならない
-
-現在のAgentの分岐系統に同じpairのConversationが既にある場合の入力例:
-
-```text
-[botA-botB] A1 -> B1 -> A2 -> B2
-[user-botB] B2(root) -> U1 -> B3
-```
-
-`B3`へ第三者のbotAが返信しても、`botA-botB`を新しく開始しない。`botA-botB`は最初のConversationの分岐系統に既にある。元の`botA-botB`は`A3`、`user-botB`は`U2`で継続できる。
 
 **CT-11 第三者の最後のメッセージへの返信は、最後の送信者と第三者のpairを作る**
 
@@ -305,6 +289,23 @@ A0（botAの通常会話メッセージ）
 - a、d、e、gの分岐元は通常会話メッセージから始まったConversationであり、通常会話メッセージから始まったConversationでも分岐の規則は変わらない。aはuser、d、e、gはbotの通常会話メッセージから始まる
 - eの`U3`は`user-botB`のrootであり、eの`B1`は`botA-botB`のrootではない。`botA-botB`のrootは`B1`（f）である
 - 行fはeの続きであり、`B1`は`user-botB`と`botA-botB`の両方に属する
+
+別pairを経由して同じpairへ再到着する例（`CT-11 h`）:
+
+入力:
+
+```text
+[botA-botB] A1 -> B1 -> A2 -> B2
+[user-botB] B2(root) -> U1 -> B3
+[botA-botB] B3(root) -> A4
+```
+
+期待:
+
+- `B2`への第三者のuserの返信は`user-botB`を開始する（行b）
+- `B3`への第三者のbotAの返信は`botA-botB`を開始する
+- この後者の`botA-botB`は最初の`botA-botB`と同じpairだが、分岐元は`user-botB`であり、直接同じpairへ分岐したのではない
+- `A3`と`U2`でそれぞれ元のConversationが継続できる
 
 ## counters
 

@@ -39,10 +39,6 @@ describe("peer conversation branch", () => {
     expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: false, targetIsLastMessage: true, activePeerConversationCount: 2, maxActive: 2 })).toBe("blocked");
   });
 
-  it("CT-10, AC-33, FR-125: blocks a third party when the same pair already exists in the branch family", () => {
-    expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: false, targetIsLastMessage: true, pairAlreadyInBranch: true, activePeerConversationCount: 1, maxActive: 2 })).toBe("blocked");
-  });
-
   it("CT-10, AC-33, FR-125: blocks a third-party branch when the new pair does not contain this Agent", () => {
     expect(decidePeerConversationBranch({ targetConversationStatus: "active", participantReply: false, targetIsLastMessage: true, pairContainsCurrentAgent: false, activePeerConversationCount: 1, maxActive: 2 })).toBe("blocked");
   });

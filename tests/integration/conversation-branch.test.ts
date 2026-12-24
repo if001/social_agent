@@ -59,7 +59,7 @@ describeDatabase("peer conversation branch guard", () => {
     await pool.query("DELETE FROM app.conversations WHERE agent_id='count-a'");
   });
 
-  it("CT-10, AC-33, FR-125: blocks the CT-11h branch when the same pair already exists in the branch family", async () => {
+  it("CT-11h, AC-33, FR-125: allows a branch back to an ancestor pair through a different pair", async () => {
     await database.prepare();
     const pool = database.pool;
     const now = new Date(fixtureInstant);
@@ -82,10 +82,11 @@ describeDatabase("peer conversation branch guard", () => {
 
     const action = await runtime.process({ id: "lineage-message", agentId: "lineage-b", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "同じpairへ戻る返信", senderKind: "peer", addressing: "direct", peerName: "lineage-a", subjectId: "lineage-a", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "lineage-message", referencedMessageId: "lineage-b3" } } }, new AbortController().signal);
 
-    expect(action).toMatchObject({ type: "no-external-action" });
-    expect(run).not.toHaveBeenCalled();
-    expect((await pool.query<{ id: string }>("SELECT id FROM app.conversations WHERE agent_id='lineage-b' ORDER BY id")).rows).toEqual([{ id: "lineage-b:ab" }, { id: "lineage-b:user" }]);
-    expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='lineage-b'")).rowCount).toBe(0);
+    expect(action).toMatchObject({ type: "respond" });
+    expect(run).toHaveBeenCalledTimes(1);
+    const created = (await pool.query<{ root_message_id: string | null; counterpart_subject_id: string | null; status: string }>("SELECT root_message_id,counterpart_subject_id,status FROM app.conversations WHERE agent_id='lineage-b' AND root_message_id='lineage-b3'")).rows;
+    expect(created).toEqual([{ root_message_id: "lineage-b3", counterpart_subject_id: "lineage-a", status: "active" }]);
+    expect((await pool.query("SELECT 1 FROM app.conversations WHERE id IN ('lineage-b:ab','lineage-b:user')")).rowCount).toBe(2);
   });
 
   it("CT-10, AC-33, FR-125: uses the last sender for the branch pair and blocks when this Agent is not a participant", async () => {
@@ -116,7 +117,7 @@ describeDatabase("peer conversation branch guard", () => {
     expect((await pool.query("SELECT 1 FROM app.outbox_messages WHERE agent_id='sender-a'")).rowCount).toBe(0);
   });
 
-  it("CT-10, AC-33, FR-125: allows a third-party branch when the same pair exists only outside the branch family", async () => {
+  it("CT-10, AC-33, FR-125: allows a third-party branch when a separate Conversation has the same pair", async () => {
     await database.prepare();
     const pool = database.pool;
     const now = new Date(fixtureInstant);
@@ -299,7 +300,7 @@ describeDatabase("peer conversation branch guard", () => {
     ]);
   });
 
-  it("CT-10, AC-33, FR-125: blocks a mirror start when the current Agent already has a Conversation of the same pair in the branch family", async () => {
+  it("CT-11, AC-33, FR-125: lets a mirror start when the current Agent already has a Conversation of the same pair", async () => {
     for (const status of ["active", "inactive"] as const) {
       await database.prepare();
       const pool = database.pool;
@@ -322,9 +323,12 @@ describeDatabase("peer conversation branch guard", () => {
 
       const action = await runtime.process({ id: "mirror-a-message", agentId: "mirror-a", kind: "message-received", occurredAt: fixtureInstant, payload: { text: "mirror開始の試行", senderKind: "peer", addressing: "direct", peerName: "mirror-b", subjectId: "mirror-b", sourceType: "discord", sourceId: "channel", replyContext: { channelId: "channel", messageId: "mirror-a-message", referencedMessageId: "mirror-m4" } } }, new AbortController().signal);
 
-      expect(action).toMatchObject({ type: "no-external-action" });
-      expect(run).not.toHaveBeenCalled();
-      expect((await pool.query<{ id: string; status: string }>("SELECT id,status FROM app.conversations WHERE agent_id='mirror-a' ORDER BY id")).rows).toEqual([{ id: "mirror-a:pair", status }]);
+      expect(action).toMatchObject({ type: "respond" });
+      expect(run).toHaveBeenCalledTimes(1);
+      const rows = (await pool.query<{ id: string; status: string; root_message_id: string | null; counterpart_subject_id: string | null }>("SELECT id,status,root_message_id,counterpart_subject_id FROM app.conversations WHERE agent_id='mirror-a' ORDER BY id")).rows;
+      expect(rows).toHaveLength(2);
+      expect(rows.find((row) => row.id === "mirror-a:pair")).toEqual(expect.objectContaining({ id: "mirror-a:pair", status }));
+      expect(rows.filter((row) => row.root_message_id === "mirror-m4")).toEqual([expect.objectContaining({ counterpart_subject_id: "mirror-b", status: "active" })]);
     }
   });
 });
