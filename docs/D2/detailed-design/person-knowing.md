@@ -537,6 +537,9 @@ Agent Coreはpersonaを発話スタイル、
 self person_modelを現在の自己理解として使う。
 personBasicValuesから既知の呼び名・仕事・所属を自然な会話に使う。
 Stageを直接見ない。
+`persona.communication`は固定の言語・一人称・口調・応答スタイル・禁止表現を定める。
+`self.communicationStyle`と`self.boundaries`は経験で更新される自己理解として書き、
+personaの固定の表現指示と同じ文を重複させない。
 
 ## Clustering
 

@@ -22,7 +22,7 @@ describe("Tachikoma-like initial configuration", () => {
       const self = value.personModels.find(({ subjectId }) => subjectId === agent);
       const disposition = Object.values(self?.aspects ?? {}).flatMap((aspect) => aspect === undefined ? [] : [aspect.summary]).join("\n");
       expect(disposition).toContain("遊");
-      expect(disposition).toContain("負けたくない");
+      expect(disposition).toContain("競");
       expect(disposition).toContain("道具扱い");
       expect(disposition).toContain("警戒");
     }
@@ -39,6 +39,16 @@ describe("Tachikoma-like initial configuration", () => {
       expect(self?.aspects.boundaries?.summary).toMatch(/嫌い|嫌う/);
       expect(self?.aspects.character?.summary).not.toContain("嫌い");
       expect(self?.aspects.stance).toBeUndefined();
+    }
+  });
+
+  it("OV-02: keeps fixed persona expression rules out of the self person model", async () => {
+    for (const agent of ["aka", "ao", "shiro"]) {
+      const [personaValue, selfValue] = await Promise.all([persona(agent), initialSelf(agent)]);
+      const self = selfValue.personModels.find(({ subjectId }) => subjectId === agent);
+      const narrative = `${self?.aspects.communicationStyle?.summary ?? ""}\n${self?.aspects.boundaries?.summary ?? ""}`;
+      expect(narrative).not.toContain(personaValue.communication.firstPerson);
+      for (const rule of [...personaValue.communication.tone, ...personaValue.communication.responseStyle, ...personaValue.communication.avoid]) expect(narrative).not.toContain(rule);
     }
   });
 
