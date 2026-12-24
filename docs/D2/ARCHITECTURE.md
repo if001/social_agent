@@ -108,7 +108,7 @@ ContextへAgentState全体を無制限に渡さず、現在の判断に必要な
 
 - Current Self: 自分に対するperson_modelの`character`、`values`、`communicationStyle`、`boundaries`
 - Current State: `concerns`。Relationship概念は相手に対するperson_modelで表す
-- EmotionEpisode: active / residualの対象付き感情。保存する全Episodeから最大5件の作動集合を選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。Actionの後の評価で更新する
+- EmotionEpisode: active / residualの対象付き感情。保存する全Episodeから最大5件の作動集合を選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。対象に一致するEpisodeが上限を埋める場合も、対象外の残響が存在すれば1件残す。Actionの後の評価で更新する
 - Concern: 内容、重要な理由、状態、任意の再検討時刻
 - Previous Desire: 直前の成功runのDesireと発生時刻。現在のEventにふさわしい場合だけ現在の意図として使う
 - Conversation Memory: episodic / semantic / self-related / common-ground、重要度、subject、EventまたはConversation Memoryの根拠、version

@@ -125,7 +125,7 @@ export class PostgresAgentContextLoader {
     this.#personKnowing = new PostgresPersonKnowingProfileService(options.database, this.#personModels, new PostgresPersonTopicClusterRepository(options.database));
   }
 
-  async load(event: DomainEvent): Promise<RuntimeExecutionInput> {
+  async load(event: DomainEvent, overrides?: { readonly conversation?: AgentCoreInput["conversation"] }): Promise<RuntimeExecutionInput> {
     const now = new Date(event.occurredAt);
     const nextScheduled = (await this.options.database.db.select({ executeAt: scheduledTasks.executeAt }).from(scheduledTasks).where(and(eq(scheduledTasks.agentId, event.agentId), eq(scheduledTasks.status, "scheduled"), gt(scheduledTasks.executeAt, now))).orderBy(asc(scheduledTasks.executeAt), asc(scheduledTasks.id)).limit(1))[0];
     const futureProximity = nextScheduled === undefined ? undefined : { nextScheduledAt: nextScheduled.executeAt.toISOString(), approaching: nextScheduled.executeAt.getTime() - now.getTime() <= 24 * 60 * 60 * 1_000 };
@@ -147,6 +147,7 @@ export class PostgresAgentContextLoader {
     };
     const conversationCorrelationId = event.correlationId;
     const conversation = conversationCorrelationId === undefined ? undefined : (await this.options.database.db.select({ id: conversations.id, status: conversations.status }).from(conversations).where(and(eq(conversations.id, conversationKey(event.agentId, conversationCorrelationId)), eq(conversations.agentId, event.agentId), eq(conversations.status, "active"))).limit(1))[0];
+    const conversationContext = overrides?.conversation ?? (conversation === undefined ? undefined : { status: "active" as const });
 
     const socialConversationScope = event.kind !== "message-received" ? undefined : conversation === undefined || conversationCorrelationId === undefined ? sql`false` : eq(events.correlationId, conversationCorrelationId);
     const recentEvents = await this.options.database.db.select({ event: events }).from(events)
@@ -255,7 +256,7 @@ export class PostgresAgentContextLoader {
       observation, state, processState, currentSelf, emotionEpisodes,
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
-      ...(conversation === undefined ? {} : { conversation: { status: "active" as const } })
+      ...(conversationContext === undefined ? {} : { conversation: conversationContext })
     });
     const attentionSubjectId = personKnowing?.profile.subjectId ?? (personSubjectId === event.agentId ? undefined : personSubjectId);
     const attentionCandidatePool = buildContinuousDriveCandidates({
@@ -284,7 +285,7 @@ export class PostgresAgentContextLoader {
       state,
       emotionEpisodes: [...emotionEpisodes],
       otherPersonModels: (await this.#personModels.list(event.agentId)).filter(({ subjectId }) => subjectId !== event.agentId),
-      ...(conversation === undefined ? {} : { conversation: { status: "active" as const } }),
+      ...(conversationContext === undefined ? {} : { conversation: conversationContext }),
       ...(personBasic === undefined ? {} : { personBasicKnowledge: personBasic }),
       ...(personKnowing === undefined ? {} : { personKnowingProfile: personKnowing.profile }),
       ...(attentionCandidates.length === 0 ? {} : { attentionCandidates: [...attentionCandidates] }),

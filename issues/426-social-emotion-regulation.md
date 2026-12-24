@@ -61,9 +61,10 @@ requires: agent
 
 - 感情の作動集合は最大5件とする。保存上のEpisodeは削除しない。
 - 同じ感情・同じ対象のEpisodeは、作動集合では1件にまとめる。原因ごとの解消は元のEpisodeで行う。
-- 作動集合は、Desireを選ぶ前のEvent Contextから一度だけ求める。現在のEventの対象に一致するEpisodeを優先し、次に強度と新しさを使う。
+- 作動集合は、Desireを選ぶ前のEvent Contextから一度だけ求める。現在のEventの対象に一致するEpisodeを優先し、次に強度と新しさを使う。対象にはactive ConcernのIDも含める。
 - 作動集合はAttentionCandidate、Desire Selectorのprompt入力、expressionPolicy、Agent Coreのprompt viewで同じ集合を使う。
-- 対象に一致するEpisodeが5件を占める場合も、対象外の残響を1件は作動集合へ残す。
+- 対象外の残響が存在し、対象一致のEpisodeが5件を占める場合は、残響を1件だけ作動集合へ残す。対象外のactive Episodeは残響として予約しない。
+- idleのpeer開始で会話Contextを復元して入力を作り直す場合は、候補Conversationもloaderへ渡し、AttentionとDesire以降で同じ作動集合を使う。
 - 相手の知識状態は既存の`PersonBasicKnowledge.stable`または`PersonKnowingProfile`のcoverageから判定する。新しい永続fieldは作らない。
 - knowledgeがlimitedのとき、感情Episodeとinternal intensityは変更しない。expressionPolicyのintensityをlowにし、強い断定・拒絶・過度な親密表現を抑えるguidanceを入れる。
 - knownのときは関係継続を既定の選好とし、単一Eventの感情で関係を断つ判断をしないguidanceを入れる。
@@ -79,7 +80,7 @@ requires: agent
 - [ ] AC-426-5: 知識がlimitedのとき、感情Episodeとintensityは変えず、expressionPolicyの表出強度を下げる。
 - [ ] AC-426-6: 関係がknownのとき、関係継続と境界侵害の例外がDesirePolicy guidanceに入る。
 - [ ] AC-426-7: Agent CoreはexpressionPolicyを再評価せず、決められた範囲で応答する。layer modelの記述が現在の感情設計と一致する。
-- [ ] AC-426-8: 追加したunit test、型検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
+- [ ] AC-426-8: 追加したunit testと型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -91,3 +92,5 @@ requires: agent
 - `tests/unit/memory-context.test.ts`: ContextBuilderはruntime更新用の全Episodeを保持する
 - `tests/unit/emotion-target-context.test.ts`: Attention・Desire Selector・Agent Coreが同じ対象優先の作動集合を使う
 - `tests/unit/agent-core-procedure.test.ts`: Agent Core promptとresponse skillがDesire SelectorのPolicyを再評価しない
+- `tests/unit/experience-integration-runtime.test.ts`: idle peer開始の再読込で候補Conversationがloaderへ渡る
+- `tests/unit/emotion-target-context.test.ts`: active ConcernのIDでConcern対象のEpisodeが一致する

@@ -40,6 +40,8 @@ describe("emotion working set", () => {
     expect(selected).toHaveLength(5);
     expect(selected.map(({ id }) => id)).toContain("outside-residual");
     expect(selected.filter(({ targetLabel }) => targetLabel === "アカ")).toHaveLength(4);
+    const activeOutside = episode("outside-active", "pride", "別の相手", { intensity: 100 });
+    expect(selectEmotionWorkingSet([...episodes.slice(0, 5), activeOutside], { targetLabels: ["アカ"] }).map(({ id }) => id)).toEqual(["target-anger", "target-anxiety", "target-fear", "target-joy", "target-sadness"]);
   });
 
   it("FR-9: uses newest updatedAt as a tie-break after intensity", () => {

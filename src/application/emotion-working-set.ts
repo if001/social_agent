@@ -47,8 +47,8 @@ export function selectEmotionWorkingSet(
   const outside = unique.filter(({ matched }) => !matched);
   if (outside.length === 0) return matching.slice(0, limit).map(({ episode }) => episode);
 
-  const outsideLeak = outside.find(({ episode }) => episode.status === "residual") ?? outside[0];
-  const reservedOutside = limit > 1 ? outsideLeak : undefined;
+  const outsideResidual = outside.find(({ episode }) => episode.status === "residual");
+  const reservedOutside = limit > 1 ? outsideResidual : undefined;
   const selected = matching.slice(0, limit - (reservedOutside === undefined ? 0 : 1)).map(({ episode }) => episode);
   if (reservedOutside !== undefined) selected.push(reservedOutside.episode);
   for (const { episode } of unique) {

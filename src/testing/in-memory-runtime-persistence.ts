@@ -12,6 +12,7 @@ export class InMemoryRuntimePersistence implements RuntimePersistence {
   readonly failures: { readonly event: DomainEvent; readonly error: unknown; readonly toolExecutions: readonly ToolExecutionRecord[] }[] = [];
   readonly ignoredObservations: { readonly event: DomainEvent; readonly gate: ObservationGateAudit }[] = [];
   readonly conversationIds: (string | undefined)[] = [];
+  readonly loadInputContexts: ({ readonly event: DomainEvent; readonly context?: { readonly conversation?: AgentCoreInput["conversation"] } })[] = [];
   readonly correlations = new Map<string, string>();
   readonly messageSenders = new Map<string, string>();
   readonly #outbox = new Map<string, { envelope: MessageEnvelope; sent: boolean }>();
@@ -19,7 +20,7 @@ export class InMemoryRuntimePersistence implements RuntimePersistence {
   hasReceipt(destination: string, messageId: string): Promise<boolean> { return Promise.resolve(this.receipts.has(`${destination}:${messageId}`)); }
   claimObservationGate(destination: string, messageId: string): Promise<boolean> { const key = `${destination}:${messageId}`; if (this.receipts.has(key) || this.#gateClaims.has(key)) return Promise.resolve(false); this.#gateClaims.add(key); return Promise.resolve(true); }
   releaseObservationGate(destination: string, messageId: string): Promise<void> { this.#gateClaims.delete(`${destination}:${messageId}`); return Promise.resolve(); }
-  loadInput(event: DomainEvent): Promise<AgentCoreInput> { return Promise.resolve(this.inputFactory(event)); }
+  loadInput(event: DomainEvent, context?: { readonly conversation?: AgentCoreInput["conversation"] }): Promise<AgentCoreInput> { this.loadInputContexts.push({ event, ...(context === undefined ? {} : { context }) }); return Promise.resolve(this.inputFactory(event)); }
   activateTriggers(): Promise<void> { return Promise.resolve(); }
   authorizeInbound(event: DomainEvent, messageId: string): Promise<void> { const key = `${event.agentId}:${event.correlationId ?? event.id}`; const existing = this.correlations.get(key); if (existing !== undefined && existing !== messageId) return Promise.reject(new Error("Correlation loop detected")); this.correlations.set(key, messageId); return Promise.resolve(); }
   normalMessageByExternalMessage(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined> { const senderId = this.messageSenders.get(externalMessageId); return Promise.resolve(senderId === agentId ? { senderId } : undefined); }

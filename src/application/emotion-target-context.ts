@@ -22,7 +22,10 @@ export function emotionTargetContext(input: EmotionTargetContextInput, currentDe
     const trimmed = value.trim().slice(0, 240);
     if (trimmed !== "") labels.add(trimmed);
   };
-  for (const concern of input.state.concerns.filter(({ status }) => status === "active")) addLabel(concern.focus);
+  for (const concern of input.state.concerns.filter(({ status }) => status === "active")) {
+    addLabel(concern.focus);
+    ids.add(concern.id);
+  }
   addLabel(input.processState?.lastIntention);
   if (input.processState !== undefined && input.processState.continuousEngagement >= 3 && input.processState.selfInitiatedRatio <= 0.25) addLabel("現在の会話の進み方");
   addLabel(currentDesire?.focus);

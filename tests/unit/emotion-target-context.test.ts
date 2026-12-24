@@ -30,4 +30,17 @@ describe("event emotion target context", () => {
     }, 16);
     expect(candidates.some(({ source, targetLabel }) => source === "emotion" && targetLabel === "ユーザー")).toBe(true);
   });
+
+  it("FR-9: matches a current Concern episode by its active Concern ID", () => {
+    const input = agentCoreInputFixture();
+    input.emotionEpisodes = [
+      ...Array.from({ length: 6 }, (_, index) => ({
+        id: `off-${String(index)}`, agentId: input.run.agentId, emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "別の相手",
+        sourceKinds: ["external" as const], intensity: 100, status: "active" as const, origin: "agent" as const, createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt
+      })),
+      { id: "concern-current", agentId: input.run.agentId, emotion: "curiosity" as const, targetKind: "concern" as const, targetLabel: "Understand", targetId: "concern-1",
+        sourceKinds: ["self" as const], intensity: 30, status: "active" as const, origin: "agent" as const, createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt }
+    ];
+    expect(selectEventEmotionWorkingSet(input).map(({ id }) => id)).toContain("concern-current");
+  });
 });
