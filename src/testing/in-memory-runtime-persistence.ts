@@ -23,6 +23,7 @@ export class InMemoryRuntimePersistence implements RuntimePersistence {
   activateTriggers(): Promise<void> { return Promise.resolve(); }
   authorizeInbound(event: DomainEvent, messageId: string): Promise<void> { const key = `${event.agentId}:${event.correlationId ?? event.id}`; const existing = this.correlations.get(key); if (existing !== undefined && existing !== messageId) return Promise.reject(new Error("Correlation loop detected")); this.correlations.set(key, messageId); return Promise.resolve(); }
   normalMessageByExternalMessage(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined> { const senderId = this.messageSenders.get(externalMessageId); return Promise.resolve(senderId === agentId ? { senderId } : undefined); }
+  messageSenderByExternalMessage(externalMessageId: string): Promise<{ readonly senderId: string } | undefined> { const senderId = this.messageSenders.get(externalMessageId); return Promise.resolve(senderId === undefined ? undefined : { senderId }); }
   commit(message: MessageEnvelope, event: DomainEvent, input: AgentCoreInput, result: AgentRunResult, update: EmotionEventResult, outgoing: readonly MessageEnvelope[], _subjectIds?: readonly string[], _gate?: ObservationGateAudit, receiptPreclaimed = false, _route?: ConversationRouteAudit, activeConversationId?: string): Promise<"committed" | "duplicate"> {
     const key = `${message.destination}:${message.id}`;
     if (this.receipts.has(key) || (receiptPreclaimed && !this.#gateClaims.delete(key))) return Promise.resolve("duplicate");

@@ -382,7 +382,7 @@ inactive:
   - maxTurns到達
   - TTL超過
   - active枠を解放
-  - 返信には再利用しない
+  - botは返信には再利用しない。humanは返信できる
 ```
 
 同じConcernの話題を後日また扱う場合は、
@@ -408,15 +408,17 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 ### inactive Conversationへの返信
 
-inactive Conversationには返信できない。
+botはinactive Conversationには返信できない。
 
 ```text
-inactive Conversationへの返信
+inactive Conversationへのbotの返信
   → 応答しない
   → 新しいConversationも開始しない
 ```
 
-inactive Conversationへの返信を契機に新しいConversationを作ることはしない。
+humanはinactive Conversationにも返信できる。humanがparticipantのuser-bot Conversationなら、そのConversationをactiveに戻して継続する。humanがparticipantでないbotA-botB Conversationなら、返信先messageの送信者とhumanのpairで、そのmessageをrootとする新しいactiveなConversationを開始し、元のConversationのstatusは変えない。
+
+botはinactive Conversationへの返信を契機に新しいConversationを作らない。
 新しいConversationは、新しいroot、通常会話メッセージへの返信、idle Eventなどから開始する。
 
 同じConcernの話題であっても、
@@ -438,7 +440,8 @@ inactive Conversationへの返信を契機に新しいConversationを作るこ�
 | Desire Selector | Goal/modeを入力から削除 |
 | Agent Core | Goal/modeを入力から削除 |
 | IdleConversationGate | Goal/modeではなく、thread・participant・履歴・active枠で判断 |
-| inactive Conversationへの返信 | 応答しない。新しいConversationも開始しない |
+| inactive Conversationへのbotの返信 | 応答しない。新しいConversationも開始しない |
+| inactive Conversationへのhumanの返信 | participantなら同じConversationをactiveに戻して継続、participantでなければ送信者との新しいuser-bot Conversationを開始 |
 | Debug UI | Goal/mode/完了理由を削除。active/inactive、最終活動、turn数、cooldownを表示 |
 
 ## 未決事項

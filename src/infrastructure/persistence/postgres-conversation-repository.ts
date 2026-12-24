@@ -8,19 +8,19 @@ import { conversationKey } from "./conversation-key.js";
 export class PostgresConversationRepository implements ConversationTransportRepository {
   constructor(private readonly database: RuntimeDatabase) {}
 
-  async resolve(agentId: string, externalMessageId: string): Promise<{ readonly correlationId: string; readonly conversationId?: string } | undefined> {
+  async resolve(agentId: string, externalMessageId: string, fromHuman = false): Promise<{ readonly correlationId: string; readonly conversationId?: string } | undefined> {
     const row = (await this.database.db.select({ correlationId: messageProcessing.correlationId, conversationId: conversationMessages.conversationId, status: conversations.status })
       .from(messageProcessing)
       .innerJoin(messages, eq(messages.id, messageProcessing.messageId))
       .leftJoin(conversationMessages, eq(conversationMessages.messageId, messageProcessing.messageId))
       .leftJoin(conversations, and(eq(conversations.id, conversationMessages.conversationId), eq(conversations.agentId, agentId)))
-      .where(and(eq(messageProcessing.agentId, agentId), eq(messageProcessing.messageId, externalMessageId), eq(messages.senderId, agentId)))
-      .orderBy(desc(conversations.updatedAt))
+      .where(and(eq(messageProcessing.agentId, agentId), eq(messageProcessing.messageId, externalMessageId), fromHuman ? undefined : eq(messages.senderId, agentId)))
+      .orderBy(sql`${conversations.updatedAt} desc nulls last`, desc(conversations.updatedAt))
       .limit(1))[0];
     if (row === undefined) return undefined;
     const correlationId = row.correlationId ?? row.conversationId;
     if (correlationId === null) return undefined;
-    if (row.conversationId !== null && row.status !== "active") return undefined;
+    if (row.conversationId !== null && (row.status === null || (!fromHuman && row.status !== "active"))) return undefined;
     return { correlationId, ...(row.conversationId === null ? {} : { conversationId: row.conversationId }) };
   }
 

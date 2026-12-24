@@ -38,6 +38,8 @@ Conversationの状態は`active | inactive`の2つだけとし、再開状態は
   - 分岐禁止はそのConversationの参与者に適用する。参与者でないCは、最後のメッセージへ返信して新しいConversationを開始できる
   - 複数Conversationが同じメッセージをrootとして開始することはあり得る。各Conversationはそこで始まり、内部では分岐しない
 
+以上の交互性・途中分岐禁止・最後のメッセージ制限はbotの発言に適用する。humanの返信は「humanの返信」節の例外に従う。
+
 ## Idle Gate
 
 - `resume`は状態ではなく、Idle Gateが既存のactive Conversationを選ぶ判定
@@ -103,18 +105,37 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 
 ### 分岐の規則
 
-- 新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
-- 元のConversationの参与者が最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
-- inactiveなConversationへの返信は応答せず、継続にも新しいConversationの分岐にもならない
-- 参与者ではない第三者が最後のメッセージへ返信した場合は、その最後のメッセージを新しいConversationのrootとし、最後のメッセージの送信者と第三者のpairで新しいConversationを開始する。pairは順序を持たない
+- botが新しいConversationへ分岐できるのは、分岐時点の元のConversationの最後のメッセージへの返信だけである
+- 元のConversationの参与者のbotが最後のメッセージへ返信した場合は、元のConversationの継続であり、新しいConversationを作らない
+- inactiveなConversationへのbotの返信は応答せず、継続にも新しいConversationの分岐にもならない
+- 参与者ではない第三者のbotが最後のメッセージへ返信した場合は、その最後のメッセージを新しいConversationのrootとし、最後のメッセージの送信者と第三者のpairで新しいConversationを開始する。pairは順序を持たない
 - 新しいConversationを開始するAgentは、そのpairの参与者でなければならない
 - 分岐元のConversationが属するAgentと、新しいConversationを開始するAgentは同じでなくてよい
 - 最後のメッセージの送信者が現在のAgentでない場合でも、新しく開始するConversationのpairは最後のメッセージの送信者と第三者のpairとする
 - 元のConversationと同じpairの新しいConversationへは直接分岐できない（別のpairを経由した再到着は許可する。CT-11 h）
 - 現在のAgentのConversation stateがない場合、他AgentのConversationに同じmessageがparticipantとして含まれていても、そのrowを現在のAgentのConversationとして継続しない
 - そのConversationがactiveで、もう一方のparticipantが現在のAgentの通常会話メッセージへ返信した場合は、現在のAgentは自分のConversationを開始する。inactiveなConversationからは開始しない
-- 第三者の返信には通常の分岐規則を適用する
+- botの第三者の返信には通常の分岐規則を適用する
 - 同じmessageを含むConversationが複数ある場合は、現在のAgentと返信者をparticipantに含むConversationを優先して分岐元にする
+
+### humanの返信
+
+humanが自分で返信する場合は、bot同士の増殖を防ぐための「最後のmessageだけ」「activeだけ」の制限を適用しない。
+
+- humanがすでにparticipantのuser-bot Conversationでは、最後のmessageかどうかとactive/inactiveを問わず、そのConversationを継続し、inactiveならactiveに戻す。rootは変えず、新しいConversationを作らない。humanの返信が新しい最後のmessageになり、botが応答できる
+- humanがparticipantでないbotA-botB Conversationのmessage mへ返信した場合は、mの送信者botXとhumanのpairで、mをrootとする新しいactiveなConversationを開始する。元のConversationのstatusは変えない。botXだけがparticipantであり、もう一方のbotは返信できない
+- この例外はhumanの返信だけに適用し、botの返信には従来の分岐規則を適用する
+
+修正後の例:
+
+```text
+A1 -> B1 -> A2 -> B3
+             │     │
+             │     └─ U2 -> B4（user-botB、root=B3）
+             └─ U1 -> A4（user-botA、root=A2）
+```
+
+`U1`は`A2`、`U2`は`B3`へのhumanの返信である。user-botAはroot=A2、user-botBはroot=B3で、互いに別のConversationであり、participantでないbotは返信できない。
 
 ### テストケースの分類
 
@@ -122,7 +143,8 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 |---|---|
 | TreeとConversationの構造 | CT-1〜CT-6 |
 | 通常会話メッセージからの開始 | CT-7〜CT-9 |
-| 最後のメッセージからの分岐 | CT-10〜CT-11 |
+| botの最後のメッセージからの分岐 | CT-10〜CT-11 |
+| humanの過去message・inactive Conversationへの返信 | CT-10、CT-11、humanの返信節 |
 
 **CT-1 同一メッセージは1ノード**
 
@@ -164,15 +186,16 @@ Conversationに属さない通常会話メッセージへの返信は、その�
 - `user-botA`と`user-botB`はactiveでも数えない
 - 2人会話スレッドとしては3本だが、active Conversation数は2ではない
 
-**CT-5 inactiveなConversationの履歴と返信禁止**
+**CT-5 inactiveなConversationの履歴とbot返信の禁止**
 
-入力: 返信relationを持つinactiveなConversationと、activeなConversationがある。inactiveなConversationの最後のメッセージへparticipantと第三者が返信する。
+入力: 返信relationを持つinactiveなConversationと、activeなConversationがある。inactiveなConversationの最後のメッセージへparticipantのbotと第三者のbotが返信する。humanの返信はhumanの返信節に従う。
 
 期待:
 
 - inactiveなConversationのメッセージも返信ツリーに表示できる
 - active数にはinactiveなConversationを含めない
-- inactiveなConversationへの返信は継続にならず、新しいConversationの分岐にもならない
+- inactiveなConversationへのbotの返信は継続にならず、新しいConversationの分岐にもならない
+- humanの返信はhumanの返信節に従う
 
 **CT-6 同じpairの独立したConversationは分岐ではない**
 
@@ -246,7 +269,7 @@ A0（botAの通常会話メッセージ）
 - botBはbotAの通常会話メッセージへ返信できる
 - `botA-botB`は2人の参与者を持ち、active Conversation数はbotA-botBだけを数える
 
-**CT-10 分岐できるのは最後のメッセージへの第三者の返信だけ**
+**CT-10 botが分岐できるのは最後のメッセージへの第三者の返信だけ**
 
 入力: `[botA-botB] A1 -> B1 -> A2 -> B2`（active）の各メッセージへ、次の返信を行う。
 
@@ -255,15 +278,16 @@ A0（botAの通常会話メッセージ）
 | 参与者botA | B2（最後） | botA-botBを継続する。新しいConversationを作らない |
 | 参与者botA | B1（最後でない） | 分岐しない。新しいConversationを作らない |
 | 参与者botB | A2（最後でない） | 分岐しない。新しいConversationを作らない |
-| 第三者のuser | A2（最後でない） | 新しいConversationを開始しない |
-| 第三者のuser | B2（最後） | user-botBを開始する（CT-11 b） |
+| 第三者のuser | A2（最後でない） | user-botAを開始する（root A2、human例外） |
+| 第三者のuser | B2（最後） | user-botBを開始する（root B2、CT-11 b） |
 
 期待:
 
-- 新しいConversationへ分岐できるのは、その時点の最後のメッセージへの第三者の返信だけ
-- 参与者が最後のメッセージへ返信した場合は既存Conversationの継続であり、同じpairの新しいConversationを作らない
-- 参与者が最後でないメッセージへ返信しても、第三者が最後でないメッセージへ返信しても、分岐しない
-- inactiveなConversationへの返信はCT-5のとおり継続にも分岐にもならない
+- botが新しいConversationへ分岐できるのは、その時点の最後のメッセージへの第三者の返信だけ
+- 参与者のbotが最後のメッセージへ返信した場合は既存Conversationの継続であり、新しいConversationを作らない
+- 参与者のbotが最後でないメッセージへ返信しても、第三者のbotが最後でないメッセージへ返信しても、分岐しない
+- inactiveなConversationへのbotの返信はCT-5のとおり継続にも分岐にもならない
+- humanの返信は最後のmessageかどうかとactive/inactiveを問わず、humanの返信節に従う
 
 **CT-11 第三者の最後のメッセージへの返信は、最後の送信者と第三者のpairを作る**
 

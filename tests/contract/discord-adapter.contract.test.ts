@@ -54,6 +54,19 @@ describe("Discord UI adapter contract", () => {
     expect(continued?.payload).toMatchObject({ replyContext: { messageId: "human-reply", referencedMessageId: "own-output" } });
     controller.abort(); await inbound; await scope.close();
   });
+  it("FR-125: accepts a human reply to an inactive Conversation message without a mention and passes the human flag", async () => {
+    const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway();
+    const resolves: unknown[][] = [];
+    const repository = { resolve: (agentId: string, messageId: string, fromHuman?: boolean) => { resolves.push([agentId, messageId, fromHuman]); return Promise.resolve(messageId === "inactive-target" && fromHuman === true ? { correlationId: "inactive-correlation", conversationId: "inactive-conversation" } : undefined); }, registerOutbound: () => Promise.resolve() };
+    const adapter = new DiscordAdapter({ gateway, queue, clock: new FixedClock(new Date("2026-01-01T00:00:00Z")), ids: new SequenceIdGenerator([]), agentId: "agent-a", botUserId: "bot-a", ownerIds: new Set(["owner"]), guildIds: new Set(["guild"]), channelIds: new Set(["channel"]), conversationRepository: repository }); const controller = new AbortController(); const inbound = adapter.startInbound(controller.signal);
+
+    await gateway.receive({ id: "inactive-human-reply", authorId: "owner", isBot: false, guildId: "guild", channelId: "channel", referencedMessageId: "inactive-target", content: "メンションなしの返信", createdAt: new Date("2026-01-01T00:00:00Z") });
+    const received: MessageEnvelope[] = []; const consume = new AbortController(); const consuming = queue.subscribe("agent-a", (message) => { received.push(message); consume.abort(); return Promise.resolve(); }, consume.signal); await consuming;
+
+    expect(resolves).toEqual([["agent-a", "inactive-target", true]]);
+    expect(received[0]).toMatchObject({ correlationId: "inactive-correlation", payload: { senderKind: "human", addressing: "direct", replyContext: { referencedMessageId: "inactive-target" } } });
+    controller.abort(); await inbound; await scope.close();
+  });
   it("NFR-12, AC-27: records an outbound reply's Discord parent and source Run for the Conversation audit", async () => {
     const scope = new ResourceScope(); const root = await temporaryDirectory(scope); const queue = new AddressedFileQueue(root, { now: () => new Date("2026-01-01T00:00:00Z") }); const gateway = new FakeDiscordGateway();
     const calls: unknown[][] = []; const repository = { resolve: () => Promise.resolve(undefined), registerOutbound: (...args: unknown[]) => { calls.push(args); return Promise.resolve(); } };
