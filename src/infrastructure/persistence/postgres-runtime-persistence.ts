@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, lte, lt, ne, sql } from "drizzle-orm";
 import { errorLogContext, noopLogger, type Logger } from "../../observability/logger.js";
 
 import type { PendingOutput, RuntimeExecutionInput, RuntimePersistence } from "../../application/agent-runtime.js";
@@ -82,26 +82,6 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
   async conversationContainsExternalMessage(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean> {
     const row = (await this.database.db.select({ id: conversationMessages.messageId }).from(conversationMessages).innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId)).where(and(eq(conversations.agentId, agentId), eq(conversationMessages.conversationId, conversationId), eq(conversationMessages.messageId, externalMessageId))).limit(1))[0];
     return row !== undefined;
-  }
-
-  async conversationBranchContainsPair(agentId: string, conversationId: string, counterpartSubjectId: string): Promise<boolean> {
-    // A Conversation state is Agent-owned, so only the current Agent's states can duplicate its pair.
-    const seen = new Set<string>([conversationId]);
-    let frontier = [conversationId];
-    while (frontier.length > 0) {
-      const group = await this.database.db.select({ ownerId: conversations.agentId, counterpartId: conversations.counterpartSubjectId })
-        .from(conversations).where(inArray(conversations.id, frontier));
-      if (group.some((row) => row.ownerId === agentId && row.counterpartId === counterpartSubjectId)) return true;
-      const messageRows = await this.database.db.select({ messageId: conversationMessages.messageId })
-        .from(conversationMessages).where(inArray(conversationMessages.conversationId, frontier));
-      const messageIds = [...new Set(messageRows.map((row) => row.messageId))];
-      if (messageIds.length === 0) return false;
-      const connectedRows = await this.database.db.select({ conversationId: conversationMessages.conversationId })
-        .from(conversationMessages).where(inArray(conversationMessages.messageId, messageIds));
-      frontier = [...new Set(connectedRows.map((row) => row.conversationId))].filter((id) => !seen.has(id));
-      for (const id of frontier) seen.add(id);
-    }
-    return false;
   }
 
   async normalMessageByExternalMessage(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined> {

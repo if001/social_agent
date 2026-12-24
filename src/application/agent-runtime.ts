@@ -59,7 +59,6 @@ export interface RuntimePersistence {
   activePeerAgentIds?(event: DomainEvent): Promise<readonly string[]>;
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
   conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly ownerAgentId: string; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined>;
-  conversationBranchContainsPair?(agentId: string, conversationId: string, counterpartSubjectId: string): Promise<boolean>;
   normalMessageByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
@@ -223,13 +222,6 @@ export class AgentRuntime {
         if (sourceParticipants.includes(event.agentId)) {
           const senderIsOtherSourceParticipant = senderSubjectId !== undefined && senderSubjectId !== event.agentId && sourceParticipants.includes(senderSubjectId);
           if (replied.status === "active" && senderIsOtherSourceParticipant) {
-            const mirrorCounterpart = sourceParticipants.find((subjectId) => subjectId !== event.agentId);
-            const duplicatePair = mirrorCounterpart !== undefined && ((await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, mirrorCounterpart)) ?? false);
-            if (duplicatePair) {
-              eventLogger.log("info", "peer_conversation.foreign_participant_duplicate_pair", { conversationId: replied.id, repliedTo, mirrorCounterpart });
-              const blockedInput = { ...input, conversation: undefined };
-              return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, "同じpairのConversationが分岐系統に既にあるため、新しい会話を開始しない");
-            }
             eventLogger.log("info", "peer_conversation.foreign_participant_mirror_start", { conversationId: replied.id, repliedTo });
             replied = undefined;
           }
@@ -259,26 +251,19 @@ export class AgentRuntime {
         : currentAgentCanBranchAsThirdParty ? event.agentId
         : undefined;
       const pairContainsCurrentAgent = lastMessageSenderId !== undefined && thirdPartySubjectId !== undefined && (lastMessageSenderId === event.agentId || thirdPartySubjectId === event.agentId);
-      const branchPairCounterpart = pairContainsCurrentAgent ? (lastMessageSenderId === event.agentId ? thirdPartySubjectId : lastMessageSenderId) : undefined;
-      const pairAlreadyInBranch = replied !== undefined && targetConversationStatus === "active" && targetIsLastMessage && !participantReply && branchPairCounterpart !== undefined
-        ? (await this.options.persistence.conversationBranchContainsPair?.(event.agentId, replied.id, branchPairCounterpart)) ?? false
-        : false;
       const branch = decidePeerConversationBranch({
         ...(targetConversationStatus === undefined ? {} : { targetConversationStatus }),
         ...(replied === undefined ? {} : { participantReply, targetIsLastMessage }),
         activePeerConversationCount: activeCount,
-        pairAlreadyInBranch,
         pairContainsCurrentAgent,
         ...(event.payload.senderKind === "peer" && this.options.peerConversationMaxActive !== undefined ? { maxActive: this.options.peerConversationMaxActive } : {})
       });
       if (branch === "blocked") {
-        eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: replied?.id, repliedTo, targetConversationStatus, pairContainsCurrentAgent, pairAlreadyInBranch });
+        eventLogger.log("info", "peer_conversation.branch_blocked", { conversationId: replied?.id, repliedTo, targetConversationStatus, pairContainsCurrentAgent });
         const blockedInput = { ...input, conversation: undefined };
         const blockedReason = targetConversationStatus === "inactive"
           ? "返信先Conversationがinactiveのため、新しい会話を開始しない"
-          : pairAlreadyInBranch
-            ? "同じpairのConversationが分岐系統に既にあるため、新しい会話を開始しない"
-            : "Conversationの途中分岐またはactive上限のため返信しない";
+          : "Conversationの途中分岐またはactive上限のため返信しない";
         return await this.#completeWithoutConversation(message, event, blockedInput, persistentState, observationGate, receiptPreclaimed, eventLogger, blockedReason);
       }
       if (branch === "continue" && replied !== undefined) {

@@ -10,8 +10,6 @@ export type PeerConversationBranchInput = {
   readonly activePeerConversationCount: number;
   /** PEER_CONVERSATION_MAX_ACTIVE. undefined disables the capacity check. */
   readonly maxActive?: number;
-  /** Whether the new pair already exists in the source Conversation's shared-message family. */
-  readonly pairAlreadyInBranch?: boolean;
   /** Whether the new pair contains the Agent that is handling the event. */
   readonly pairContainsCurrentAgent?: boolean;
 };
@@ -27,7 +25,6 @@ export function decidePeerConversationBranch(input: PeerConversationBranchInput)
     if (input.targetIsLastMessage !== true) return "blocked";
     if (input.participantReply === true) return "continue";
     if (input.pairContainsCurrentAgent === false) return "blocked";
-    if (input.pairAlreadyInBranch === true) return "blocked";
   }
   if (input.maxActive !== undefined && input.activePeerConversationCount >= input.maxActive) return "blocked";
   return "new";
