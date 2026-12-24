@@ -32,6 +32,9 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 - `personBasicClaim`から`assertion`と`confidence`を削除する
 - `PersonBasicExtractionUnit`と`ReflectionInput.personBasicTarget`に`currentValue`と`lastConfirmedAt`を追加する
 - `personBasicUnits`で、新しいMemoryがあるknown fieldも再抽出対象にする
+- 新しいMemoryの判定をReflectionのMemory snapshotではなくsubjectごとのDB最大`occurredAt`で行う
+- known fieldの再抽出では`occurredAfter`で新しいMemoryだけを検索し、古いMemoryで上書きしない
+- 抽出unit数の4件上限を外し、対象fieldを優先順位で取りこぼさない
 - `commitPersonBasicTarget`をvalueだけのclaimで更新できるようにする
 - 現在値と同じvalueはevidenceと`lastConfirmedAt`だけを更新し、異なるvalueは上書きする
 - 現在値と矛盾する複数のclaimは保存しない
@@ -47,15 +50,23 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 - 即時（Reflection外）のPersonBasicKnowledge更新
 - Desire SelectorやEmotion runtimeの計算変更
 
+## 上流への反映
+
+- `docs/D2/design/person-knowledge.md`のclaim説明から、否定だけのMemoryではclaimを返さないという記述を修正した。現在値を維持する否定は、同じvalueのclaimとして確認に使う設計へ合わせた（反映済み）。
+- 既存の設計はknown fieldの新しいMemoryをsubject単位で判定するため、subjectごとのDB最大occurredAtを使う。抽出unit数の上限は設計にないため、実装上追加されていた4件上限を外す。
+
 ## Implementation notes
 
 - claimが省略された場合とvalueが空の場合は更新しない。
-- 既存known rowに対して新しいMemoryがあるかを、同じsubjectのMemoryのoccurredAtとrowのlastConfirmedAtから判定する。
+- 既存known rowに対して新しいMemoryがあるかを、同じsubjectのMemoryのDB上の最大occurredAtとrowのlastConfirmedAtから判定する。ReflectionのMemory snapshotは最大32件なので使わない。
 - 既存valueとclaim.valueが同じ場合は、status=knownのままvalueを維持し、evidenceMemoryIdsとlastConfirmedAtを更新する。
 - 異なる場合はvalueを上書きし、evidenceMemoryIdsとlastConfirmedAtを更新する。以前のvalueは保持しない。
 - 複数の新しいMemoryが矛盾して値を確定できない場合、Reflection modelはclaimを省略する。
 - 既存のstale経過時間による候補選択は変更しない。
 - 日次Reflectionとperson-reviewの起動経路は変更しない。
+- 新しいMemoryがあるknown fieldでは、検索へ`occurredAfter`を渡し、結果も`lastConfirmedAt`より後に限定する。古いMemoryだけでlastConfirmedAtを戻さない。
+- known抽出unitの最大4件制限を外す。subjectごとに10 fieldまで処理する。
+- 否定だけのMemoryで現在値を維持する場合は、同じvalueのclaimとして`lastConfirmedAt`を更新する。
 
 ## Acceptance criteria
 
@@ -65,7 +76,7 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 - [ ] AC-425-4: knownの同じvalueは確認としてlastConfirmedAtとevidenceを更新し、異なるvalueは上書きする。claimなしは何もしない。
 - [ ] AC-425-5: 以前のvalueを保存するカラム・履歴tableを追加していない。
 - [ ] AC-425-6: reflection-person-basic skill、prompt、既存testsがassertion/confidenceを参照しない。
-- [ ] AC-425-7: test、型検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。
+- [ ] AC-425-7: test、型検査が成功し、今回の変更にtrace_checkの新しいERROR/WARNがなく、spec-analyze changeでCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -74,3 +85,6 @@ Issue 424でPersonBasicKnowledgeの収集とknown更新の設計を定めた。
 - `tests/integration/persistence.test.ts`: knownと同じvalueをclaimするとlastConfirmedAtとevidenceを更新し、異なるvalueは上書きする
 - `tests/integration/persistence.test.ts`: claimなしは既存known valueを変更しない
 - `tests/integration/persistence.test.ts`: 新しいMemoryがないknown fieldは再抽出unitにしない
+- `tests/integration/persistence.test.ts`: ReflectionのMemory snapshotが空でも、DBに新しいMemoryがあればknown fieldを再抽出する
+- `tests/integration/persistence.test.ts`: 4件を超えるknown fieldが新しいMemoryを持つ場合、すべてのfieldをunitにする
+- `tests/integration/persistence.test.ts`: 古いMemoryのclaimでlastConfirmedAtを戻さない

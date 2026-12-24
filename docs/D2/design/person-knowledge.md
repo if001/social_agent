@@ -365,7 +365,8 @@ type PersonBasicClaimExtraction = {
 subjectId、subjectKind、fieldはRuntimeが固定するため、modelは返さない。
 
 - `claim`がある場合だけ、そのvalueを現在値と比較する
-- 仮定、推測、否定だけのMemoryではclaimを返さない
+- 仮定・推測など、値を確定できないMemoryではclaimを返さない
+- 現在値を維持する否定だけのMemoryでは、現在値と同じvalueをclaimとして返す
 - 値が現在値と同じなら確認、異なるなら更新候補として扱う
 
 `assertion`と`confidence`はclaimに持たせない。
