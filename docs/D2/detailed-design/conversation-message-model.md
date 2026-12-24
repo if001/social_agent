@@ -38,6 +38,8 @@ Conversationの状態は`active | inactive`の2つだけとし、再開状態は
   - 分岐禁止はそのConversationの参与者に適用する。参与者でないCは、最後のメッセージへ返信して新しいConversationを開始できる
   - 複数Conversationが同じメッセージをrootとして開始することはあり得る。各Conversationはそこで始まり、内部では分岐しない
 
+以上の交互性・途中分岐禁止・最後のメッセージ制限はbotの発言に適用する。humanの返信は「humanの返信」節の例外に従う。
+
 ## Idle Gate
 
 - `resume`は状態ではなく、Idle Gateが既存のactive Conversationを選ぶ判定
@@ -141,7 +143,8 @@ A1 -> B1 -> A2 -> B3
 |---|---|
 | TreeとConversationの構造 | CT-1〜CT-6 |
 | 通常会話メッセージからの開始 | CT-7〜CT-9 |
-| 最後のメッセージからの分岐 | CT-10〜CT-11 |
+| botの最後のメッセージからの分岐 | CT-10〜CT-11 |
+| humanの過去message・inactive Conversationへの返信 | CT-10、CT-11、humanの返信節 |
 
 **CT-1 同一メッセージは1ノード**
 

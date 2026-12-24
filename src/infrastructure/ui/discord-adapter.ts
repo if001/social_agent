@@ -29,7 +29,7 @@ export interface DiscordGateway {
   send(context: DiscordReplyContext, content: string, idempotencyKey: string, signal: AbortSignal): Promise<string>;
 }
 export interface ConversationTransportRepository {
-  resolve(agentId: string, externalMessageId: string): Promise<{ readonly correlationId: string; readonly conversationId?: string } | undefined>;
+  resolve(agentId: string, externalMessageId: string, fromHuman?: boolean): Promise<{ readonly correlationId: string; readonly conversationId?: string } | undefined>;
   registerOutbound(agentId: string, externalMessageId: string, correlationId: string, parentExternalMessageId?: string, runId?: string): Promise<void>;
 }
 export type DiscordAdapterOptions = { readonly gateway: DiscordGateway; readonly queue: MessageQueue; readonly clock: Clock; readonly ids: IdGenerator; readonly agentId: string; readonly botUserId: string; readonly ownerIds: ReadonlySet<string>; readonly peers?: readonly AgentPeer[]; readonly peerDiscordUserIds?: ReadonlySet<string>; readonly guildIds: ReadonlySet<string>; readonly channelIds: ReadonlySet<string>; readonly conversationRepository?: ConversationTransportRepository; readonly queueDestination?: string; readonly logger?: Logger };
@@ -82,7 +82,7 @@ export class DiscordAdapter {
       const mention = new RegExp(`<@!?${escapeRegExp(this.options.botUserId)}>`, "gu");
       const mentioned = mention.test(message.content);
       const peer = message.isBot ? this.#peer(message.authorId) : undefined;
-      const persistedConversation = message.referencedMessageId === undefined || this.options.conversationRepository === undefined ? undefined : await this.options.conversationRepository.resolve(this.options.agentId, message.referencedMessageId);
+      const persistedConversation = message.referencedMessageId === undefined || this.options.conversationRepository === undefined ? undefined : await this.options.conversationRepository.resolve(this.options.agentId, message.referencedMessageId, !message.isBot);
       const now = this.options.clock.now();
       const trace = this.#outboundTrace(message.referencedMessageId, now);
       const liveOnlyContinuation = this.options.conversationRepository === undefined && trace !== undefined;

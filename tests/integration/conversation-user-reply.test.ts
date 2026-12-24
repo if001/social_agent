@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { AgentRuntime } from "../../src/application/agent-runtime.js";
+import { PostgresConversationRepository } from "../../src/infrastructure/persistence/postgres-conversation-repository.js";
 import { PostgresRuntimePersistence } from "../../src/infrastructure/persistence/postgres-runtime-persistence.js";
 import { createRuntimeDatabase } from "../../src/infrastructure/persistence/runtime-database.js";
 import { SequenceIdGenerator } from "../../src/infrastructure/system.js";
@@ -98,5 +99,29 @@ describeDatabase("human reply to Conversation messages", () => {
       expect((await pool.query<{ id: string; status: string; root_message_id: string | null }>("SELECT id,status,root_message_id FROM app.conversations WHERE agent_id='continue-a'")).rows).toEqual([{ id: "continue-a:user", status: "active", root_message_id: "continue-u1" }]);
       expect((await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM app.outbox_messages WHERE agent_id='continue-a'")).rows).toEqual([{ count: 1 }]);
     }
+  });
+
+  it("FR-94, FR-125: resolves inactive and human-authored Conversation targets for human replies", async () => {
+    await database.prepare();
+    const pool = database.pool;
+    const now = new Date(fixtureInstant);
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+    await pool.query("INSERT INTO app.agent_families(id,name) VALUES ('resolve-family','Resolve')");
+    await pool.query("INSERT INTO app.agents(id,family_id) VALUES ('resolve-a','resolve-family'),('resolve-b','resolve-family')");
+    await pool.query("INSERT INTO app.agent_states(agent_id,version) VALUES ('resolve-a',1)");
+    await pool.query("INSERT INTO app.messages(message_id,sender_id,created_at) VALUES ('resolve-human-message','user-main',$1),('resolve-agent-message','resolve-a',$2),('resolve-foreign-message','user-main',$2)", [at(-2000), at(-1000)]);
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('resolve-a:user','resolve-a','inactive','discord:channel','user-main','resolve-human-message',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('resolve-a:user','resolve-human-message'),('resolve-a:user','resolve-agent-message')");
+    await pool.query("INSERT INTO app.message_processing(agent_id,message_id,correlation_id) VALUES ('resolve-a','resolve-human-message','resolve-correlation'),('resolve-a','resolve-agent-message','resolve-correlation')");
+    await pool.query("INSERT INTO app.conversations(id,agent_id,status,thread_key,counterpart_subject_id,root_message_id,last_activity_at,updated_at) VALUES ('resolve-b:user','resolve-b','active','discord:channel','user-main','resolve-foreign-message',$1,$1)", [now]);
+    await pool.query("INSERT INTO app.conversation_messages(conversation_id,message_id) VALUES ('resolve-b:user','resolve-foreign-message')");
+    await pool.query("INSERT INTO app.message_processing(agent_id,message_id,correlation_id) VALUES ('resolve-a','resolve-foreign-message','resolve-foreign-correlation')");
+    const repository = new PostgresConversationRepository(createRuntimeDatabase(pool));
+
+    await expect(repository.resolve("resolve-a", "resolve-human-message")).resolves.toBeUndefined();
+    await expect(repository.resolve("resolve-a", "resolve-agent-message")).resolves.toBeUndefined();
+    await expect(repository.resolve("resolve-a", "resolve-human-message", true)).resolves.toEqual({ correlationId: "resolve-correlation", conversationId: "resolve-a:user" });
+    await expect(repository.resolve("resolve-a", "resolve-agent-message", true)).resolves.toEqual({ correlationId: "resolve-correlation", conversationId: "resolve-a:user" });
+    await expect(repository.resolve("resolve-a", "resolve-foreign-message", true)).resolves.toBeUndefined();
   });
 });

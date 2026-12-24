@@ -61,11 +61,14 @@ A1 -> B1 -> A2 -> B3
 | docs/D2/TEST_STRATEGY.md | FR-125、CT-5、CT-10、CT-11の説明とtest | 更新する |
 | docs/D2/DEBUG_UI.md | CT範囲とツリー表示は変更しない | 変更しない |
 | src/application/agent-runtime.ts | human返信の判定とbranch入力 | 更新する |
+| src/infrastructure/ui/discord-adapter.ts | human返信のDiscord受信でhuman判定をConversation解決へ渡す | 更新する |
+| src/infrastructure/persistence/postgres-conversation-repository.ts | human返信時はinactive・human-authored messageを解決し、他Agent所有Conversationは拒否する | 更新する |
 | src/application/peer-conversation-branch.ts | human返信の継続・新規を判定する入力 | 更新する |
 | src/infrastructure/persistence/postgres-runtime-persistence.ts | 返信先messageの送信者を取得するlookup | 追加する |
 | src/testing/in-memory-runtime-persistence.ts | 上記lookupのtest用実装 | 追加する |
 | tests/unit/peer-conversation-branch.test.ts | human例外の判定test | 追加する |
-| tests/integration/conversation-user-reply.test.ts | humanの過去message・inactive返信のintegration test | 追加する |
+| tests/integration/conversation-user-reply.test.ts | 上記integration testとDiscord resolveのintegration test | 追加する |
+| tests/contract/discord-adapter.contract.test.ts | mentionなしhuman返信がhuman flagでresolveされるcontract test | 追加する |
 | tests/integration/conversation-branch.test.ts | botの従来制限test | 変更しない |
 | tests/integration/conversation-runtime-model.test.ts | Conversation lookup | 変更しない |
 | docs/work/の既存記録 | 過去Issueの記録 | 変更しない |
@@ -102,6 +105,7 @@ A1 -> B1 -> A2 -> B3
 - humanの新Conversationはuser-botなので、`PEER_CONVERSATION_MAX_ACTIVE`のpeer active数には数えない。
 - botの返信にはhuman例外を適用しない。
 - Issue 421の祖先pair探索なしの規則、直接same-pair分岐禁止は変更しない。
+- Discordの`conversationRepository.resolve(agentId, externalMessageId, fromHuman?)`はhuman返信時だけ`fromHuman=true`。human返信ではinactive Conversationとhuman自身が送ったmessageを解決できる。他Agent所有のConversationだけを含むmessageはstatusが得られないため解決しない。botの呼び出しは従来どおりactiveかつ自分が送ったmessageに限定する。
 
 ## Acceptance criteria
 
@@ -110,6 +114,7 @@ A1 -> B1 -> A2 -> B3
 - [ ] AC-422-3: humanがparticipantのuser-bot Conversationでは、任意のmessageへの返信とinactiveからの返信が同じConversationを継続し、inactiveならactiveに戻る。rootは変わらず、新しいConversationを作らない。
 - [ ] AC-422-4: botの最後でないmessageへの返信・inactiveなConversationへの返信は従来どおりblockされ、返信者humanの例外をbotへ適用しない。
 - [ ] AC-422-5: 追加・変更したtest、型検査、trace_checkが成功し、spec-analyze changeでCRITICAL/HIGHがない。DBスキーマ・migration・新しい永続フィールドを追加していない。
+- [ ] AC-422-7: Discordのhuman返信はmentionがなくても、inactiveなConversationのmessageとhuman自身が送ったmessageを解決してruntimeへ届き、他Agentが所有するConversationのmessageは受理しない。
 - [ ] AC-422-6: 修正後の例でuser-botAはroot=A2、user-botBはroot=B3で独立し、各Conversationのparticipantでないbotは返信できない。
 
 ## Tests
@@ -118,5 +123,7 @@ A1 -> B1 -> A2 -> B3
 - `tests/integration/conversation-user-reply.test.ts`: humanがinactiveなbotA-botB Conversationへ返信すると新しいuser-bot Conversationが始まり、元はinactiveのまま
 - `tests/integration/conversation-user-reply.test.ts`: humanがuser-bot Conversationの過去message・inactive Conversationへ返信すると同じConversationを継続・active化する
 - `tests/integration/conversation-user-reply.test.ts`: 修正後の例でuser-botAとuser-botBが別pair・別rootで共存する
+- `tests/integration/conversation-user-reply.test.ts`: FR-94, FR-125: inactive・human-authored messageのresolveをhuman flagで許可し、他Agent所有Conversationは許可しない
+- `tests/contract/discord-adapter.contract.test.ts`: FR-125: mentionなしのhuman返信をhuman flag付きでresolveし、directとしてQueueへ渡す
 - `tests/unit/peer-conversation-branch.test.ts`: humanのparticipant継続と第三者の新規開始は、inactive・非最終messageでも許可する
 - `tests/integration/conversation-branch.test.ts`: botのinactive・非最終messageのblockは既存のまま
