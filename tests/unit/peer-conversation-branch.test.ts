@@ -27,6 +27,14 @@ describe("peer conversation branch", () => {
     expect(decidePeerConversationBranch({ targetConversationStatus: "inactive", participantReply: false, targetIsLastMessage: true, activePeerConversationCount: 0, maxActive: 5 })).toBe("blocked");
   });
 
+  it("AC-33, FR-125: lets a human participant continue a non-last message of an inactive Conversation", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "inactive", participantReply: true, targetIsLastMessage: false, humanReplyContinuesConversation: true, activePeerConversationCount: 0, maxActive: 5 })).toBe("continue");
+  });
+
+  it("AC-33, FR-125: lets a human third party start from a non-last message of an inactive Conversation", () => {
+    expect(decidePeerConversationBranch({ targetConversationStatus: "inactive", participantReply: false, targetIsLastMessage: false, humanReplyStartsConversation: true, activePeerConversationCount: 0, maxActive: 5 })).toBe("new");
+  });
+
   it("AC-33, FR-125: allows a second active Conversation for the same pair when capacity remains", () => {
     expect(decidePeerConversationBranch({ activePeerConversationCount: 1, maxActive: 2 })).toBe("new");
   });

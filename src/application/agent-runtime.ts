@@ -60,6 +60,7 @@ export interface RuntimePersistence {
   conversationContainsExternalMessage?(agentId: string, conversationId: string, externalMessageId: string): Promise<boolean>;
   conversationByExternalMessage?(agentId: string, externalMessageId: string, senderSubjectId?: string): Promise<{ readonly id: string; readonly status: "active" | "inactive"; readonly ownerAgentId: string; readonly counterpartSubjectId?: string | null; readonly lastMessageId?: string | null; readonly lastMessageSenderId: string | null } | undefined>;
   normalMessageByExternalMessage?(agentId: string, externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
+  messageSenderByExternalMessage?(externalMessageId: string): Promise<{ readonly senderId: string } | undefined>;
   activePeerConversationCount?(agentId: string): Promise<number>;
 }
 
@@ -242,6 +243,10 @@ export class AgentRuntime {
       const currentAgentIsSourceParticipant = sourcePairMembers.includes(event.agentId);
       const participantReply = senderIsSourceParticipant && currentAgentIsSourceParticipant;
       const targetIsLastMessage = replied !== undefined && replied.lastMessageId === repliedTo;
+      const humanReply = event.payload.senderKind === "human" && replied !== undefined;
+      const humanReplyTargetSenderId = humanReply && repliedTo !== undefined ? (await this.options.persistence.messageSenderByExternalMessage?.(repliedTo))?.senderId : undefined;
+      const humanReplyContinuesConversation = humanReply && senderIsSourceParticipant && currentAgentIsSourceParticipant;
+      const humanReplyStartsConversation = humanReply && !senderIsSourceParticipant && humanReplyTargetSenderId === event.agentId;
       const mayCreateNew = !(targetConversationStatus === "active" && participantReply && targetIsLastMessage) && event.payload.senderKind === "peer";
       const activeCount = mayCreateNew && this.options.persistence.activePeerConversationCount !== undefined ? await this.options.persistence.activePeerConversationCount(event.agentId) : 0;
       const lastMessageSenderId = replied?.lastMessageSenderId ?? undefined;
@@ -256,6 +261,8 @@ export class AgentRuntime {
         ...(replied === undefined ? {} : { participantReply, targetIsLastMessage }),
         activePeerConversationCount: activeCount,
         pairContainsCurrentAgent,
+        humanReplyContinuesConversation,
+        humanReplyStartsConversation,
         ...(event.payload.senderKind === "peer" && this.options.peerConversationMaxActive !== undefined ? { maxActive: this.options.peerConversationMaxActive } : {})
       });
       if (branch === "blocked") {

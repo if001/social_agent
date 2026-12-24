@@ -89,6 +89,11 @@ export class PostgresRuntimePersistence implements RuntimePersistence {
     return row;
   }
 
+  async messageSenderByExternalMessage(externalMessageId: string): Promise<{ readonly senderId: string } | undefined> {
+    const row = (await this.database.db.select({ senderId: messages.senderId }).from(messages).where(eq(messages.id, externalMessageId)).limit(1))[0];
+    return row;
+  }
+
   async activePeerAgentIds(event: DomainEvent): Promise<readonly string[]> {
     const rows = await this.database.db.select({ counterpart: conversations.counterpartSubjectId }).from(conversations)
       .where(and(eq(conversations.agentId, event.agentId), eq(conversations.status, "active"), and(isNotNull(conversations.counterpartSubjectId), ne(conversations.counterpartSubjectId, userMainSubjectId))));
