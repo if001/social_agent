@@ -157,6 +157,20 @@ describe("continuous drive attention", () => {
     expect(candidates).toContainEqual(expect.objectContaining({ source: "metacognition", kind: "metacognition", targetKind: "self" }));
   });
 
+  it("FR-9: turns at most five active emotion episodes into candidates despite a larger parallel set", () => {
+    const episodes = Array.from({ length: 20 }, (_, index) => ({
+      id: `emotion-${String(index)}`, agentId: "agent-a", emotion: "curiosity" as const, targetKind: "subject" as const, targetLabel: `target-${String(index)}`,
+      sourceKinds: ["external" as const], intensity: 80, status: "active" as const, origin: "runtime" as const, createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z"
+    }));
+    const candidates = buildContinuousDriveCandidates({
+      profile: profile(), nameDeficit: 0, basicFields: [],
+      weights: { name: 0, basic: 0, person: 0, concern: 0, breadth: 0, depth: 0, model: 0, basicRamp: 0.6 },
+      emotionEpisodes: episodes
+    }, 20);
+    expect(candidates).toHaveLength(5);
+    expect(candidates.every(({ source }) => source === "emotion")).toBe(true);
+  });
+
   it("FR-9: excludes residual episodes from target-bearing Desire candidates", () => {
     const base = { id: "emotion-1", agentId: "agent-a", emotion: "anger" as const, targetKind: "subject" as const, targetLabel: "現在の対象", causeLabel: "約束", sourceKinds: ["external" as const], intensity: 80, status: "active" as const, origin: "runtime" as const, createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z" };
     const residual = { ...base, id: "emotion-residual", targetLabel: "残響の対象", status: "residual" as const };

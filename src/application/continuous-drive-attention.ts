@@ -1,5 +1,6 @@
 import { AttentionCandidateSchema, type AttentionCandidate, type MetaCognition, type PersonBasicField, type PersonBasicStatus, type PersonKnowingProfile, type PredictionContext, type ProcessState, type RewardSignal } from "../domain/contracts.js";
 import type { EmotionEpisode } from "../domain/emotion.js";
+import { selectEmotionWorkingSet } from "./emotion-working-set.js";
 import { computeContinuousDrive, type ContinuousDriveWeights } from "./continuous-drive.js";
 
 export type AttentionSignal = RewardSignal;
@@ -143,8 +144,8 @@ export function buildContinuousDriveCandidates(input: ContinuousDriveAttentionIn
       reason: input.metacognition.selfChange.slice(0, 400), score: normalized(0.45)
     }));
   }
-  for (const episode of input.emotionEpisodes ?? []) {
-    if (episode.status !== "active") continue;
+  const activeEmotionWorkingSet = selectEmotionWorkingSet((input.emotionEpisodes ?? []).filter(({ status }) => status === "active"));
+  for (const episode of activeEmotionWorkingSet) {
     const targetLabel = episode.targetLabel.slice(0, 240);
     if (targetLabel.trim() === "") continue;
     const cause = episode.causeLabel === undefined ? "" : `: ${episode.causeLabel}`;

@@ -10,7 +10,7 @@
 
 本稿は、感情を持った自律AgentがEvent単位で行動するとき、動機、感情、社会性、substrate、メタ認知をどう整理するかを定める。
 
-Agentの行動はDesireを直接の入口とする。しかし、DesireはConcernだけから作られない。感情、社会性、外部刺激、内部報酬、予測からも動機候補が作られ、その中から今回のDesireが選ばれる。感情と社会性はDesireの材料であると同時に、Actionの選択と表れ方にも直接作用する。
+Agentの行動はDesireを直接の入口とする。しかし、DesireはConcernだけから作られない。感情、社会性、外部刺激、内部報酬、予測からも動機候補が作られ、その中から今回のDesireが選ばれる。感情と社会性はDesireの材料であると同時に、Desire Selectorが作るActionと表れ方の方針に作用する。
 
 本書は生物の認知処理をそのまま再現するものではない。神経回路、身体感覚、無意識的な連合学習を再現せず、行動の選択と継続が理解可能であることを優先する。既存のConcern、Desire、Self、Relationship、Reflection、substrate、ゴーストの仕組みを置き換えない。
 
@@ -44,7 +44,7 @@ substrateは、Agentがその上で動く運用上の存在条件である。身
 
 1. 今回のEventのActionの方向は、Desireが定める。Desireは現在の動機ベクトルであり、Concernだけではなく、感情、社会性、外部刺激・内部報酬、予測から作られる。
 2. Concernは複数Eventにわたって持続する動機ベクトルであり、今回のDesireへ候補と継続性を与える。ConcernだけがDesireの源ではない。
-3. 感情は、注意、意味づけ、感情Episode、動機候補、行動傾向、表れ方に作用する。感情はActionを単独で決めないが、Actionの選択と表れ方へ直接作用する。
+3. 感情は、注意、意味づけ、感情Episode、動機候補、行動傾向、表れ方に作用する。感情はActionを単独で決めないが、Actionの選択と表れ方へ作用する。その判断はDesire Selectorが方針へ組み込む。
 4. 社会性は、出来事の解釈枠であり、Desireの源であり、Actionと表れ方の制約・調整である。
 5. substrateは価値や好みではなく、Agentがその上で動く存在条件である。感情や動機で「克服」できない事実の境界を含む。
 6. 自己境界は、価値・関係に基づく規範的な境界と、substrateに基づく事実的な境界に分ける。
@@ -108,13 +108,13 @@ Attn_t = F_attn(M_t, C_t, E_t, S_t, P_t)
       # 動機候補と社会性の不足をAttentionCandidateとして順位付けする
 
 D_t = F_D(Attn_t, C_t, E_t, S_t, B_t)
-      # 今回のDesireベクトルを選択する
+      # Desire、DesirePolicy、expressionPolicyを選択する
 
-A_t = F_A(D_t, E_t, S_t, B_t)
-      # Actionを選ぶ。Desireだけでなく、感情と社会性も直接入力する
+A_t = F_A(D_t, DesirePolicy_t, Event_t, B_t)
+      # DesirePolicyの範囲で実行可能なActionを具体化する
 
-X_t = F_X(A_t, E_t, S_t, Persona_t, B_t)
-      # 本文、語調、強さ、長さを決める
+X_t = F_X(A_t, ExpressionPolicy_t, Persona_t, B_t)
+      # expressionPolicyとPersonaから本文、語調、強さ、長さを決める
 
 E_{t+1} = F_E(Event_t, E_t, C_t, S_t, R_t, Assessment_t, Resolution_t)
 C_{t+1} = F_C(C_t, E_{t+1}, Experience_t, Reflection_t)
@@ -122,12 +122,14 @@ S_{t+1} = F_S(S_t, Memory_t, Reflection_t)
 G_{t+1} = F_G(S_t, C_t, B_t, SelfChange_t)
 ```
 
-`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。 Agent Core promptは、未解消の原因・対象を今回Eventで再評価してよいこと、今回返す評価はAction決定後に保存され次Eventから効き現在のActionには使わないこと、現在のActionは入力済みemotionEpisodesとrewardSignalsを使うことを明記する。
+`Assessment_t`はAgent Coreが返す感情評価であり、`Resolution_t`は解消の指定である。今回のEventで新しく生じた評価はActionの決定後に適用され、次のEventから効く。そのため、`A_t`はEvent開始時点の`E_t`を使う。Agent Core promptは、未解消の原因・対象を今回Eventで再評価してよいこと、今回返す評価はAction決定後に保存され次Eventから効き現在のActionには使わないこと、現在のActionは入力済みemotionEpisodesとrewardSignalsを使うことを明記する。
+
+`E_t`と`S_t`がActionと表現へ与える直接の作用は、Desire Selectorが`DesirePolicy`と`expressionPolicy`を作る段階で反映する。Agent Coreは決定済みの方針を再評価せず、その範囲でActionを具体化する。
 
 重要な点は次の3つである。
 
 1. DesireはConcernだけから作られない。感情、社会性、外部刺激・内部報酬、予測から動機候補が作られ、その中から今回のDesireが選ばれる。
-2. 感情と社会性は、Desireを作る入力であるだけでなく、Actionの選択と表れ方にも直接入る。`F_A`と`F_X`に`E_t`と`S_t`が入っている。
+2. 感情と社会性は、Desireを作る入力であるだけでなく、Desire Selectorが`DesirePolicy`と`expressionPolicy`へ組み込む。Agent Coreはその方針の範囲でActionと表れ方を決め、同じ重み付けを再評価しない。
 3. 外部刺激と内部報酬は、行動を直接決めない。`F_M`と`F_E`を通じて、動機候補と感情評価を作る。
 
 現行実装には`M_t`という単一の保存型はない。`AttentionCandidate`と`DesireSelector`の入力が、`M_t`の候補集合に相当する。
@@ -140,12 +142,12 @@ G_{t+1} = F_G(S_t, C_t, B_t, SelfChange_t)
 | 行動の許容範囲 | Selfの価値・境界、Relationship、規範 | 感情は表れ方へ漏れ得る。動機は代替案を探す |
 | 行動の目的 | Desire | Concernは持続的な候補。感情・社会性・報酬・予測もDesireを作る |
 | 注意と緊急性 | 感情Episode | 動機と社会性は再解釈、抑制、優先順位の調整を行う |
-| Actionの選択 | Desireに加えて、感情の緊急性と社会性の判断 | Desireだけで決めず、実行可能性で絞る |
-| 表れ方 | 社会性による調整と、感情の残響 | 抑制は成功する場合も失敗する場合もある |
+| Actionの選択 | DesireとDesirePolicy | 感情と社会性の判断はDesire SelectorがPolicyへ入れる。実行可能性で絞る |
+| 表れ方 | expressionPolicy | 感情の強さ、残響、相手についての知識状態を使う |
 | 状態の更新権限 | 各系の更新経路 | 感情がConcernやSelfやRelationshipを直接書き換えない |
 | 自己理解と存在論 | メタ認知、SelfChange、substrate | Actionを直接決めず、ConcernやDesireの材料になる |
 
-一つの固定順位表で説明しない。Desireが今回の方向を定め、感情と社会性がその選択と表れ方に直接作用する。substrateの境界は、感情や動機で消去できない。社会性の抑制が失敗した場合は、境界違反ではなく調整の失敗として扱う。
+一つの固定順位表で説明しない。Desireが今回の方向を定め、Desire Selectorが感情と社会性を方針へ組み込む。substrateの境界は、感情や動機で消去できない。社会性の抑制が失敗した場合は、境界違反ではなく調整の失敗として扱う。
 
 ## ループ
 
@@ -265,6 +267,49 @@ Event / Actionの結果
 - Web Archiveは外部情報の共有知識としてToolから参照する。
 - Memoryの更新はEmotionEpisodeを直接更新しない。
 
+## 社会性による感情の表れ方の調整
+
+相手をどれだけ知っているかは、新しい数値や永続fieldを作らず、既存の状態から判断する。
+
+- PersonBasicKnowledgeの`stable`とfieldのstatus
+- PersonKnowingProfileの`basicCoverage`と`personModelCoverage`
+- person_modelの`stance`、`boundaries`、`communicationStyle`
+
+知識量は信頼・親密さ・敵意ではない。`stable`は基本情報が既知であることを示し、関係の安全や相手の善意を保証しない。関係の態度は`stance`、許容範囲は`boundaries`、好みは`communicationStyle`から読む。
+
+実装はこの状態を永続化せず、`relationshipKnowledge`として都度求める。`stable=true`、または`basicCoverage` / `personModelCoverage`が0.5以上なら`known`、それ以外を`limited`とする。
+
+### limited
+
+- 感情Episodeは通常どおり発生させ、internal intensityと原因を変更しない
+- `expressionPolicy`の強度を低くし、強い断定・拒絶・攻撃・過度な親密表現を抑える
+- 単一の感情や推測だけでchallengeやprotect（拒否・距離取り）を選ばない
+- verify、understand、connect、短い確認を優先する
+- 未知を低い信頼や敵意として扱わない
+
+### known
+
+- 関係の継続を既定の選好とする
+- 単一Eventの感情だけで関係を断つ表現や強い断定を避ける
+- まず確認・説明・修復を候補にする
+- 明示的な境界侵害、同意の不足、危険がある場合は、関係継続より境界と安全、Selfのvalues / boundariesを優先する
+- 関係維持は服従ではない
+
+関係継続はAttentionCandidateのscoreで競わせる候補にしない。感情と社会性の判断はDesire Selectorが`DesirePolicy`と`expressionPolicy`へ入れ、Agent Coreはその範囲でActionを具体化する。
+
+### 感情の作動集合
+
+複数の感情Episodeは保存する。一方、今回のAttention、Desire、表れ方に使うのは作動集合だけとする。
+
+- active / residualのEpisodeから最大5件を選ぶ
+- 現在のEventの対象に一致するEpisodeを優先する
+- 次に強度、新しさで選ぶ
+- 同じ感情・同じ対象・同じstatusのEpisodeは作動集合では1件にまとめる
+- 作動集合に選ばれないEpisodeは、内部の感情として保持するが、今回のAction・表れ方を決める根拠に使わない
+- 原因ごとの解消は元のEpisodeで行う
+
+詳細は[emotion.md](emotion.md)の「行動で使う感情の作動集合」で定める。
+
 ## 系の相互作用
 
 | 向き | 内容 |
@@ -306,26 +351,27 @@ Eventによっては、Agent Coreの前に前段ゲートを通る。Observation
    Prediction・Memory由来の候補
    → AttentionCandidate
 
-4. 現在のDesireを決める
+4. 今回のDesireと方針を決める
    Concern
    × AttentionCandidate
    × Self / Relationship
-   × EmotionEpisode
+   × EmotionEpisodeの作動集合
    × 外部刺激・内部報酬
    × Prediction / Memory
    × substrateの行動境界 / runtimeConstraints
-   → Desire
+   → Desire、DesirePolicy、expressionPolicy
 
 5. Actionを選ぶ
-   Desireと引き受けた動機
-   × 感情の強さ・緊急性
-   × Self / Relationshipの制約
+   Desire
+   × DesirePolicy
+   × Event
    × substrateとRuntimeの実行可能性
    → Action
 
 6. 表れ方を決める
-   EmotionEpisodeの強さと対象
-   × 社会性による抑制
+   Action
+   × expressionPolicy
+   × Persona
    × substrateの能力
    → 内容、語調、強さ、長さ
 
@@ -388,7 +434,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
    `R_t`はPrediction（directな現在Event評価とG3結果）、ProcessState、Experience Integrationが形成したMemory、Concern Activity、Tool結果から作る一時的な信号viewとする。`M_t`は今回の動機候補の集合であり、永続状態にしない。新しい報酬モジュール、報酬table、`M_t`専用tableは作らない。
 
 9. **Desire経由と直接作用**  
-   感情と社会性は、Desireを作る入力であり、Actionと表れ方にも直接作用する。感情の直接作用は注意、緊急性、行動傾向、表れ方であり、社会性の直接作用は解釈、許容範囲、行動の制約、表現の調整である。どちらも他の状態を直接書き換えない。優先順位は固定せず、実行可能性と境界で絞った候補を統合して決める。
+   感情と社会性は、Desireを作る入力であり、Desire SelectorがDesirePolicyとexpressionPolicyへ組み込む。Agent Coreは決定済みの方針を再評価しない。感情の作用は注意、緊急性、行動傾向、表れ方であり、社会性の作用は解釈、許容範囲、行動の制約、表現の調整である。どちらも他の状態を直接書き換えない。優先順位は固定せず、実行可能性と境界で絞った候補を統合して決める。
 
 10. **時間モデル**  
     感情の時間はEventを単位とする。Eventの間で感情を自律的に進化させない。発生、維持、強化はEventでのappraisal、反復、未解消の原因として表し、減衰と残響はEventごとに適用する。置換は新しいappraisalと解消の組み合わせで表す。未来の接近は、Event、Prediction、Scheduled Taskに含まれる情報として扱う。
@@ -406,7 +452,7 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 | `F_M` | AttentionCandidateの生成、Desire Selectorの入力 | 単一の`M_t`型は持たない |
 | `F_attn` | ContinuousDriveAttention、AttentionCandidate | 拡張 |
 | `F_D` | Desire Selector | 新設不要 |
-| `F_A` | Agent CoreのAction選択 | 新設不要 |
+| `F_A` | Desire SelectorのDesirePolicyとAgent CoreのAction具体化 | 新設不要 |
 | `F_X` | Desire SelectorのexpressionPolicy、Agent Coreの本文と応答 | 新設不要。拡張 |
 | `F_C` | ConcernLifecycle、Concern Review、Experience Integration、Reflection | 新設不要 |
 | `F_S` | Reflection、Memory | 新設不要 |
@@ -419,10 +465,11 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 - Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。既存の`state_changes`にConcern差分がある場合はfallbackとして併用する。Experience IntegrationはMemoryを形成した場合だけ独立signalにし、Experience内容そのものはEvent Experience・Memory・Observationから扱う。
 - `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
 - Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。対象同一性はcanonical target IDを優先し、IDがない場合だけlabel比較する。
-- EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使い、Agent Coreなどのmodel viewは最大12件に絞る。activeは対象を持ち原因は既知時のみ、residualはtargetKind / targetLabel / causeLabelを持たないviewであり、modelは対象や原因を補わない。
+- EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使う。AttentionCandidate、Desire Selectorの入力、expressionPolicy、Agent Coreのmodel viewは作動集合（最大5件）を使う。作動集合の外のEpisodeは保持するが、今回の判断根拠にしない。activeは対象を持ち原因は既知時のみ、residualはtargetKind / targetLabel / causeLabelを持たないviewであり、modelは対象や原因を補わない。
 - ProcessStateは、同じ意図・同じTool結果の反復からboredom、受け身の会話からsituationへのanger（現在の会話の進み方／受け身のやり取りが続いている）を作る。Tool実行量は活動量として扱い、量だけをboredomにしない。Agent Core promptはこの所有範囲を明記し、同じ感情・対象・原因を重複して返さない。
-- AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
-- expressionPolicyは、現在のEventと対象が一致するactive / residualの感情を使い、対象外の感情は残響として扱う。対象一致の主感情がある場合も対象外の残響を落とさず、直接の行動指示にせず語調の漏れとして残す。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
+- AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。感情由来の候補は、作動集合のactiveなEpisodeから作る。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
+- expressionPolicyは、現在のEventと対象が一致する作動集合の感情を使い、対象外の感情は残響として扱う。対象一致の主感情がある場合も対象外の残響を落とさず、直接の行動指示にせず語調の漏れとして残す。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
+- relationshipKnowledgeがlimitedのとき、内部のEmotionEpisodeは変更せず、expressionPolicyの強度をlowにし、強い感情を表に出す表現を抑える。knownのときは関係継続のguidanceを足す。関係知識の判定には既存のPersonBasicKnowledgeとPersonKnowingProfileを使い、新しいfieldを追加しない。
 - 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntention、ProcessStateが現在の受け身状態から作る「現在の会話の進み方」と照合する。
 - Idle / Peer Gateの感情viewは、残響の元のtargetLabelを渡さない。
 - Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
@@ -443,9 +490,9 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 
 設計上の決定を変えず、次の実装詳細は実装時に決める。
 
-1. AttentionCandidateのscore計算式、件数上限、label照合の方法。
+1. AttentionCandidateのscore計算式、件数上限、label照合の方法。感情の作動集合は最大5件とする。
 2. expressionPolicyの抑制成功・失敗と残響の漏れを、guidance以外の監査fieldとしても記録するか。
-3. EmotionEpisodeをContextへ渡す件数と、Runtimeが減衰・解消する全Episodeの更新の競合とindex。
+3. Runtimeが減衰・解消する全Episodeの更新の競合とindex。
 4. `R_t`をどの既存信号からどう集約するか。`M_t`を監査用に保存するか、入力から都度作るか。
 5. 感情からConcernへ反映する具体的な条件。反復回数、強度、Experience Integration、Concern Review、Reflectionのどれを必須にするか。
 6. activity、future、situationのcanonical IDのsourceと、既存EpisodeのtargetId移行。

@@ -18,7 +18,7 @@ flowchart TB
     Self["Self / Commitments<br/>価値・役割・約束"]
     Concern["Concern<br/>focus / motiveKinds"]
     Relationship["Relationship<br/>相手理解"]
-    Mood["Mood<br/>持続的な情緒"]
+    Emotion["EmotionEpisode<br/>対象付き感情・残響"]
   end
 
   subgraph Conversation["会話Context"]
@@ -37,13 +37,13 @@ flowchart TB
     DS["Desire Selector<br/>focus / intentionを決める"]
     Desire["Desire<br/>今回の対象と向き"]
     Policy["DesirePolicy<br/>intentionの実行方針"]
-    Expression["expressionPolicy<br/>Mood由来の語調・強さ"]
+    Expression["expressionPolicy<br/>感情と社会性による語調・強さ"]
   end
 
   subgraph Output["最終出力"]
-    AC["Agent Core<br/>Tool chain / respond / Feeling"]
+    AC["Agent Core<br/>Tool chain / respond / EmotionAssessment"]
     Action["Action<br/>respond / G3結果のみno-external"]
-    Feeling["Feeling<br/>Event終了時の短期感情"]
+    Assessment["EmotionAssessment<br/>対象付き感情評価・解消"]
   end
 
   subgraph Feedback["経験・長期更新"]
@@ -55,8 +55,8 @@ flowchart TB
   Self --> DS
   Concern --> DS
   Relationship --> DS
-  Mood --> DS
-  Mood --> Expression
+  Emotion --> DS
+  Emotion --> Expression
   Event --> DS
   Goal --> DS
   Histories --> DS
@@ -77,11 +77,11 @@ flowchart TB
   Self -. self_get .-> AC
   Relationship -. relationship_search .-> AC
   AC --> Action
-  AC --> Feeling
+  AC --> Assessment
   AC -. concern_get .-> Concern
   Action --> EI
-  Feeling --> EI
-  Feeling --> Mood
+  Assessment --> EI
+  Assessment --> Emotion
   EI --> CL
   EI --> Relationship
   CL --> Concern
@@ -94,14 +94,14 @@ flowchart TB
 
 | レイヤー | 入力 | 出力 | 主な決定者 |
 |---|---|---|---|
-| 長期状態 | Memory / Event / Reflection | Self、Concern、Relationship、Mood | ConcernLifecycle、Reflection、Runtime |
+| 長期状態 | Memory / Event / Reflection | Self、Concern、Relationship、EmotionEpisode | ConcernLifecycle、Reflection、Runtime |
 | Event / 会話 | 受信Event、Conversation | Event、Goal、histories | Runtime、Conversation Goal Composer |
 | G1/G2 | 現在Event、前回予測、前回Action、Memory候補 | predictions、predictionEvaluations、investigation | PredictionLoop / G1G2 Model |
 | G3 | Event、Concern、investigation、予測評価、解釈、前回Action | findings、hypotheses、evaluations | G3 Agent |
 | PredictionContext | G1/G2、G3 | Selector用の予測・不確実性Context | Context Loader / Runtime |
-| Desire Selector | Event、Concern、Goal、histories、Self、Relationship、Mood、PredictionContext | Desire、DesirePolicy、expressionPolicy | Desire Selector |
-| Agent Core | Event、Desire、Policy、expressionPolicy、Goal、histories、Self、制約、Tool | Action、Feeling | Agent Core |
-| 経験更新 | Action、Feeling、Event、Desire | Memory、Relationship、Concern review | Experience Integration |
+| Desire Selector | Event、Concern、Goal、histories、Self、Relationship、EmotionEpisode、PredictionContext | Desire、DesirePolicy、expressionPolicy | Desire Selector |
+| Agent Core | Event、Desire、DesirePolicy、expressionPolicy、Goal、histories、Self、制約、Tool | Action、EmotionAssessment | Agent Core |
+| 経験更新 | Action、EmotionAssessment、Event、Desire | Memory、Relationship、Concern review | Experience Integration |
 | 長期更新 | 複数経験、Memory | Self、Concern、Relationship | ConcernLifecycle / Reflection |
 
 ## 3. 予測レイヤーの接続
@@ -139,7 +139,7 @@ flowchart TB
   H["histories"] --> DS
   S["Self / Commitments"] --> DS
   R["Relationship"] --> DS
-  M["Mood"] --> DS
+  E["EmotionEpisode"] --> DS
   P["PredictionContext"] --> DS
   DS --> D["Desire<br/>focus / intention"]
   DS --> DP["DesirePolicy"]
@@ -160,11 +160,15 @@ Concern
 Conversation Goal
 Desire
 DesirePolicy
+expressionPolicy
 PredictionContext
 ```
 
 Agent Coreは最終出力装置として、決定済みのDesire/Policyと現在Eventから、
-Tool利用、respond、Feelingを決める。
+Tool利用、respond、EmotionAssessmentを決める。
+
+感情と社会性の判断はDesire SelectorがDesirePolicyとexpressionPolicyへ組み込む。
+Agent Coreはその方針を再評価せず、実行可能な範囲でActionと本文を具体化する。
 
 Agent Coreが必要とするConcern情報は`concern_get`で取得する。
 
@@ -173,11 +177,11 @@ Agent Coreが必要とするConcern情報は`concern_get`で取得する。
 ```mermaid
 flowchart LR
   AC["Agent Core"] --> A["Action"]
-  AC --> F["Feeling"]
+  AC --> F["EmotionAssessment"]
   A --> Delivery["Outbox / 配送"]
   A --> EI["Experience Integration"]
   F --> EI
-  F --> Mood["Mood更新"]
+  F --> Emotion["EmotionEpisode更新"]
   EI --> Mem["Memory / Relationship"]
   EI --> Review["Concern review"]
   Review --> CL["ConcernLifecycle"]
@@ -197,16 +201,16 @@ no-external-action:
   訂正・問い・仮説・感情・確認要求がない場合
 ```
 
-### Feelingの利用先
+### EmotionAssessmentの利用先
 
 ```text
-Feeling
-  → Mood更新
+EmotionAssessment
+  → EmotionEpisodeの更新
   → Experience Integration
   → Concern review
 ```
 
-Feelingは今回のDesireを直接決めない。
+EmotionAssessmentは今回のDesireを直接決めない。今回のActionにも使わない。
 
 ## 6. 現在の重要な紐づき
 
@@ -219,9 +223,9 @@ Feelingは今回のDesireを直接決めない。
 | G1/G2 investigation | G3起動 | reasonと対象 |
 | G3 findings/hypotheses/evaluations | PredictionContext | Selector用 |
 | Desire / DesirePolicy | Agent Core | 決定済み入力 |
-| expressionPolicy | Agent Core | 語調・強さだけに反映 |
+| expressionPolicy | Agent Core | Desire Selectorが感情と社会性から決める語調・強さを反映 |
 | Action | 配送 / Experience Integration | respond/no-external |
-| Feeling | Mood / EI / Concern review | Desireの直接入力ではない |
+| EmotionAssessment | EmotionEpisode / EI / Concern review | 今回のDesireの直接入力ではない |
 | currentDesire | Concern review / create | Experience Integration経由 |
 
 ## 7. 現在の注意点
