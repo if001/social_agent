@@ -193,6 +193,7 @@ describe("Agent Debug UI", () => {
     await repository.getEventTrace("ao", "event-1");
     await repository.listTraceGaps("ao", 0);
     expect(calls.every(({ sql }) => /^(?:SELECT|WITH)\b/u.test(sql.trim()))).toBe(true);
+    expect(calls.every(({ sql }) => !/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|GRANT|REVOKE)\b/iu.test(sql))).toBe(true);
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.values).toEqual(["ao", 500]);
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("e.kind<>'tool-result'");
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("observation_gate_decisions");
@@ -205,6 +206,7 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM tool_executions"))?.sql).toContain("error IS NULL AS ok");
     expect(calls.find(({ sql }) => sql.includes("FROM prediction_records p LEFT JOIN agent_runs"))?.values).toEqual(["ao", "event-1"]);
     expect(calls.find(({ sql }) => sql.includes("e.causation_id=$2"))?.sql).toContain("e.kind<>'tool-result'");
+    expect(calls.find(({ sql }) => sql.includes("WITH current_conversations"))?.sql).toContain("conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1");
     expect(calls.find(({ sql }) => sql.includes("FROM observation_gate_decisions WHERE event_id=$1"))?.values).toEqual(["event-1"]);
     expect(calls.filter(({ sql }) => sql.includes("source_event_id=$2")).every(({ values }) => values[0] === "ao" && values[1] === "event-1")).toBe(true);
   });
@@ -342,6 +344,17 @@ describe("Agent Debug UI", () => {
     expect(response.status).toBe(200);
     expect(JSON.parse(response.body)).toMatchObject({ windowDays: 7, concern: { active: 1 } });
     server.close();
+  });
+
+  it("NFR-12: follows memory-update payload source to its applied memory mutations", async () => {
+    const calls: { sql: string; values: readonly unknown[] }[] = [];
+    const repository = new DebugUiRepository(<T>(sql: string, values: readonly unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM events WHERE agent_id=$1 AND id=$2")) return Promise.resolve([{ id: "memory-update-event", kind: "internal", observation: { content: { targetKind: "memory-update", sourceKind: "agent-run", sourceId: "source-event", sourceEventId: "source-event" } } }] as T[]);
+      return Promise.resolve([]);
+    });
+    await repository.getEventTrace("ao", "memory-update-event");
+    expect(calls.find(({ sql }) => sql.includes("FROM memory_mutations WHERE agent_id=$1"))?.values).toEqual(["ao", "memory-update-event", "agent-run", "source-event"]);
   });
 
   it("NFR-12: serves the Findings read API", async () => {

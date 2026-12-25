@@ -93,7 +93,7 @@ PostgreSQL (app schema)
 - `days`は省略または不正値なら30。1〜365に丸める。
 - 未知のAgentのoverview・metrics、未知のEvent・Run詳細は404。一覧APIは未知のAgentでも空配列を返す。
 - query例外は500とJSON error。
-- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`、`findings?limit=200`である。
+- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`、`findings?limit=100`である。
 - `runs`、`memories`、`background-experiences`、`trace-gaps`の専用APIは画面から呼ばれていない。
 - `predictions`、`memory-updates`、`g3`の専用APIも画面からは呼ばれていない。ただし、Event詳細はEvent traceに含まれるprediction / predictionEvaluation / G3 task / memoryMutationを表示する。
 
@@ -567,7 +567,7 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 - 可能な指標は、前期間との差を表示する
 - グラフを増やすより、定義とEventへの導線を優先する
 - 集計の条件に一致するEventがある場合だけ、Timelineの絞り込みへリンクする
-- リンク先は、期間と対応するkind / statusでFilterしたTimelineである
+- リンク先は、期間と対応するkind / status / 検索条件でFilterしたTimelineである。件数が0の指標にはリンクを表示しない
 
 #### パネル
 
@@ -585,7 +585,7 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 
 - 種別: Event失敗、Run失敗、配送失敗、Experience Integration失敗、trace gap、処理中Event、Runなし、保存断面なし
 - 各項目: 種別、要約、発生時刻、対象Event / Conversation、理由、状態
-- 種別で絞り込める。件数は対応するTimelineのフィルタへリンクする
+- 種別で絞り込める。Event失敗 / Run失敗 / 処理中 / Runなしの件数は、対応するstatusのTimelineへリンクする。ほかの種別は対応するTimeline条件がないため、一覧かEvent詳細への導線だけを置く
 - ignoreやno-external-actionは異常扱いしない。必要な場合だけTimelineのstatusフィルタから見る
 - 修正・再実行・却下はできない。Event詳細へ移動して読むだけである
 - 0件の場合は「要確認なし」と表示する。確認できた結果ではなく、このビューの対象項目が0件であることを明記する
@@ -695,7 +695,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 ### 9.1 残っている差分
 
 - Peer Initiation Gateの判断は`conversationRouteDecision`へ保存されないため、Gateパネルに表示できない
-- 要確認の項目はEvent / Runへの導線を持ち、Conversationへの直接リンクはまだ持たない
+- 要確認の項目はEventへの導線を持つ。Run詳細画面はなくRun IDの表示だけ、Conversationへの直接リンクはまだ持たない
 - グローバルな要確認件数badgeは、ナビゲーションにまだ表示しない
 - 画面全体のブラウザ操作test（フィルタ入力、ページ遷移、スクロール追従）は自動化していない
 
@@ -714,7 +714,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 
 - `tests/unit/debug-ui.test.ts`
   - ページの現在の見出し
-  - queryがSELECTのみ
+  - queryがSELECT / WITH ... SELECTのみで、書込み系SQL keywordを含まない
   - Agent ownership filter
   - HTML escape
   - Eventのdecision / commit / post-process

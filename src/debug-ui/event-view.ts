@@ -85,9 +85,12 @@ export function eventOutcomeView(detail: Detail): Row {
   else if (run === undefined) status = nonCore ? "判断なし" : "Runなし";
   const post = eventPostProcessView(detail);
   const postRuns = post.experienceIntegration as Row;
-  const postFailures = rows(postRuns.runs).filter((item) => typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
-  const g3Failures = rows(post.g3Tasks).filter((item) => typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const eiFailures = rows(postRuns.runs).filter((item) => item.status === "failed" || typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const deliveryFailures = rows(post.delivery).filter((item) => item.status === "failed" || item.status !== "sent" && count(item.attempt) > 0).length;
+  const g3Failures = rows(post.g3Tasks).filter((item) => item.status === "failed" || typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const postFailures = eiFailures + deliveryFailures + g3Failures;
   const issues: string[] = [];
+  if (nonCore) issues.push(`Runtime専用分岐: ${runtimeTarget}`);
   if (typeof gate?.failureReason === "string" && gate.failureReason.trim() !== "") issues.push(`Observation Gate: ${gate.failureReason}`);
   if (typeof route?.failureReason === "string" && route.failureReason.trim() !== "") issues.push(`Conversation route: ${route.failureReason}`);
   if (failed) issues.push(`Run: ${failureReason}`);
@@ -95,7 +98,8 @@ export function eventOutcomeView(detail: Detail): Row {
   if (event.status === "processing") issues.push("処理中");
   if (run === undefined && !nonCore && !gateIgnored && event.status !== "ignored") issues.push("Agent Runなし");
   if (run !== undefined && (run.inputSnapshot === undefined || run.inputSnapshot === null)) issues.push("保存断面なし");
-  if (postFailures > 0) issues.push(`Experience Integration失敗 ${String(postFailures)}件`);
+  if (eiFailures > 0) issues.push(`Experience Integration失敗 ${String(eiFailures)}件`);
+  if (deliveryFailures > 0) issues.push(`配送失敗 ${String(deliveryFailures)}件`);
   if (g3Failures > 0) issues.push(`G3失敗 ${String(g3Failures)}件`);
   return {
     status, actionType: text(action?.type, "なし"), hasRun: run !== undefined, runtimeOnly: runtimeTarget, nonCore,

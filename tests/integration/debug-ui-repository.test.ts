@@ -106,6 +106,14 @@ describeDatabase("Debug UI repository", () => {
     expect(trace?.run?.id).toBe("debug-run");
   });
 
+  it("NFR-12: previous metrics exclude the current period", async () => {
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('metrics-window-agent','family') ON CONFLICT (id) DO NOTHING");
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('metrics-current-idle','metrics-window-agent','internal','{\"content\":{\"targetKind\":\"idle\"},\"summary\":\"current\"}','test','completed',now()-interval '10 days'),('metrics-previous-idle','metrics-window-agent','internal','{\"content\":{\"targetKind\":\"idle\"},\"summary\":\"previous\"}','test','completed',now()-interval '40 days')");
+    const metrics = await repository.getMetrics("metrics-window-agent", 30);
+    expect(metrics?.autonomy.idle).toBe(1);
+    expect(metrics?.previous?.autonomy.idle).toBe(1);
+  });
+
   it("NFR-12: adds previous-period metrics, related Events, and Findings from read-only queries", async () => {
     const at = new Date("2026-12-05T00:00:00.000Z");
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,correlation_id,causation_id,occurred_at) VALUES ('related-root','debug-agent','internal','{\"summary\":\"root\"}','test','completed','debug-related-correlation',NULL,$1),('related-child','debug-agent','internal','{\"summary\":\"child\"}','test','completed','debug-related-child', 'related-root',$1),('related-peer','debug-agent','message-received','{\"summary\":\"peer\"}','test','completed','debug-related-correlation',NULL,$1)", [at]);
@@ -114,11 +122,15 @@ describeDatabase("Debug UI repository", () => {
       expect.objectContaining({ id: "related-child", relation: "derived" }),
       expect.objectContaining({ id: "related-peer", relation: "same-correlation" })
     ]));
+    const childTrace = await repository.getEventTrace("debug-agent", "related-child");
+    expect(childTrace?.relatedEvents).toContainEqual(expect.objectContaining({ id: "related-root", relation: "cause" }));
 
     await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-failed','debug-agent','internal','{\"summary\":\"failed event\"}','test','failed',$1)", [at]);
     await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at,failure_reason) VALUES ('findings-run','debug-agent','findings-failed',1,$1,$1,'test failure')", [at]);
-    const findings = await repository.getFindings("debug-agent", 200);
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-memory-update','debug-agent','internal','{\"content\":{\"targetKind\":\"memory-update\"},\"summary\":\"memory update\"}','test','completed',$1)", [at]);
+    const findings = await repository.getFindings("debug-agent", 100);
     expect(findings.items).toContainEqual(expect.objectContaining({ kind: "run-failure", eventId: "findings-failed", reason: "test failure" }));
     expect(findings.items).toContainEqual(expect.objectContaining({ kind: "missing-snapshot" }));
+    expect(findings.items).not.toContainEqual(expect.objectContaining({ kind: "no-run", eventId: "findings-memory-update" }));
   });
 });

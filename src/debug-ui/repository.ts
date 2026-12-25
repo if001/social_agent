@@ -345,10 +345,14 @@ export class DebugUiRepository {
     const runs = await this.query<QueryResultRow>(`SELECT id,agent_id AS "agentId",event_id AS "eventId",input_state_version AS "inputStateVersion",input_snapshot AS "inputSnapshot",result,failure_reason AS "failureReason",started_at AS "startedAt",finished_at AS "finishedAt"
       FROM agent_runs WHERE agent_id=$1 AND event_id=$2 ORDER BY started_at DESC,id DESC LIMIT 1`, [agentId, eventId]);
     const run = runs[0]; const runId = typeof run?.id === "string" ? run.id : undefined;
+    const observation = event.observation;
+    const observationContent = typeof observation === "object" && observation !== null && typeof (observation as Record<string, unknown>).content === "object" && (observation as Record<string, unknown>).content !== null ? (observation as Record<string, unknown>).content as Record<string, unknown> : undefined;
+    const memoryUpdateSourceKind = observationContent?.targetKind === "memory-update" && typeof observationContent.sourceKind === "string" ? observationContent.sourceKind : undefined;
+    const memoryUpdateSourceId = observationContent?.targetKind === "memory-update" && typeof observationContent.sourceId === "string" ? observationContent.sourceId : undefined;
     const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, routeDecisions] = await Promise.all([
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool AS "name",input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
-      this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
+      this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND (source_event_id=$2 OR ($3::text IS NOT NULL AND source_kind=$3 AND source_id=$4)) ORDER BY created_at,id`, [agentId, eventId, memoryUpdateSourceKind ?? null, memoryUpdateSourceId ?? null]),
       this.query<QueryResultRow>(`SELECT p.id,p.source_run_id AS "sourceRunId",p.output,p.created_at AS "createdAt" FROM prediction_records p LEFT JOIN agent_runs r ON r.id=p.source_run_id LEFT JOIN events e ON e.id=r.event_id WHERE COALESCE(e.agent_id,p.agent_id)=$1 AND COALESCE(e.id,p.source_event_id)=$2 ORDER BY p.created_at,p.id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT id,source_prediction_id AS "sourcePredictionId",status,input,output,failure_reason AS "failureReason",created_at AS "createdAt",completed_at AS "completedAt" FROM g3_tasks WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT i.id,i.status,i.output,i.applied,i.failure_reason AS "failureReason",i.created_at AS "createdAt",i.completed_at AS "completedAt" FROM experience_integrations i JOIN agent_runs r ON r.id=i.source_run_id WHERE r.agent_id=$1 AND r.event_id=$2 ORDER BY i.created_at,i.id`, [agentId, eventId]),
@@ -375,9 +379,10 @@ export class DebugUiRepository {
     const relatedRows = await this.query<QueryResultRow>(`WITH current_conversations AS (
       SELECT DISTINCT cm.conversation_id
       FROM message_processing mp JOIN conversation_messages cm ON cm.message_id=mp.message_id
+      JOIN conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1
       WHERE mp.agent_id=$1 AND (mp.event_id=$3 OR ($5::text IS NOT NULL AND mp.correlation_id=$5))
     ), candidates AS (
-      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",$2::text AS relation
+      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'cause' AS relation
       FROM events e WHERE e.agent_id=$1 AND e.id=$2
       UNION ALL
       SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'derived' AS relation
@@ -389,10 +394,10 @@ export class DebugUiRepository {
       SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'same-conversation' AS relation
       FROM events e JOIN message_processing mp ON mp.event_id=e.id AND mp.agent_id=$1
       WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND e.id<>$3
-        AND mp.message_id IN (SELECT cm.message_id FROM conversation_messages cm WHERE cm.conversation_id IN (SELECT conversation_id FROM current_conversations))
+        AND mp.message_id IN (SELECT cm.message_id FROM conversation_messages cm JOIN conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1 WHERE cm.conversation_id IN (SELECT conversation_id FROM current_conversations))
     )
     SELECT id,kind,status,observation,relation,"occurredAt","causationId","correlationId"
-    FROM candidates ORDER BY "occurredAt",id,relation`, [agentId, eventCausationId, eventId, runId ?? null, eventCorrelationId]);
+    FROM candidates ORDER BY "occurredAt" DESC,id DESC,relation`, [agentId, eventCausationId, eventId, runId ?? null, eventCorrelationId]);
     const seenRelated = new Set<string>([eventId]);
     const relatedEvents: Record<string, unknown>[] = [];
     for (const row of relatedRows) {
@@ -485,6 +490,7 @@ export class DebugUiRepository {
     for (const event of events) {
       const occurredAt = event.occurredAt;
       const summary = summaryText(event.observation);
+      const nonCoreTarget = ["concern-formation", "concern-due", "memory-update", "reflection", "person-review"].includes(event.internalKind ?? "");
       if (event.failureReason !== null) {
         findings.push({ id: `run-failure:${event.runId ?? event.id}`, kind: "run-failure", title: "Run失敗", reason: event.failureReason, occurredAt, eventId: event.id, ...(event.runId === null ? {} : { runId: event.runId }), status: "failed" });
       } else if (event.status === "failed") {
@@ -493,7 +499,7 @@ export class DebugUiRepository {
       if (event.status === "processing") {
         findings.push({ id: `processing:${event.id}`, kind: "processing", title: "処理中Event", reason: summary, occurredAt, eventId: event.id, status: event.status });
       }
-      if (event.runId === null && event.status !== "ignored") {
+      if (event.runId === null && event.status !== "ignored" && !nonCoreTarget) {
         findings.push({ id: `no-run:${event.id}`, kind: "no-run", title: "Runなし", reason: summary, occurredAt, eventId: event.id, status: event.status });
       }
     }
@@ -550,30 +556,30 @@ export class DebugUiRepository {
       windowQuery<QueryResultRow>(`WITH c AS (
         SELECT c.id,c.created_at,MIN(ca.occurred_at) FILTER (WHERE ca.kind='deactivated') AS deactivated_at
         FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id
-        WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.created_at>=now()-($2::int*interval '1 day')
+        WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.created_at>=now()-($2::int*interval '1 day') AND c.created_at<now()
         GROUP BY c.id,c.created_at)
         SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "medianLifetimeHours",
         COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "averageLifetimeHours" FROM c`, values),
       windowQuery<QueryResultRow>(`WITH ordered AS (
         SELECT active_concern_id,LAG(active_concern_id) OVER (ORDER BY started_at,id) AS previous
-        FROM agent_runs WHERE agent_id=$1 AND started_at>=now()-($2::int*interval '1 day'))
+        FROM agent_runs WHERE agent_id=$1 AND started_at>=now()-($2::int*interval '1 day') AND started_at<now())
         SELECT COUNT(*) FILTER (WHERE previous IS NOT NULL AND active_concern_id IS NOT NULL AND previous<>active_concern_id)::int AS switches FROM ordered`, values),
       windowQuery<QueryResultRow>(`SELECT COALESCE(ca.reason,'未分類') AS label,COUNT(*)::int AS value FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id
-        WHERE c.agent_id=$1 AND ca.kind='deactivated' AND ca.occurred_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
+        WHERE c.agent_id=$1 AND ca.kind='deactivated' AND ca.occurred_at>=now()-($2::int*interval '1 day') AND ca.occurred_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
       windowQuery<QueryResultRow>(`SELECT motive AS label,COUNT(*)::int AS value FROM concerns c CROSS JOIN LATERAL jsonb_array_elements_text(c.motive_kinds) AS motive
         WHERE c.agent_id=$1 AND c.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC,1`, [agentId]),
       windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE status='completed')::int AS completed,COUNT(*) FILTER (WHERE status='failed')::int AS failed
-        FROM reflection_runs WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day')`, values),
-      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_changes WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day')`, values),
+        FROM reflection_runs WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now()`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_changes WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now()`, values),
       windowQuery<QueryResultRow>(`SELECT scr.target AS label,COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id
-        WHERE sc.agent_id=$1 AND sc.occurred_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
+        WHERE sc.agent_id=$1 AND sc.occurred_at>=now()-($2::int*interval '1 day') AND sc.occurred_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
       windowQuery<QueryResultRow>(`SELECT sc.target AS label,COUNT(*)::int AS value FROM state_changes sc JOIN agent_runs r ON r.id=sc.run_id
-        WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE created_at>=now()-($2::int*interval '1 day'))::int AS recent FROM memories WHERE agent_id=$1`, values),
-      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      windowQuery<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
+        WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.started_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE created_at>=now()-($2::int*interval '1 day') AND created_at<now())::int AS recent FROM memories WHERE agent_id=$1`, values),
+      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
       windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS subjects FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1`, [agentId]),
-      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1 AND updated_at>=now()-($2::int*interval '1 day')`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1 AND updated_at>=now()-($2::int*interval '1 day') AND updated_at<now()`, values),
       windowQuery<QueryResultRow>(`WITH conversation_counts AS (SELECT cm.conversation_id,COUNT(*)::int AS count FROM conversation_messages cm JOIN conversations owned ON owned.id=cm.conversation_id WHERE owned.agent_id=$1 GROUP BY cm.conversation_id)
         SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='inactive')::int AS inactive,
         COUNT(*) FILTER (WHERE c.counterpart_subject_id <> 'user-main')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
@@ -582,17 +588,17 @@ export class DebugUiRepository {
         COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id='user-main')::int AS "activeUser",
         COALESCE(AVG(COALESCE(m.count,0)),0)::float8 AS "averageMessages",COALESCE(AVG(c.response_turn_count),0)::float8 AS "averageTurns",
         COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"
-        FROM conversations c LEFT JOIN conversation_counts m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') OR c.status='active')`, values),
+        FROM conversations c LEFT JOIN conversation_counts m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') AND c.created_at<now() OR c.status='active')`, values),
       windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM (SELECT thread_key,counterpart_subject_id FROM conversations WHERE agent_id=$1 AND status='active' GROUP BY 1,2 HAVING COUNT(*)>1) duplicate`, [agentId]),
-      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM agent_runs r WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.result#>>'{output,action,type}'='no-external-action'`, values),
-      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind<>'tool-result' GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      windowQuery<QueryResultRow>(`SELECT COALESCE(observation#>>'{content,targetKind}',kind) AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind='internal' GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM agent_runs r WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.started_at<now() AND r.result#>>'{output,action,type}'='no-external-action'`, values),
+      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now() AND kind<>'tool-result' GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COALESCE(observation#>>'{content,targetKind}',kind) AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now() AND kind='internal' GROUP BY 1 ORDER BY 2 DESC,1`, values),
       windowQuery<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE e.observation#>>'{content,targetKind}'='idle')::int AS idle,
         COUNT(*) FILTER (WHERE e.observation#>>'{content,targetKind}'='idle' AND r.result#>>'{output,action,type}'='respond')::int AS "idleResponses"
         FROM events e LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
-        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values),
-      windowQuery<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      windowQuery<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
+        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day') AND e.occurred_at<now()`, values),
+      windowQuery<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') AND g.created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') AND updated_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
       windowQuery<QueryResultRow>(`SELECT
         COUNT(*) FILTER (WHERE g.decision='engage')::int AS engage,
         COUNT(*) FILTER (WHERE g.decision='ignore')::int AS ignore,
@@ -600,10 +606,10 @@ export class DebugUiRepository {
         COUNT(*) FILTER (WHERE g.decision='engage' AND r.result#>>'{output,action,type}'='no-external-action')::int AS "engageNoAction"
         FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id
         LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
-        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values)
+        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day') AND e.occurred_at<now()`, values)
     ]);
     const concernEvents = (await windowQuery<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
-      FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day')`, values))[0];
+      FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day') AND ca.occurred_at<now()`, values))[0];
     const row = <T extends Record<string, unknown>>(value: QueryResultRow | undefined): T => (value ?? {}) as T;
     const metricRows = (items: readonly QueryResultRow[]): readonly { label: string; value: number }[] => items.map((item) => ({ label: String(item.label ?? "—"), value: Number(item.value ?? 0) }));
     const cs = row<{ active: number; total: number; averageFocusLength: number; maxFocusLength: number }>(concernSummary[0]);

@@ -8,10 +8,14 @@ function clientHelpers() {
   const match = /<script>([\s\S]*)<\/script>/u.exec(debugPage);
   if (match === null || match[1] === undefined) throw new Error("Debug UI script not found");
   const script = match[1].replace("void boot()", "");
-  const document = { addEventListener: () => undefined };
+  const elements = new Map<string, { innerHTML: string; textContent: string; value: string; disabled: boolean; dataset: Record<string, string>; addEventListener: () => void; querySelectorAll: () => never[]; getAttribute: () => null }>();
+  const element = (id: string) => ({ innerHTML: "", textContent: "", value: "", disabled: false, dataset: {}, addEventListener: () => undefined, querySelectorAll: () => [], getAttribute: () => null });
+  const document = { addEventListener: () => undefined, getElementById: (id: string) => { if (!elements.has(id)) elements.set(id, element(id)); return elements.get(id); }, querySelectorAll: () => [] };
   const window = { addEventListener: () => undefined };
-  const factory = new Function("document", "window", `${script}\nreturn { timelineMatches, conversationNodeMatches, selectorInputHtml, selectorOutputHtml, agentCoreInputHtml, deltaHtml, expressionPolicyText, conversationBadge, toolHtml, sanitizeReflectionRows };`);
-  return factory(document, window) as {
+  const location = { search: "", pathname: "/agents/ao/timeline" };
+  const history = { replaceState: (_state: unknown, _title: unknown, url: string) => { const parsed = new URL(url, "https://debug.test"); location.pathname = parsed.pathname; location.search = parsed.search; } };
+  const factory = new Function("document", "window", "location", "history", `${script}\nreturn { timelineMatches, timelineQuery, jstDate, conversationNodeMatches, selectorInputHtml, selectorOutputHtml, agentCoreInputHtml, deltaHtml, expressionPolicyText, conversationBadge, toolHtml, sanitizeReflectionRows, relatedHtml, safeTraceDetail, location };`);
+  return factory(document, window, location, history) as {
     timelineMatches: (event: Record<string, unknown>, query: Record<string, unknown>) => boolean;
     conversationNodeMatches: (node: Record<string, unknown>, query: string, status: string) => boolean;
     selectorInputHtml: (snapshot: Record<string, unknown>) => string;
@@ -22,6 +26,11 @@ function clientHelpers() {
     conversationBadge: (value: Record<string, unknown>) => string;
     toolHtml: (items: readonly Record<string, unknown>[]) => string;
     sanitizeReflectionRows: (rows: readonly Record<string, unknown>[], keys: readonly string[]) => readonly Record<string, unknown>[];
+    timelineQuery: (changes: Record<string, unknown>) => void;
+    jstDate: (value: unknown) => string;
+    relatedHtml: (rows: readonly Record<string, unknown>[]) => string;
+    safeTraceDetail: (detail: Record<string, unknown>) => Record<string, unknown>;
+    location: { search: string; pathname: string };
   };
 }
 
@@ -99,6 +108,9 @@ describe("Debug UI usability helpers", () => {
     expect(Array.isArray(failed.issues)).toBe(true);
     const runtime = eventOutcomeView({ ...detail, event: { ...detail.event, kind: "internal", observation: { content: { targetKind: "concern-formation" } } }, run: undefined });
     expect(runtime).toMatchObject({ runtimeOnly: "concern-formation", nonCore: true });
+    const postFailed = eventOutcomeView({ ...detail, outbox: [{ status: "failed", attempt: 1 }], experienceIntegrations: [{ status: "failed", applied: null }], g3Tasks: [{ status: "failed", input: { phase: "post-response" } }] });
+    expect(postFailed.postFailures).toBe(3);
+    expect(postFailed.issues).toEqual(expect.arrayContaining(["Experience Integration失敗 1件", "配送失敗 1件", "G3失敗 1件"]));
   });
 });
 
@@ -107,7 +119,42 @@ describe("Debug UI usability helpers", () => {
     const html = client.toolHtml([{ name: "x", ok: true, input: { token: "secret-input-value" }, result: { secret: "secret-result-value" }, error: null, startedAt: "2026-12-05T00:00:00.000Z" }]);
     expect(html).not.toContain("secret-input-value");
     expect(html).not.toContain("secret-result-value");
+    const stringHtml = client.toolHtml([{ name: "y", ok: true, result: "secret-string-result", error: null }]);
+    expect(stringHtml).not.toContain("secret-string-result");
+    expect(stringHtml).toContain("文字列");
     const safe = client.sanitizeReflectionRows([{ id: "reflection-1", input: { prompt: "private" }, output: { raw: "private" }, toolExecutions: [{ result: "private" }], status: "completed" }], ["input", "output", "toolExecutions"]);
     expect(JSON.stringify(safe)).not.toContain("private");
     expect(safe).toEqual([{ id: "reflection-1", status: "completed" }]);
   });
+
+describe("Debug UI review regressions", () => {
+  it("NFR-12: keeps density=all and a literal all search in the URL state", () => {
+    const client = clientHelpers();
+    client.location.search = "";
+    client.timelineQuery({ density: "all", q: "all" });
+    const params = new URLSearchParams(client.location.search);
+    expect(params.get("density")).toBe("all");
+    expect(params.get("q")).toBe("all");
+  });
+
+  it("NFR-12: compares date filters using Asia/Tokyo calendar dates", () => {
+    const client = clientHelpers();
+    expect(client.jstDate("2026-12-04T15:30:00.000Z")).toBe("2026-12-05");
+    const event = { id: "e-midnight", agentId: "ao", kind: "message-received", occurredAt: "2026-12-04T15:30:00.000Z", observation: { summary: "深夜" }, conversationStatus: null };
+    expect(client.timelineMatches(event, { q: "", kind: "all", status: "all", from: "2026-12-05", to: "2026-12-05", anomaly: false, density: "compact" })).toBe(true);
+  });
+
+  it("NFR-12: shows only the newest 20 related Events in the summary", () => {
+    const client = clientHelpers();
+    const rows = Array.from({ length: 21 }, (_, index) => ({ id: `related-${String(index)}`, kind: "internal", occurredAt: new Date(Date.UTC(2026, 11, index + 1)).toISOString(), observation: { summary: `event ${String(index)}` }, relation: "derived", status: "completed" }));
+    const html = client.relatedHtml(rows);
+    expect(html).toContain("related-20");
+    expect(html).not.toContain("related-0<");
+  });
+
+  it("NFR-12: keeps Tool input and result out of Compare raw detail too", () => {
+    const client = clientHelpers();
+    const safe = client.safeTraceDetail({ toolExecutions: [{ name: "x", input: { token: "secret-input" }, result: { value: "secret-result" }, error: null }] });
+    expect(JSON.stringify(safe)).not.toContain("secret");
+  });
+});
