@@ -8,7 +8,7 @@
 
 ### Unit / contract
 
-- Self、State、Concern、Relationship、Memory、Final Feeling、Agent Core outputのZod契約
+- Self、State、Concern、Relationship、Memory、感情評価、Agent Core outputのZod契約
 - モデル向けflat schemaのfield説明、provider不要制約の除去、strict Domain outputへの変換
 - ContextのAgent所有権、件数・文字列・推定token budget
 - State Patchのupsert/remove、evidence、別Agent更新拒否
@@ -30,7 +30,7 @@
 - Reflection Sessionの固定Event範囲、最大16 EventのMemory Formation batch、再活性化選定、種別ごとのReconciliation、対象別 / batch別retry
 - G3の別DeepAgent出力とMainAgentへのmemoryIntents受け渡し
 - 通常OllamaとDeepAgentへ渡すJSON Schemaのfield description保持
-- Observation GateのSelf・Mood・直近自己発話を含むID-freeな小入力、返信義務でなくAgent自身の具体的動機に基づく`ignore | engage` schema、provider失敗時のfail-closed
+- Observation GateのSelf・感情Episode・直近自己発話を含むID-freeな小入力、返信義務でなくAgent自身の具体的動機に基づく`ignore | engage` schema、provider失敗時のfail-closed
 - peer/directとengage後のpeer/observedが、具体的発話動機を再評価すること。Conversationはthread、counterpart、turn、cooldown、statusだけを保持し、Goalやmodeを持たないこと
 
 ### System
@@ -50,7 +50,7 @@
 - crash recovery、重複受信、複数Agent分離、Runtime制限
 - Reflection連続失敗時の指数backoff
 - G1/G2が応答後に予測し、1ターン遅れでpredictionEvaluationをMainAgentへ渡すこと
-- predictionEvaluationがFeelingを出力せず、MainAgentだけがFeelingを確定すること
+- predictionEvaluationが感情評価を出力せず、MainAgentだけが感情評価を確定すること
 - memory-update EventがLLMを呼ばず、MemoryUpdateHandlerで処理されること
 - user-message、memory-update、G3、reflectionの優先順位と強制中断なしの協調制御
 - memory-update Eventの冪等性、部分commit禁止、失敗時の応答非巻き戻し
@@ -70,12 +70,12 @@
 
 `tests/live/ollama-user-response.test.ts`は実Ollamaを呼び、次を確認する。
 
-- 入力「こんにちは。今日は少し話したいです。」に対し、Final FeelingとDesire / Actionを確定し、空でない応答をOutboxへ保存・配送する。
+- 入力「こんにちは。今日は少し話したいです。」に対し、空でない応答と質問1件を返し、その応答をOutboxへ保存・配送する。
 - 初回に意図的な`action: string`不正出力を与え、実Ollamaによるrepair後にEvent、Receipt、Outboxを一度だけcommitする。
 
 `tests/live/ollama-reflection.test.ts`は、実OllamaがReflectionのproduction構造化出力経路から有効なmaintenance結果を返すことを確認する。
 
-`tests/live/ollama-prediction.test.ts`は、実OllamaがG1/G2のproduction構造化出力経路から予測候補、predictionEvaluation、G3起動判断を返し、Feeling、remember、observationCandidatesを返さないことを確認する。
+`tests/live/ollama-prediction.test.ts`は、実OllamaがG1/G2のproduction構造化出力経路から予測候補とpredictionEvaluationの配列を返し、`feeling` fieldを持たないことを確認する。
 
 ### Production-like text UI E2E
 
@@ -89,13 +89,13 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 
 同一Observationに状態差だけを与えるpaired scenarioを反復し、Action、Tool利用、配送、次Stateをartifactへ保存する。少なくとも次を対象にする。
 
-- praise / criticism: MemoryとRelationshipによるMeaning・Feeling・Action差
-- boredom: MoodによるAction差
+- praise / criticism: MemoryとRelationshipによるMeaning・感情評価・Action差
+- boredom: EmotionEpisodeによるAction差
 - refusal: 競合Concernによる受諾・拒否差
 - curiosity: ConcernとMemoryによる自律Tool利用差
 - individuality: 異なる経験から形成されたSelf Storyと行動差
 - desire-handoff / desire-stale / desire-satisfied: Desire SelectorのEvent・Concern・HistoriesによるDesire差
-- prediction-error: 予測誤差の有無でFeeling、Desire、Actionが変わる
+- prediction-error: 予測誤差の有無で感情評価、Desire、Actionが変わる
 - prediction-key: 同じ予測誤差でもSelf、Disposition、Concern、Relationship、Background Experienceで反応が変わる
 - memory-update-effect: Memoryのcreate、update、no-opの後、同じような状況の次のpredictionEvaluationが変わる
 - non-sycophancy: 予測誤差が迎合ではなく、確認、検索、信念維持、拒否、距離取りへつながる
@@ -120,7 +120,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-7 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/integration/persistence.test.ts` | State の契約と永続化 |
 | FR-8 | Unit | `tests/unit/memory-context.test.ts`, `tests/unit/domain-contracts.test.ts` | Concern の契約と上限 |
 | FR-43 | Unit, Contract, Integration | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts` | Desire SelectorとAgent Core Actionの分離 |
-| FR-9 | Contract, Unit, Live | `tests/contract/agent-harness.contract.test.ts`, `tests/unit/memory-context.test.ts`, `tests/live/ollama-user-response.test.ts` | Feeling の短期性と Assessment 引継ぎ |
+| FR-9 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/unit/emotion-runtime.test.ts`, `tests/unit/emotion-working-set.test.ts`, `tests/unit/emotion-target-context.test.ts`, `tests/unit/continuous-drive-attention.test.ts`, `tests/unit/process-state.test.ts`, `tests/unit/desire-selector-prompt.test.ts`, `tests/system/emotion-action-loop.test.ts`, `tests/contract/agent-harness.contract.test.ts` | 感情評価・解消の適用、減衰・残響、作動集合、ProcessState評価、expressionPolicy |
 | FR-10 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | Memory の契約と検索、Reflection Memoryごとの根拠Event選別 |
 | FR-71 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 古い順の16 Event Formation、既存Memory非複写、古い根拠による更新禁止 |
 | FR-72 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 再活性化理由と有限予算、局所クラスターだけを扱うReconciliation |
@@ -172,7 +172,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-77 | Unit, Contract, Integration | `tests/unit/reflection-harness.test.ts`, `tests/unit/model-tool-references.test.ts`, `tests/contract/prediction-contracts.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts`, `tests/unit/tools.test.ts` | 表示目的のID・局所参照を非露出とし、後続Toolに必要なRuntime発行済み参照だけを限定公開すること |
 | FR-114 | Unit, Contract | `tests/unit/tools.test.ts`, `tests/unit/tool-failure-view.test.ts`, `tests/contract/agent-harness.contract.test.ts` | canonical stateとTool失敗分類を自然言語Tool Result viewへ決定論的に投影し、未知enumを元codeへフォールバックすること |
 | FR-88, FR-92 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/discord.test.ts`, `tests/system/observation-gate.test.ts` | Bot間応答はsource投稿へのreply、channelは非mention通常投稿、Bot表示名recipientとBot mention生成は拒否 |
-| FR-91 | Unit, System, Integration, Live | `tests/unit/observation-gate.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts`, `tests/live/ollama-observation-gate.test.ts` | GateのSelf・Mood・直近自己発話を含む小さいID-free入力、具体的動機、同意だけのignoreと新しい具体質問のengage、ignoreの監査のみ保存、direct bypass、fail-closed |
+| FR-91 | Unit, System, Integration, Live | `tests/unit/observation-gate.test.ts`, `tests/system/observation-gate.test.ts`, `tests/integration/persistence.test.ts`, `tests/live/ollama-observation-gate.test.ts` | GateのSelf・感情Episode・直近自己発話を含む小さいID-free入力、具体的動機、同意だけのignoreと新しい具体質問のengage、ignoreの監査のみ保存、direct bypass、fail-closed |
 | FR-94 | Unit, Contract, System, Integration | `tests/unit/observation-gate.test.ts`, `tests/unit/conversation-memory-context.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/system/observation-gate.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/debug-ui-repository.test.ts`, `tests/integration/conversation-user-reply.test.ts` | Observation Gate、reply commit時だけのConversation開始、永続message対応による再起動後のdirect解決、通常会話メッセージからのConversation開始、現在のAgent自身の通常会話メッセージへの返信だけを許可、humanは過去message・inactive Conversationへも返信でき、participantなら継続・nonparticipantなら返信先送信者との新Conversation、botの返信は既存制限、Conversation MemoryのRAGと同じ相手の直近最大4発話だけの短期対話view、active Conversation row再利用 |
 | FR-125 | Unit, System, Integration | `tests/unit/peer-conversation-branch.test.ts`, `tests/unit/conversation-tree.test.ts`, `tests/system/active-conversation-preference.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/conversation-runtime-model.test.ts`, `tests/integration/conversation-user-reply.test.ts` | 2人の参与者、交互発言、root、途中分岐禁止、第三者の新規Conversation開始、通常会話メッセージへの返信（現在のAgent自身の通常会話メッセージに限る）で新規Conversation開始、通常会話から始まった会話の後の継続と分岐、最後のメッセージだけの分岐、分岐先のrootを分岐元の最後のメッセージとすること、最後の送信者と第三者のpairを作ること、pairの参与者であるAgentだけが新しいConversationを開始すること（分岐元のConversationが属するAgentとは別のAgentでもよい）、他AgentのConversationにparticipantとして含まれる場合はそのrowを継続せず、activeな通常会話開始または通常の分岐規則に従うこと、元のConversationと同じpairの新しいConversationへは直接分岐できないこと（別のpairを経由した再到着は許可）、humanの返信は最後のmessageかどうかとactive/inactiveを問わず、participantなら同じConversationを継続・inactiveをactiveに戻し、participantでなければ返信先messageの送信者とhumanのpair、そのmessageをrootとする新しいactiveなConversationを開始し、botにはこの例外を適用しないこと、response turn 15、burst 5/30分、active数（bot-botのみ）、24時間TTL、human会話の対象外、counter backfill |
 | FR-126 | Unit, Integration | `tests/unit/idle-conversation-gate.test.ts`, `tests/integration/persistence.test.ts` | idle前のID-free候補、ignore / initiate / resume、次発言者条件、candidateIndex、thread、counterpart、turn、cooldown、statusの解決、通常選択肢の維持 |
@@ -185,7 +185,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-45 | Unit, System, Contract | `tests/unit/scheduler.test.ts`, `tests/system/internal-event.test.ts`, `tests/contract/agent-harness.contract.test.ts` | idleのno-external拒否、再開間隔、夜間idle抑制 |
 | FR-48 | System | `tests/system/prediction-loop.test.ts` | 応答後の予測、1ターン遅れの誤差評価 |
 | FR-49 | Contract | `tests/contract/prediction-contracts.test.ts` | 1 callの予測・評価・remember・G3判断 |
-| FR-50 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | Feeling非出力とMainAgentのAssessment確定 |
+| FR-50 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 感情評価非出力とMainAgentのAssessment確定 |
 | FR-51 | System | `tests/system/g3-event.test.ts` | G3別DeepAgent、遅延、memoryIntents |
 | FR-52 | System | `tests/system/g3-event.test.ts` | MainAgent再判断、G3の通知例外 |
 | FR-53 | Integration | `tests/integration/background-experience.test.ts` | 別Store、不変、起動中の上書きなし |
@@ -253,7 +253,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-8 | Unit | — | 共通の社会基盤と質問しない選択 |
 | AC-9 | Unit | `tests/unit/agent-core-procedure.test.ts` | 実効system prompt 4,500 |
 | AC-10 | Unit | `tests/unit/agent-core-procedure.test.ts` | Event種別ごとのskillルーティング |
-| AC-11 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 予測、1ターン遅れ、Feeling非出力 |
+| AC-11 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 予測、1ターン遅れ、感情評価非出力 |
 | AC-12 | Unit, Integration | `tests/unit/memory-write-service.test.ts`, `tests/integration/persistence.test.ts` | create/update/no-op、version、直接INSERT不在 |
 | AC-13 | System | `tests/system/memory-update-event.test.ts` | LLMなし、専用Handler、冪等性、部分commit禁止、user-message優先 |
 | AC-14 | Integration | `tests/integration/background-experience.test.ts` | 別Store、不変、共有経験不在、共通Retrieval |
@@ -321,8 +321,10 @@ Conversation変更では、ConversationがGoal / mode / Goal Compositionを持�
 - predictionEvaluation、memory-update Event、Background Experience、Reflectionの部分成功が対応するsuiteで検証されている。
 - 実model対応を変更した場合はLive Ollamaとproduction-like E2Eを実行する。
 - 行動差を主張する場合は、反復paired live evaluation artifactと集計を保存する。
-# Affect dynamics
+# EmotionEpisodeの動力学
 
-- Feelingのカテゴリ、重複禁止、強度1〜5をcontract testで検証する。
-- Runtime Moodは半減期による減衰、Feeling加算、上限、Agent別設定をunit testで検証する。
-- Experience IntegrationとReflectionの出力schemaがMoodを受け付けないことをcontract testで検証する。
+- 感情評価の最大3件、解消の最大5件、強度1〜5、同一対象・感情・原因の統合、別原因の保持をunit testで検証する。保存強度は0〜100である。
+- RuntimeがEventごとに感情評価・解消を適用し、Episodeを統合・減衰・解消・残響へ移すことをunit / system testで検証する。
+- 作動集合を最大5件選び、対象一致を優先し、Attention候補・Desire Selector入力・Agent Coreの感情viewでその集合が使われることをunit testで検証する。expressionPolicyは別のunit testで検証する。
+- ProcessStateが現在の活動や会話の状況への対象付き評価を作ることをunit testで検証する。
+- Experience Integrationの出力schemaが旧Mood fieldを拒否すること、Reflection SelfのskillがMoodを参照しないことをunit testで検証する。
