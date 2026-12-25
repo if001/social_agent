@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-26
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-9, OV-15, OV-07]
@@ -45,3 +45,11 @@ Issue 367でMood、Feeling、AffectDynamicsが削除され、現在の実装は�
 - D2の設計・詳細設計のMood記述はIssue 413の範囲として触っていない。
 - レビュー記録: `docs/work/reviews/2026-12-26-issue-434.md`
 - 分析記録: `docs/work/analyze/2026-12-26-434-change.md`
+
+## 検証
+
+- `trace_check`: ERROR 0 / WARN 0 / INFO 45
+- 関連unit / contract: 8ファイル / 121テスト成功
+- 関連system: 2テスト成功
+- コード変更なし
+- 最終spec-analyze: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0
