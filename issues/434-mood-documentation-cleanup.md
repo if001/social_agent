@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-26
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-9, OV-15, OV-07]
@@ -13,7 +13,7 @@ requires: human
 
 Issue 367でMood、Feeling、AffectDynamicsが削除され、現在の実装は対象付きEmotionEpisodeとProcessStateを使う。D1のOV-07とOV-15にはMoodを現在の状態として扱う記述が残り、TEST_STRATEGYにもMoodを前提とする記述がある。D2の設計・詳細設計のMood記述は既存のIssue 413が扱う。このIssueはその未対応範囲だけを扱う。
 
-D1の変更にはユーザーの承認が必要である。
+ユーザーは2026-12-26にIssue 434の実施を指示し、D1の変更を承認した。
 
 ## Dependencies
 
@@ -30,6 +30,18 @@ D1の変更にはユーザーの承認が必要である。
 
 ## Acceptance criteria
 
-- [ ] AC-434-1: D1とTEST_STRATEGYから、Moodを現行機能と誤認する記述がなくなる。
-- [ ] AC-434-2: OV-07とOV-15の扱いが決まり、D1の変更がユーザーに承認されている。
-- [ ] AC-434-3: trace_checkのERROR/WARNが増えない。
+- [x] AC-434-1: D1とTEST_STRATEGYから、Moodを現行機能と誤認する記述がなくなる。
+- [x] AC-434-2: OV-07とOV-15の扱いが決まり、D1の変更がユーザーに承認されている。
+- [x] AC-434-3: trace_checkのERROR/WARNが増えない。
+
+## 上流への反映
+
+- `docs/D1/PROJECT_OVERVIEW.md`: OV-07、OV-15と関連本文のMood / Feeling記述を、対象付きEmotionEpisode、感情評価、ProcessStateへ更新した。D1はユーザー承認済み。
+- `docs/D2/TEST_STRATEGY.md`: Mood / Feelingを前提とする記述を、EmotionEpisode、感情評価、ProcessStateのテスト方針へ更新した。
+
+## 実装メモ
+
+- 実装コードは変更していない。
+- D2の設計・詳細設計のMood記述はIssue 413の範囲として触っていない。
+- レビュー記録: `docs/work/reviews/2026-12-26-issue-434.md`
+- 分析記録: `docs/work/analyze/2026-12-26-434-change.md`
