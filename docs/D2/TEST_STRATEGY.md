@@ -13,7 +13,7 @@
 - ContextのAgent所有権、件数・文字列・推定token budget、Memory重複排除
 - State Patchのupsert/remove、evidence、別Agent更新拒否
 - Tool schema、権限、冪等性、call budget、同一入力反復、結果上限
-- モデル向けTool Result投影が400文字以内で識別signalを残し、巨大な入力・結果本文を含めないこと
+- Recent Experience用Tool投影が400文字以内で識別signalを残し、巨大な入力・結果本文を含めないこと
 - Recent ObservationがEvent metadataを重複保持せず、要点・非重複facts・必要な自律探索条件だけを残すこと
 - Concern schedule、Scheduled Task、Reflection、Debug UIの読取り契約
 - idleが探索modeを記録せず、`ConcernLifecycle.create`のpolicyが探索方向を扱うこと
@@ -63,7 +63,7 @@
 
 ### PostgreSQL integration
 
-実migrationを一時的な隔離databaseの`app` schemaへ適用し、repositoryとtransaction境界を検証する。state version競合、rollback、advisory lock、Conversation Memory検索、Background Experience検索、Reflection commit、Concern Activity、baseline migration、stale close、Tool trace、モデル向けTool Result viewへのTool本文非混入、Outbox冪等性、Runtime resetを含む。Prediction Evaluation、Prediction Context、memory mutation、memory-update Eventの冪等性、Memory version競合、Reflectionの対象別statusも検証する。さらに、同じ論理EventのRun retryがEvent Experienceを重複形成しないこと、Experience summary変更時にProjectionをstale化して再embeddingすること、Tool ResultがEvent Retrievalへ混入しないこと、G3 EventがExperience Integrationを経ずにProjectionを作らないことを検証する。data migration scriptはdry-runと`--apply`の結果件数、参照整合性、不一致・active work itemによる非0終了を実DBで検証する。
+実migrationを一時的な隔離databaseの`app` schemaへ適用し、repositoryとtransaction境界を検証する。state version競合、rollback、advisory lock、Conversation Memory検索、Background Experience検索、Reflection commit、Concern Activity、baseline migration、stale close、Tool trace、Recent ExperienceへのTool本文非混入、Outbox冪等性、Runtime resetを含む。Prediction Evaluation、Prediction Context、memory mutation、memory-update Eventの冪等性、Memory version競合、Reflectionの対象別statusも検証する。さらに、同じ論理EventのRun retryがEvent Experienceを重複形成しないこと、Experience summary変更時にProjectionをstale化して再embeddingすること、Tool ResultがEvent Retrievalへ混入しないこと、G3 EventがExperience Integrationを経ずにProjectionを作らないことを検証する。data migration scriptはdry-runと`--apply`の結果件数、参照整合性、不一致・active work itemによる非0終了を実DBで検証する。
 
 接続設定はtest processが実行時に読み込めるが、値を標準出力やartifactへ表示しない。専用の共有test databaseは事前に`TEST_ADMIN_POSTGRES_URL`でmigration済みにする。統合テスト中は`TEST_POSTGRES_URL`でruntime検証を行い、`TEST_ADMIN_POSTGRES_URL`では不要レコードの消去だけを行う。schema・tableの作成、削除、migrationはtest suite内で行わない。共有databaseを使うため、integration test fileは並列実行しない。
 
@@ -158,15 +158,15 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-27 | Unit, System | `tests/system/self-drive-autonomy.test.ts` | 具体対象への着地 |
 | FR-28 | Unit | `tests/unit/config-lifecycle.test.ts`, `tests/unit/scheduler.test.ts` | カタログ件数・重複・抽出 |
 | FR-66 | Unit | `tests/unit/agent-core-procedure.test.ts` | 自律Eventがユーザー文脈を必須とせず、個体状態・経験から話題を選ぶ指示 |
-| FR-29 | Unit | `tests/unit/memory-context.test.ts` | histories との重複排除 |
-| FR-30 | Unit, Contract | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts` | histories の内容 |
+| FR-29 | Unit | `tests/unit/memory-context.test.ts` | Recent Experience との重複排除 |
+| FR-30 | Unit, Contract | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts` | Recent Experience の内容 |
 | FR-31 | Integration | `tests/integration/persistence.test.ts` | Memory の生成・保存 |
 | FR-32 | System | `tests/system/tool-loop.test.ts`, `tests/system/invalid-output.test.ts` | 予算・schema・権限・反復の拒否 |
 | FR-33 | Contract, System, Unit, Live | `tests/contract/agent-harness.contract.test.ts`, `tests/system/tool-loop.test.ts`, `tests/unit/tools.test.ts`, `tests/live/production-context-user-response.test.ts` | Tool 登録、Event種別ごとの公開、実行 context |
 | FR-34 | Contract, Unit | `tests/contract/agent-harness.contract.test.ts`, `tests/unit/tools.test.ts` | Tool 説明と入力 schema |
 | FR-35 | Unit, System | `tests/unit/tools.test.ts`, `tests/system/tool-loop.test.ts` | 入力・権限・回数・冪等性・記録 |
 | FR-36 | System | `tests/system/tool-loop.test.ts` | Tool Result の同一 loop 返却 |
-| FR-37 | Unit, System | `tests/unit/tools.test.ts`, `tests/unit/text-extraction.test.ts`, `tests/unit/experience-integration.test.ts`, `tests/system/invalid-output.test.ts` | 監査保存、Tool Result投影、Integrationへ渡す経験根拠だけの共通投影 |
+| FR-37 | Unit, System | `tests/unit/tools.test.ts`, `tests/unit/text-extraction.test.ts`, `tests/unit/experience-integration.test.ts`, `tests/system/invalid-output.test.ts` | 監査保存、Recent Experience投影、Integrationへ渡す経験根拠だけの共通投影 |
 | FR-38 | Contract | `tests/contract/agent-harness.contract.test.ts` | Tool 成否と通知判断の非結合 |
 | FR-39 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/system/internal-event.test.ts`, `tests/system/self-drive-autonomy.test.ts` | Event-driven な自律起動 |
 | FR-40 | Unit, Integration | `tests/unit/scheduled-task-tools.test.ts`, `tests/unit/scheduler.test.ts`, `tests/integration/persistence.test.ts` | Scheduled Task の分離 |
@@ -204,7 +204,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-61 | System, Integration | `tests/system/memory-update-event.test.ts`, `tests/integration/persistence.test.ts` | intentIndex冪等、部分commit禁止 |
 | FR-62 | Unit, Contract | `tests/contract/prediction-contracts.test.ts` | predictionContextの内容と所有権 |
 | FR-63 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | deadline、call予算、失敗時の継続 |
-| FR-64 | Contract, System, Unit | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts`, `tests/unit/memory-write-service.test.ts` | 予測出力にMemory候補を含めないこと、予測Loopの公開entry point、memory mutation insertがMemoryWriteServiceのrepositoryだけにあること |
+| FR-64 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 予測出力にMemory候補を含めないこと、予測Loopが独立して動くこと |
 | FR-67 | Unit | `tests/unit/agent-core-procedure.test.ts` | idleの未返信を待機理由にしないこと、Concern作成位置 |
 | FR-70 | Unit | `tests/unit/prediction-layer-prompt.test.ts`, `tests/unit/agent-core-procedure.test.ts` | futureProximity・Memoryフォロー・一度に一つの質問・Background Experience境界のprompt |
 | FR-75 | Unit | `tests/unit/experience-integration.test.ts` | Tool Resultの明示投影とEvent Experience根拠 |

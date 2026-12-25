@@ -64,7 +64,7 @@ Agent Coreへ渡すContextを構築する薄い層。Self、State、histories、
 
 ### Agent Core
 
-LLMを中心とする解釈・意思決定層。構造化Feeling、Desire、Actionを一つの構造化出力として返す。Memory、Relationshipの持続更新判断は応答commit後のExperience Integrationへ分離し、MoodはRuntimeがFeelingから決定論的に更新する。
+LLMを中心とする解釈・意思決定層。Desire Selectorが決めたDesireを入力に、構造化された感情評価・解消と最終Actionを一つの構造化出力として返す。Memory、Relationshipの持続更新判断は応答commit後のExperience Integrationへ分離し、MoodはRuntimeがFeelingから決定論的に更新する。
 
 ### Agent State
 
@@ -87,8 +87,8 @@ flowchart TD
   S --> RF[Event駆動Reflection]
 ```
 
-- Agent Coreは、Event、Desire、bounded histories、作動感情Episode、必要に応じてToolで取得したContextを使い、Event終了時のFeeling、Desire、最終Actionを同じ構造化出力で確定する。
-- RuntimeはFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。
+- Agent Coreは、Event、Desire、bounded histories、作動感情Episode、必要に応じてToolで取得したContextを使い、Event終了時の感情評価と最終Actionを同じ構造化出力で確定する。
+- Runtimeは感情評価を `assessment` として分離し、Actionを `output` として扱う。
 - ActionとOutboxを一つの初回transactionで確定する。Concernは別のlifecycle commitで確定する。Runtimeはその後にFeelingからMoodを更新し、Experience IntegrationはMemory、Relationshipだけを判断・適用する。後続失敗は初回commitを巻き戻さない。
 - Memoryの圧縮、Self更新、Concern / Relationshipの長期整理は、別EventのReflectionで行う。
 - 応答配送はcommit後のOutboxから行い、配送障害とAgentの判断確定を分離する。
@@ -345,7 +345,7 @@ MoodはFeelingより持続し、次の複数Eventへ影響する背景的な気�
 
 ## 12. Desire と Concern
 
-Desireは、今回のEventを受けて「今、何をしたいか」を表す今回限りの判断である。保存状態として重複させず、Agent Coreの出力に含める。
+Desireは、今回のEventを受けて「今、何をしたいか」を表す今回限りの判断である。保存状態として重複させず、Desire Selectorの出力に含める。
 
 Concernは、現在気に掛けていて、次のEventにも残る事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を含む。
 
@@ -876,11 +876,14 @@ Runtime:
 Internal Event:
   idle
 
+Desire Selector:
+  Concern、Memory、Self、Relationshipから今回のDesireを決める
+
 Agent Core:
-  Concern、Memory、Self、RelationshipからDesireを形成し、具体的なActionを選ぶ
+  そのDesireから具体的なActionを選ぶ
 ```
 
-自律性を固定Automationそのものとは定義しない。RuntimeはAgentごとに自律Eventの機会を与える。Agent Coreは保存済みConcernまたは今回のContextからDesireを形成し、具体的なActionを判断する。
+自律性を固定Automationそのものとは定義しない。RuntimeはAgentごとに自律Eventの機会を与える。Desire Selectorは保存済みConcernまたは今回のContextからDesireを決め、Agent CoreはそのDesireから具体的なActionを判断する。
 
 自律Eventでは、Tool利用と発話判断を独立させる。探索の目的はAgent自身のDesireを満たすことであり、調査結果をユーザーへ報告することではない。Toolを使わなくても話したいことがあれば発話し、探索後の発話は独り言、仮説、感情、反論、途中経過、または具体的な不確かさを埋める問いになり得る。同じ発見を再び発話する場合は、新しい事実、解釈、感情、問いのいずれかを持つ。既知Memoryにないユーザー属性や生活型を推測して接続しない。ユーザーからの返信待ちは沈黙理由にしない。夜間は強制制御ではなく判断材料とする。
 
@@ -959,7 +962,7 @@ Agent B:
 - Eventの意味解釈
 - Final Feeling
 - RuntimeによるMood更新
-- Desire生成
+- Desire SelectorによるDesire生成
 - Relationship更新提案
 - Memory内容の意味的生成
 - Self Story / Disposition / Commitmentの変更提案

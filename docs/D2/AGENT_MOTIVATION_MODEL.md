@@ -41,7 +41,7 @@ flowchart LR
     RF --> ST
 ```
 
-通常Interactionは一つのAgent Loopで処理する。Agent Coreは現在Event、Desire、bounded histories、作動集合の感情Episode、唯一のactive Concernなどを受け、必要なTool結果も見た後で最終`action`と構造化`感情評価`を確定する。Runtimeが対象付き感情評価を適用し、既存Episodeを減衰・解消・残響へ移行する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、現在Concernだけを短い自然言語viewで渡す。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
+通常Interactionは一つのAgent Loopで処理する。Agent Coreは現在Event、Desire、bounded histories、作動集合の感情Episodeなどを受け、必要なTool結果も見た後で最終`action`と構造化`感情評価`を確定する。Runtimeが対象付き感情評価を適用し、既存Episodeを減衰・解消・残響へ移行する。応答commit後のExperience IntegrationはMemory、Relationshipと、現在Concernの`unchanged` / `progress` / `deactivate`を判断する。deactivate後の次Concernは`ConcernLifecycle.create`がSelf、今回の経験、関連Memory、必要なら旧Concernとdeactivateの理由から形成し、共通lifecycle commitで確定する。createはactive 0を前提とし、親を閉じない。Integrationは次のActionを決めず、失敗してもcommit済みの応答を巻き戻さない。Self、Concern履歴、Conversation Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものをToolで取得する。`message-received`のdirectはhuman / peerを問わずself_getを公開し、Concernの一覧・選択・作成Toolを公開しない。
 
 予測Loopは通常応答の外側にある。G1/G2はdirectな`message-received`への応答後に同じ相手の次ターンを予測し、同一subjectからの次のdirect入力で誤差を1ターン遅れで評価する。peer/observedと自律Eventは予測対象にしない。G1/G2は`predictionEvaluation`だけを返し、感情評価を出力しない。通常応答のMemoryとRelationshipはExperience Integrationが初回commit後に判断して適用し、Runtimeが各Eventで感情評価を適用する。Reflectionは別のSessionとして複数経験を長期状態へ統合する。
 
