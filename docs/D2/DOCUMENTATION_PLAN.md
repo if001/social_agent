@@ -29,7 +29,7 @@
 
 | 文書 | ID | 内容 |
 |---|---|---|
-| `docs/D2/design/system-implementation.md` | D-01〜D-10 | Agentの実装構造 |
+| `docs/D2/design/system-implementation.md` | D-01〜D-10, D-59 | Agentの実装構造 |
 | `docs/D2/design/prediction.md` | D-11〜D-52 | 予測、予測誤差、背景経験 |
 | `docs/D2/design/agent-layers.md` | D-53 | Agentのレイヤー構造と接続 |
 | `docs/D2/design/conversation.md` | D-54 | ConversationとConcernの層、継続 |
