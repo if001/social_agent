@@ -286,7 +286,7 @@ ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent Cor
 
 Feelingは、出来事がAgent自身にとってどのような意味を持ったかによって生じる比較的短期の感情反応である。Agent Coreの出力では、喜び・悲しみ・怒り・驚き・不安・警戒・退屈・安堵・誇り・好奇心から異なる1〜3件を選び、各々を強度1〜5で表す構造化値とする。出来事の解釈、理由、願望、計画、Actionを混ぜない。自然言語の感情表現は外部Action本文で使えても、Feelingの正本形式ではない。
 
-Feelingは原則としてTransientであり、独立した長期状態として保存しない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響を判断する。
+Feelingは原則としてTransientであり、独立した長期状態として保存しない。Agent Coreへは、保存するEmotionEpisodeから選んだactive / residualの作動集合を渡して、現在Eventとの関連を判断する。
 
 MoodはFeelingより持続的で、次の複数Eventの意味づけや行動へ影響する背景的な気分である。Runtimeだけが、現在のMoodと今回のFeelingにAgentごと・感情ごとの半減期、加算係数、上限値を適用して更新する感情カテゴリ別の構造化ベクトルである。LLMはMoodを直接更新・提案・自由文で記述しない。設定変更は以後の更新だけへ反映し、Feeling履歴を保持しての再計算は行わない。
 
@@ -409,7 +409,7 @@ Disposition
 State
 Memory
 Relationship
-Previous Assessment
+histories / 作動感情Episode
         ↓
 Agent Coreによる意味解釈
         ↓
@@ -572,9 +572,8 @@ Agent Core
         ├── Self
         ├── Disposition
         ├── Current State
-        ├── Previous Assessment
-        ├── Previous Desire
-        ├── Recent Experiences
+        ├── histories
+        ├── 作動感情Episode
         ├── Relationship
         └── Relevant Memory
         │
@@ -620,7 +619,7 @@ Action:
 
 人格的な内部状態とTool利用を分離しない。
 
-現在の実装では、Agent Context取得用のTool、Web / Web Archive、File、Scheduled Task、Agent間送信などのToolをRegistryへ登録し、Deep Agent内の同じloopで実行する。完全な入出力は監査用に保存し、Recent Experienceには判断に必要な識別signalだけを投影する。
+現在の実装では、Agent Context取得用のTool、Web / Web Archive、File、Scheduled Task、Agent間送信などのToolをRegistryへ登録し、Deep Agent内の同じloopで実行する。完全な入出力は監査用に保存し、モデル向けTool Result viewには判断に必要な識別signalだけを投影する。
 
 ## 23. 自律性
 

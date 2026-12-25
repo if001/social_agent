@@ -123,7 +123,7 @@ sequenceDiagram
     participant X as Experience Integration
 
     U->>R: message-received
-    R->>M: Event + 最小 Context + previousAssessment
+    R->>M: Event + 最小 Context（histories / 感情Episode など）
     M->>T: 必要な Self / Memory / Relationship 等だけ取得
     T-->>M: 根拠となる Context / Tool 結果
     M-->>R: 感情評価 + Desire + Action
@@ -174,13 +174,13 @@ flowchart LR
 flowchart TD
     EV[Event と観測] --> J[今回の判断・Action]
     J --> RES[相手の反応 / Tool 結果 / 成否]
-    RES --> RE[Recent Experiences<br/>直近の試行・経験・失敗]
+    RES --> HS[histories / ProcessState<br/>直近の会話・試行のsignal]
     RES --> MI[MemoryIntent]
     MI --> MW[MemoryWriteService]
     MW --> CM[Conversation Memory]
 
     CM --> NEXT[次の判断・次の予測]
-    RE --> NEXT
+    HS --> NEXT
     BE[Background Experience<br/>起動後は不変] --> NEXT
 
     CM --> RF[Reflection]
@@ -191,7 +191,7 @@ flowchart TD
     STATE --> NEXT
 ```
 
-- **Recent Experiences** は直近の試行の要約であり、次の判断で同じ失敗を機械的に繰り返さないための短い入力である。永続的な本文の複製ではない。
+- **histories** は直近のuser / assistant / peerの発話履歴である。Tool結果や監査metadataを含まず、現在Eventを重複させない。ProcessStateは直近の試行・活動のsignalを持つ。
 - **Conversation Memory** は会話・観測から得た、後の判断に効く具体的な経験の要点である。起動後に増減する。
 - **Background Experience** は Agent が事前に持つ AI としての対話・探索経験である。Conversation Memory とは別 Store で、起動後は更新しない。
 - **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship へ反映する。Runtimeが各Eventで感情評価を適用する。

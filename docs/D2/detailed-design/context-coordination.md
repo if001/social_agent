@@ -108,7 +108,7 @@ flowchart LR
     S["currentSelf<br/>identity / disposition"]
     R["Relationship"]
     M["Mood"]
-    F["recentView.lastFeeling"]
+    F["emotionEpisodes<br/>作動集合"]
     P["predictionContext"]
     K["runtimeConstraints"]
   end
@@ -253,7 +253,7 @@ Agent Coreが再決定しないもの:
 - [x] Desire SelectorのDesireがAgent Coreへ渡る
 - [x] DesirePolicyがAgent Coreへ渡る
 - [x] ConcernがAgent Coreの背景として渡る
-- [x] lastFeelingがAgent Coreへ渡る
+- [x] 作動感情EpisodeがAgent Coreへ渡る
 
 ### 短期 → 行動
 
@@ -276,10 +276,10 @@ Agent Coreが再決定しないもの:
 
 ### 途切れ候補
 
-1. **Feeling → Desire Selector**
-   - Desire SelectorはMoodを受け取るが、`previousAssessment.lastFeeling`は受け取らない。
-   - Feelingを今回のDesire選択に使う設計なら、ここは未接続。
-   - 現状はFeelingをAgent Coreの表現とConcern reviewにだけ使う設計。
+1. **感情Episode → Desire Selector**
+   - Desire SelectorはMoodと作動感情Episodeを入力として受け取る。
+   - Agent Coreは完了済みの感情記録を別入力として受け取らず、作動感情Episodeを使う。
+   - 感情評価はAgent Coreの出力として保存し、次のEventでは作動集合だけを使う。
 
 2. **DesireのTool結果による修正**
    - DesireはAgent Core前に確定し、Agent CoreはDesireを変更しない。

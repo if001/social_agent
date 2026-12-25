@@ -136,7 +136,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-46：共通の社会基盤として、応答優先、相手の開示より1段だけ深い話題、現在の話題・共有文脈・Memoryからの共通点、質問最大1件/0件、機微話題の関係根拠、低圧な非同期、Memoryにない共有体験の不在を守る。個体差はself person_modelのaspectで表し、数値パラメータを持たない。（OV-01, OV-02, OV-11, OV-12）
 - FR-47：単一のAgent Coreで、Event種別ごとのruntime skill（`skills/*/SKILL.md`）を選んで読み、Tool利用、Flow、出力方針を切り替える。system promptは共通規則とskillルーティングだけを持ち、skillの本文を常時埋め込まない。（OV-02, OV-17）
 - FR-43：Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、self person_model、other person_model、感情Episodeから今回のDesireを一つ決める。Agent CoreはそのDesireを入力としてActionを決める。Desire Selectorの出力をDesireの正本とする。（OV-06）
-- NFR-1：Contextと更新対象へ別Agent所有のSelf、State、Recent Experience、Memoryを混入させない。（D-07, D-09）
+- NFR-1：Contextと更新対象へ別Agent所有のSelf、State、histories、Memoryを混入させない。（D-07, D-09）
 - NFR-2：通常InteractionはSelfを直接変更しない。ReflectionによるSelf変更にはMemory根拠と理由を要求する。（D-05, D-06）
 
 ## R2.5 会話方向とDesire選択の用語
@@ -228,8 +228,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 ## R5. Contextと実行予算
 
 - NFR-3：Contextの所有権、件数、文字列長、推定tokenを制限する。（D-01, D-08）
-- FR-29：Recent Experienceと重複する通常優先度のepisodic Memoryを除外する。（OV-10, D-01）
-- FR-30：Recent Experienceは次の判断に必要なObservation要点、Action、Tool signal、進展有無だけを持ち、重複Event metadata、監査metadata、元入力本文を持たない。（OV-10, D-01）
+- FR-29：historiesと重複する通常優先度のepisodic Memoryを除外する。（OV-10, D-01）
+- FR-30：historiesは直近の会話に必要なuser / assistant / peerの発話内容とoccurredAtだけを持ち、Tool結果、重複Event metadata、監査metadata、元入力本文を持たない。（OV-10, D-01）
 - FR-31：Memoryは会話またはTool結果の転載ではなく、後の検索と判断で再利用する具体的要点として生成する。（OV-10）
 - NFR-4：Agent Contextを4,500推定token以内に収める。system promptとTool schemaを含むmodel入力が8,000推定tokenを超えた場合は警告するが、provider呼び出しを中断しない。（D-01, D-04、追加：具体的なtoken上限は実装判断）
 - NFR-5：model call数（最大22回）、Deep Agent step数、Tool call数（最大20回）、deadlineをRun単位で制限する。Graph safety上限はこれらの予算式から分離し、実際のGraph stepをRun相関ログへ記録する。Graph safety上限が先に到達した場合は、残余model call予算があれば、それまでに取得・記録済みのTool結果を根拠に通常Toolなしの最終Actionを1回試みる。この回復も失敗した場合だけRunを失敗にする。（D-08, D-09）
@@ -244,9 +244,9 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-35：RuntimeはTool入力、権限、最大call数、冪等性、結果サイズ、実行記録を管理する。（OV-16, D-08, D-09）
 - FR-36：Tool Resultは同じAgent loopへ返すが、別Interactionとして自動再投入して二重実行しない。（OV-16）
 - FR-114：RuntimeはAgent向けTool Resultを、canonicalな構造値から決定論的に生成した短い自然言語viewとして返す。Tool入力、Runtime内部値、Agent Coreの構造化最終出力は従来どおり検証可能な構造を保つ。Concern、感情評価、感情Episode、Memory、Relationship、検索結果など、Agentが意味として読む値はfield名・enum code・JSON objectだけを返さず、用途に応じた自然言語へ整形する。後続Toolの対象指定、ページング、ファイル探索・操作に必要な安定参照だけは明示的に併記できる。viewは保存の正本でもLLM出力でもなく、監査の生値は保持する。enum表示名はDomain metadataの一か所で管理し、未知値・表示名欠落時は元codeを表示してTool失敗にしない。Skill / system promptは個別fieldやenum意味を複写せず、Tool Resultを判断材料として読む規則だけを持つ。（OV-16, D-02）
-- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには直近の感情評価・Desire・最大2 Eventの事実と結果からなる短いrecent viewだけを渡し、previousAssessmentやRecentExperience完全Recordを重複して複写しない。（D-01, D-02, D-03, D-04）
+- FR-115：Runtime完全Record、永続Event監査、Agent Core Prompt viewを混同しない。Runtimeは完全な入力を保持してよいが、モデルpromptには現在Event、Desire、DesirePolicy、expressionPolicy、bounded histories、作動集合の感情Episode、processStateなど判断に必要な短いviewだけを渡し、Runtimeの完全入力や完全Recordを複写しない。（D-01, D-02, D-03, D-04）
 - FR-116：因果・所有権・状態遷移・version・idempotency・retryを辿るIDと状態は監査に残す。一方、更新理由だけの自由文、更新前後JSON、LLM intentの複写はMemory Mutation、Concern Activity、State Changeの正本に保存しない。（D-06）
-- FR-37：完全なTool入出力は監査用に保持し、Recent ExperienceにはTool固有の要約、または識別子・状態・件数と本文のpreview/hashだけを保存する。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（OV-10, OV-16、追加：保存形式は実装判断）
+- FR-37：完全なTool入出力は監査用に保持し、モデル向けTool Result viewにはTool固有の要約、または識別子・状態・件数と本文のpreview/hashだけを投影する。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（OV-10, OV-16、追加：保存形式は実装判断）
 - FR-38：Tool成否と通知判断の整合性をRuntimeで結合しない。（OV-17）
 
 ## R7. Event-driven autonomyとReflection

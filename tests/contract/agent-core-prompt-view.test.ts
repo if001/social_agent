@@ -28,10 +28,18 @@ describe("Agent Core prompt view", () => {
     input.memoryRetrievalTrace = [{ memoryId: "memory-1", finalRank: 1, matchedBy: ["keyword"], kind: "episodic", selected: true }];
     input.predictionContext = { agentId: input.run.agentId, g3Summary: "previous summary", memoryCandidates: [] };
     input.personKnowingProfile = { subjectId: "peer-1", basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 };
+    input.desire = { focus: "展示の予定", intention: "verify" };
+    input.desirePolicy = "確認する";
+    input.expressionPolicy = { tone: "calm", intensity: "low", guidance: "短く" };
+    input.processState = { activityStreak: 3, recentActivityCount: 4, recentActivityShare: 0.5, interruptionCount: 1, continuousEngagement: 2, selfInitiatedRatio: 0.25, toolCallLoad: 2 };
     const view = buildAgentCorePromptView(input);
     expect(view.histories).toEqual(input.histories);
     expect(view.histories).toHaveLength(8);
     expect(view.emotionEpisodes).toHaveLength(5);
+    expect(view.desire).toEqual(input.desire);
+    expect(view.desirePolicy).toBe(input.desirePolicy);
+    expect(view.expressionPolicy).toEqual(input.expressionPolicy);
+    expect(view.processState).toEqual(input.processState);
     const text = JSON.stringify(view);
     expect(text).not.toContain("memoryRetrievalTrace");
     expect(text).not.toContain("memory-1");

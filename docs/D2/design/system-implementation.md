@@ -60,7 +60,7 @@
 
 ### Context Builder
 
-Agent Coreへ渡すContextを構築する薄い層。Self、State、Recent Experiences、Previous Assessment、Previous Desire、Relationship、Relevant Memory、Available Tools、Runtime Constraintsを選択する。Context Builderは認知モジュールではなく、Prompt / Context構築のための実装上の責務である。
+Agent Coreへ渡すContextを構築する薄い層。Self、State、histories、作動感情Episode、Desire、Prediction Context、Relationship、Relevant Memory、Available Tools、Runtime Constraintsなどを選択する。Context Builderは認知モジュールではなく、Prompt / Context構築のための実装上の責務である。
 
 ### Agent Core
 
@@ -87,7 +87,7 @@ flowchart TD
   S --> RF[Event駆動Reflection]
 ```
 
-- Agent Coreは、Event、Previous Assessment、Recent Experiences、必要に応じてToolで取得したContextを使い、Event終了時のFeeling、Desire、最終Actionを同じ構造化出力で確定する。
+- Agent Coreは、Event、Desire、bounded histories、作動感情Episode、必要に応じてToolで取得したContextを使い、Event終了時のFeeling、Desire、最終Actionを同じ構造化出力で確定する。
 - RuntimeはFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。
 - ActionとOutboxを一つの初回transactionで確定する。Concernは別のlifecycle commitで確定する。Runtimeはその後にFeelingからMoodを更新し、Experience IntegrationはMemory、Relationshipだけを判断・適用する。後続失敗は初回commitを巻き戻さない。
 - Memoryの圧縮、Self更新、Concern / Relationshipの長期整理は、別EventのReflectionで行う。
@@ -95,7 +95,7 @@ flowchart TD
 
 ## 4. Stateの時間スケール
 
-- D-02：StateをSelf、State、Recent Experiences、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
+- D-02：StateをSelf、State、histories、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
 
 ```text
 長期:
@@ -106,9 +106,9 @@ State（mood / concerns / relationships）
 Memory（検索可能な経験）
 
 直近:
-Recent Experiences（直近2 Eventの意味投影）
-Previous Assessment（直近の成功EventのFeelingと時刻）
-Previous Desire（直近の成功EventのDesireと時刻）
+histories（直近の会話履歴）
+作動感情Episode（active / residualの作動集合）
+ProcessState / rewardSignals
 
 今回のEvent:
 Final Assessment（Feeling）
@@ -176,7 +176,7 @@ Moodは複数Eventへ影響する背景的な気分であり、RuntimeがFeeling
 
 - D-59：Concernの現在状態は`concerns`、履歴は`concern_activities`に分離する。removeは`deleted_at`で論理削除し、Activityの所有AgentはConcernから求める。重複したAgent IDと旧State JSONを正本として保持しない。
 
-FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡す。
+FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。Agent Coreへは、保存するEmotionEpisodeから選んだactive / residualの作動集合だけを渡す。
 
 ### 5.3 Memory
 
@@ -199,13 +199,13 @@ type Memory = {
 
 生成済みの背景経験は、会話由来Memoryとは別Storeに保持する。背景経験は起動後に変更せず、初期化時に定義ファイルから置換する。会話で得た経験は背景経験へ書き戻さず、会話由来Memoryとして保持する。
 
-### 5.4 Recent Experiences
+### 5.4 histories
 
-Recent Experiencesは新しい永続概念ではない。直近2 Eventから、次の判断に必要なObservation要点、Tool signal、Actionまたはfailureを組み立てた入力である。監査用metadataと元のTool本文はEvent logとTool executionに残し、Recent Experiencesへ複製しない。
+historiesは直近の会話履歴であり、user / assistant / peerの発話内容とoccurredAtだけを持つ。Tool結果、監査metadata、完全なAction記録は含めない。交互を前提にせず、assistantだけであってもよい。Context Builderは直近6件までを渡し、現在Eventを重複させない。
 
 ### 5.5 Runtime
 
-1 Event内でのみ使う一時状態には、Event、Observation、取得Memory、Tool実行、Previous Assessment、Model call予算、検証結果などを含む。
+1 Event内でのみ使う一時状態には、Event、Observation、取得Memory、Tool実行、histories、作動感情Episode、Model call予算、検証結果などを含む。
 
 ## 6. Disposition
 
@@ -320,7 +320,7 @@ Disposition
 State
 Memory
 Relationship
-Previous Assessment
+histories / 作動感情Episode
         ↓
 Agent Core
         ↓
@@ -597,10 +597,6 @@ type AgentCoreInput = {
     transport?: { expiresAt: string; replyTo?: string };
   };
   observation: Observation;
-  previousAssessment?: {
-    occurredAt: string;
-    feeling?: string;
-  };
   desire?: Desire;
   histories?: HistoryMessage[];
   persona?: BotPersona;
@@ -642,7 +638,7 @@ type AgentRunResult = {
 };
 ```
 
-Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent CoreはFeelingとActionを構造化出力する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desire Selectorの出力をRun結果へ保存し、Agent Coreはそれを入力として使う。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。直近の成功runのFeelingは時刻付き `previousAssessment` として次のAgent Coreへ1件だけ渡す。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
+Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent CoreはFeelingとActionを構造化出力する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desire Selectorの出力をRun結果へ保存し、Agent Coreはそれを入力として使う。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。現在Eventの感情評価はRuntimeがEmotionEpisodeへ適用する。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
 
 最終Actionは `respond` または `no-external-action` のいずれかである。拒否、保留、非実行通知は`respond`の本文として表現する。ただしidleでは`no-external-action`を選択できない。peer/directではDesireで表した会話目的が満たされていれば、peer/observedではGateが`engage`した後にも具体的な問い、判断を変える差分、次行為又は自発表現がなければ、`no-external-action`を具体的Actionとして選べる。Tool callはDeep Agent内部の中間操作であり、最終ActionからRuntimeへ実行依頼する経路は持たない。Interactionでは、発話又は根拠付きの`no-external-action`を必須とする。
 
@@ -933,7 +929,7 @@ Individual Agent
 ├── Current Self（disposition / selfStory / commitments）
 ├── State（Mood / Concerns / Relationships）
 ├── Memory
-└── Recent Experiences
+└── histories
 ```
 
 原則としてMemoryやSelfを個体間で同期しない。同じEventを経験しても、意味づけは個体ごとに異なってよい。
@@ -1034,13 +1030,12 @@ Relationship
 ### Transient
 
 ```text
-Previous Assessment
-Previous Desire
+histories
+作動感情Episode
 Final Feeling
 Desire
 State Patch
 Concern lifecycle
-Recent Experiences
 ```
 
 ### Runtime
