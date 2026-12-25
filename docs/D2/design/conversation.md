@@ -10,6 +10,8 @@
 
 ConversationはConcernの子ではなく、複数Eventを束ねる並行可能な会話文脈である。ConversationはGoalとmodeを持たず、statusはactive | inactiveだけを持つ。Conversation Lifecycleは意味的な終了状態を持たない。メッセージの保存構造は[Conversation Messageモデル](../detailed-design/conversation-message-model.md)を参照する。
 
+> 注記: この文書の「旧設計の記録」と付いた節は、Conversation Goal / modeを削除した経緯と当時の設計を残すための履歴である。現行設計は「位置づけ」「active / inactive」「通常会話メッセージへの返信」「inactive Conversationへの返信」に従う。
+
 ## レイヤー
 
 ```mermaid
@@ -143,14 +145,11 @@ active
 cooldownはstatusをinactiveにしない。
 cooldownは一時的な実行制御である。
 
-### 現在の実装との差分
+### 旧実装との差分（履歴）
 
-- maxTurns到達時は`abandoned`へ遷移している。`inactive`へ変更する必要がある。
-- `PEER_CONVERSATION_RESUME_TTL_MS`は現在、resume候補のフィルタにだけ使われている。
-- TTLを過ぎてもDB上のstatusはactiveのままで、active枠を占有し続ける。
-- TTLによるinactive化を実装する必要がある。
+この節は旧実装との差分の記録である。現在は上記の`active | inactive`仕様へ移行済みである。
 
-設定名は現在の用途としては正しい。
+設定名は現行の用途でも使う。
 
 ```text
 PEER_CONVERSATION_RESUME_TTL_MS
@@ -160,9 +159,9 @@ PEER_CONVERSATION_RESUME_TTL_MS
 active期限にも同じ値を使うなら、
 `PEER_CONVERSATION_ACTIVE_TTL_MS`への改名を検討する。
 
-## Conversation Goalとmodeを削除する
+## 旧設計の記録：Conversation Goalとmodeの削除
 
-### 現在の構造
+### 旧設計の構造
 
 ```text
 Conversation Goal:
@@ -248,7 +247,7 @@ status = active | inactive
 messages
 ```
 
-## skill / promptからのGoal・mode削除
+## 旧設計の記録：skill / promptからのGoal・mode削除
 
 Conversation Goalとmodeを削除する方針に合わせ、
 skillとpromptからもGoal/modeの文言を削除する。
@@ -307,7 +306,7 @@ currentConcern
 histories
 Self
 Relationship
-Mood
+EmotionEpisode
 predictionContext
 substrateBoundary
 ```
@@ -335,7 +334,7 @@ Goal/mode/Composition/完了理由の表示を削除する。
 Conversationはthread、participants、status、lastActivityAt、
 turn count、cooldownだけを表示する。
 
-## 話題選択
+## 旧設計の記録：話題選択
 
 Goalを削除すると、Eventごとの話題は次で決まる。
 
@@ -367,7 +366,7 @@ Concernを進めるための手段である。
 Desire Selectorは、Goalではなく、
 Concern・Event・historiesから今回の焦点を決める。
 
-## Conversation Lifecycleの置き換え
+## Conversation Lifecycleの置き換え（履歴）
 
 Lifecycleは不要になるが、
 active枠の管理とinactive化は必要である。
@@ -426,7 +425,7 @@ botはinactive Conversationへの返信を契機に新しいConversationを作�
 必要ならMemoryとConcernを参照し、
 新しいConversationとして最初から始める。
 
-## 影響範囲
+## 旧設計から現行設計への影響範囲（履歴）
 
 | 対象 | 変更 |
 |---|---|
@@ -444,7 +443,7 @@ botはinactive Conversationへの返信を契機に新しいConversationを作�
 | inactive Conversationへのhumanの返信 | participantなら同じConversationをactiveに戻して継続、participantでなければ送信者との新しいuser-bot Conversationを開始 |
 | Debug UI | Goal/mode/完了理由を削除。active/inactive、最終活動、turn数、cooldownを表示 |
 
-## 未決事項
+## 未決事項（旧設計時点の記録）
 
 1. human ConversationにもTTLを適用するか。現状のTTLはpeer向け。
 2. `PEER_CONVERSATION_RESUME_TTL_MS`をactive期限として改名するか。
