@@ -126,7 +126,7 @@ sequenceDiagram
     R->>M: Event + 最小 Context（histories / 感情Episode など）
     M->>T: 必要な Self / Memory / Relationship 等だけ取得
     T-->>M: 根拠となる Context / Tool 結果
-    M-->>R: 感情評価 + Desire + Action
+    M-->>R: 感情評価 + Action
     R->>O: Action・監査・配送を初回 commit
     R->>X: commit 済み結果と同じ Context
     X-->>R: MemoryIntent と Concern review
@@ -154,17 +154,18 @@ flowchart LR
     P0[前回の予測 P(t-1)] --> OBS[今回の direct message-received を観測]
     OBS --> E[ G1/G2 が誤差を評価<br/>一致・意外性・差異・不確実性・原因帰属]
     E --> CTX[次回の Prediction Context]
-    CTX --> APP[MainAgent の appraisal]
-    SELF[Self / Concern / Relationship<br/>Memory / 背景経験] --> APP
+    CTX --> DS[Desire Selector]
+    SELF[Self / Concern / Relationship<br/>Memory / 背景経験] --> DS
+    DS --> D[Desire]
+    D --> APP[MainAgent の appraisal]
     APP --> MF[感情評価]
-    APP --> D[Desire]
-    D --> ACT[Action]
+    APP --> ACT[Action]
 ```
 
 1. direct入力への応答後、G1/G2 は同じ相手の次の発話を予測する。
 2. 次の同一subjectからのdirectな`message-received`を観測したとき、前回予測との誤差を評価する（最初のターンには前回予測がない）。
-3. 評価結果は次の MainAgent の Context に渡される。
-4. MainAgent が Self、Concern、Relationship、Memory、背景経験と合わせて解釈し、感情・欲求・行動を決める。
+3. 評価結果は Desire Selector の入力として渡される。
+4. Desire SelectorがSelf、Concern、Relationship、Memory、背景経験と合わせてDesireを決め、MainAgentが感情評価とActionを決める。
 
 そのため「予測が外れた → 必ず不安になる」「誤差を減らす → 相手に迎合する」ではない。同じ誤差でも、確認する、検索する、記憶を疑う、信念を維持する、話題を変える、何もしない、といった異なる選択があり得る。G1/G2 が 感情評価 を確定することはない。
 

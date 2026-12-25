@@ -79,7 +79,7 @@ flowchart TD
   E[Event] --> R[Runtime / Observation / Context Builder]
   R --> C[Agent Core Deep Agent]
   C <--> T[Tool実行・結果]
-  C --> O[Final Feeling / Desire / Action]
+  C --> O[Final Feeling / Action]
   O --> V[Runtime検証・RunとTool履歴保存・Outbox登録]
   V --> D[応答配送]
   V --> EI[Experience Integration]
@@ -422,11 +422,7 @@ Observation Gateは通常peer投稿を扱うかと理由だけを決める。Pee
 
 ## 13. Desire と Action
 
-通常Interactionでは、`desire` を必須で一つ出力する。
-
-```ts
-type Desire = string;
-```
+DesireはDesire Selectorが必須で一つ選び、Agent Coreへの入力になる。
 
 Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、Self、Relationship、MoodからDesireを一つ決める。Agent CoreはそのDesireを入力として受け取り、Tool利用・応答・質問・共有・拒否などのActionだけを決める。DesireはConcernの言い換えではなく、具体的な対象と今回の向きを持つ。Concernが空であることは停止理由にならない。
 
@@ -583,7 +579,7 @@ Relationship
 
 ## 18. Agent Core Input
 
-- D-04：Agent Coreは選択済みのContextを受け、feeling、desire、actionを構造化出力する。
+- D-04：Agent Coreは選択済みのContextとDesire Selectorのdesireを受け、feeling、actionを構造化出力する。
 
 Agent CoreへAgentState全体を毎回渡さず、Context Builderが関連情報を選択する。
 
@@ -612,7 +608,7 @@ type AgentCoreInput = {
 
 `AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern lifecycleの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
 
-Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、Relationship、経験、substrateを根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
+Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Coreは、唯一のactive ConcernをIDなしの自然言語viewとして返す`concern_get` Toolで取得する。Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、Relationship、経験、substrateを根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
 
 ## 19. Agent Core Output
 

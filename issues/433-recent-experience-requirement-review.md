@@ -13,6 +13,8 @@ requires: agent
 
 Issue 231でAgent Coreの`recentExperiences`が削除され、Issue 251で`previousAssessment`が削除された。しかし、FR-29、FR-30、FR-37、NFR-1とTEST_STRATEGYには、削除前のRecent Experienceを現在の機能として参照する記述が残っている。Issue 432ではFR-115のAgent Core prompt viewだけを扱い、これらの要件は変更しなかった。
 
+D1とARCHITECTUREに残るRecent Experience用Tool投影の表現と、detailed-designのMood記述も、旧語彙の整理対象としてここで確認する。
+
 ## Scope
 
 - FR-29、FR-30、FR-37、NFR-1の記述が現在の履歴・Tool Result viewと一致するか確認する

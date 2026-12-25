@@ -270,7 +270,7 @@ type Desire = {
 - `motiveKinds`: その対象が残る動機の限定集合（好奇心、検証、関係、約束、表現、遊び、自己連続性、回避）
 - `status`: 現在の行動を向ける関心は`active`、過去の関心は`inactive`。Agentごとに`active`は一件だけとする。
 
-Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreには唯一のactive Concernを「現在の関心」として直接渡す。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
+Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreは`concern_get` Toolで現在のactive Concernを取得する。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
 
 Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・表現・反論・接続・保護・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
 
@@ -409,12 +409,11 @@ Disposition
 State
 Memory
 Relationship
-histories / 作動感情Episode
+histories / 作動感情Episode / Desire
         ↓
 Agent Coreによる意味解釈
         ↓
-Final Feeling
-Desire / Action
+Final Feeling / Action
 ```
 
 と考える。
@@ -682,7 +681,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
                             │
                             ▼
                        AGENT CORE
-          LLM: Feeling / Desire / Action
+          LLM: Feeling / Action
                  │                    │
                  ▼                    ▼
             TOOL LOOP            STATE PATCH

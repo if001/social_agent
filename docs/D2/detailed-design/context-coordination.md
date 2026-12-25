@@ -153,15 +153,10 @@ flowchart LR
   DS --> DP
   DS --> AC
   DP --> AC
-  C --> AC
   E --> AC
   H --> AC
-  G --> AC
   S --> AC
-  R --> AC
-  M --> AC
   F --> AC
-  P --> AC
   K --> AC
   AC --> TC
   TC --> AC
@@ -252,7 +247,7 @@ Agent Coreが再決定しないもの:
 - [x] historiesがDesire Selectorへ渡る
 - [x] Desire SelectorのDesireがAgent Coreへ渡る
 - [x] DesirePolicyがAgent Coreへ渡る
-- [x] ConcernがAgent Coreの背景として渡る
+- [x] Concernは`concern_get` Toolで取得する
 - [x] 作動感情EpisodeがAgent Coreへ渡る
 
 ### 短期 → 行動
@@ -277,7 +272,7 @@ Agent Coreが再決定しないもの:
 ### 途切れ候補
 
 1. **感情Episode → Desire Selector**
-   - Desire SelectorはMoodと作動感情Episodeを入力として受け取る。
+   - Desire Selectorは作動感情Episodeを入力として受け取る。
    - Agent Coreは完了済みの感情記録を別入力として受け取らず、作動感情Episodeを使う。
    - 感情評価はAgent Coreの出力として保存し、次のEventでは作動集合だけを使う。
 

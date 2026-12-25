@@ -13,16 +13,18 @@
 ```mermaid
 flowchart LR
     E[Event / Observation] --> C
-    PC[Prediction Context<br/>prior prediction / error / G3] --> C
+    E --> DS[Desire Selector]
+    PC[Prediction Context<br/>prior prediction / error / G3] --> DS
+    DS --> D[Desire<br/>今回やりたいこと]
+    D --> C
     ID[Identity / Persona] --> C
     HE[histories / 作動感情Episode] --> C
     C[Agent Core / MainAgent] --> MF[Final 感情評価]
+    C --> X[Action]
     S[Self] -. Retrieval .-> C
     ST[State] -. Concern / Relationship .-> C
     M[Conversation Memory] -. Common Retrieval .-> C
     BG[Background Experience Store] -. Common Retrieval .-> C
-    C --> D[Desire<br/>今回やりたいこと]
-    D --> X[Action]
     X --> R[結果・相手の反応・Tool結果]
     R --> EI[Experience Integration]
     EI --> MW[MemoryWriteService]
@@ -113,7 +115,10 @@ flowchart TD
 
     HE[histories / 作動感情Episode] --> CORE[Agent Core / MainAgent]
     EVT[現在Event / Observation] --> CORE
-    PC[Prediction Context] --> CORE
+    EVT --> DS[Desire Selector]
+    PC[Prediction Context] --> DS
+    DS --> DESIRE[Desire]
+    DESIRE --> CORE
     ID[Identity / Persona] --> CORE
     SELF -. self_get .-> CORE
     STATE -. concern / relationship Tool .-> CORE
@@ -122,7 +127,6 @@ flowchart TD
     CATALOG[explorationCandidates] --> CL[Concern lifecycle<br/>create / deactivate]
     CL -->|成功時だけcommit| STATE
 
-    CORE -->|今回だけ| DESIRE[Desire]
     CORE -->|Event終了時| ASSESS[Final 感情評価]
     CORE --> ACTION[Action / Tool]
     CORE --> RESULT[commit済みAssessment / Desire / Action / Tool trace]
