@@ -389,7 +389,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 | 完了条件 | 対応ID |
 |---|---|
 | 通常Interactionを一つのAgent Loopで説明できる。 | FR-1, FR-2, FR-3 |
-| 感情評価を確定し、その結果からDesireとActionを決める。 | FR-3 |
+| Desire SelectorがDesireを決め、Agent Coreが感情評価とActionを確定する。 | FR-3, FR-43 |
 | 怒り・悲しみがActionまたは持続状態へ影響する。 | FR-9, FR-25, AC-4 |
 | self person_modelとConcernsを保持する。 | FR-6, FR-8 |
 | 自律性がEvent駆動で、常時思考loopに依存しない。 | FR-39 |

@@ -89,7 +89,7 @@ Feelingを義務付けない。Experience Integrationだけが確定Eventから�
 
 ## 検証
 
-- 同subjectのPredictionだけがG1/G2とMainAgent Contextへ入る。
+- 同subjectのPredictionだけがG1/G2とDesire SelectorのContextへ入る。
 - G1/G2がFeelingやMemory候補を出力しない。
 - G3が通常Loopを通り、発話しない成功を許す。
 - findingとhypothesisを事実と未確定解釈として区別する。
