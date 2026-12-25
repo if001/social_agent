@@ -44,6 +44,10 @@ describe("FR-48, FR-49, FR-63, FR-64, NFR-16, AC-11, AC-18: G1/G2 prediction loo
     expect(saved[0]?.output.predictionEvaluations).toEqual(output.predictionEvaluations);
   });
 
+  it("FR-64: exposes only prediction entry points and no old post-processing stage", () => {
+    expect(Object.getOwnPropertyNames(PredictionLoop.prototype).sort()).toEqual(["afterResponse", "beforeResponse", "constructor"]);
+  });
+
   it("FR-64: stores only prediction records and emits no Memory candidates", async () => {
     const { repo, saved } = repository();
     const loop = new PredictionLoop({ repository: repo, model: model(output), ids: { next: () => "new-prediction" }, now: () => new Date("2026-10-31T01:00:00+00:00"), limits: { deadlineMs: 1_000, maxAttempts: 1 } });

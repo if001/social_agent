@@ -204,7 +204,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-61 | System, Integration | `tests/system/memory-update-event.test.ts`, `tests/integration/persistence.test.ts` | intentIndex冪等、部分commit禁止 |
 | FR-62 | Unit, Contract | `tests/contract/prediction-contracts.test.ts` | predictionContextの内容と所有権 |
 | FR-63 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | deadline、call予算、失敗時の継続 |
-| FR-64 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 予測出力にMemory候補を含めないこと、予測Loopが独立して動くこと |
+| FR-64 | Contract, System, Unit | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts`, `tests/unit/memory-write-service.test.ts` | 予測出力にMemory候補を含めないこと、予測Loopの公開entry point、memory mutation insertがMemoryWriteServiceのrepositoryだけにあること |
 | FR-67 | Unit | `tests/unit/agent-core-procedure.test.ts` | idleの未返信を待機理由にしないこと、Concern作成位置 |
 | FR-70 | Unit | `tests/unit/prediction-layer-prompt.test.ts`, `tests/unit/agent-core-procedure.test.ts` | futureProximity・Memoryフォロー・一度に一つの質問・Background Experience境界のprompt |
 | FR-75 | Unit | `tests/unit/experience-integration.test.ts` | Tool Resultの明示投影とEvent Experience根拠 |
