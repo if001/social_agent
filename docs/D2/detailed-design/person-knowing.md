@@ -777,7 +777,7 @@ profile評価はname-gap / basic-gap / person-depth / memory-gap / concernの候
 2. user-mainはagentsにrowを持たない
 3. subject_idは書き込み時にapplication validation
 4. 旧agent: prefix / LIKE 'agent:%' / slice処理を全削除
-5. AgentStateからconcernsを外す
+5. AgentStateにconcernsを含める
 6. ReflectionInput self / target / concernsを新構造にする
 7. SelfChangeとRelationshipの書き込み対象を分離
 8. person_models.versionを更新
