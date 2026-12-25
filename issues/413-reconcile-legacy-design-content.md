@@ -82,4 +82,4 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 ## 進捗（2026-12-26）
 
 - D1 ConversationのGoal / mode / completed / abandoned / 旧resume条件を現行要件へ合わせた（Issue 428として完了）。
-- D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。`docs/D2/design/agent-layers.md`からConversation Goalと旧Self項目の現行記述を除去した。
+- D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。`docs/D2/design/agent-layers.md`からConversation Goalと旧Self項目の現行記述を除去した。`docs/D2/detailed-design/context-coordination.md`の図・表・確認観点をEmotionEpisode、EmotionAssessment、GoalなしのConversationへ更新した。

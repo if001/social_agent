@@ -26,25 +26,25 @@ Agentの長期状態・今回のEvent・Desire・Tool chain・Action・経験更
 flowchart TB
   subgraph Long["長期状態"]
     Concern["Concern<br/>何に関心を向け続けるか"]
-    Self["Self / Commitments<br/>価値・役割・守りたいこと"]
+    Self["Self<br/>character / values / communicationStyle / boundaries"]
     Relationship["Relationship<br/>相手の人物像・関係"]
-    Mood["Mood<br/>持続的な情緒"]
+    Emotion["EmotionEpisode<br/>対象付き感情・残響"]
   end
 
   subgraph Mid["会話・Event"]
     Event["Event<br/>今回の事実・依頼・宛先"]
     Gate["Observation / Idle / Peer Gate<br/>扱うか、会話を始めるか"]
-    Goal["Conversation Goal<br/>reply chainの目的"]
     Histories["histories<br/>直近の会話"]
   end
 
   subgraph Short["今回の判断"]
     Selector["Desire Selector<br/>focus / intention"]
     Policy["DesirePolicy<br/>intentionの実行方針"]
-    AgentCore["Agent Core<br/>Tool chain / respond"]
+    Expression["expressionPolicy"]
+    AgentCore["Agent Core<br/>Tool chain / Action"]
     Tools["Tool<br/>読取り・確認・副作用"]
     Respond["respond<br/>唯一の外部Action"]
-    Feeling["Feeling<br/>Event終了時の短期感情"]
+    Assessment["EmotionAssessment<br/>対象付き感情評価・解消"]
   end
 
   subgraph Feedback["経験と更新"]
@@ -56,33 +56,33 @@ flowchart TB
   Concern --> Selector
   Self --> Selector
   Relationship --> Selector
-  Mood --> Selector
+  Emotion --> Selector
+  Emotion --> Expression
   Event --> Gate
-  Gate --> Goal
-  Goal --> Selector
+  Gate --> Selector
   Histories --> Selector
   Selector --> Policy
+  Selector --> Expression
   Selector --> AgentCore
   Policy --> AgentCore
-  Goal --> AgentCore
+  Expression --> AgentCore
   Histories --> AgentCore
   Self --> AgentCore
   Relationship --> AgentCore
-  Mood --> AgentCore
   AgentCore --> Tools
   Tools -->|concern_get| Concern
   Tools --> AgentCore
   AgentCore --> Respond
-  AgentCore --> Feeling
+  AgentCore --> Assessment
   Respond --> EI
-  Feeling --> EI
+  Assessment --> EI
   EI --> Lifecycle
   EI --> Reflection
   Lifecycle --> Concern
   Reflection --> Concern
   EI --> Self
   EI --> Relationship
-  Feeling --> Mood
+  Assessment --> Emotion
 ```
 
 ### 読み方
@@ -90,9 +90,9 @@ flowchart TB
 - `Concern`は長期的な「何に関心を向けるか」。
 - `Desire`は今回のEvent限りの「今何をしたいか」。
 - `DesirePolicy`はDesireを実行するためのTool/Action方針。
-- `Conversation Goal`はreply chainの目的であり、ConcernやDesireより短い。
-- `Feeling`は事実ではなく、表現・Concern review・Mood更新へ影響する。
-- `Agent Core`の最終外部Actionは`respond`。
+- `EmotionAssessment`は今回のEventで確定する対象付き感情評価・解消であり、RuntimeがEmotionEpisodeへ適用する。
+- ConversationはGoalやmodeを持たず、thread・participants・status・root messageだけを持つ。
+- `Agent Core`の最終的外部Actionは`respond`。
 
 ---
 
@@ -104,10 +104,8 @@ flowchart LR
     C["currentConcern<br/>focus / motiveKinds"]
     E["event.observation<br/>summary / facts / addressing"]
     H["histories<br/>直近6メッセージ"]
-    G["conversation<br/>Goal / mode"]
-    S["currentSelf<br/>identity / disposition"]
+    S["currentSelf<br/>character / values / communicationStyle / boundaries"]
     R["Relationship"]
-    M["Mood"]
     F["emotionEpisodes<br/>作動集合"]
     P["predictionContext"]
     K["runtimeConstraints"]
@@ -117,7 +115,6 @@ flowchart LR
     OG["Observation Gate<br/>ignore / engage"]
     IG["IdleConversationGate<br/>ignore / initiate / resume"]
     PG["PeerInitiationGate<br/>ignore / initiate"]
-    GC["Conversation Goal Composer"]
     DS["Desire Selector<br/>軽量LLM"]
     DP["DesirePolicy<br/>intentionから決定"]
   end
@@ -126,7 +123,7 @@ flowchart LR
     AC["Agent Core<br/>Desireを入力として読む"]
     TC["Tool chain<br/>最小限"]
     AR["respond<br/>content / recipient"]
-    AF["Feeling"]
+    AF["EmotionAssessment<br/>対象付き感情評価・解消"]
   end
 
   subgraph After["commit後"]
@@ -139,17 +136,15 @@ flowchart LR
   E --> OG
   OG -->|engage| IG
   OG -->|ignore| Stop["記録して終了"]
-  IG --> GC
-  IG -->|initiate / resume| GC
-  PG --> GC
-  GC --> DS
+  IG -->|initiate / resume| DS
+  PG --> DS
   C --> DS
   E --> DS
   H --> DS
-  G --> DS
   S --> DS
   R --> DS
-  M --> DS
+  F --> DS
+  P --> DS
   DS --> DP
   DS --> AC
   DP --> AC
@@ -170,7 +165,7 @@ flowchart LR
   CC --> C
   MEM --> C
   MEM --> R
-  AF --> M
+  AF --> F
 ```
 
 ---
@@ -182,11 +177,9 @@ flowchart LR
 | Concern | 何に関心を向けるか | 直接は選ばない。Desire Selectorの方向を変える | 直接は選ばない。背景になる |
 | Desire | 今回何をしたいか | `DesirePolicy`を通じて使うToolを決める | respondの内容・宛先を方向づける |
 | DesirePolicy | intentionをどう実行するか | Tool種別、探索の停止条件を決める | 発話内容の方針を決める |
-| Conversation Goal | reply chainの目的 | 会話に必要な確認Toolを選ぶ | 話の範囲・継続判断を制約する |
 | Event | 今回の事実・依頼 | 必要な確認Toolを決める | 回答・宛先の現在事実になる |
 | histories | 直近の連続性 | 重複確認を減らす | 会話のcontinuityを保つ |
-| Feeling | 今回の情緒 | Tool選択には直接使わない | 表現の温度・保護/回避に影響 |
-| Mood | 持続的な情緒 | 探索の構えに影響 | 表現の構えに影響 |
+| EmotionEpisode（作動集合） | 今回の感情状態 | Tool選択には直接使わない | expressionPolicyを通じて表現の温度・保護/回避に影響 |
 | Self | 価値・役割 | self_get等の確認対象を決める | 表現・制約に影響 |
 | Relationship | 相手理解 | relationship/interaction Toolを選ぶ | connect/protectの内容に影響 |
 | Prediction | 未来の仮説 | 追加確認のきっかけになる | 仮説として言及可能。事実にはしない |
@@ -201,15 +194,13 @@ Agent Coreは優先順位を再判定するのではなく、決定済みの入�
 ```mermaid
 flowchart TB
   C["Concern<br/>長期の関心方向"]
-  G["Conversation Goal<br/>会話の目的・範囲"]
   D["Desire<br/>今回の向き"]
   P["DesirePolicy<br/>実行方針"]
   E["Event<br/>現在の事実"]
   K["runtimeConstraints<br/>制約"]
-  A["Agent Core<br/>Tool chain / respond / Feeling"]
+  A["Agent Core<br/>Tool chain / respond / EmotionAssessment"]
 
   C --> D
-  G --> D
   E --> D
   D --> P
   P --> A
@@ -224,14 +215,13 @@ Agent Coreが決めること:
 - Toolの順序・入力
 - 探索を止めるタイミング
 - respondのcontentとrecipient
-- Feeling
+- EmotionAssessment（対象付き感情評価・解消）
 ```
 
 Agent Coreが再決定しないもの:
 
 ```text
 - Concern
-- Conversation Goal
 - Desire
 - DesirePolicy
 ```
@@ -242,8 +232,7 @@ Agent Coreが再決定しないもの:
 ### 長期 → 短期
 
 - [x] ConcernがDesire Selectorへ渡る
-- [x] Self / Relationship / MoodがDesire Selectorへ渡る
-- [x] Conversation GoalがDesire Selectorへ渡る
+- [x] Self / Relationship / 感情EpisodeがDesire Selectorへ渡る
 - [x] historiesがDesire Selectorへ渡る
 - [x] Desire SelectorのDesireがAgent Coreへ渡る
 - [x] DesirePolicyがAgent Coreへ渡る
@@ -262,7 +251,7 @@ Agent Coreが再決定しないもの:
 - [x] currentDesireがExperience Integrationへ渡る
 - [x] currentDesireがConcern reviewへ渡る
 - [x] currentDesireがConcern createへ渡る
-- [x] FeelingがMood/Concern reviewへ渡る
+- [x] 感情評価がEmotionEpisodeとConcern reviewへ渡る
 - [x] Memory/RelationshipがExperience Integrationで更新される
 
 ---
@@ -297,16 +286,12 @@ Agent Coreが再決定しないもの:
    - Concernのkeep/close判断はConcernLifecycleが行う。
    - 判断主体は分離されているが、同じ経験を両方が読むため、根拠の重複に見える。
 
-3. **historiesとConversation Goal**
-   - historiesは直近の会話、Goalはreply chainの目的。
-   - 同じ会話を別の抽象度で扱うため、内容が重複して見えることがある。
-
 ### 現状の結論
 
 ```text
 長期 → Desire Selector → Desire/Policy → Agent Core → respond
   → currentDesire → Concern review/create
-  → Memory/Relationship/Mood更新
+  → Memory/Relationship/EmotionEpisode更新
 ```
 
 という主経路は接続されている。
@@ -314,8 +299,7 @@ Agent Coreが再決定しないもの:
 未接続・要検討は、
 
 ```text
-Feeling → Desire Selector
 Tool結果 → Desire修正
 ```
 
-の2点。
+の1点。
