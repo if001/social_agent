@@ -68,7 +68,7 @@ describe("AgentHarness contract", () => {
     await expect(harness.run(agentCoreInputFixture(), new AbortController().signal)).resolves.toEqual(result);
   });
 
-  it("FR-12, FR-30, FR-115: parses structured Deep Agent output", async () => {
+  it("FR-12, FR-30: parses structured Deep Agent output", async () => {
     let prompt = "";
     const invoker: DeepAgentInvoker = { invoke: (input) => { prompt = input.messages[0]?.content ?? ""; return Promise.resolve({ structuredResponse: output }); } };
     const harness = new DeepAgentHarness({ invoker, registeredToolNames: new Set() });

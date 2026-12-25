@@ -30,6 +30,8 @@ describe("hierarchical prediction prompts", () => {
     expect(predictionSystemPrompt).toContain("現在のユーザーをBackground Experienceの登場人物にしない");
     expect(desireSelectorSystemPrompt).toContain("unknownは「まだ知らない」であり、質問義務ではない");
     expect(desireSelectorSystemPrompt).toContain("stable=falseの間");
+    expect(desireSelectorSystemPrompt).toContain("futureProximity: 次の予定の接近");
+    expect(desireSelectorSystemPrompt).toContain("memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする");
   });
 
   it("FR-96: distinguishes G3 findings from hypotheses and uses predictionContext as an auxiliary signal", () => {

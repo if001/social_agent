@@ -130,6 +130,13 @@ describe("Agent Core procedure", () => {
     expect(skill("concern-due")).toContain("現在の関心と次の確認を短くrespondするか");
   });
 
+  it("FR-70: bounds remembered-idle questions to one at a time and avoids repeating them", () => {
+    const response = skill("response");
+    expect(response).toContain("質問は一度に1件まで。既に知っていることを聞き直さない");
+    expect(response).toContain("同じ基本情報を繰り返し聞かない");
+    expect(response).toContain("その対象について一度に一つだけ自然な質問をする");
+  });
+
   it("FR-67: does not use unanswered messages as a reason to silence or close idle Concerns", () => {
     const response = skill("response");
     expect(response).toContain("未返信や返答待ちを、発話を控える理由やConcernを終了する理由にしない");

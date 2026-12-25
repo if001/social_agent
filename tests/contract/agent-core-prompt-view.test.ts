@@ -21,6 +21,27 @@ describe("Agent Core prompt view", () => {
     expect(JSON.stringify(view)).not.toContain("metacognition");
   });
 
+  it("FR-115: builds a bounded prompt view instead of copying full runtime records", () => {
+    const input = agentCoreInputFixture();
+    input.histories = Array.from({ length: 8 }, (_, index) => ({ role: index % 2 === 0 ? "user" as const : "assistant" as const, content: `message ${String(index)}`, occurredAt: input.run.occurredAt }));
+    input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({ id: `episode-${String(index)}`, agentId: input.run.agentId, emotion: "curiosity", targetKind: "event", targetLabel: `event-${String(index)}`, sourceKinds: ["self"], intensity: 50, status: "active", origin: "runtime", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt }));
+    input.memoryRetrievalTrace = [{ memoryId: "memory-1", finalRank: 1, matchedBy: ["keyword"], kind: "episodic", selected: true }];
+    input.predictionContext = { agentId: input.run.agentId, g3Summary: "previous summary", memoryCandidates: [] };
+    input.personKnowingProfile = { subjectId: "peer-1", basicCoverage: 0.1, topicBreadth: 0.2, topicDepth: 0.3, personModelCoverage: 0.4 };
+    const view = buildAgentCorePromptView(input);
+    expect(view.histories).toEqual(input.histories);
+    expect(view.histories).toHaveLength(8);
+    expect(view.emotionEpisodes).toHaveLength(5);
+    const text = JSON.stringify(view);
+    expect(text).not.toContain("memoryRetrievalTrace");
+    expect(text).not.toContain("memory-1");
+    expect(text).not.toContain("predictionContext");
+    expect(text).not.toContain("previous summary");
+    expect(text).not.toContain("personKnowingProfile");
+    expect(text).not.toContain("peer-1");
+    expect(AgentCorePromptViewSchema.parse(view)).toEqual(view);
+  });
+
   it("FR-9: limits the model episode view to the five-episode working set while retaining all update episodes", () => {
     const input = agentCoreInputFixture();
     input.emotionEpisodes = Array.from({ length: 13 }, (_, index) => ({

@@ -174,6 +174,8 @@ type Relationship = {
 
 Moodは複数Eventへ影響する背景的な気分であり、RuntimeがFeelingの減衰累積から更新する感情カテゴリ別ベクトルである。Concernは現在気に掛けていて次のEventにも残る事柄であり、`focus`は一つの関心対象、`motiveKinds`はそれが残る動機の向きを表す。根拠の出来事・会話ログはMemory / Event Experience、実行日時はScheduled Task、今回の行為はDesireへ置く。Concernは未解決課題だけに限らない。Relationshipは特定の相手との関係そのものの現在状態であり、プロフィール情報の保存先にはしない。
 
+- D-59：Concernの現在状態は`concerns`、履歴は`concern_activities`に分離する。removeは`deleted_at`で論理削除し、Activityの所有AgentはConcernから求める。重複したAgent IDと旧State JSONを正本として保持しない。
+
 FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡す。
 
 ### 5.3 Memory
