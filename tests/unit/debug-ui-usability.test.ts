@@ -53,6 +53,9 @@ describe("Debug UI usability helpers", () => {
     expect(client.timelineMatches(baseEvent, { ...noFilter, anomaly: true })).toBe(false);
     expect(client.timelineMatches({ ...baseEvent, status: "failed" }, { ...noFilter, anomaly: true })).toBe(true);
     expect(client.timelineMatches({ ...baseEvent, conversationStatus: "inactive" }, { ...noFilter, q: "inactive" })).toBe(true);
+    expect(client.timelineMatches({ ...baseEvent, runId: null }, { ...noFilter, missingRun: true })).toBe(true);
+    expect(client.timelineMatches(baseEvent, { ...noFilter, missingRun: true })).toBe(false);
+    expect(client.timelineMatches({ ...baseEvent, runId: null, internalKind: "memory-update" }, { ...noFilter, missingRun: true })).toBe(false);
   });
 
   it("NFR-12: matches a threaded Conversation by own records and descendants", () => {
@@ -108,9 +111,9 @@ describe("Debug UI usability helpers", () => {
     expect(Array.isArray(failed.issues)).toBe(true);
     const runtime = eventOutcomeView({ ...detail, event: { ...detail.event, kind: "internal", observation: { content: { targetKind: "concern-formation" } } }, run: undefined });
     expect(runtime).toMatchObject({ runtimeOnly: "concern-formation", nonCore: true });
-    const postFailed = eventOutcomeView({ ...detail, outbox: [{ status: "failed", attempt: 1 }], experienceIntegrations: [{ status: "failed", applied: null }], g3Tasks: [{ status: "failed", input: { phase: "post-response" } }] });
+    const postFailed = eventOutcomeView({ ...detail, outbox: [{ status: "failed", attempt: 1 }], experienceIntegrations: [{ status: "failed", applied: null }], g3Tasks: [{ status: "failed", input: { phase: "post-response" } }, { status: "failed", input: { phase: "pre-response" } }] });
     expect(postFailed.postFailures).toBe(3);
-    expect(postFailed.issues).toEqual(expect.arrayContaining(["Experience Integration失敗 1件", "配送失敗 1件", "G3失敗 1件"]));
+    expect(postFailed.issues).toEqual(expect.arrayContaining(["Experience Integration失敗 1件", "配送失敗 1件", "G3失敗 1件", "応答前G3失敗 1件"]));
   });
 });
 
@@ -154,7 +157,8 @@ describe("Debug UI review regressions", () => {
 
   it("NFR-12: keeps Tool input and result out of Compare raw detail too", () => {
     const client = clientHelpers();
-    const safe = client.safeTraceDetail({ toolExecutions: [{ name: "x", input: { token: "secret-input" }, result: { value: "secret-result" }, error: null }] });
+    const safe = client.safeTraceDetail({ toolExecutions: [{ name: "x", input: { token: "secret-input" }, result: { value: "secret-result" }, error: null }], run: { result: { toolExecutions: [{ name: "nested", input: { token: "nested-secret-input" }, result: { value: "nested-secret-result" }, error: null }], output: { action: { type: "respond" } } } } });
     expect(JSON.stringify(safe)).not.toContain("secret");
+    expect(JSON.stringify(safe)).toContain("nested");
   });
 });

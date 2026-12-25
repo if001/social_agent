@@ -225,7 +225,7 @@ describe("Agent Debug UI", () => {
     const result = await repository.getFindings("ao", 200);
     expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
     expect(calls.filter(({ values }) => values[0] === "ao").length).toBeGreaterThanOrEqual(5);
-    expect(calls.find(({ sql }) => sql.includes("input_snapshot IS NULL"))?.values).toEqual(["ao", 200]);
+    expect(calls.find(({ sql }) => sql.includes("input_snapshot IS NULL"))?.values).toEqual(["ao", 100]);
     expect(result.items.map(({ kind }) => kind)).toEqual(expect.arrayContaining(["missing-snapshot", "integration-failure", "delivery-failure", "trace-gap"]));
   });
 

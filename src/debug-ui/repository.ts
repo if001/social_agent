@@ -383,7 +383,7 @@ export class DebugUiRepository {
       WHERE mp.agent_id=$1 AND (mp.event_id=$3 OR ($5::text IS NOT NULL AND mp.correlation_id=$5))
     ), candidates AS (
       SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'cause' AS relation
-      FROM events e WHERE e.agent_id=$1 AND e.id=$2
+      FROM events e WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND e.id=$2
       UNION ALL
       SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'derived' AS relation
       FROM events e WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND (e.causation_id=$3 OR ($4::text IS NOT NULL AND e.causation_id=$4))
@@ -469,7 +469,7 @@ export class DebugUiRepository {
 
   /** Read-only list of things an operator should inspect now. */
   async getFindings(agentId: string, limit = 100): Promise<FindingsData> {
-    const bounded = Math.min(Math.max(limit, 1), 500);
+    const bounded = Math.min(Math.max(limit, 1), 100);
     const [events, traceGaps, missingSnapshots, integrationFailures, deliveryFailures] = await Promise.all([
       this.listEvents(agentId, 500),
       this.listTraceGaps(agentId, bounded),
@@ -490,7 +490,7 @@ export class DebugUiRepository {
     for (const event of events) {
       const occurredAt = event.occurredAt;
       const summary = summaryText(event.observation);
-      const nonCoreTarget = ["concern-formation", "concern-due", "memory-update", "reflection", "person-review"].includes(event.internalKind ?? "");
+      const nonCoreTarget = ["memory-update", "reflection", "person-review"].includes(event.internalKind ?? "");
       if (event.failureReason !== null) {
         findings.push({ id: `run-failure:${event.runId ?? event.id}`, kind: "run-failure", title: "Run失敗", reason: event.failureReason, occurredAt, eventId: event.id, ...(event.runId === null ? {} : { runId: event.runId }), status: "failed" });
       } else if (event.status === "failed") {
@@ -558,8 +558,8 @@ export class DebugUiRepository {
         FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id
         WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.created_at>=now()-($2::int*interval '1 day') AND c.created_at<now()
         GROUP BY c.id,c.created_at)
-        SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "medianLifetimeHours",
-        COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "averageLifetimeHours" FROM c`, values),
+        SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (LEAST(COALESCE(deactivated_at,now()),now())-created_at))/3600),0)::float8 AS "medianLifetimeHours",
+        COALESCE(AVG(EXTRACT(EPOCH FROM (LEAST(COALESCE(deactivated_at,now()),now())-created_at))/3600),0)::float8 AS "averageLifetimeHours" FROM c`, values),
       windowQuery<QueryResultRow>(`WITH ordered AS (
         SELECT active_concern_id,LAG(active_concern_id) OVER (ORDER BY started_at,id) AS previous
         FROM agent_runs WHERE agent_id=$1 AND started_at>=now()-($2::int*interval '1 day') AND started_at<now())
