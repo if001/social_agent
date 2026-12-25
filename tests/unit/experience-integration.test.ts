@@ -78,7 +78,7 @@ describe("ExperienceIntegration", () => {
     expect(ExperienceIntegrationOutputSchema.safeParse({ ...base, memories: [{ ...base.memories[0], reason: "保存理由" }] }).success).toBe(false);
   });
 
-  it("FR-37: shares the ToolRegistry projection but gives Integration only explicit evidence", () => {
+  it("FR-37, FR-75: shares the ToolRegistry projection but gives Integration only explicit evidence", () => {
     const request = input();
     const body = "本文-".repeat(1_000);
     const tools = new ToolRegistry([

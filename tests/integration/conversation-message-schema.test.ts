@@ -8,7 +8,7 @@ describeDatabase("conversation message storage", () => {
   const database = createIntegrationDatabase();
   afterAll(async () => { await database.close(); });
 
-  it("AC-407: stores message identity, relation, conversation membership, and Agent processing separately", async () => {
+  it("NFR-12: stores message identity, relation, conversation membership, and Agent processing separately", async () => {
     await database.prepare();
     const tables = await database.pool.query<{ table_name: string; column_name: string }>(
       "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='app' AND table_name IN ('messages','message_relations','conversation_messages','message_processing','conversations') ORDER BY table_name,ordinal_position"

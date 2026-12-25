@@ -19,6 +19,23 @@ const row = (overrides: Record<string, unknown>) => ({
 });
 
 describe("FR-55, NFR-14: common RetrievalService", () => {
+  it("FR-74: retrieves Event projections with agent, time, kind, subject, keyword, and vector filters", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ event_id: "event-1", kind: "internal", content: "展示の予定を確認した", occurred_at: new Date("2026-01-02T00:00:00.000Z"), vector_rank: "1", keyword_rank: "2", subject_rank: "1" }] });
+    const service = new PostgresRetrievalService({ query } as unknown as Pool, new FakeEmbeddingProvider({ 展示: [1, 0] }, 2));
+    const events = await service.retrieveEvents({ agentId: "agent-a", query: "展示", subjectIds: ["subject-a"], kinds: ["internal"], occurredAfter: "2026-01-01T00:00:00.000Z", occurredBefore: "2026-01-03T00:00:00.000Z", limit: 99 });
+    expect(events).toEqual([{ id: "event-1", kind: "internal", content: "展示の予定を確認した", occurredAt: "2026-01-02T00:00:00.000Z", matchedBy: ["vector", "keyword", "subject", "recency"] }]);
+    const sql = query.mock.calls[0]?.[0] as string;
+    const params = query.mock.calls[0]?.[1] as unknown[];
+    expect(sql).toContain("FROM event_projections ep JOIN event_experiences x ON x.event_id=ep.event_id JOIN events e ON e.id=ep.event_id");
+    expect(sql).toContain("e.agent_id=$1");
+    expect(sql).toContain("e.kind=ANY($5::text[])");
+    expect(sql).toContain("e.occurred_at >= $6");
+    expect(sql).toContain("e.occurred_at <= $7");
+    expect(sql).toContain("subject_hits");
+    expect(sql).toContain("vector_rank");
+    expect(params).toEqual(["agent-a", "[1,0]", ["展示"], ["subject-a"], ["internal"], "2026-01-01T00:00:00.000Z", "2026-01-03T00:00:00.000Z", 16]);
+  });
+
   it("FR-55: reports vector, keyword, subject and recency signals for both stores", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [
       row({ source: "conversation", id: "m1", vector_rank: "1", keyword_rank: "2", subject_rank: "1" }),

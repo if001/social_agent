@@ -126,8 +126,8 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-71 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 古い順の16 Event Formation、既存Memory非複写、古い根拠による更新禁止 |
 | FR-72 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 再活性化理由と有限予算、局所クラスターだけを扱うReconciliation |
 | FR-73 | Unit, Integration | `tests/unit/memory-write-service.test.ts`, `tests/integration/persistence.test.ts` | kind別の維持・訂正・統合・分割、時系列の巻き戻し禁止 |
-| FR-74 | Unit, Integration | `tests/unit/retrieval-service.test.ts`, `tests/integration/persistence.test.ts` | Event projectionの所有権・時刻filterとhybrid ranking、正本Eventの保持 |
-| FR-46 | Unit | — | 共通の社会基盤、深さ、質問0件、機微の境界 |
+| FR-74 | Unit | `tests/unit/retrieval-service.test.ts` | Event projectionの所有権・時刻filterとhybrid ranking、正本Eventの保持 |
+| FR-46 | Unit | `tests/unit/agent-core-procedure.test.ts` | 共通の社会基盤、深さ、質問0件、機微の境界 |
 | FR-47 | Unit | `tests/unit/agent-core-procedure.test.ts` | Event skillの読み込み、skill_read、ルーティング |
 | FR-11 | Contract, Live | `tests/contract/agent-harness.contract.test.ts`, `tests/live/ollama-user-response.test.ts` | Deep Agents 本番経路 |
 | FR-12 | Contract, Evaluation | `tests/contract/agent-harness.contract.test.ts`, `tests/evaluation/evaluation-runner.test.ts` | flat schema と説明 |
@@ -157,7 +157,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-26 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/system/self-drive-autonomy.test.ts` | idleが探索modeを記録しないこと |
 | FR-27 | Unit, System | `tests/system/self-drive-autonomy.test.ts` | 具体対象への着地 |
 | FR-28 | Unit | `tests/unit/config-lifecycle.test.ts`, `tests/unit/scheduler.test.ts` | カタログ件数・重複・抽出 |
-| FR-66 | Unit | — | 自律Eventがユーザー文脈を必須とせず、個体状態・経験から話題を選ぶ指示 |
+| FR-66 | Unit | `tests/unit/agent-core-procedure.test.ts` | 自律Eventがユーザー文脈を必須とせず、個体状態・経験から話題を選ぶ指示 |
 | FR-29 | Unit | `tests/unit/memory-context.test.ts` | Recent Experience との重複排除 |
 | FR-30 | Unit, Contract | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts` | Recent Experience の内容 |
 | FR-31 | Integration | `tests/integration/persistence.test.ts` | Memory の生成・保存 |
@@ -196,7 +196,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-86 | Integration | `tests/integration/background-experience.test.ts` | 対象AgentのBackground Experienceだけを置換し、会話Memoryを保持する |
 | FR-87 | Unit | — | 自律探索のappraisalが前向きな感情へ丸めない |
 | FR-55 | Unit, Integration | `tests/unit/retrieval-service.test.ts`, `tests/integration/persistence.test.ts` | 共通rankingとadapter |
-| FR-56 | Unit, Contract | `tests/unit/memory-intent.test.ts`, `tests/contract/prediction-contracts.test.ts` | Memory kind限定、Patch/Concern経路 |
+| FR-56 | Unit | `tests/unit/memory-write-service.test.ts` | MemoryIntent targetをMemory kindに限定する |
 | FR-57 | Unit, Integration | `tests/unit/memory-write-service.test.ts`, `tests/integration/persistence.test.ts` | create/update/no-op、version、直接INSERT不在 |
 | FR-58 | System | `tests/system/memory-update-event.test.ts`, `tests/system/g3-event.test.ts` | 専用Handler、LLMなし、G3はMainAgentのrememberで適用 |
 | FR-59 | System | `tests/system/memory-update-event.test.ts`, `tests/system/g3-event.test.ts` | 優先順位、強制中断なし |
@@ -204,7 +204,13 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-61 | System, Integration | `tests/system/memory-update-event.test.ts`, `tests/integration/persistence.test.ts` | intentIndex冪等、部分commit禁止 |
 | FR-62 | Unit, Contract | `tests/contract/prediction-contracts.test.ts` | predictionContextの内容と所有権 |
 | FR-63 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | deadline、call予算、失敗時の継続 |
-| FR-64 | Contract, Unit | `tests/contract/prediction-contracts.test.ts`, `tests/unit/domain-contracts.test.ts` | 旧後処理の不在、単一MemoryWriteService |
+| FR-64 | Contract, System | `tests/contract/prediction-contracts.test.ts`, `tests/system/prediction-loop.test.ts` | 予測出力にMemory候補を含めないこと、予測Loopが独立して動くこと |
+| FR-67 | Unit | `tests/unit/agent-core-procedure.test.ts` | idleの未返信を待機理由にしないこと、Concern作成位置 |
+| FR-70 | Unit | `tests/unit/prediction-layer-prompt.test.ts`, `tests/unit/agent-core-procedure.test.ts` | futureProximity・Memoryフォロー・一度に一つの質問・Background Experience境界のprompt |
+| FR-75 | Unit | `tests/unit/experience-integration.test.ts` | Tool Resultの明示投影とEvent Experience根拠 |
+| FR-85 | Unit | `tests/unit/domain-contracts.test.ts` | Agent Core出力をActionに限定し、直接更新を拒否する |
+| FR-96 | Unit | `tests/unit/prediction-layer-prompt.test.ts` | G3 findingとhypothesisの区別、predictionContextの補助信号扱い |
+| FR-115 | Contract | `tests/contract/agent-core-prompt-view.test.ts` | boundedなprompt viewと完全Recordの非複写 |
 | FR-65 | Contract | `tests/contract/structured-output-description.test.ts` | 通常Ollama/DeepAgentのdescription付きJSON Schema |
 
 ### Non-functional requirements

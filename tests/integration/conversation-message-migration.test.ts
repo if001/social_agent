@@ -11,7 +11,7 @@ describeDatabase("conversation message migration", () => {
   const database = createIntegrationDatabase();
   afterAll(async () => { await database.close(); });
 
-  it("AC-407: backfills legacy message rows, relations, processing, membership, and Conversation roots", async () => {
+  it("NFR-12: backfills legacy message rows, relations, processing, membership, and Conversation roots", async () => {
     await database.prepare();
     const schema = `migration_${randomUUID().replaceAll("-", "")}`;
     const migration = (await readFile(resolve(process.cwd(), "drizzle/0101_conversation_message_model.sql"), "utf8")).replaceAll('"app".', `"${schema}".`);

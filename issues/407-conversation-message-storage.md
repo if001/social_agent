@@ -62,7 +62,7 @@ Issue 406の要件・設計更新に依存する。
 - FR-94: 返信relationからConversationを解決できる。
 - FR-125: Conversation rootと所属メッセージを保存できる。
 - NFR-12: 同一メッセージが複数Agentのrecordとして重複nodeにならず、返信relationが1つだけ保存される。
-- AC-407: schema、migration backfill、既存データ変換、reset-runtime。
+- FR-125, NFR-12: schema、migration backfill、既存データ変換、reset-runtime。
 
 ## 実装メモ
 

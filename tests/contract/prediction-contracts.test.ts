@@ -11,9 +11,10 @@ const output = {
 };
 
 describe("FR-48, FR-49, FR-50: prediction contracts", () => {
-  it("FR-49, FR-50, FR-83: parses prediction and evaluation without persistent Memory candidates", () => {
+  it("FR-49, FR-50, FR-64, FR-83: parses prediction and evaluation without persistent Memory candidates", () => {
     expect(PredictionOutputSchema.parse(output).predictions.g1.candidates[0]?.content).toBe("技術の話を続ける");
     expect(PredictionOutputSchema.safeParse({ ...output, feeling: "嬉しい" }).success).toBe(false);
+    expect(PredictionOutputSchema.safeParse({ ...output, memoryCandidates: [] }).success).toBe(false);
     expect(PredictionOutputSchema.safeParse({ ...output, predictionEvaluations: [{ ...output.predictionEvaluations[0], surprise: 0.5 }] }).success).toBe(false);
   });
 

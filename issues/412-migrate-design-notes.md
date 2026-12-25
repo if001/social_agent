@@ -110,6 +110,6 @@ Issue 411でD1の実装設計と予測設計をD2 designへ移し、C-IDをOV-ID
 - 各文書に要件との関係を追加した。REQUIREMENTSの本文とIDは変更していない。
 - 移行元を参照する現在の文書のパスを新しい文書へ更新した。
 - 相対リンクの欠損は0件。
-- `trace_check.py`: ERROR 3件（AC-147、AC-195、AC-407）、WARN 15件。Issue 411時点と同じ件数で、変更前からある。
+- `trace_check.py`: ERROR 3件、WARN 15件。Issue 411時点と同じ件数で、変更前からある。
 - 旧用語、旧schema、実装履歴と現在の要件の整合は後続Issueで扱う。
 - 独立レビューはアカウント上限のため実行できず、自己確認の記録を`docs/work/reviews/2026-12-22-issue-412.md`に残した。

@@ -1738,7 +1738,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
-  it("AC-195: restores missing idle and reflection schedules without moving existing due times", async () => {
+  it("FR-39: restores missing idle and reflection schedules without moving existing due times", async () => {
     const agentId = "schedule-recovery-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
     await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);

@@ -25,4 +25,20 @@ describe("hierarchical prediction prompts", () => {
     expect(desireSelectorSystemPrompt).toContain("reconsideration.target=previous-response");
     expect(desireSelectorSystemPrompt).toContain("reconsideration.stale=true");
   });
+
+  it("FR-70: keeps user-context and Background Experience boundaries in the prediction prompts", () => {
+    expect(predictionSystemPrompt).toContain("現在のユーザーをBackground Experienceの登場人物にしない");
+    expect(desireSelectorSystemPrompt).toContain("unknownは「まだ知らない」であり、質問義務ではない");
+    expect(desireSelectorSystemPrompt).toContain("stable=falseの間");
+    expect(desireSelectorSystemPrompt).toContain("futureProximity: 次の予定の接近");
+    expect(desireSelectorSystemPrompt).toContain("memoriesに予定・結果不明・変化のhookがあれば、フォローアップを候補にする");
+  });
+
+  it("FR-96: distinguishes G3 findings from hypotheses and uses predictionContext as an auxiliary signal", () => {
+    expect(g3SystemPrompt).toContain("findings: 取得済み根拠から確認できた情報");
+    expect(g3SystemPrompt).toContain("hypotheses: findingから導く未確定の解釈又は次に確かめたい仮説");
+    expect(desireSelectorSystemPrompt).toContain("predictionContextで不確実性、訂正、検証の必要性を調整する");
+    expect(desireSelectorSystemPrompt).toContain("G3 finding: 確認済み事実としてverify / understandへ反映する");
+  });
+
 });
