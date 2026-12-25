@@ -1,6 +1,6 @@
 # Debug UI 設計
 
-この文書は、Debug UI の目標設計である。Issue 429で設計した内容をIssue 430で実装した。残る未実装の差分は[実装状況](#9-実装状況)に記録する。
+この文書は、Debug UI の目標設計である。本文の改善案は実装済みである。残る未実装の差分は[実装状況](#9-実装状況)に記録する。
 
 ## 1. 目的
 
@@ -691,7 +691,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 
 ## 9. 実装状況
 
-この設計は、Issue 429で採用した改善案を含む。Issue 430でその大部分を実装した。残る差分と実装済みの内容を以下に記録する。
+この設計は採用した改善案を含む。その大部分を実装した。残る差分と実装済みの内容を以下に記録する。
 
 ### 9.1 残っている差分
 
@@ -746,15 +746,3 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - NFR-12
 - AC-27
 - ADR-9
-- [Issue 145](../../issues/145-debug-ui-event-decision-changes-following.md)
-- [Issue 146](../../issues/146-debug-ui-event-flow-alignment.md)
-- [Issue 147](../../issues/147-debug-ui-redesign.md)
-- [Issue 148](../../issues/148-debug-ui-commit-vs-post-process.md)
-- [Issue 149](../../issues/149-debug-ui-merge-commit-step.md)
-- [Issue 150](../../issues/150-debug-ui-human-readable-summaries.md)
-- [Issue 151](../../issues/151-debug-ui-summary-helpers.md)
-- [Issue 152](../../issues/152-debug-ui-event-purpose-helper.md)
-- [Issue 427](../../issues/427-debug-ui-page-panel-design.md)
-- [Issue 428](../../issues/428-d1-conversation-goal-model-cleanup.md)
-- [Issue 429](../../issues/429-debug-ui-usability-design.md)
-- [Issue 430](../../issues/430-debug-ui-usability-implementation.md)
