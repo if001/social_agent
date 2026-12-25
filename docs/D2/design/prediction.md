@@ -2,7 +2,7 @@
 
 ## 位置づけ
 
-本書は個体としてのAgentにおける予測処理を定める。予測はFeeling、Desire、Actionを直接
+本書は個体としてのAgentにおける予測処理を定める。予測は感情評価、Desire、Actionを直接
 決めない。相手との経験に対する予想とずれを、Agentが必要な時だけ判断材料にする補助信号
 である。
 
@@ -14,7 +14,7 @@
 - D-14：予測、観測、観測後の解釈を時点で区別する。
 - D-15：G1/G2は一回の追加LLM callで予測、評価、G3要否だけを返し、Memory候補、subject、Record IDは返さない。
 - D-16：予測は少数候補と離散的期待度で表し、校正済み確率にしない。
-- D-17：評価は候補との一致、意外性、解釈、不確実性を区別し、Feelingではない。
+- D-17：評価は候補との一致、意外性、解釈、不確実性を区別し、感情評価ではない。
 - D-18：G1/G2はMemory更新を決めない。通常EventとG3結果の経験はExperience Integration、ReflectionのMemoryはMemoryUpdateHandlerが扱う。
 - D-19：G1/G2は理由付きでG3の必要性を判断し、Runtimeが低優先度Taskを作る。
 - D-20：G3はMainAgentとは別のDeep Agentであり、共通Retrieval Toolを使う。
@@ -26,7 +26,7 @@
 - D-26：背景経験は起動時YAML投入でのみ置換する。
 - D-27：背景経験と会話Memoryは共通Retrievalで検索する。
 - D-28：背景経験を現在の相手の属性・共有経験へ転用しない。
-- D-29：予測誤差はFeeling、Desire、Actionの材料になり得るが、迎合、信念更新、発話を強制しない。
+- D-29：予測誤差は感情評価、Desire、Actionの材料になり得るが、迎合、信念更新、発話を強制しない。
 - D-30：Common GroundはMemoryの`common-ground` kindで表す。
 - D-31：Prediction、評価、G3 Taskと結果は監査可能に保存する。
 - D-32：predictionContextはAgentとsubjectに所有され、Context budget内に収める。
@@ -43,7 +43,7 @@
 - D-43：predictionContextには同subjectの前回Prediction、前回Action、評価、G3要約、Memory候補だけを置く。
 - D-44：通常応答とG3再判断後のMemoryはExperience Integration、Reflection Memoryはmemory-updateが確定する。
 - D-45：Reflection対象は独立に再試行できる。
-- D-46：Feelingを確定するのはMainAgentだけである。
+- D-46：感情評価を確定するのはMainAgentだけである。
 - D-47：MemoryIntentのtargetはMemory kindだけで、G3はMemoryIntentを出力しない。
 - D-48：MemoryWriteServiceはAgent単位の直列化、version、冪等性を保証する。
 - D-49：ReflectionはMemory後にRelationship、Concern、Selfを更新する。
@@ -57,7 +57,7 @@
 direct message(subject S)
   → Context Builder: Sの前回Prediction / 前回Action / 評価を取得
   → Desire Selector: Desire
-  → MainAgent: Feeling / Action
+  → MainAgent: 感情評価 / Action
   → commit
   → G1/G2: 前回Predictionを今回観測と照合し、次発話を予測
   → 必要時 G3 Task
@@ -76,8 +76,8 @@ RunのAction、限定された関連Memoryである。今回のMainAgent Action�
 出力は各G1/G2で最大1件の`predictions`、層ごとの`predictionEvaluations`、任意の
 `investigation.reason`だけを持つ。評価は`match`、`surprise`、`interpretation`へ縮小し、
 `investigation`がある時だけG3を起動する。
-G1/G2はFeeling、Meaning、Memory候補、観測候補、subject ID、根拠Record IDを出力しない。
-評価はMainAgentへの補助信号であり、Feeling、発話、保存を義務付けない。
+G1/G2は感情評価、Meaning、Memory候補、観測候補、subject ID、根拠Record IDを出力しない。
+評価はMainAgentへの補助信号であり、感情評価、発話、保存を義務付けない。
 
 ## G3
 
@@ -85,12 +85,12 @@ G3は予測誤差又は解釈の不確実性を深掘りする。必要なMemory
 Toolで取得する。findingは取得済み根拠に基づく情報、hypothesisは未確定の解釈である。
 Runtimeは結果を`prediction-g3-result` Eventとして通常Agent Loopへ渡す。MainAgentは現在の
 Observation、Self、Memory、Concern、Relationshipに照らして使うかを決め、発話、保存、
-Feelingを義務付けない。Experience Integrationだけが確定Eventから長期Memory候補を形成する。
+感情評価を義務付けない。Experience Integrationだけが確定Eventから長期Memory候補を形成する。
 
 ## 検証
 
 - 同subjectのPredictionだけがG1/G2とDesire SelectorのContextへ入る。
-- G1/G2がFeelingやMemory候補を出力しない。
+- G1/G2が感情評価やMemory候補を出力しない。
 - G3が通常Loopを通り、発話しない成功を許す。
 - findingとhypothesisを事実と未確定解釈として区別する。
 - deadline、call予算、retryが通常会話を妨げない。

@@ -190,7 +190,7 @@ wModel:    0.40
 ```
 
 値はbot / embedding modelごとに変更可能。
-MoodはDesire Selectorのintention選択で反映し、
+作動感情EpisodeはDesire Selectorのintention選択で反映し、
 Drive scoreへ直接混ぜない。
 
 ## Attention候補
@@ -411,7 +411,7 @@ emotionalStyle → character / communicationStyle
 identity       → personaとaspectで表現
 ```
 
-予定・個別Event・Task・Mood・Desire・Concern・
+予定・個別Event・Task・EmotionEpisode・Desire・Concern・
 関係の変化履歴は持たない。
 
 ### 更新
@@ -1038,7 +1038,7 @@ Continuous Driveの`personCoverage`は、AttentionWeightsの`wBreadth`、`wDepth
 | `PostgresPersonKnowingProfileService.compute` | observerAgentId、subjectId | PersonKnowingProfileComputation。profile、basicGaps、nameDeficit、personCoverage、topic数、cluster数を含む | PersonBasicKnowledge、person_models、person_topic_clustersを読む |
 | `computeContinuousDrive` | PersonKnowingProfile、nameDeficit、AttentionWeights | 各score、basicRamp、各deficit | ContextLoader |
 | `buildContinuousDriveCandidates` | profile、nameDeficit、basicFields、person-depth labels、Concern、AttentionWeights | 上位3件のAttentionCandidate | Desire Selector |
-| `DesireSelector.select` | AgentCoreInput。Event、PersonKnowingProfile、PersonBasicKnowledge、otherPersonModels、AttentionCandidate、Concern、Memory、Mood | AgentDesire、desirePolicy、expressionPolicy | Agent Core |
+| `DesireSelector.select` | AgentCoreInput。Event、PersonKnowingProfile、PersonBasicKnowledge、otherPersonModels、AttentionCandidate、Concern、Memory、EmotionEpisode | AgentDesire、desirePolicy、expressionPolicy | Agent Core |
 | `AgentCore` | AgentCorePromptView。Event、currentSelf、Desire、desirePolicy、expressionPolicy、persona、personBasicValues、histories、constraints | ActionまたはResponse | Event、Outbox |
 | `MemoryWriteService.apply` | MemoryIntent、subject、Event evidence、embedding | MemoryWriteResult、Memory、memory_subject、memory_mutation | Memory保存 |
 | `PostgresMemoryTopicAssignmentService` | Memory IDまたはagentId | 割り当て件数 | Memory、person_topic_clusters、person_topic_assignments |
