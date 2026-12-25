@@ -51,6 +51,8 @@ describeDatabase("Debug UI repository", () => {
     expect(metrics?.memory.total).toBe(0);
     expect(metrics?.autonomy.idle).toBe(0);
     expect(metrics?.autonomy).toMatchObject({ engage: 0, ignore: 0, engageRespond: 0, engageNoAction: 0 });
+    expect(metrics?.previous).toBeDefined();
+    expect(metrics?.previous?.concern).toMatchObject({ total: expect.any(Number) });
   });
 
   it("NFR-12: shows PersonBasicKnowledge evidence Memory and active Concern keep count", async () => {
@@ -76,6 +78,10 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3 / 1.1, nameDeficit: 0, personModelCoverage: 0 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 1 - 0.14 / 1.1, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
     expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す" });
+    expect(overview?.agent.selfProvenance).toMatchObject({ character: expect.any(Object) });
+    expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({
+      evidenceMemories: expect.arrayContaining([expect.objectContaining({ evidenceEventIds: expect.anything() })])
+    }));
     expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
     const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
     expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
@@ -98,5 +104,21 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.agent.id).toBe("debug-agent");
     expect(trace?.event.id).toBe("debug-event");
     expect(trace?.run?.id).toBe("debug-run");
+  });
+
+  it("NFR-12: adds previous-period metrics, related Events, and Findings from read-only queries", async () => {
+    const at = new Date("2026-12-05T00:00:00.000Z");
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,correlation_id,causation_id,occurred_at) VALUES ('related-root','debug-agent','internal','{\"summary\":\"root\"}','test','completed','debug-related-correlation',NULL,$1),('related-child','debug-agent','internal','{\"summary\":\"child\"}','test','completed','debug-related-child', 'related-root',$1),('related-peer','debug-agent','message-received','{\"summary\":\"peer\"}','test','completed','debug-related-correlation',NULL,$1)", [at]);
+    const trace = await repository.getEventTrace("debug-agent", "related-root");
+    expect(trace?.relatedEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "related-child", relation: "derived" }),
+      expect.objectContaining({ id: "related-peer", relation: "same-correlation" })
+    ]));
+
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-failed','debug-agent','internal','{\"summary\":\"failed event\"}','test','failed',$1)", [at]);
+    await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at,failure_reason) VALUES ('findings-run','debug-agent','findings-failed',1,$1,$1,'test failure')", [at]);
+    const findings = await repository.getFindings("debug-agent", 200);
+    expect(findings.items).toContainEqual(expect.objectContaining({ kind: "run-failure", eventId: "findings-failed", reason: "test failure" }));
+    expect(findings.items).toContainEqual(expect.objectContaining({ kind: "missing-snapshot" }));
   });
 });

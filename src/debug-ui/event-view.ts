@@ -60,4 +60,55 @@ export function eventPostProcessView(detail: Detail): Row {
   };
 }
 
-export const eventViewScript = [rows, text, count, eventSpeakerView, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView].map((fn) => fn.toString()).join("\n");
+
+/** Outcome-first Event header: what happened, what changed, and what needs attention. */
+export function eventOutcomeView(detail: Detail): Row {
+  const event = detail.event as Row;
+  const run = detail.run as Row | undefined;
+  const gate = detail.observationGate as Row | undefined;
+  const route = detail.conversationRouteDecision as Row | undefined;
+  const result = run?.result as Row | undefined;
+  const action = result?.output && typeof result.output === "object" ? (result.output as Row).action as Row | undefined : undefined;
+  const observation = event.observation as Row | undefined;
+  const content = observation?.content as Row | undefined;
+  const targetKind = text(content?.targetKind, text(event.internalKind));
+  const runtimeTarget = event.kind === "internal" ? targetKind : "";
+  const nonCore = ["concern-formation", "concern-due", "memory-update", "reflection", "person-review"].includes(runtimeTarget);
+  const gateIgnored = gate?.decision === "ignore";
+  const failureReason = typeof run?.failureReason === "string" ? run.failureReason : undefined;
+  const failed = failureReason !== undefined && failureReason.trim() !== "";
+  let status = text(event.status);
+  if (gateIgnored || status === "ignored") status = "無視";
+  else if (failed || status === "failed") status = "失敗";
+  else if (status === "processing") status = "処理中";
+  else if (run?.finishedAt !== undefined && run.finishedAt !== null || status === "completed") status = "完了";
+  else if (run === undefined) status = nonCore ? "判断なし" : "Runなし";
+  const post = eventPostProcessView(detail);
+  const postRuns = post.experienceIntegration as Row;
+  const postFailures = rows(postRuns.runs).filter((item) => typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const g3Failures = rows(post.g3Tasks).filter((item) => typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const issues: string[] = [];
+  if (typeof gate?.failureReason === "string" && gate.failureReason.trim() !== "") issues.push(`Observation Gate: ${gate.failureReason}`);
+  if (typeof route?.failureReason === "string" && route.failureReason.trim() !== "") issues.push(`Conversation route: ${route.failureReason}`);
+  if (failed) issues.push(`Run: ${failureReason}`);
+  else if (event.status === "failed") issues.push("Event failed");
+  if (event.status === "processing") issues.push("処理中");
+  if (run === undefined && !nonCore && !gateIgnored && event.status !== "ignored") issues.push("Agent Runなし");
+  if (run !== undefined && (run.inputSnapshot === undefined || run.inputSnapshot === null)) issues.push("保存断面なし");
+  if (postFailures > 0) issues.push(`Experience Integration失敗 ${String(postFailures)}件`);
+  if (g3Failures > 0) issues.push(`G3失敗 ${String(g3Failures)}件`);
+  return {
+    status, actionType: text(action?.type, "なし"), hasRun: run !== undefined, runtimeOnly: runtimeTarget, nonCore,
+    changes: {
+      stateChanges: rows(detail.stateChanges).length,
+      memoryMutations: rows(detail.memoryMutations).length,
+      outbox: rows(detail.outbox).length,
+      concernLifecycle: rows(post.concernLifecycle).length,
+      derivedEvents: rows(detail.derivedEvents).length,
+      predictions: rows(detail.predictions).length
+    },
+    postFailures, issues
+  };
+}
+
+export const eventViewScript = [rows, text, count, eventSpeakerView, eventCommitView, selectedConcernView, eventDecisionView, eventPostProcessView, eventOutcomeView].map((fn) => fn.toString()).join("\n");
