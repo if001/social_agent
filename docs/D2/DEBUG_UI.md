@@ -49,7 +49,8 @@ PostgreSQL (app schema)
 
 | Method | Path | 内容 |
 |---|---|---|
-| GET | `/` | Debug UI HTML |
+| GET | `/` | Agent選択のHTML |
+| GET | `/agents/**` | 共通shellのHTML |
 | GET | `/api/agents` | Agent 一覧 |
 | GET | `/api/agents/:agentId` | Agent overview |
 | GET | `/api/agents/:agentId/metrics` | SQL 集計指標 |
@@ -64,238 +65,367 @@ PostgreSQL (app schema)
 | GET | `/api/agents/:agentId/background-experiences` | Background Experience |
 | GET | `/api/agents/:agentId/g3` | G3 task |
 
-- `limit` query は正の整数だけを受け付ける。
-- 未知の Agent / Event / Run は 404。
-- query 例外は 500 と JSON error。
+- `limit`は省略または不正値なら50。Eventは最大500件、その他は最大100件を返す。
+- `days`は省略または不正値なら30。1〜365に丸める。
+- 未知のAgentのoverview・metrics、未知のEvent・Run詳細は404。一覧APIは未知のAgentでも空配列を返す。
+- query例外は500とJSON error。
+- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`だけである。
+- `runs`、`memories`、`background-experiences`、`trace-gaps`の専用APIは画面から呼ばれていない。
+- `predictions`、`memory-updates`、`g3`の専用APIも画面からは呼ばれていない。ただし、Event詳細はEvent traceに含まれるprediction / predictionEvaluation / G3 task / memoryMutationを表示する。
 
 ### 3.2 データ所有
 
 Debug UI は対象 Agent のデータだけを表示する。
 Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条件付きで取得する。
 
-## 4. 画面構成
+## 4. 共通シェル
 
-### 4.0 ページとルーティング
+### 4.1 ページとルーティング
 
-```text
-/                          Agent 選択
-/agents/:id/timeline       Event タイムライン
-/agents/:id/events/:eventId Event 詳細
-/agents/:id/conversations  Conversation 一覧・Tree・Idle Gate
-/agents/:id/state          Self / State / Reflection
-/agents/:id/metrics        コンセプト観測用のSQL集計
-```
+| Path | 画面 |
+|---|---|
+| `/` | Agent 選択 |
+| `/agents/:agentId` | Event Timeline |
+| `/agents/:agentId/timeline` | Event Timeline |
+| `/agents/:agentId/events/:eventId` | Event 詳細 |
+| `/agents/:agentId/conversations` | Conversations |
+| `/agents/:agentId/state` | State |
+| `/agents/:agentId/metrics` | Metrics |
 
-History API を使い、back / reload でも同じページへ戻る。
-`/agents/:id` は timeline として扱う。
+- `/agents/:agentId`はtimelineとして扱う。
+- History APIを使い、back / forwardとreloadで同じ画面へ戻る。
+- Event詳細はTimelineの行から開く。
+- すべての画面は同じHTML shellを使う。
 
-ヘッダー:
+### 4.2 ヘッダー
 
-- Agent 選択
-- Timeline / Conversations / State の nav
-- 更新
-- 最終更新 / error
+- Agent選択: `/api/agents`のAgent IDを選択肢に表示する。変更するとtimelineへ移動する。
+- ナビゲーション: Agent選択後にTimeline / Conversations / State / Metricsを表示する。
+- 更新: 画面の取得データを読み直す。
+- status: 読み込み失敗時に「失敗: ...」を表示する。最終更新時刻は表示しない。
 
-### 4.1 Timeline
+### 4.3 共通の表示形式
 
-- kind / status filter（無視を含む）
-- Event 一覧（直近500件）
-  - 発生時刻
-  - Event kind
-  - 話者（message-received と legacy user-message だけに表示。peerName を優先し、未解決時は observation.actor.id へ退避する。非メッセージEventは「—」）
-  - 処理担当（そのEventを所有・処理するAgent ID。話者とは別に表示する）
-  - source
-  - 概要
-  - Desire / Action
-  - 状態
-- 行クリックで Event 詳細へ
-- 上部に4段階の処理フローを表示
-  1. Event 発生
-  2. Agent Core 前処理
-  3. Agent Core（Tool・評価・Action・Commit）
-  4. Core後処理
+- 画面はパネルの集合で構成する。
+- パネルは見出し、要約、必要な場合だけ「詳細を表示」を持つ。
+- 「詳細を表示」には、そのパネルへ渡されたデータのraw JSONを表示する。
+- 値がない場合は`—`、項目がない場合は「なし」と表示する。
+- 時刻はAsia/Tokyoの`YYYY/MM/DD HH:mm:ss JST`で表示する。
+- 欠損値やHTMLをそのまま埋め込まず、HTML escapeする。
+- 画面の初期表示は「読み込み中…」、失敗時はErrorパネルとstatusのエラー文で示す。
 
-### 4.2 Event 詳細
+## 5. ページとパネル
 
-4ステップで表示する。
+### 5.1 Agent 選択（`/`）
 
-#### 1. Event 発生
+パネル「Agent を選択」を表示する。説明文だけを表示し、Agentの集計やStateは表示しない。
 
-- 1-1. Event の役割・Concern 経路
-- 1-2. 発火した Event
+ヘッダーのAgent選択からAgentを選ぶと、選んだAgentのtimelineへ移動する。
 
-#### 2. Agent Core 前処理
+### 5.2 Event Timeline（`/agents/:agentId`、`/agents/:agentId/timeline`）
 
-- 2-1. 受信 / Observation Gate
-- 2-3. Idle Conversation Gate
-- 2-4. 判断入力（Run 開始時の保存断面）
+ページ上部に処理フローを5段階で表示する。
 
-#### 3. Agent Core
+1. Event: 受信・観測
+2. Gate / Conversation: 扱い・会話目的
+3. Desire Selector: 入力・Desire・Policy
+4. Agent Core: Tool・Action・Emotions
+5. Core後処理: Lifecycle・Integration・配送
 
-- 3-1. Tool 実行
-- 3-2. 評価・Desire・Action
+パネル「Event Timeline」を表示する。Eventは最大500件を取得し、フィルタは取得済み集合に適用する。
+
+#### フィルタ
+
+| 対象 | 内容 |
+|---|---|
+| Kind | `all`と、Eventごとの`kind / internal targetKind`の組 |
+| Status | `all`と、後述の表示status |
+| 件数 | フィルタ後の件数 / 全件数 |
+
+#### 一覧の列
+
+| 列 | 表示 |
+|---|---|
+| 発生 | Eventの`occurredAt` |
+| Event | Event kind。internal targetKindがあれば`kind / target` |
+| 話者 | message-receivedとlegacy user-messageだけに表示する。`observation.content.peerName`、なければ`observation.actor.id`、なければ`—` |
+| 処理担当 | そのEventを所有・処理する`agentId` |
+| Source | `event.source` |
+| 概要 | `observation.summary`。なければ`observation.content.reason`。なければ「要約なし」 |
+| Desire / Action | Runの結果のDesire（focus / intention）とAction（type。respondならcontent先頭80文字） |
+| Conversation | Conversation status。`active`または`inactive`のbadge。対象外は`—` |
+| 状態 | 後述の表示status |
+
+- 行クリックでそのEventの詳細へ移動する。
+- 一覧のページングはなく、直近500件より前は表示しない。
+- kindとstatusのフィルタはクライアント側で行う。
+
+### 5.3 Event 詳細（`/agents/:agentId/events/:eventId`）
+
+`GET /api/agents/:agentId/events/:eventId`のtraceと、timelineのEvent一覧を使う。
+
+#### ヘッダー
+
+- Breadcrumb: Timeline / Eventの発生時刻
+- 見出し: Event kindとinternal targetKind
+- At a glance: 話者、処理担当、Desire、DesirePolicy、Action、Focused concerns件数、Concern lifecycle件数、Post failures件数
+  - Actionはtypeだけを表示する
+  - Desireは`focus / intention`、ない場合は「なし」
+  - Post failuresはExperience IntegrationのrunのうちfailureReasonがある件数
+- Eventの概要とID
+- timeline上で隣のEventへの移動リンク
+- 1から5のステップへの移動
+
+At a glanceの話者と処理担当は、Event発話者とEvent処理担当を混同しないように別項目にする。
+
+#### Step 1: Event 発生
+
+- **Eventの役割・Concern経路**
+  - Event、目的、理由、対象
+  - 目的は`internalKind`または`observation.content.targetKind`の値で決める
+  - 理由は`observation.content.reason`、なければ概要
+  - 対象は`observation.content.targetId`、なければ`—`
+- **発火した Event**
+  - Kind、発生時刻、Source、状態、概要
+
+#### Step 2: Gate
+
+- **受信 / Observation Gate**
+  - 判断badge、理由、model calls、retrieval count
+  - ない場合は「Observation Gate なし」
+- **Idle Conversation Gate**
+  - 判断badge、peer、理由、model calls
+  - ない場合は「Idle Gate なし」
+
+#### Step 3: Desire Selector
+
+`internal` Eventの`targetKind`が`concern-formation`または`concern-due`の場合は、通常の入力・出力パネルの代わりに「Runtime専用分岐」を表示する。
+
+Runtime専用分岐:
+
+- Event branch
+- このステップの層: 実行なし
+- 理由: Agent Coreを通らずRuntimeが専用処理を実行する
+- 合成Actionのtype
+
+通常のEventでは次のパネルを表示する。
+
+- **Desire Selector 入力**
+  - Eventの概要
+  - currentConcern（activeなConcernのfocusとmotiveKinds）
+  - histories（件数と直近6件のrole / content / 時刻）
+  - attentionCandidates（kind、label、score、reason）
+  - personKnowingProfile（basic / breadth / depth / model）
+  - character、values、communicationStyle、boundaries
+  - relationships（description）
+  - emotionEpisodes件数
+  - 詳細は`snapshot.selectorInput`、なければsnapshotそのもの
+- **Desire Selector 出力**
+  - focus、intention、desirePolicy
+  - 詳細はDesireオブジェクト
+- **Agent Core 入力**
+  - desire、desirePolicy、Eventの概要、histories件数
+  - 詳細は`snapshot.agentCoreInput`、なければsnapshotそのもの
+
+保存断面がない場合は、Desire Selector / Agent Core入力のパネルを1つにまとめる。Desire Selector 出力パネルは引き続き表示する。入力パネルには次を表示する。
+
+- Runがない: 「このEventには Agent Run がありません。」
+- 旧RunでinputSnapshotがない: 「この履歴は入力スナップショット導入前です。」
+- その他: 「保存断面なし」
+
+#### Step 4: Agent Core
+
+Step3と同じく、Runtime専用分岐のEventでは「Runtime専用分岐」を表示する。通常のEventでは次のパネルを表示する。
+
+- **Tool 実行**
+  - Tool名、成功/失敗、Errorの一覧
+  - Tool実行がない場合は「Tool 実行なし」
+- **Agent Core 出力**
   - Selected Concern
-  - Feeling
-  - Desire
-  - Action
-- 3-3. Commit（内部処理）
-  - status
+  - Emotions（emotionと強度）
+  - Emotion resolutions（解消したemotion）
+  - Action（respondはtype / content / recipient、no-external-actionはtype / reason）
+  - failureReason（ある場合）
+- **Commit（内部処理）**
+  - Event status
   - Run ID
-  - Outbox 作成数
-  - Mood / focused Concern の即時結果
+  - 作成したOutbox件数
+  - focused Concern件数
 
-#### 4. Core後処理
+#### Step 5: Core後処理
 
-- 4-1. ConcernLifecycle
-- 4-2. Experience Integration
-- 4-3. 配送
-- 4-4. 派生 Event
-- 4-5. 予測 / G3
-- 4-6. Scheduled Task
+- **Experience Integration**
+  - 各runのstatus
+  - Memory mutationのoperation別件数
+  - 詳細はexperienceIntegrationsとmemoryMutations
+- **ConcernLifecycle結果**
+  - keepReviewCount
+  - Concern activity（kind、direction、focusまたはconcernId、reason）
+  - 詳細はすべてのconcernActivities
+- **配送**
+  - Outboxごとのstatus、attempt、destination
+- **派生 Event**
+  - 派生Eventのkind、summary、status
+- **予測 / G3**
+  - predictions件数、predictionEvaluations件数、G3 task件数
+  - G3 taskのphase、status、findings / hypotheses件数、failureReason
+  - 詳細はpredictions、predictionEvaluations、g3Tasks
+- **Scheduled Task**
+  - instruction、status、executeAt
+  - 詳細はscheduledTasks
 
-Event header に At a glance と前後 Event 移動を置く。At a glance には話者（peerName優先、未解決時は監査actor ID、非メッセージEventは「—」）と処理担当Agentを、Event発話者とEvent処理担当の混同を避けるために別項目で表示する。
+### 5.4 Conversations（`/agents/:agentId/conversations`）
 
-### 4.3 Conversations
+`GET /api/agents/:agentId`のoverviewだけを使う。Conversationsの総数などは、overviewが返す最大100件のConversationを対象にする。
 
-- Conversation Tree
-  - メッセージ単位のnodeと`message_relations`のreply親子
-  - Conversation rootと返信ツリーrootの区別
-  - 親不明 root
-  - message から Event 詳細へ
-  - 10スレッドごとのページング
-- active Conversation数
-  - bot-botのみを数える
-  - user-botは参考表示として分け、active Conversation数に含めない
-- Idle Conversation Gate の判断履歴
+#### Conversations
 
-### 4.4 Metrics
+- 総数
+- active Conversation（bot-bot）
+- active user-bot
+- active other
+- inactive
+- 詳細はconversations
 
-読み取り専用のSQL集計だけを表示する。LLM評価はまだ行わない。
+#### Conversation Tree
 
-- Concern
-  - active / total
-  - 切替回数
-  - 作成・派生数（created + derived）
-  - 終了数
-  - 寿命の中央値・平均
-  - 終了理由
-  - motiveKinds
-  - focus長
-- Mood
-  - 現在のMood
-  - Mood変化回数
-  - Feelingの回数・平均強度
-- Conversation
-  - active / inactive
-  - active Conversation数（bot-botのみ）
-  - user-main（active / total）
-  - peer（active / total）
-  - other
-  - 平均メッセージ数・turn数・時間
-  - 重複active thread
-  - no-external-action
-- Self / Reflection
-  - Reflection実行・成功・失敗
-  - SelfChange数・対象
-  - Relationship更新はSelfChange recordから集計
-  - state_changes
-- Memory / Relationship
-  - Memory総数・期間内件数
-  - kind / perspective
-  - Relationship subjects・更新数
-- 自律性 / Event
-  - Event kind / internal target
-  - idle数・idle応答率
-  - Observation Gate
-    - engage / ignore
-    - engage → respond
-    - engage → no-external-action
-  - Scheduled Task
+- `message_relations`の返信edgeをたどり、メッセージ単位のnodeでツリーを作る
+- 同じexternal messageはAgentごとに複数nodeにせず、メッセージのnodeへ処理記録を集約する
+- 1ページ10スレッド。前ページ、次ページ、ページ番号、thread総数を表示する
+- 1 nodeに、speakerIdまたはprocessingAgent、createdAt、Conversation status、Conversation root badge、親不明root badge、本文を表示する
+- 本文がない場合は「（本文なし）」
+- conversation rootと返信ツリーのrootを区別する
+- 各処理記録について、処理AgentのEvent詳細とrun IDへの導線を表示する
+- 親が保存前・取得範囲外・削除済みのmessageは親不明rootとする
 
-期間は7 / 30 / 90日を切り替えられる。
-ツール失敗率と品質・安全指標は表示しない。
+#### Idle Conversation Gate
 
-### 4.5 State
+最新5件を、時刻、判断、peer、理由の表で表示する。
 
-- Self / Mood
-  - character / values / communicationStyle / boundaries（selfのperson_models）
-  - commitments（agent_states）
-  - Mood
-- active Concern
-- Relationship（otherのperson_modelsから生成したsubjectと説明）
-- Reflection
-- Reflector attempts
-- Memory batch
-- Evidence resolution
-- PersonBasicKnowledge
-- PersonKnowingProfile
-  - basicCoverage / topicBreadth / topicDepth / personModelCoverage
-  - personCoverage / personDeficit / nameDeficit / basicDeficit
-  - clusterCount / topicCount
-  - displayStage（表示専用。Attention / Desire / Concernの判定には使わない）
-- basicRampは表示しない。bot別のAttentionWeightsをDebug UIが取得できないため、表示値がruntimeの計算とずれるのを避ける。
+### 5.5 State（`/agents/:agentId/state`）
 
-## 5. 表示規則
+`GET /api/agents/:agentId`のoverviewを使う。
 
-### 5.1 Summary と詳細
+- **Self / State**
+  - character、values、communicationStyle、boundaries
+  - state version、updated
+- **active Concern**
+  - activeなConcernのfocus、status、そのConcernのreviewed keep件数
+- **Emotion**
+  - emotion、status、intensity、target（targetKind: targetLabel）、causeLabel、sourceKinds、origin、updatedAt
+- **Relationship**
+  - subjectId、description
+- **Reflection**
+  - 最新10件の作成時刻、status、failureReason。詳細は全Reflection
+- **Reflector attempts**
+  - 件数。詳細は全attempt
+- **Memory batch**
+  - 件数。詳細は全batch
+- **Evidence resolution**
+  - 件数。詳細は全resolution
+- **PersonBasicKnowledge**
+  - subjectごとに10 fieldを表示する。rowがないfieldはunknownとして示す
+  - subjectごとに`stable`とknown件数を表示する
+  - field、status、value、gap baseを表示する
+  - stableはcallNameがknown、かつoccupationまたはlocationがknown
+  - gap baseは表示専用の目安で、Attentionの実計算値ではない
+- **PersonKnowingProfile**
+  - subject、basic、breadth、depth、model
+  - personCoverage、personDeficit、nameDeficit、basicDeficit
+  - clusterCount、topicCount
+  - displayStage
+  - displayStageは`basic` / `getting-to-know` / `established`を表示する。basicCoverageが0.4未満ならbasic、personCoverageが0.5未満ならgetting-to-know、それ以外はestablished。判定には使わない
 
-- summary は日本語ラベルと表で表示する
-- raw JSON は各カードの「詳細を表示」にだけ置く
-- status / failure は badge / color で表示する
+`basicRamp`は表示しない。bot別のAttentionWeightsをDebug UIが取得できないため、表示値がruntimeの計算とずれるのを避ける。
 
-### 5.2 Agent Core の判断
+### 5.6 Metrics（`/agents/:agentId/metrics`）
 
-`3-2. 評価・Desire・Action` は Agent Core の出力だけを表示する。
+期間は7日 / 30日 / 90日を切り替えられる。生成時刻を表示する。値は読み取り専用のSQL集計で、LLM評価はまだ行わない。
 
-- Selected Concern
-  - `focused` activity の Concern
-  - focus / ID / status
-- Feeling
-- Desire
-- Action
+- **Concern**
+  - active、total、切替、作成/派生、終了
+  - 寿命の中央値・平均、focus長の平均
+  - 終了理由、motiveKinds
+- **Conversation**
+  - 総数、active、inactive
+  - user-main (active/total)、peer (active/total)、other
+  - 平均メッセージ数、平均turn数、平均時間（分）
+  - 重複active thread、no-external-action
+- **Self / Reflection**
+  - Reflection実行・completed・failed
+  - SelfChange件数、SelfChange対象、stateChanges
+- **Memory / Relationship**
+  - Memory総数、期間内件数、Memory kind、perspective
+  - Relationship subjects、Relationship changes
+- **自律性 / Event**
+  - idle、idle respond、idle応答率
+  - Observation Gate engage / ignore、engage → respond、engage → no-external-action
+  - Event kind、internal target、Observation Gate、Scheduled Task
+
+感情Episodeの集計はMetricsに含めない。現在の感情はStateのEmotionパネルで確認する。
+
+## 6. 表示規則
+
+### 6.1 Summary と詳細
+
+- パネルの要約は日本語の項目名と表で表示する。
+- raw JSONは「詳細を表示」に置く。
+- statusとfailureはbadgeまたは色で示す。
+- 存在しないデータを推測しない。「なし」「該当なし」「保存断面なし」と明示する。
+
+### 6.2 Eventの表示statusと話者
+
+`statusOf`の判定順は次のとおり。
+
+1. failureReasonがある: 失敗
+2. Event statusがignored: 無視
+3. finishedAtがある、またはstatusがcompleted: 完了
+4. statusがprocessing: 処理中
+5. それ以外: statusの値。なければRunなし
+
+話者は、message-receivedとlegacy user-messageだけに表示する。`observation.content.peerName`を優先し、なければ`observation.actor.id`を表示する。非メッセージEventは`—`とする。
+
+処理担当は、発話者とは別にEventの`agentId`を表示する。
+
+### 6.3 Agent Coreの判断
+
+Agent Core出力は、Runのresult.assessmentとresult.outputから表示する。
+
+- Selected Concern: focused activityのConcern。なければsnapshotのactive Concern
+- Emotions: Eventで生じた、または再評価した対象付き感情
+- Emotion resolutions: 今回解消した感情
+- Desire: focusとintention
+- Action: type、content、recipient、reason
 - failureReason
 
-`state_changes` の target / operation、budget、Tool 一覧はここに混ぜない。
+入力snapshot、Tool一覧、stateChangesを同じパネルへ混ぜない。
 
-### 5.3 Commit と Core後処理
+### 6.4 CommitとCore後処理
 
-Step3 の `3-3. Commit` は同期 commit の結果だけを表示する。
+Commitパネルは、そのEventの同期commit結果だけを表示する。
 
-- event status
-- Run ID
-- Outbox 作成数
-- Mood / focused Concern の即時結果
+- Event status、Run ID、Outbox作成数、focused Concern件数
 
-commit 後の処理は Step4 に表示する。
+次の処理はCore後処理としてStep5の各パネルに分ける。
 
-- `focused` は同期 commit
-- `deactivated` / `created` / `derived` / `reviewed` は ConcernLifecycle
-- 配送・派生Event・予測/G3・Scheduled Task は個別のサブカード
+- Experience Integration
+- ConcernLifecycleのresult（deactivated / created / derived / reviewed）
+- 配送
+- 派生Event
+- 予測 / G3
+- Scheduled Task
 
-Concern の deactivate / create は ConcernLifecycle が実行する。
-Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の review を1回呼び、closed なら create する。
-`concern-due` も同じ ConcernLifecycle を通る。
+Concern activityは「選ばれたConcernの一覧」ではない。`focused`はそのRunで中心にしたConcern、`deactivated / created / derived / reviewed`はConcernLifecycleの結果を表す。
 
-### 5.4 Concern activity
+### 6.5 Conversation
 
-`concernActivities` は「選ばれた Concern の一覧」ではない。
-
-
-- `focused`: その Run で中心にした Concern
-- `deactivated` / `created`: ConcernLifecycle の結果
-
-## 6. Conversation 表示
-
-- Conversation は Agent 所有の status / root / counter / cooldown を表示する。Goalやmodeは持たない。
-- Conversation Tree はメッセージ単位のnodeと`message_relations`のreply親子を表示する。
-- 同じ外部メッセージをAgentごとに複数nodeとして表示せず、Conversation statusとEvent traceをnodeのrecordへ集約する。
-- 親が保存前・取得範囲外・削除済みの message は「親不明root」とする。
-- Conversation rootと返信ツリー全体のrootを区別する。
+- ConversationはAgent所有のstatus、root、counter、cooldownを保持する。Goalやmodeは持たない。
+- 返信ツリーのedgeは`message_relations`を使う。
+- 同じ外部メッセージをAgentごとに複数nodeとして表示せず、Conversation statusとEvent traceをnodeへ集約する。
 - 送受信方向の表示は持たず、senderを表示する。
-- inactive Conversationのメッセージも履歴として表示できる。
-- すべてのメッセージrootと返信relationを表示する。
-- active Conversation数はbot-botのみを数え、user-botは含めない。
-- Idle Conversation Gate の `ignore | initiate | resume` を表示する。
+- inactive Conversationのmessageも履歴として表示する。
+- active Conversation数はbot-botだけで数える。user-botは参考に別表示する。
+- Conversation Treeは最新500メッセージの背後から返信relationをたどった最大500 nodeを対象にする。取得範囲外は親不明rootになる。
 
 ## 7. 制約と既知の制限
 
@@ -306,16 +436,32 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 - raw ID は監査用に表示するが、summary では focus など人間が読める値を優先する。
 - prompt 全文、モデルの内部思考、secret は表示しない。
 
+### 現行実装との差分
+
+次の項目は、この設計と現在の画面実装が一致していない。実装を修正するまでは、画面の現在の表示を優先する。
+
+- Event Timelineの表は`Conversation`列の見出しがあるが、行のセルが出力されていない。Conversation statusを表示する設計だが、現在は表示されない。
+- Event詳細のパネル見出し番号がステップ番号と一致していない。Step2は`2-1`、`2-3`で`2-2`がない。Step3は`2-4`、`2-5`、`2-5`で番号が重複する。Step4は`3-1`〜`3-3`、Step5は`4-1`〜`4-6`になっている。
+- Event詳細の`Selected Concern`は`eventDecisionView`で計算されるが、Agent Core出力パネルに表示されていない。
+- Event traceの`stateChanges`は取得できるが、専用パネルがない。
+- `/api/agents/:agentId/trace-gaps`はAPIとしてあるが、画面から呼ばれていない。Event台帳に起点のない更新を通常traceと区別して表示するNFR-12の画面表示は未実装である。
+- Tool実行の「詳細を表示」は、現在`tool_executions`の`input`と`result`も含む。これは「Toolの生入出力全文は表示しない」という§2の原則と一致していない。
+- StateのReflection / Reflector attemptsの「詳細を表示」は、Reflection runの`input`・`output`と`reflection_tool_executions`の`input`・`result`も含む。Toolの生入出力を表示しない原則と一致していない。
+
 ## 8. テスト方針
 
 - `tests/unit/debug-ui.test.ts`
+  - ページの現在の見出し
   - query が SELECT のみ
   - Agent ownership filter
   - HTML escape
   - Event の decision / commit / post-process
   - Conversation Tree / Idle Gate / 親不明root
-  - 4ページ shell と routing
+  - HTML shellがページ名、ナビゲーション、ルーター関数、主要ヘルパーを含むことの確認
   - summary helper の定義
+  - クライアント側の全route実行とAgent選択画面の操作は未test
+- `tests/unit/debug-ui-person-knowing-profile.test.ts` / `tests/integration/debug-ui-repository.test.ts`
+  - PersonKnowingProfileの表示とrepositoryの読取り契約
 - `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
   - Conversation TreeのCT-1〜CT-11
   - message_relations / conversation_messages / message_processingのjoin
@@ -336,3 +482,5 @@ Experience Integration は通常 Event 後に `ConcernLifecycle.deactivate` の 
 - [Issue 150](../../issues/150-debug-ui-human-readable-summaries.md)
 - [Issue 151](../../issues/151-debug-ui-summary-helpers.md)
 - [Issue 152](../../issues/152-debug-ui-event-purpose-helper.md)
+- [Issue 427](../../issues/427-debug-ui-page-panel-design.md)
+- [Issue 428](../../issues/428-d1-conversation-goal-model-cleanup.md)
