@@ -76,6 +76,8 @@ export type EventListItem = {
 export type MetricsData = {
   readonly windowDays: number;
   readonly generatedAt: Date;
+  /** Same aggregates for the preceding window of equal length. */
+  readonly previous?: MetricValues;
   readonly concern: {
     readonly active: number;
     readonly total: number;
@@ -136,6 +138,26 @@ export type MetricsData = {
   };
 };
 
+export type MetricValues = Omit<MetricsData, "windowDays" | "generatedAt" | "previous">;
+
+export type FindingKind = "event-failure" | "run-failure" | "processing" | "no-run" | "missing-snapshot" | "trace-gap" | "integration-failure" | "delivery-failure";
+
+export type Finding = {
+  readonly id: string;
+  readonly kind: FindingKind;
+  readonly title: string;
+  readonly reason: string;
+  readonly occurredAt: string | Date | null;
+  readonly eventId?: string;
+  readonly runId?: string;
+  readonly status: string;
+};
+
+export type FindingsData = {
+  readonly generatedAt: Date;
+  readonly items: readonly Finding[];
+};
+
 export type EventTrace = {
   readonly event: Record<string, unknown>;
   readonly run: Record<string, unknown> | undefined;
@@ -153,7 +175,20 @@ export type EventTrace = {
   readonly concernActivities: readonly Record<string, unknown>[];
   readonly observationGate: Record<string, unknown> | undefined;
   readonly conversationRouteDecision: Record<string, unknown> | undefined;
+  readonly relatedEvents: readonly Record<string, unknown>[];
 };
+
+function summaryText(observation: unknown): string {
+  if (typeof observation !== "object" || observation === null) return "要約なし";
+  const value = observation as Record<string, unknown>;
+  if (typeof value.summary === "string" && value.summary.trim() !== "") return value.summary;
+  const content = value.content;
+  if (typeof content === "object" && content !== null) {
+    const reason = (content as Record<string, unknown>).reason;
+    if (typeof reason === "string" && reason.trim() !== "") return reason;
+  }
+  return "要約なし";
+}
 
 export class DebugUiRepository {
   constructor(private readonly query: SqlQuery) {}
@@ -243,7 +278,7 @@ export class DebugUiRepository {
     const lifecycle = concernLifecycleHealth(currentConcerns.map((concern) => ({ id: String(concern.id), status: typeof concern.status === "string" ? concern.status : "unknown" })), []);
     const personModelRows = await this.query<QueryResultRow>(`SELECT pm.id,pm.observer_agent_id AS "observerAgentId",pm.subject_id AS "subjectId",pm.version,pa.aspect,pa.summary,pa.updated_at AS "updatedAt",pa.source_kind AS "sourceKind",pa.evidence_memory_ids AS "evidenceMemoryIds",pa.evidence_event_ids AS "evidenceEventIds",pa.source_reflection_id AS "sourceReflectionId" FROM person_models pm LEFT JOIN person_model_aspects pa ON pa.person_model_id=pm.id WHERE pm.observer_agent_id=$1 ORDER BY pm.subject_id,pa.aspect`, [agentId]);
     const profileClusterRows = await this.query<QueryResultRow>(`SELECT subject_id AS "subjectId",size FROM person_topic_clusters WHERE observer_agent_id=$1`, [agentId]);
-    const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
+    const personBasicKnowledge = await this.query<QueryResultRow>(`SELECT p.subject_id AS "subjectId",p.field,p.status,p.value,p.evidence_memory_ids AS "evidenceMemoryIds",p.last_confirmed_at AS "lastConfirmedAt",p.updated_at AS "updatedAt",COALESCE(jsonb_agg(jsonb_build_object('id',m.id,'content',left(m.content,500),'occurredAt',m.occurred_at,'evidenceEventIds',m.evidence_event_ids)) FILTER (WHERE m.id IS NOT NULL),'[]'::jsonb) AS "evidenceMemories" FROM person_basic_knowledge p LEFT JOIN memories m ON m.agent_id=p.agent_id AND m.id = ANY(p.evidence_memory_ids) WHERE p.agent_id=$1 GROUP BY p.subject_id,p.field,p.status,p.value,p.evidence_memory_ids,p.last_confirmed_at,p.updated_at ORDER BY p.subject_id,p.field`, [agentId]);
     const profileSubjects = [...new Set([...personModelRows.map((row) => String(row.subjectId)), ...personBasicKnowledge.map((row) => String(row.subjectId)), ...profileClusterRows.map((row) => String(row.subjectId))])];
     const selfModelRows = personModelRows.filter((row) => String(row.subjectId) === agentId);
     const relationshipViews = [...new Set(personModelRows.map((row) => String(row.subjectId)).filter((subjectId) => subjectId !== agentId))].flatMap((subjectId) => {
@@ -251,10 +286,11 @@ export class DebugUiRepository {
         const parsed = PersonModelAspectRecordSchema.safeParse({ aspect: candidate.aspect, summary: candidate.summary, updatedAt: candidate.updatedAt === null ? new Date(0).toISOString() : candidate.updatedAt instanceof Date ? candidate.updatedAt.toISOString() : String(candidate.updatedAt), ...(candidate.sourceKind === null ? {} : { sourceKind: candidate.sourceKind }), evidenceMemoryIds: Array.isArray(candidate.evidenceMemoryIds) ? candidate.evidenceMemoryIds : [], evidenceEventIds: Array.isArray(candidate.evidenceEventIds) ? candidate.evidenceEventIds : [], ...(candidate.sourceReflectionId === null ? {} : { sourceReflectionId: candidate.sourceReflectionId }) });
         return parsed.success ? [parsed.data] : [];
       });
-      return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }) }];
+      return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }), evidenceEventIds: [...new Set(aspects.flatMap(({ evidenceEventIds }) => evidenceEventIds))] }];
     });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
-    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries };
+    const selfProvenance = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), { sourceKind: row.sourceKind ?? null, sourceReflectionId: row.sourceReflectionId ?? null, evidenceEventIds: Array.isArray(row.evidenceEventIds) ? row.evidenceEventIds : [] }]));
+    const agentWithSelf = { ...agent, character: selfAspects.character, values: selfAspects.values, communicationStyle: selfAspects.communicationStyle, boundaries: selfAspects.boundaries, selfProvenance };
     const personKnowingProfiles = profileSubjects.filter((subjectId) => subjectId !== agentId).map((subjectId) => {
       const modelRows = personModelRows.filter((row) => String(row.subjectId) === subjectId);
       const aspects = modelRows.flatMap((row) => {
@@ -309,10 +345,14 @@ export class DebugUiRepository {
     const runs = await this.query<QueryResultRow>(`SELECT id,agent_id AS "agentId",event_id AS "eventId",input_state_version AS "inputStateVersion",input_snapshot AS "inputSnapshot",result,failure_reason AS "failureReason",started_at AS "startedAt",finished_at AS "finishedAt"
       FROM agent_runs WHERE agent_id=$1 AND event_id=$2 ORDER BY started_at DESC,id DESC LIMIT 1`, [agentId, eventId]);
     const run = runs[0]; const runId = typeof run?.id === "string" ? run.id : undefined;
+    const observation = event.observation;
+    const observationContent = typeof observation === "object" && observation !== null && typeof (observation as Record<string, unknown>).content === "object" && (observation as Record<string, unknown>).content !== null ? (observation as Record<string, unknown>).content as Record<string, unknown> : undefined;
+    const memoryUpdateSourceKind = observationContent?.targetKind === "memory-update" && typeof observationContent.sourceKind === "string" ? observationContent.sourceKind : undefined;
+    const memoryUpdateSourceId = observationContent?.targetKind === "memory-update" && typeof observationContent.sourceId === "string" ? observationContent.sourceId : undefined;
     const [stateChanges, toolExecutions, memoryMutations, predictions, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, gates, routeDecisions] = await Promise.all([
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,target,operation,before,after,evidence_ids AS "evidenceIds",created_at AS "createdAt" FROM state_changes WHERE run_id=$1 ORDER BY created_at,id`, [runId]),
       runId === undefined ? Promise.resolve([]) : this.query<QueryResultRow>(`SELECT id,tool_call_id AS "toolCallId",tool AS "name",input,result,error,error IS NULL AS ok,started_at AS "startedAt",finished_at AS "finishedAt" FROM tool_executions WHERE run_id=$1 ORDER BY started_at,id`, [runId]),
-      this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
+      this.query<QueryResultRow>(`SELECT id,memory_id AS "memoryId",operation,candidate_memory_id AS "candidateMemoryId",intent_index AS "intentIndex",status,failure_reason AS "failureReason",created_at AS "createdAt" FROM memory_mutations WHERE agent_id=$1 AND (source_event_id=$2 OR ($3::text IS NOT NULL AND source_kind=$3 AND source_id=$4)) ORDER BY created_at,id`, [agentId, eventId, memoryUpdateSourceKind ?? null, memoryUpdateSourceId ?? null]),
       this.query<QueryResultRow>(`SELECT p.id,p.source_run_id AS "sourceRunId",p.output,p.created_at AS "createdAt" FROM prediction_records p LEFT JOIN agent_runs r ON r.id=p.source_run_id LEFT JOIN events e ON e.id=r.event_id WHERE COALESCE(e.agent_id,p.agent_id)=$1 AND COALESCE(e.id,p.source_event_id)=$2 ORDER BY p.created_at,p.id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT id,source_prediction_id AS "sourcePredictionId",status,input,output,failure_reason AS "failureReason",created_at AS "createdAt",completed_at AS "completedAt" FROM g3_tasks WHERE agent_id=$1 AND source_event_id=$2 ORDER BY created_at,id`, [agentId, eventId]),
       this.query<QueryResultRow>(`SELECT i.id,i.status,i.output,i.applied,i.failure_reason AS "failureReason",i.created_at AS "createdAt",i.completed_at AS "completedAt" FROM experience_integrations i JOIN agent_runs r ON r.id=i.source_run_id WHERE r.agent_id=$1 AND r.event_id=$2 ORDER BY i.created_at,i.id`, [agentId, eventId]),
@@ -334,8 +374,40 @@ export class DebugUiRepository {
     ]);
     const observationGate = gates[0] as Record<string, unknown> | undefined;
     const conversationRouteDecision = routeDecisions[0] as Record<string, unknown> | undefined;
+    const eventCausationId = typeof event.causationId === "string" ? event.causationId : null;
+    const eventCorrelationId = typeof event.correlationId === "string" ? event.correlationId : null;
+    const relatedRows = await this.query<QueryResultRow>(`WITH current_conversations AS (
+      SELECT DISTINCT cm.conversation_id
+      FROM message_processing mp JOIN conversation_messages cm ON cm.message_id=mp.message_id
+      JOIN conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1
+      WHERE mp.agent_id=$1 AND (mp.event_id=$3 OR ($5::text IS NOT NULL AND mp.correlation_id=$5))
+    ), candidates AS (
+      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'cause' AS relation
+      FROM events e WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND e.id=$2
+      UNION ALL
+      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'derived' AS relation
+      FROM events e WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND (e.causation_id=$3 OR ($4::text IS NOT NULL AND e.causation_id=$4))
+      UNION ALL
+      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'same-correlation' AS relation
+      FROM events e WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND $5::text IS NOT NULL AND e.correlation_id=$5 AND e.id<>$3
+      UNION ALL
+      SELECT e.id,e.kind,e.status,e.observation,e.occurred_at AS "occurredAt",e.causation_id AS "causationId",e.correlation_id AS "correlationId",'same-conversation' AS relation
+      FROM events e JOIN message_processing mp ON mp.event_id=e.id AND mp.agent_id=$1
+      WHERE e.agent_id=$1 AND e.kind<>'tool-result' AND e.id<>$3
+        AND mp.message_id IN (SELECT cm.message_id FROM conversation_messages cm JOIN conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1 WHERE cm.conversation_id IN (SELECT conversation_id FROM current_conversations))
+    )
+    SELECT id,kind,status,observation,relation,"occurredAt","causationId","correlationId"
+    FROM candidates ORDER BY "occurredAt" DESC,id DESC,relation`, [agentId, eventCausationId, eventId, runId ?? null, eventCorrelationId]);
+    const seenRelated = new Set<string>([eventId]);
+    const relatedEvents: Record<string, unknown>[] = [];
+    for (const row of relatedRows) {
+      const relatedId = typeof row.id === "string" ? row.id : undefined;
+      if (relatedId === undefined || seenRelated.has(relatedId)) continue;
+      seenRelated.add(relatedId);
+      relatedEvents.push(row as Record<string, unknown>);
+    }
     const predictionEvaluations = predictions.flatMap((prediction) => { const output: unknown = prediction.output; return typeof output === "object" && output !== null && Array.isArray((output as Record<string, unknown>).predictionEvaluations) ? (output as Record<string, unknown>).predictionEvaluations as Record<string, unknown>[] : []; });
-    return { event: observationGate === undefined ? event : { ...event, observationGate }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationRouteDecision };
+    return { event: observationGate === undefined ? event : { ...event, observationGate }, run, stateChanges, toolExecutions, memoryMutations, predictions, predictionEvaluations, g3Tasks, experienceIntegrations, scheduledTasks, outbox, derivedEvents, concernActivities, observationGate, conversationRouteDecision, relatedEvents };
   }
 
   async getRun(agentId: string, runId: string): Promise<RunDetail | undefined> {
@@ -395,44 +467,120 @@ export class DebugUiRepository {
     return this.query<QueryResultRow>(`SELECT id,source_prediction_id AS "sourcePredictionId",source_event_id AS "sourceEventId",source_run_id AS "sourceRunId",status,attempt,deadline_at AS "deadlineAt",lease_until AS "leaseUntil",input,output,failure_reason AS "failureReason",created_at AS "createdAt",completed_at AS "completedAt" FROM g3_tasks WHERE agent_id=$1 ORDER BY created_at DESC,id LIMIT $2`, [agentId, bounded]);
   }
 
+  /** Read-only list of things an operator should inspect now. */
+  async getFindings(agentId: string, limit = 100): Promise<FindingsData> {
+    const bounded = Math.min(Math.max(limit, 1), 100);
+    const [events, traceGaps, missingSnapshots, integrationFailures, deliveryFailures] = await Promise.all([
+      this.listEvents(agentId, 500),
+      this.listTraceGaps(agentId, bounded),
+      this.query<QueryResultRow>(`SELECT r.id AS "runId",r.event_id AS "eventId",r.started_at AS "occurredAt",r.finished_at AS "finishedAt",e.kind AS "eventKind",e.observation
+        FROM agent_runs r JOIN events e ON e.id=r.event_id AND e.agent_id=r.agent_id
+        WHERE r.agent_id=$1 AND r.input_snapshot IS NULL AND r.finished_at IS NOT NULL
+        ORDER BY r.started_at DESC,r.id DESC LIMIT $2`, [agentId, bounded]),
+      this.query<QueryResultRow>(`SELECT i.id,i.status,i.failure_reason AS "failureReason",i.created_at AS "occurredAt",r.event_id AS "eventId",r.id AS "runId"
+        FROM experience_integrations i JOIN agent_runs r ON r.id=i.source_run_id
+        WHERE r.agent_id=$1 AND (i.status='failed' OR i.failure_reason IS NOT NULL)
+        ORDER BY i.created_at DESC,i.id DESC LIMIT $2`, [agentId, bounded]),
+      this.query<QueryResultRow>(`SELECT o.id,o.status,o.attempt,o.created_at AS "occurredAt",r.event_id AS "eventId",r.id AS "runId"
+        FROM outbox_messages o LEFT JOIN agent_runs r ON r.id=o.envelope#>>'{payload,action,id}'
+        WHERE o.agent_id=$1 AND (o.status='failed' OR (o.status<>'sent' AND o.attempt>0))
+        ORDER BY o.created_at DESC,o.id DESC LIMIT $2`, [agentId, bounded])
+    ]);
+    const findings: Finding[] = [];
+    for (const event of events) {
+      const occurredAt = event.occurredAt;
+      const summary = summaryText(event.observation);
+      const nonCoreTarget = ["memory-update", "reflection", "person-review"].includes(event.internalKind ?? "");
+      if (event.failureReason !== null) {
+        findings.push({ id: `run-failure:${event.runId ?? event.id}`, kind: "run-failure", title: "Run失敗", reason: event.failureReason, occurredAt, eventId: event.id, ...(event.runId === null ? {} : { runId: event.runId }), status: "failed" });
+      } else if (event.status === "failed") {
+        findings.push({ id: `event-failure:${event.id}`, kind: "event-failure", title: "Event失敗", reason: summary, occurredAt, eventId: event.id, status: event.status });
+      }
+      if (event.status === "processing") {
+        findings.push({ id: `processing:${event.id}`, kind: "processing", title: "処理中Event", reason: summary, occurredAt, eventId: event.id, status: event.status });
+      }
+      if (event.runId === null && event.status !== "ignored" && !nonCoreTarget) {
+        findings.push({ id: `no-run:${event.id}`, kind: "no-run", title: "Runなし", reason: summary, occurredAt, eventId: event.id, status: event.status });
+      }
+    }
+    for (const row of missingSnapshots) {
+      findings.push({ id: `missing-snapshot:${String(row.runId)}`, kind: "missing-snapshot", title: "保存断面なし", reason: summaryText(row.observation), occurredAt: row.occurredAt as Date, eventId: String(row.eventId), runId: String(row.runId), status: "missing inputSnapshot" });
+    }
+    for (const row of traceGaps) {
+      findings.push({ id: `trace-gap:${String(row.id)}`, kind: "trace-gap", title: "trace gap", reason: `${String(row.operation)} / memory ${typeof row.memoryId === "string" ? row.memoryId : "—"}`, occurredAt: row.createdAt as Date, status: "source Eventなし" });
+    }
+    for (const row of integrationFailures) {
+      findings.push({ id: `integration-failure:${String(row.id)}`, kind: "integration-failure", title: "Experience Integration失敗", reason: String(row.failureReason ?? "Experience Integration failed"), occurredAt: row.occurredAt as Date, eventId: String(row.eventId), runId: String(row.runId), status: String(row.status) });
+    }
+    for (const row of deliveryFailures) {
+      findings.push({ id: `delivery-failure:${String(row.id)}`, kind: "delivery-failure", title: "配送失敗", reason: `配送 ${String(row.status)} / attempt ${String(row.attempt)}`, occurredAt: row.occurredAt as Date, ...(row.eventId === null || row.eventId === undefined ? {} : { eventId: String(row.eventId) }), ...(row.runId === null || row.runId === undefined ? {} : { runId: String(row.runId) }), status: String(row.status) });
+    }
+    const time = (value: Finding["occurredAt"]): number => value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : 0;
+    findings.sort((left, right) => time(right.occurredAt) - time(left.occurredAt) || left.id.localeCompare(right.id));
+    return { generatedAt: new Date(), items: findings.slice(0, bounded) };
+  }
+
   /** Read-only, period-bounded SQL metrics for the Debug UI. */
   async getMetrics(agentId: string, days = 30): Promise<MetricsData | undefined> {
+    const windowDays = Math.min(Math.max(Math.trunc(days), 1), 365);
+    const current = await this.getMetricsWindow(agentId, windowDays, 0);
+    if (current === undefined) return undefined;
+    const previous = await this.getMetricsWindow(agentId, windowDays, windowDays);
+    if (previous === undefined) return current;
+    return {
+      ...current,
+      previous: {
+        concern: previous.concern,
+        conversation: previous.conversation,
+        self: previous.self,
+        memory: previous.memory,
+        relationship: previous.relationship,
+        autonomy: previous.autonomy
+      }
+    };
+  }
+
+  private async getMetricsWindow(agentId: string, days: number, offsetDays: number): Promise<MetricsData | undefined> {
     const windowDays = Math.min(Math.max(Math.trunc(days), 1), 365);
     const agent = (await this.query<QueryResultRow>(`SELECT id FROM agents WHERE id=$1`, [agentId]))[0];
     if (agent === undefined) return undefined;
     const values = [agentId, windowDays];
+    const windowQuery = <T extends QueryResultRow>(sql: string, parameters: readonly unknown[]): Promise<readonly T[]> => {
+      const shifted = sql.replaceAll("now()", "now()-($3::int*interval '1 day')");
+      return this.query<T>(shifted, shifted === sql ? parameters : [...parameters, offsetDays]);
+    };
     const [concernSummary, concernLifetime, concernSwitches, closeReasons, motiveKinds, reflections, selfChanges, selfChangeTargets, stateChanges, memorySummary, memoryKinds, memoryPerspectives, relationshipCount, relationshipChanges, conversationSummary, duplicateThreads, noExternalActions, eventKinds, eventTargets, idle, gateDecisions, scheduledTasks, gateOutcomes] = await Promise.all([
-      this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE status='active')::int AS active,COUNT(*)::int AS total,
+      windowQuery<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE status='active')::int AS active,COUNT(*)::int AS total,
         COALESCE(AVG(length(focus)),0)::float8 AS "averageFocusLength",COALESCE(MAX(length(focus)),0)::int AS "maxFocusLength"
         FROM concerns WHERE agent_id=$1 AND deleted_at IS NULL`, [agentId]),
-      this.query<QueryResultRow>(`WITH c AS (
+      windowQuery<QueryResultRow>(`WITH c AS (
         SELECT c.id,c.created_at,MIN(ca.occurred_at) FILTER (WHERE ca.kind='deactivated') AS deactivated_at
         FROM concerns c LEFT JOIN concern_activities ca ON ca.concern_id=c.id
-        WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.created_at>=now()-($2::int*interval '1 day')
+        WHERE c.agent_id=$1 AND c.deleted_at IS NULL AND c.created_at>=now()-($2::int*interval '1 day') AND c.created_at<now()
         GROUP BY c.id,c.created_at)
-        SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "medianLifetimeHours",
-        COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(deactivated_at,now())-created_at))/3600),0)::float8 AS "averageLifetimeHours" FROM c`, values),
-      this.query<QueryResultRow>(`WITH ordered AS (
+        SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (LEAST(COALESCE(deactivated_at,now()),now())-created_at))/3600),0)::float8 AS "medianLifetimeHours",
+        COALESCE(AVG(EXTRACT(EPOCH FROM (LEAST(COALESCE(deactivated_at,now()),now())-created_at))/3600),0)::float8 AS "averageLifetimeHours" FROM c`, values),
+      windowQuery<QueryResultRow>(`WITH ordered AS (
         SELECT active_concern_id,LAG(active_concern_id) OVER (ORDER BY started_at,id) AS previous
-        FROM agent_runs WHERE agent_id=$1 AND started_at>=now()-($2::int*interval '1 day'))
+        FROM agent_runs WHERE agent_id=$1 AND started_at>=now()-($2::int*interval '1 day') AND started_at<now())
         SELECT COUNT(*) FILTER (WHERE previous IS NOT NULL AND active_concern_id IS NOT NULL AND previous<>active_concern_id)::int AS switches FROM ordered`, values),
-      this.query<QueryResultRow>(`SELECT COALESCE(ca.reason,'未分類') AS label,COUNT(*)::int AS value FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id
-        WHERE c.agent_id=$1 AND ca.kind='deactivated' AND ca.occurred_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT motive AS label,COUNT(*)::int AS value FROM concerns c CROSS JOIN LATERAL jsonb_array_elements_text(c.motive_kinds) AS motive
+      windowQuery<QueryResultRow>(`SELECT COALESCE(ca.reason,'未分類') AS label,COUNT(*)::int AS value FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id
+        WHERE c.agent_id=$1 AND ca.kind='deactivated' AND ca.occurred_at>=now()-($2::int*interval '1 day') AND ca.occurred_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT motive AS label,COUNT(*)::int AS value FROM concerns c CROSS JOIN LATERAL jsonb_array_elements_text(c.motive_kinds) AS motive
         WHERE c.agent_id=$1 AND c.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC,1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE status='completed')::int AS completed,COUNT(*) FILTER (WHERE status='failed')::int AS failed
-        FROM reflection_runs WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day')`, values),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_changes WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day')`, values),
-      this.query<QueryResultRow>(`SELECT scr.target AS label,COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id
-        WHERE sc.agent_id=$1 AND sc.occurred_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT sc.target AS label,COUNT(*)::int AS value FROM state_changes sc JOIN agent_runs r ON r.id=sc.run_id
-        WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE created_at>=now()-($2::int*interval '1 day'))::int AS recent FROM memories WHERE agent_id=$1`, values),
-      this.query<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS subjects FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1 AND updated_at>=now()-($2::int*interval '1 day')`, values),
-      this.query<QueryResultRow>(`WITH conversation_counts AS (SELECT cm.conversation_id,COUNT(*)::int AS count FROM conversation_messages cm JOIN conversations owned ON owned.id=cm.conversation_id WHERE owned.agent_id=$1 GROUP BY cm.conversation_id)
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE status='completed')::int AS completed,COUNT(*) FILTER (WHERE status='failed')::int AS failed
+        FROM reflection_runs WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now()`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM self_changes WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now()`, values),
+      windowQuery<QueryResultRow>(`SELECT scr.target AS label,COUNT(*)::int AS value FROM self_change_records scr JOIN self_changes sc ON sc.id=scr.self_change_id
+        WHERE sc.agent_id=$1 AND sc.occurred_at>=now()-($2::int*interval '1 day') AND sc.occurred_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT sc.target AS label,COUNT(*)::int AS value FROM state_changes sc JOIN agent_runs r ON r.id=sc.run_id
+        WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.started_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE created_at>=now()-($2::int*interval '1 day') AND created_at<now())::int AS recent FROM memories WHERE agent_id=$1`, values),
+      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT perspective AS label,COUNT(*)::int AS value FROM memories WHERE agent_id=$1 AND created_at>=now()-($2::int*interval '1 day') AND created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS subjects FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1`, [agentId]),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM person_models WHERE observer_agent_id=$1 AND subject_id<>$1 AND updated_at>=now()-($2::int*interval '1 day') AND updated_at<now()`, values),
+      windowQuery<QueryResultRow>(`WITH conversation_counts AS (SELECT cm.conversation_id,COUNT(*)::int AS count FROM conversation_messages cm JOIN conversations owned ON owned.id=cm.conversation_id WHERE owned.agent_id=$1 GROUP BY cm.conversation_id)
         SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE c.status='active')::int AS active,COUNT(*) FILTER (WHERE c.status='inactive')::int AS inactive,
         COUNT(*) FILTER (WHERE c.counterpart_subject_id <> 'user-main')::int AS peer,COUNT(*) FILTER (WHERE c.counterpart_subject_id='user-main')::int AS "user",
         COUNT(*) FILTER (WHERE c.counterpart_subject_id IS NULL)::int AS other,
@@ -440,28 +588,28 @@ export class DebugUiRepository {
         COUNT(*) FILTER (WHERE c.status='active' AND c.counterpart_subject_id='user-main')::int AS "activeUser",
         COALESCE(AVG(COALESCE(m.count,0)),0)::float8 AS "averageMessages",COALESCE(AVG(c.response_turn_count),0)::float8 AS "averageTurns",
         COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(c.last_activity_at,c.updated_at)-c.created_at))/60),0)::float8 AS "averageDurationMinutes"
-        FROM conversations c LEFT JOIN conversation_counts m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') OR c.status='active')`, values),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM (SELECT thread_key,counterpart_subject_id FROM conversations WHERE agent_id=$1 AND status='active' GROUP BY 1,2 HAVING COUNT(*)>1) duplicate`, [agentId]),
-      this.query<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM agent_runs r WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.result#>>'{output,action,type}'='no-external-action'`, values),
-      this.query<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind<>'tool-result' GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT COALESCE(observation#>>'{content,targetKind}',kind) AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND kind='internal' GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE e.observation#>>'{content,targetKind}'='idle')::int AS idle,
+        FROM conversations c LEFT JOIN conversation_counts m ON m.conversation_id=c.id WHERE c.agent_id=$1 AND (c.created_at>=now()-($2::int*interval '1 day') AND c.created_at<now() OR c.status='active')`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM (SELECT thread_key,counterpart_subject_id FROM conversations WHERE agent_id=$1 AND status='active' GROUP BY 1,2 HAVING COUNT(*)>1) duplicate`, [agentId]),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*)::int AS value FROM agent_runs r WHERE r.agent_id=$1 AND r.started_at>=now()-($2::int*interval '1 day') AND r.started_at<now() AND r.result#>>'{output,action,type}'='no-external-action'`, values),
+      windowQuery<QueryResultRow>(`SELECT kind AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now() AND kind<>'tool-result' GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COALESCE(observation#>>'{content,targetKind}',kind) AS label,COUNT(*)::int AS value FROM events WHERE agent_id=$1 AND occurred_at>=now()-($2::int*interval '1 day') AND occurred_at<now() AND kind='internal' GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE e.observation#>>'{content,targetKind}'='idle')::int AS idle,
         COUNT(*) FILTER (WHERE e.observation#>>'{content,targetKind}'='idle' AND r.result#>>'{output,action,type}'='respond')::int AS "idleResponses"
         FROM events e LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
-        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values),
-      this.query<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') GROUP BY 1 ORDER BY 2 DESC,1`, values),
-      this.query<QueryResultRow>(`SELECT
+        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day') AND e.occurred_at<now()`, values),
+      windowQuery<QueryResultRow>(`SELECT g.decision AS label,COUNT(*)::int AS value FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id WHERE e.agent_id=$1 AND g.created_at>=now()-($2::int*interval '1 day') AND g.created_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT status AS label,COUNT(*)::int AS value FROM scheduled_tasks WHERE agent_id=$1 AND updated_at>=now()-($2::int*interval '1 day') AND updated_at<now() GROUP BY 1 ORDER BY 2 DESC,1`, values),
+      windowQuery<QueryResultRow>(`SELECT
         COUNT(*) FILTER (WHERE g.decision='engage')::int AS engage,
         COUNT(*) FILTER (WHERE g.decision='ignore')::int AS ignore,
         COUNT(*) FILTER (WHERE g.decision='engage' AND r.result#>>'{output,action,type}'='respond')::int AS "engageRespond",
         COUNT(*) FILTER (WHERE g.decision='engage' AND r.result#>>'{output,action,type}'='no-external-action')::int AS "engageNoAction"
         FROM observation_gate_decisions g JOIN events e ON e.id=g.event_id
         LEFT JOIN LATERAL (SELECT result FROM agent_runs WHERE event_id=e.id AND agent_id=e.agent_id ORDER BY started_at DESC,id DESC LIMIT 1) r ON true
-        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day')`, values)
+        WHERE e.agent_id=$1 AND e.occurred_at>=now()-($2::int*interval '1 day') AND e.occurred_at<now()`, values)
     ]);
-    const concernEvents = (await this.query<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
-      FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day')`, values))[0];
+    const concernEvents = (await windowQuery<QueryResultRow>(`SELECT COUNT(*) FILTER (WHERE ca.kind IN ('created','derived'))::int AS created,COUNT(*) FILTER (WHERE ca.kind='deactivated')::int AS deactivated
+      FROM concern_activities ca JOIN concerns c ON c.id=ca.concern_id WHERE c.agent_id=$1 AND ca.occurred_at>=now()-($2::int*interval '1 day') AND ca.occurred_at<now()`, values))[0];
     const row = <T extends Record<string, unknown>>(value: QueryResultRow | undefined): T => (value ?? {}) as T;
     const metricRows = (items: readonly QueryResultRow[]): readonly { label: string; value: number }[] => items.map((item) => ({ label: String(item.label ?? "—"), value: Number(item.value ?? 0) }));
     const cs = row<{ active: number; total: number; averageFocusLength: number; maxFocusLength: number }>(concernSummary[0]);

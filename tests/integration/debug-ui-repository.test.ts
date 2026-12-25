@@ -51,6 +51,8 @@ describeDatabase("Debug UI repository", () => {
     expect(metrics?.memory.total).toBe(0);
     expect(metrics?.autonomy.idle).toBe(0);
     expect(metrics?.autonomy).toMatchObject({ engage: 0, ignore: 0, engageRespond: 0, engageNoAction: 0 });
+    expect(metrics?.previous).toBeDefined();
+    expect(metrics?.previous?.concern).toMatchObject({ total: expect.any(Number) });
   });
 
   it("NFR-12: shows PersonBasicKnowledge evidence Memory and active Concern keep count", async () => {
@@ -76,6 +78,10 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "debug-no-model", basicCoverage: 0.3 / 1.1, nameDeficit: 0, personModelCoverage: 0 }));
     expect(overview?.personKnowingProfiles).toContainEqual(expect.objectContaining({ subjectId: "user-main", basicDeficit: 1 - 0.14 / 1.1, displayStage: "basic", clusterCount: 1, topicCount: 0 }));
     expect(overview?.agent).toMatchObject({ character: "落ち着いて確かめる", values: "記録を残す" });
+    expect(overview?.agent.selfProvenance).toMatchObject({ character: expect.any(Object) });
+    expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({
+      evidenceMemories: expect.arrayContaining([expect.objectContaining({ evidenceEventIds: expect.anything() })])
+    }));
     expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
     const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
     expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
@@ -98,5 +104,43 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.agent.id).toBe("debug-agent");
     expect(trace?.event.id).toBe("debug-event");
     expect(trace?.run?.id).toBe("debug-run");
+  });
+
+  it("NFR-12: previous metrics exclude the current period", async () => {
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('metrics-window-agent','family') ON CONFLICT (id) DO NOTHING");
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('metrics-current-idle','metrics-window-agent','internal','{\"content\":{\"targetKind\":\"idle\"},\"summary\":\"current\"}','test','completed',now()-interval '10 days'),('metrics-previous-idle','metrics-window-agent','internal','{\"content\":{\"targetKind\":\"idle\"},\"summary\":\"previous\"}','test','completed',now()-interval '40 days')");
+    const metrics = await repository.getMetrics("metrics-window-agent", 30);
+    expect(metrics?.autonomy.idle).toBe(1);
+    expect(metrics?.previous?.autonomy.idle).toBe(1);
+  });
+
+  it("NFR-12: previous lifetime is capped at the previous-window end", async () => {
+    await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status,created_at) VALUES ('metrics-previous-concern','metrics-window-agent','old concern','[]','inactive',now()-interval '40 days')");
+    await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,occurred_at) VALUES ('metrics-previous-concern-deactivated','metrics-previous-concern','deactivated',now()-interval '10 days')");
+    const metrics = await repository.getMetrics("metrics-window-agent", 30);
+    expect(metrics?.previous?.concern.medianLifetimeHours).toBeGreaterThan(239);
+    expect(metrics?.previous?.concern.medianLifetimeHours).toBeLessThan(241);
+  });
+
+  it("NFR-12: adds previous-period metrics, related Events, and Findings from read-only queries", async () => {
+    const at = new Date("2026-12-05T00:00:00.000Z");
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,correlation_id,causation_id,occurred_at) VALUES ('related-root','debug-agent','internal','{\"summary\":\"root\"}','test','completed','debug-related-correlation',NULL,$1),('related-child','debug-agent','internal','{\"summary\":\"child\"}','test','completed','debug-related-child', 'related-root',$1),('related-peer','debug-agent','message-received','{\"summary\":\"peer\"}','test','completed','debug-related-correlation',NULL,$1)", [at]);
+    const trace = await repository.getEventTrace("debug-agent", "related-root");
+    expect(trace?.relatedEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "related-child", relation: "derived" }),
+      expect.objectContaining({ id: "related-peer", relation: "same-correlation" })
+    ]));
+    const childTrace = await repository.getEventTrace("debug-agent", "related-child");
+    expect(childTrace?.relatedEvents).toContainEqual(expect.objectContaining({ id: "related-root", relation: "cause" }));
+
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-failed','debug-agent','internal','{\"summary\":\"failed event\"}','test','failed',$1)", [at]);
+    await database.pool.query("INSERT INTO agent_runs(id,agent_id,event_id,input_state_version,started_at,finished_at,failure_reason) VALUES ('findings-run','debug-agent','findings-failed',1,$1,$1,'test failure')", [at]);
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-memory-update','debug-agent','internal','{\"content\":{\"targetKind\":\"memory-update\"},\"summary\":\"memory update\"}','test','completed',$1)", [at]);
+    await database.pool.query("INSERT INTO events(id,agent_id,kind,observation,source,status,occurred_at) VALUES ('findings-concern-formation','debug-agent','internal','{\"content\":{\"targetKind\":\"concern-formation\"},\"summary\":\"concern formation\"}','test','completed',$1)", [at]);
+    const findings = await repository.getFindings("debug-agent", 100);
+    expect(findings.items).toContainEqual(expect.objectContaining({ kind: "run-failure", eventId: "findings-failed", reason: "test failure" }));
+    expect(findings.items).toContainEqual(expect.objectContaining({ kind: "missing-snapshot" }));
+    expect(findings.items).not.toContainEqual(expect.objectContaining({ kind: "no-run", eventId: "findings-memory-update" }));
+    expect(findings.items).toContainEqual(expect.objectContaining({ kind: "no-run", eventId: "findings-concern-formation" }));
   });
 });

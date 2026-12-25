@@ -26,6 +26,7 @@ export function createDebugUiServer(repository: DebugUiRepository): Server {
           else response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value));
           return;
         }
+        if (parts[3] === "findings" && parts.length === 4) { const value = await repository.getFindings(agentId, limit(url)); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         if (parts[3] === "events" && parts.length === 4) { const value = await repository.listEvents(agentId, limit(url)); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         if (parts[3] === "events" && parts[4] !== undefined && parts.length === 5) { const value = await repository.getEventTrace(agentId, parts[4]); if (value === undefined) response.writeHead(404).end("Event Not Found"); else response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }
         if (parts[3] === "runs" && parts.length === 4) { const value = await repository.listRuns(agentId, limit(url)); response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(json(value)); return; }

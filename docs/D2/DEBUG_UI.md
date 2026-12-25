@@ -1,6 +1,6 @@
 # Debug UI 設計
 
-この文書は、Debug UI の目標設計である。現行実装はこの設計の一部だけを実装している。未実装の差分は[実装状況](#9-実装状況)に記録する。
+この文書は、Debug UI の目標設計である。Issue 429で設計した内容をIssue 430で実装した。残る未実装の差分は[実装状況](#9-実装状況)に記録する。
 
 ## 1. 目的
 
@@ -79,6 +79,7 @@ PostgreSQL (app schema)
 | GET | `/api/agents/:agentId/metrics` | SQL 集計指標 |
 | GET | `/api/agents/:agentId/events` | Event 一覧 |
 | GET | `/api/agents/:agentId/events/:eventId` | Event 詳細 |
+| GET | `/api/agents/:agentId/findings` | 要確認の一覧 |
 | GET | `/api/agents/:agentId/runs` | Run 一覧 |
 | GET | `/api/agents/:agentId/runs/:runId` | Run 詳細 |
 | GET | `/api/agents/:agentId/memories` | Memory 一覧 |
@@ -92,18 +93,17 @@ PostgreSQL (app schema)
 - `days`は省略または不正値なら30。1〜365に丸める。
 - 未知のAgentのoverview・metrics、未知のEvent・Run詳細は404。一覧APIは未知のAgentでも空配列を返す。
 - query例外は500とJSON error。
-- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`だけである。
+- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`、`findings?limit=100`である。
 - `runs`、`memories`、`background-experiences`、`trace-gaps`の専用APIは画面から呼ばれていない。
 - `predictions`、`memory-updates`、`g3`の専用APIも画面からは呼ばれていない。ただし、Event詳細はEvent traceに含まれるprediction / predictionEvaluation / G3 task / memoryMutationを表示する。
-- 要確認ビューと比較ビューに必要なread APIは、実装時にこの節へ追加する。既存APIで合成できるものは新設しない。
 
-#### 設計上追加が必要な取得
+#### 実装で追加した取得
 
-- Metricsの前期間差: 現在の`/metrics?days=`は1期間の値だけを返す。前期間の同じ集計を返すqueryまたはresponseが必要
-- Event詳細の関連Event: 同じcorrelation、causation、Conversation、派生Eventの一覧は現在のEvent traceにない。Event詳細APIまたは専用read APIが必要
-- Stateの値から変化元Eventへのリンク: 現在のoverviewは値を変えたEventの参照を返さない。値ごとのprovenanceが必要
-- 要確認ビュー: 失敗、配送失敗、trace gap、停滞などを横断する一覧APIが必要
-- Peer Initiation Gateの判断: 現在は判断記録を保存していない。表示するなら監査記録の追加が必要
+- Metrics: `/api/agents/:agentId/metrics?days=`のresponseへ、同長の前期間の`previous`を追加した
+- Event詳細: Event traceへ、同じcorrelationのEvent、causationでつながるEvent、派生Event、同じConversationのEventを`relatedEvents`として追加した
+- State: self person modelの`selfProvenance`、Relationshipの`evidenceEventIds`、PersonBasicKnowledgeのevidence Memoryごとの`evidenceEventIds`を追加した
+- 要確認: 失敗Event / Run、保存断面なし、trace gap、Experience Integration失敗、配送失敗を集める`/api/agents/:agentId/findings`を追加した
+- Peer Initiation Gateの判断は監査記録を保存していないため、まだ表示しない
 
 ### 3.2 データ所有
 
@@ -195,7 +195,7 @@ Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条
 
 ### 4.6 URL state
 
-- Timeline: `q`、`kind`、`status`、`from`、`to`、`anomaly`、`density`
+- Timeline: `q`、`kind`、`status`、`from`、`to`、`anomaly`、`missingRun`、`density`
 - Conversations: `q`、`status`、`page`
 - Metrics: `days`
 - Compare: `left`、`right`
@@ -243,7 +243,7 @@ Event詳細の先頭には、次の順で置く。
 
 失敗・例外がある場合は、状態badgeと要確認を最初に表示し、詳細より上に固定する。
 
-`概要`は「何が起きたか」の1文であり、`状態`や`Action`を繰り返さない。`主な変化`は件数と主要な1件だけを出し、全件はStep4 / Step5へ案内する。
+`概要`は「何が起きたか」の1文であり、`状態`や`Action`を繰り返さない。`主な変化`は件数を出し、全件はStep4 / Step5へ案内する。
 
 #### 判断サマリ
 
@@ -411,7 +411,7 @@ Event詳細の下部に「関連Event」を置く。
 - `causationId`でつながるEvent
 - 同じConversationに属するEvent
 - このEventから派生したEvent
-- 各項目は、関係（原因 / 結果 / 派生 / 同じConversation）、時刻、kind、概要を表示し、Event詳細へリンクする
+- 各項目は、関係（原因 / 派生 / 同じcorrelation / 同じConversation）、時刻、kind、概要を表示し、Event詳細へリンクする
 
 関係の推測や並べ替えはRuntimeの保存値だけを使い、LLMに作らせない。既定は最新20件とし、全件は詳細で表示する。
 
@@ -440,6 +440,7 @@ Event詳細の下部に「関連Event」を置く。
 - **Status**: `all`と表示status。
 - **期間**: from / to。
 - **異常のみ**: 失敗、processingのまま、Runなしなど、確認が必要なEventに限定する。無視は異常に含めず、Statusフィルタで見る。
+- **Runなし**: Agent RunがないEventに限定する。memory-update、reflection、person-reviewなど設計上Runを持たない経路は除外する。
 - **密度**: compact / all。
 - フィルタ後の件数 / 全件数を表示する。
 
@@ -567,7 +568,7 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 - 可能な指標は、前期間との差を表示する
 - グラフを増やすより、定義とEventへの導線を優先する
 - 集計の条件に一致するEventがある場合だけ、Timelineの絞り込みへリンクする
-- リンク先は、期間と対応するkind / statusでFilterしたTimelineである
+- リンク先は、期間と対応するkind / status / 検索条件でFilterしたTimelineである。件数が0の指標にはリンクを表示しない
 
 #### パネル
 
@@ -585,7 +586,7 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 
 - 種別: Event失敗、Run失敗、配送失敗、Experience Integration失敗、trace gap、処理中Event、Runなし、保存断面なし
 - 各項目: 種別、要約、発生時刻、対象Event / Conversation、理由、状態
-- 種別で絞り込める。件数は対応するTimelineのフィルタへリンクする
+- 種別で絞り込める。Event失敗 / Run失敗 / 処理中の件数は対応するstatusのTimelineへ、Runなしの件数はmissingRunのTimelineへリンクする。ほかの種別は対応するTimeline条件がないため、Event詳細への導線だけを置く
 - ignoreやno-external-actionは異常扱いしない。必要な場合だけTimelineのstatusフィルタから見る
 - 修正・再実行・却下はできない。Event詳細へ移動して読むだけである
 - 0件の場合は「要確認なし」と表示する。確認できた結果ではなく、このビューの対象項目が0件であることを明記する
@@ -690,44 +691,47 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 
 ## 9. 実装状況
 
-この設計は、Issue 429で採用した改善案を含む。現行実装はそのすべてを実装していない。以下は、実装を修正するまで現在の画面と設計が一致しない項目である。
+この設計は、Issue 429で採用した改善案を含む。Issue 430でその大部分を実装した。残る差分と実装済みの内容を以下に記録する。
 
-### 9.1 既知の不整合
+### 9.1 残っている差分
 
-- Event Timelineの表は`Conversation`列の見出しがあるが、行のセルが出力されていない。Conversation statusを表示する設計だが、現在は表示されない。
-- Event詳細のパネル見出し番号がステップ番号と一致していない。Step2は`2-1`、`2-3`で`2-2`がない。Step3は`2-4`、`2-5`、`2-5`で番号が重複する。Step4は`3-1`〜`3-3`、Step5は`4-1`〜`4-6`になっている。
-- 今回注目した関心（`Selected Concern`）は`eventDecisionView`で計算されるが、新しい設計で置くStep4のCommitに表示されていない。
-- Event traceの`stateChanges`は取得できるが、専用パネルがない。
-- `/api/agents/:agentId/trace-gaps`はAPIとしてあるが、画面から呼ばれていない。Event台帳に起点のない更新を通常traceと区別して表示するNFR-12の画面表示は未実装である。
-- Tool実行の「詳細を表示」は、現在`tool_executions`の`input`と`result`も含む。これは「Toolの生入出力全文は表示しない」という §2 の原則と一致していない。
-- StateのReflection / Reflector attemptsの「詳細を表示」は、Reflection runの`input`・`output`と`reflection_tool_executions`の`input`・`result`も含む。Toolの生入出力を表示しない原則と一致していない。
-- Peer Initiation Gateの判断は、現在`conversationRouteDecision`へ保存されないため、専用に表示できない。
+- Peer Initiation Gateの判断は`conversationRouteDecision`へ保存されないため、Gateパネルに表示できない
+- 要確認の項目はEventへの導線を持つ。Run詳細画面はなくRun IDの表示だけ、Conversationへの直接リンクはまだ持たない
+- グローバルな要確認件数badgeは、ナビゲーションにまだ表示しない
+- 画面全体のブラウザ操作test（フィルタ入力、ページ遷移、スクロール追従）は自動化していない
 
-### 9.2 採用したが未実装の設計
+### 9.2 実装済み
 
 - Event詳細の結論ヘッダー、判断サマリ、Step内の「入力 → 判断 → 出力」、Step badge
 - 入力・判断・出力を分ける表示と、Desire Selectorの`expressionPolicy`表示
-- Timelineのcompact表示、全列表示、検索、期間、異常のみ、異常の短い理由、URL state
+- Timelineのcompact / all、検索、期間、異常のみ、異常の短い理由、Conversation列、URL state
 - 要確認ビュー、Compareビュー、関連Eventパネル
-- Metricsの前期間比較、Stateの変化元Event参照、関連Event取得、要確認集約、Peer Initiation Gate監査記録のためのread data / 保存
-- Stateの値から変化元Eventへのリンク、スレッド見出しのcounter / cooldown、検索・折りたたみ
-- Metricsの定義・分母・前期間差・Timelineへの絞り込みリンク
-- 未実行・対象外・記録なしの区別、日本語主ラベル、用語ヘルプ
+- Metricsの前期間比較、定義・分母、Timelineへの絞り込みリンク
+- Stateの変化元Event参照、スレッド見出しのcounter / cooldown、検索・折りたたみ
+- 未実行・対象外・記録なしの区別、主な日本語ラベル、用語ヘルプ
+- Tool実行とStateのReflection / Reflector attemptsから、raw Tool input / outputを除いた表示
 
 ## 10. テスト方針
 
 - `tests/unit/debug-ui.test.ts`
   - ページの現在の見出し
-  - queryがSELECTのみ
+  - queryがSELECT / WITH ... SELECTのみで、書込み系SQL keywordを含まない
   - Agent ownership filter
   - HTML escape
   - Eventのdecision / commit / post-process
   - Conversation Tree / Idle Gate / 親不明root
   - HTML shellがページ名、ナビゲーション、ルーター関数、主要ヘルパーを含むことの確認
   - summary helperの定義
-  - クライアント側の全route実行とAgent選択画面の操作は未test
+  - Findings read API
+- `tests/unit/debug-ui-usability.test.ts`
+  - Timelineの検索・status・期間・異常のみフィルタ
+  - Conversation Treeの検索対象
+  - Desire Selector入力・出力とexpressionPolicy
+  - 前期間delta、結論ヘッダーの状態・変化・issue
+  - Tool / Reflectionのraw I/O非表示
 - `tests/unit/debug-ui-person-knowing-profile.test.ts` / `tests/integration/debug-ui-repository.test.ts`
   - PersonKnowingProfileの表示とrepositoryの読取り契約
+  - 前期間metrics、関連Event、State provenance、Findings
 - `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
   - Conversation TreeのCT-1〜CT-11
   - message_relations / conversation_messages / message_processingのjoin
@@ -735,14 +739,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - page scriptの構文チェック
 - `tsc` / `eslint`
 
-採用した設計を実装するときは、少なくとも次を追加する。
-
-- 5 Stepの入力・判断・出力が同じ形式でHTMLへ出力されること
-- 結論ヘッダー、失敗・例外、判断サマリの順序
-- Timelineのcompact / all、検索、期間、異常のみ、URL state
-- 要確認とCompareのルート、入力不足時の表示
-- 未実行・対象外・記録なし・なし・失敗の区別
-- StateとMetricsから対応するEvent / Timelineへのリンク
+画面全体のブラウザ操作test（フィルタ入力、ページ遷移、スクロール追従）は未追加である。
 
 ## 11. 関連
 
@@ -760,3 +757,4 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - [Issue 427](../../issues/427-debug-ui-page-panel-design.md)
 - [Issue 428](../../issues/428-d1-conversation-goal-model-cleanup.md)
 - [Issue 429](../../issues/429-debug-ui-usability-design.md)
+- [Issue 430](../../issues/430-debug-ui-usability-implementation.md)

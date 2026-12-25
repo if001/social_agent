@@ -192,7 +192,8 @@ describe("Agent Debug UI", () => {
     await repository.listEvents("ao", 999);
     await repository.getEventTrace("ao", "event-1");
     await repository.listTraceGaps("ao", 0);
-    expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
+    expect(calls.every(({ sql }) => /^(?:SELECT|WITH)\b/u.test(sql.trim()))).toBe(true);
+    expect(calls.every(({ sql }) => !/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|GRANT|REVOKE)\b/iu.test(sql))).toBe(true);
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.values).toEqual(["ao", 500]);
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("e.kind<>'tool-result'");
     expect(calls.find(({ sql }) => sql.includes("FROM events e LEFT JOIN LATERAL"))?.sql).toContain("observation_gate_decisions");
@@ -205,8 +206,27 @@ describe("Agent Debug UI", () => {
     expect(calls.find(({ sql }) => sql.includes("FROM tool_executions"))?.sql).toContain("error IS NULL AS ok");
     expect(calls.find(({ sql }) => sql.includes("FROM prediction_records p LEFT JOIN agent_runs"))?.values).toEqual(["ao", "event-1"]);
     expect(calls.find(({ sql }) => sql.includes("e.causation_id=$2"))?.sql).toContain("e.kind<>'tool-result'");
+    expect(calls.find(({ sql }) => sql.includes("WITH current_conversations"))?.sql).toContain("conversations conv ON conv.id=cm.conversation_id AND conv.agent_id=$1");
     expect(calls.find(({ sql }) => sql.includes("FROM observation_gate_decisions WHERE event_id=$1"))?.values).toEqual(["event-1"]);
     expect(calls.filter(({ sql }) => sql.includes("source_event_id=$2")).every(({ values }) => values[0] === "ao" && values[1] === "event-1")).toBe(true);
+  });
+
+  it("NFR-12: builds Findings from bounded SELECTs scoped to the selected Agent", async () => {
+    const calls: { sql: string; values: readonly unknown[] }[] = [];
+    const query: SqlQuery = <T>(sql: string, values: readonly unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM agent_runs r JOIN events e") && sql.includes("input_snapshot IS NULL")) return Promise.resolve([{ runId: "run-1", eventId: "event-1", occurredAt: new Date(), observation: { summary: "old" } }] as T[]);
+      if (sql.includes("FROM experience_integrations i JOIN agent_runs r")) return Promise.resolve([{ id: "integration-1", status: "failed", failureReason: "integration failed", occurredAt: new Date(), eventId: "event-2", runId: "run-2" }] as T[]);
+      if (sql.includes("FROM outbox_messages o")) return Promise.resolve([{ id: "outbox-1", status: "failed", attempt: 1, occurredAt: new Date(), eventId: "event-3", runId: "run-3" }] as T[]);
+      if (sql.includes("FROM memory_mutations m LEFT JOIN events")) return Promise.resolve([{ id: "gap-1", operation: "create", sourceEventId: "missing-event", memoryId: "memory-1", createdAt: new Date() }] as T[]);
+      return Promise.resolve([]);
+    };
+    const repository = new DebugUiRepository(query);
+    const result = await repository.getFindings("ao", 200);
+    expect(calls.every(({ sql }) => /^SELECT\b/u.test(sql.trim()))).toBe(true);
+    expect(calls.filter(({ values }) => values[0] === "ao").length).toBeGreaterThanOrEqual(5);
+    expect(calls.find(({ sql }) => sql.includes("input_snapshot IS NULL"))?.values).toEqual(["ao", 100]);
+    expect(result.items.map(({ kind }) => kind)).toEqual(expect.arrayContaining(["missing-snapshot", "integration-failure", "delivery-failure", "trace-gap"]));
   });
 
   it("NFR-12: serves overview and returns 404 for an unknown Run", async () => {
@@ -247,7 +267,8 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("basic '+Number(snapshot.personKnowingProfile.basicCoverage).toFixed(3)");
     expect(page).toContain("Number(c.score).toFixed(3)");
     expect(page).toContain("c.reason");
-    expect(page.split("function inputHtml").length).toBe(2);
+    expect(page).toContain("function selectorInputHtml");
+    expect(page).toContain("function agentCoreInputHtml");
     expect(page).toContain("metrics-days");
     expect(page).toContain("/metrics?days=");
     expect(page).toContain("user-main (active/total)");
@@ -276,7 +297,7 @@ describe("Agent Debug UI", () => {
     expect(page).toContain("実行なし");
     expect(page).toContain("kvHtml");
     expect(page).toContain("class=\"chip\"");
-    expect(page).toContain("3-3. Commit（内部処理）");
+    expect(page).toContain("Commit（内部処理）");
     expect(page).toContain("item.name||item.tool");
     expect(page).toContain("status==='ignored'");
     expect(page).toContain("events?limit=500");
@@ -322,6 +343,26 @@ describe("Agent Debug UI", () => {
     const response = await request(server, "/api/agents/ao/metrics?days=7");
     expect(response.status).toBe(200);
     expect(JSON.parse(response.body)).toMatchObject({ windowDays: 7, concern: { active: 1 } });
+    server.close();
+  });
+
+  it("NFR-12: follows memory-update payload source to its applied memory mutations", async () => {
+    const calls: { sql: string; values: readonly unknown[] }[] = [];
+    const repository = new DebugUiRepository(<T>(sql: string, values: readonly unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM events WHERE agent_id=$1 AND id=$2")) return Promise.resolve([{ id: "memory-update-event", kind: "internal", observation: { content: { targetKind: "memory-update", sourceKind: "agent-run", sourceId: "source-event", sourceEventId: "source-event" } } }] as T[]);
+      return Promise.resolve([]);
+    });
+    await repository.getEventTrace("ao", "memory-update-event");
+    expect(calls.find(({ sql }) => sql.includes("FROM memory_mutations WHERE agent_id=$1"))?.values).toEqual(["ao", "memory-update-event", "agent-run", "source-event"]);
+  });
+
+  it("NFR-12: serves the Findings read API", async () => {
+    const repository = { getFindings: (agentId: string, limit: number) => { expect(agentId).toBe("ao"); expect(limit).toBe(40); return Promise.resolve({ generatedAt: new Date("2026-01-01T00:00:00.000Z"), items: [{ id: "run-failure:event-1", kind: "run-failure", title: "Run失敗", reason: "timeout", occurredAt: "2026-01-01T00:00:00.000Z", eventId: "event-1", status: "failed" }] }); } } as unknown as DebugUiRepository;
+    const server = createDebugUiServer(repository);
+    const response = await request(server, "/api/agents/ao/findings?limit=40");
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({ items: [{ kind: "run-failure", eventId: "event-1" }] });
     server.close();
   });
 
