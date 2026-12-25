@@ -47,3 +47,11 @@ D1とARCHITECTUREに残るRecent Experience用Tool投影の表現と、detailed-
 - Moodは実装に存在しないため、文書更新はIssue 434で扱う。
 - レビュー記録: `docs/work/reviews/2026-12-26-issue-433.md`
 - 分析記録: `docs/work/analyze/2026-12-26-433-change.md`
+
+## 検証
+
+- `trace_check`: ERROR 0 / WARN 0 / INFO 45
+- `tsc --noEmit`: 成功
+- Unit + Contract: 73ファイル / 537テスト成功
+- System: 15ファイル / 91テスト成功
+- Integration: 21ファイル / 171テスト成功
