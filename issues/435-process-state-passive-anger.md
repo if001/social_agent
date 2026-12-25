@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-26
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-9, D-60]
@@ -82,13 +82,13 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 
 ## Acceptance criteria
 
-- [ ] AC-435-1: `continuousEngagement >= 3 && selfInitiatedRatio <= 0.25`だけを根拠にProcessStateがangerを生成しない。
-- [ ] AC-435-2: 同じ条件から`受け身のやり取り`のAttention/R_t候補と`現在の会話の進み方`の感情対象ラベルを作らない。
-- [ ] AC-435-3: FR-9、D-60、motivation、Test Strategyが「受け身だけでは anger にしない。anger は価値・境界・意図への具体的な妨害の意味評価で返す」と整合する。
-- [ ] AC-435-4: Agent Core promptが、受け身のやり取りだけを anger の根拠にせず、価値・境界・意図への具体的な妨害を評価する指示になっている。
-- [ ] AC-435-5: 受け身条件でanger・受け身Attention候補・situation target labelが生成されず、従来の反復boredomが維持される回帰テストがある。
-- [ ] AC-435-6: 差分が正の文書に反映され、上流への反映はすべて「反映済み」または「不要」になっている。
-- [ ] AC-435-7: `spec-analyze change`でCRITICALとHIGHの指摘がなく、`trace_check`のERROR/WARNが増えない。
+- [x] AC-435-1: `continuousEngagement >= 3 && selfInitiatedRatio <= 0.25`だけを根拠にProcessStateがangerを生成しない。
+- [x] AC-435-2: 同じ条件から`受け身のやり取り`のAttention/R_t候補と`現在の会話の進み方`の感情対象ラベルを作らない。
+- [x] AC-435-3: FR-9、D-60、motivation、Test Strategyが「受け身だけでは anger にしない。anger は価値・境界・意図への具体的な妨害の意味評価で返す」と整合する。
+- [x] AC-435-4: Agent Core promptが、受け身のやり取りだけを anger の根拠にせず、価値・境界・意図への具体的な妨害を評価する指示になっている。
+- [x] AC-435-5: 受け身条件でanger・受け身Attention候補・situation target labelが生成されず、従来の反復boredomが維持される回帰テストがある。
+- [x] AC-435-6: 差分が正の文書に反映され、上流への反映はすべて「反映済み」または「不要」になっている。
+- [x] AC-435-7: `spec-analyze change`でCRITICALとHIGHの指摘がなく、`trace_check`のERROR/WARNが増えない。
 
 ## Tests
 
@@ -97,3 +97,14 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 - FR-9: 同じ受け身条件で`受け身のやり取り`のR_t候補が生成されない。
 - FR-9: 同じ受け身条件で`現在の会話の進み方`のtargetLabelが自動補完されない。
 - FR-9: Agent Core promptが受け身だけをangerの根拠にせず、価値・境界・意図への具体的な妨害を評価することを示す。
+
+## 実装メモ
+
+- ProcessStateの受け身条件によるanger appraisalを削除した。
+- 同じ条件の`受け身のやり取り`R_t候補と`現在の会話の進み方`targetLabel補完も削除した。
+- `continuousEngagement`、`selfInitiatedRatio`の観測項目自体は残し、anger・Attention・感情対象ラベルへ自動接続しない。
+- Agent Core promptは、受け身だけをangerの根拠にせず、価値・境界・意図の妨害をEvent/Contextから評価する指示へ変更した。
+- レビュー記録: `docs/work/reviews/2026-12-26-issue-435.md`
+- 分析記録: `docs/work/analyze/2026-12-26-435-change.md`
+- 検証: `tsc --noEmit`成功、Unit + Contract 73ファイル/537テスト、System 15ファイル/91テスト、Integration 21ファイル/171テスト成功。`trace_check` ERROR 0 / WARN 0 / INFO 45、`git diff --check`成功。
+- 最終spec-analyze change: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。最終コードレビュー: 残るCRITICAL/HIGH/MEDIUMなし。
