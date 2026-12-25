@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-22
-status: doing
+status: done
 type: change
 plan: []
 requirements: []
@@ -59,15 +59,15 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/D1/PROJECT_OVERVIEW.md` | Conversationの旧記述を現行要件へ合わせる | 承認待ち |
+| `docs/D1/PROJECT_OVERVIEW.md` | Conversationの旧記述を現行要件へ合わせる | 反映済み |
 
 ## Acceptance criteria
 
 - [x] AC-413-1: D1のConversation記述にConversation Goal / mode、`completed` / `abandoned`、旧resume条件が残らない。
 - [x] AC-413-2: D1のConversation記述がFR-94、FR-125、FR-126、FR-127とAC-33に一致する。
-- [ ] AC-413-3: D2の設計文書に旧`Feeling` / `Mood`、旧`identity` / `disposition` / `selfStory`の現行設計としての記述が残らない。
-- [ ] AC-413-4: 移行した設計文書の旧schemaと移行履歴は、現在の設計と区別されている。
-- [ ] AC-413-5: 変更後も相対リンクとIDの参照が壊れていない。
+- [x] AC-413-3: D2の設計文書に旧`Feeling` / `Mood`、旧`identity` / `disposition` / `selfStory`の現行設計としての記述が残らない。
+- [x] AC-413-4: 移行した設計文書の旧schemaと移行履歴は、現在の設計と区別されている。
+- [x] AC-413-5: 変更後も相対リンクとIDの参照が壊れていない。
 
 ## Tests
 
@@ -83,3 +83,12 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 
 - D1 ConversationのGoal / mode / completed / abandoned / 旧resume条件を現行要件へ合わせた（Issue 428として完了）。
 - D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。`docs/D2/design/agent-layers.md`からConversation Goalと旧Self項目の現行記述を除去した。`docs/D2/detailed-design/context-coordination.md`の図・表・確認観点をEmotionEpisode、EmotionAssessment、GoalなしのConversationへ更新した。`docs/D2/design/prediction.md`のFeeling表現を感情評価へ更新し、`docs/D2/detailed-design/person-knowing.md`のDesire Selector入力とAttention説明をEmotionEpisodeへ合わせた。`docs/D2/design/conversation.md`の旧Goal/mode節を履歴として明示し、現行設計と旧実装差分を区別した。`docs/D2/design/person-knowledge.md`のMood/Attention節を旧設計として明示し、現在のDesire Selector入力と結論をEmotionEpisodeへ更新した。
+
+## 実装メモ
+
+- D1はユーザーの2026-12-26の実施指示を承認として反映した。Conversation Goal / mode、`completed` / `abandoned`、旧resume条件を除き、FR-94、FR-125、FR-126、FR-127、AC-33へ合わせた。
+- D2は設計・詳細設計の旧Feeling / Moodと旧self schemaを現行のEmotionEpisode / person_modelへ合わせた。旧設計の経緯と移行履歴は「旧設計の記録」「旧schemaからの変更履歴」等で区別した。
+- 実装コードとテストは変更していない。
+- レビュー記録: `docs/work/reviews/2026-12-26-issue-413.md`
+- 分析記録: `docs/work/analyze/2026-12-26-413-change.md`
+- 最終検証: `trace_check` ERROR 0 / WARN 0 / INFO 45、相対Markdownリンク5件すべて解決、`git diff --check`成功。
