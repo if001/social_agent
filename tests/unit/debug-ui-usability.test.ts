@@ -14,7 +14,7 @@ function clientHelpers() {
   const window = { addEventListener: () => undefined };
   const location = { search: "", pathname: "/agents/ao/timeline" };
   const history = { replaceState: (_state: unknown, _title: unknown, url: string) => { const parsed = new URL(url, "https://debug.test"); location.pathname = parsed.pathname; location.search = parsed.search; } };
-  const factory = new Function("document", "window", "location", "history", `${script}\nreturn { timelineMatches, timelineQuery, jstDate, conversationNodeMatches, selectorInputHtml, selectorOutputHtml, agentCoreInputHtml, deltaHtml, expressionPolicyText, conversationBadge, toolHtml, sanitizeReflectionRows, relatedHtml, safeTraceDetail, location };`);
+  const factory = new Function("document", "window", "location", "history", `${script}\nreturn { timelineMatches, timelineQuery, jstDate, conversationNodeMatches, selectorInputHtml, selectorOutputHtml, agentCoreInputHtml, deltaHtml, expressionPolicyText, conversationBadge, toolHtml, sanitizeReflectionRows, relatedHtml, safeTraceDetail, step5BadgeOf, location };`);
   return factory(document, window, location, history) as {
     timelineMatches: (event: Record<string, unknown>, query: Record<string, unknown>) => boolean;
     conversationNodeMatches: (node: Record<string, unknown>, query: string, status: string) => boolean;
@@ -30,6 +30,7 @@ function clientHelpers() {
     jstDate: (value: unknown) => string;
     relatedHtml: (rows: readonly Record<string, unknown>[]) => string;
     safeTraceDetail: (detail: Record<string, unknown>) => Record<string, unknown>;
+    step5BadgeOf: (outcome: Record<string, unknown>) => string;
     location: { search: string; pathname: string };
   };
 }
@@ -167,5 +168,14 @@ describe("Debug UI review regressions", () => {
     const safe = client.safeTraceDetail({ toolExecutions: [{ name: "x", input: { token: "secret-input" }, result: { value: "secret-result" }, error: null }], run: { result: { toolExecutions: [{ name: "nested", input: { token: "nested-secret-input" }, result: { value: "nested-secret-result" }, error: null }], output: { action: { type: "respond" } } } } });
     expect(JSON.stringify(safe)).not.toContain("secret");
     expect(JSON.stringify(safe)).toContain("nested");
+  });
+});
+
+describe("Debug UI Step 5 badge", () => {
+  it("NFR-12: a failed memory-update Event is failed, not executed", () => {
+    const client = clientHelpers();
+    expect(client.step5BadgeOf({ postFailures: 0, status: "失敗", runtimeOnly: "memory-update", hasRun: false })).toContain(">失敗<");
+    expect(client.step5BadgeOf({ postFailures: 0, status: "失敗", runtimeOnly: "", hasRun: true })).toContain(">未実行<");
+    expect(client.step5BadgeOf({ postFailures: 0, status: "完了", runtimeOnly: "memory-update", hasRun: false })).toContain(">実行<");
   });
 });
