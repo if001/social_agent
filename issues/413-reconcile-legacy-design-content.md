@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-22
-status: created
+status: doing
 type: change
 plan: []
 requirements: []
@@ -63,8 +63,8 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 
 ## Acceptance criteria
 
-- [ ] AC-413-1: D1のConversation記述にConversation Goal / mode、`completed` / `abandoned`、旧resume条件が残らない。
-- [ ] AC-413-2: D1のConversation記述がFR-94、FR-125、FR-126、FR-127とAC-33に一致する。
+- [x] AC-413-1: D1のConversation記述にConversation Goal / mode、`completed` / `abandoned`、旧resume条件が残らない。
+- [x] AC-413-2: D1のConversation記述がFR-94、FR-125、FR-126、FR-127とAC-33に一致する。
 - [ ] AC-413-3: D2の設計文書に旧`Feeling` / `Mood`、旧`identity` / `disposition` / `selfStory`の現行設計としての記述が残らない。
 - [ ] AC-413-4: 移行した設計文書の旧schemaと移行履歴は、現在の設計と区別されている。
 - [ ] AC-413-5: 変更後も相対リンクとIDの参照が壊れていない。
@@ -74,3 +74,12 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 - D1とD2の文書を検索し、旧用語と旧状態が残る箇所を確認する。
 - 相対リンクを検査する。
 - `python3 .agents/skills/spec-analyze/scripts/trace_check.py --root .`を実行する。
+
+## Approval
+
+ユーザーは2026-12-26にIssue 413の実施を指示し、D1の変更を承認した。
+
+## 進捗（2026-12-26）
+
+- D1 ConversationのGoal / mode / completed / abandoned / 旧resume条件を現行要件へ合わせた（Issue 428として完了）。
+- D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。
