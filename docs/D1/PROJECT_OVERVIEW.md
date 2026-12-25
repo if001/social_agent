@@ -235,22 +235,13 @@ Selfは通常Interactionから直接変更しない。長期的な変化は、Me
 
 ## 8. Desire と Concern
 
-- OV-06：今回の望みをDesire、reply chain内で複数Eventにまたがる目的をConversation Goal、会話外の次のEventにも残る「気に掛けていること」をConcernとして扱い、混同しない。Concernの作成・進展・終了はEvent種別ごとに排他的な保存先を作らず、共通のlifecycle境界を通じて協調させる。
+- OV-06：今回の望みをDesire、会話外の次のEventにも残る「気に掛けていること」をConcernとして扱い、混同しない。ConversationはGoalやmodeを持たず、参与者・status・root messageとreply chainを持つ。Concernの作成・進展・終了はEvent種別ごとに排他的な保存先を作らず、共通のlifecycle境界を通じて協調させる。
 
 Desireは、今回のEventを受けて「今、何をしたいか」を表す今回の現在のコミットメントである。Desireは保存状態として重複させず、Desire Selectorの出力に含める。
 
 Concernは、現在気に掛けていて、次のEventにも影響する事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を統合して表す。未解決課題だけに限らない。
 
-Conversation Goalは、そのAgentが一つのreply chainで何を知りたい、確かめたい、伝えたい、又は変えたいかを表す。これはDesireでもAgent Core出力でもなく、会話を開始するAgentが専用の軽量Goal Composerで作る。通常peer投稿ではObservation Gateが`engage`と理由だけを決めた後にComposerを呼び、対応のないhuman / peer directでも受信Agent自身がComposerを呼ぶ。各Agentは自分の最初の出力前にだけGoalを設定し、2発話目以降は保存済みの同一Agent所有Goalだけを渡し、再生成しない。継続時も同じGoal / modeのCompositionを`source: reused`、`model_calls: 0`でEventへ記録し、既存Conversation rowを更新する。同じreply chainでも相手Agentは別のGoalを持つ。Bot間の発話は既存投稿があればreplyで続け、自律的に開始する場合だけRuntimeがallowlist peerへmentionする。実際の外部発話がcommitされた時だけ開始する。Goalは返信を生成したEventのGoal Compositionに属し、inboundのroot messageはGoalを持たない。会話の局所履歴は当該Conversationだけを使い、別Conversationの内容はMemory化され検索できた場合だけ利用する。
-
-Conversation Goalの設定タイミングは、参加するAgentごとに次のとおり。
-
-| 発話 | 誰のGoal | 設定タイミング |
-|---|---|---|
-| botAの1発話目 | botAのGoal | botAの出力前 |
-| botBの1発話目 | botBのGoal | botBの出力前 |
-| botAの2発話目 | botAのGoal（再利用） | 設定しない |
-| botBの2発話目 | botBのGoal（再利用） | 設定しない |
+Conversationは、Agentごとに独立した`active | inactive`を持つ。Goalやmode、Goal Compositionは持たない。1つのConversationは2人の参与者だけを持ち、root messageと最後のメッセージから次発言者を決める。実際の外部発話がcommitされた時だけ、thread・participants・status・root messageを持つConversationとして開始する。botはConversationの途中で分岐せず、既存の最後のメッセージへの返信を続ける。別のbotが最後のメッセージへ返信する場合は、元のConversationと同じpairへは直接分岐できない。humanの返信は既存Conversationのparticipantなら継続し、participantでなければ返信先messageの送信者との新しいConversationを開始する。会話の局所履歴は当該Conversationだけを使い、別Conversationの内容はMemory化され検索できた場合だけ利用する。
 
 ```ts
 type Concern = {
@@ -308,7 +299,7 @@ TaskはToolによって作成、参照、取消、更新できる。期限が来
 
 - OV-09：他者や集団との関係認識を、subjectIdと自然言語のdescriptionを持つRelationshipとして保持する。
 
-Relationshipは、Agentが他者や集団をどのような人物・集団として理解しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundと保存済みConversation Goalを使う。関係の型・未解決の約束・Taskの一覧ではなく、価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で保持する。
+Relationshipは、Agentが他者や集団をどのような人物・集団として理解しているかを表す軽量な現在状態である。Conversationの再開はRelationshipを置換せず、最後のpeer inboundとConversationのthread・participants・root messageを使う。関係の型・未解決の約束・Taskの一覧ではなく、価値観・関心、考え方、コミュニケーションの好み、信頼性・境界、現在の距離感を2〜4文・400文字以内で保持する。
 
 ```ts
 type Relationship = {
@@ -621,7 +612,7 @@ Action:
 
 - OV-17：自律性は定期実行ではなくRuntime発のEventで起動し、Tool利用と外部発話を独立に判断する。
 
-Agentはユーザー入力がなくても、Event sourceを契機にDesireを活性化し、Tool利用と外部発話をそれぞれ独立して判断する。Tool利用の有無にかかわらず、応答、質問、共有、拒否や非実行の表明、または今回は発話しない選択ができる。`idle` は対話製品として各Eventで必ず `respond` を配送する。`concern-due` はexperience batchの意味的impactが`reconsider`となった時だけ、Runtime束縛済みの一件のConcernを`deactivate`で再検討し、`closed`なら`create`で次を作る内部Eventであり、外部発話を必要としない。未返信や連投回避は、idleの発話やConcernの減衰・終了を正当化しない。idleはAgent Core前のIdleConversationGateで、active peer ConversationのID-free候補から`ignore | initiate | resume`を選べる。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldown、Agentごとのoutbound turn 15、active 3、24時間TTLで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。human会話はturn / burst対象外。hopは使わない。
+Agentはユーザー入力がなくても、Event sourceを契機にDesireを活性化し、Tool利用と外部発話をそれぞれ独立して判断する。Tool利用の有無にかかわらず、応答、質問、共有、拒否や非実行の表明、または今回は発話しない選択ができる。`idle` は対話製品として各Eventで必ず `respond` を配送する。`concern-due` はexperience batchの意味的impactが`reconsider`となった時だけ、Runtime束縛済みの一件のConcernを`deactivate`で再検討し、`closed`なら`create`で次を作る内部Eventであり、外部発話を必要としない。未返信や連投回避は、idleの発話やConcernの減衰・終了を正当化しない。idleはAgent Core前のIdleConversationGateで、active peer ConversationのID-free候補から`ignore | initiate | resume`を選べる。resumeは対象Conversationの最後のメッセージから次発言者が自分と導出でき、24時間以内、maxTurns未満、cooldown外の場合だけ許す。Goal / modeは持たないため再利用しない。peer返信は60秒cooldown、5メッセージごとに30分burst cooldown、Agentごとのoutbound turn 15、active 3、24時間TTLで制御し、maxTurns到達又は24時間無活動はinactiveとなり再開しない。cooldownはAgent Core前のinbound Queueで遅延し、他のdue Eventは処理する。human会話はturn / burst対象外。hopは使わない。
 
 代表的なEvent sourceは、ユーザーまたは他AgentからのMessage、一定期間の無活動、再検討が必要と判断されたexperience batch、ToolやScheduled Taskの結果、定期Reflectionの完了、起動・停止・権限変更などのSystem Eventである。Concernそのものの時刻到来はEvent sourceにしない。
 
@@ -635,7 +626,7 @@ Agentはユーザー入力がなくても、Event sourceを契機にDesireを活
 
 自律EventではTool利用と発話判断を独立させる。自律探索の主目的は、Agent自身の知りたい欲、考えたい欲、不満、驚き、遊びを満たすことであり、ユーザーへの報告や有用性を目的にしない。外部発話は、その探索が近くにいる相手へ漏れる独り言、仮説、反論、途中経過、または自分の不確かさを埋める問いになり得る。ユーザーの予定・状態・好みを尋ねるのは、Agent自身が知りたい具体的な不確かさがあり、Memory・Relationship・現在Eventに根拠がある場合だけにする。ユーザーからの返信待ちは沈黙理由にしない。夜間はRuntimeによる禁止ではなく、緊急性と合わせてAgentが発話を控える判断材料にできる。
 
-`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した問い、反論、共有、依頼、約束、遊び又は協力の目的が満たされ、新しい対象がなければこれを選べる。peer/observedのGate `engage`は認知価値であり発話義務ではない。具体的な未解決の問い、判断を変える反論・訂正・新事実、Concern又は約束の次行為への影響、又は今言いたい自発表現がなければこれを選べる。active Conversationの終了は、このActionだけで機械的に決めず、Goal・今回の観測・Actionを受けたLifecycle Modelが`complete`又は`abandon`と判定した場合だけ行う。長期的な協力関係、礼儀、採用、感謝、同意、言い換えだけを発話理由にしない。外部へ観測可能な結果を残す必要がある自律Eventでは、具体的なToolまたは`respond`を選ぶ。
+`no-external-action` は外部への配送を行わないが、理由付きのActionとして監査ログに残す。idleでは選択できず、情報が不十分なら`respond`で不十分な旨を伝える。peer/directではreply自体を返答義務にせず、Desireで表した問い、反論、共有、依頼、約束、遊び又は協力の目的が満たされ、新しい対象がなければこれを選べる。peer/observedのGate `engage`は認知価値であり発話義務ではない。具体的な未解決の問い、判断を変える反論・訂正・新事実、Concern又は約束の次行為への影響、又は今言いたい自発表現がなければこれを選べる。Conversationは`active | inactive`だけを持ち、`completed`や`abandoned`を持たない。maxTurns到達又は24時間無活動でinactiveになる。長期的な協力関係、礼儀、採用、感謝、同意、言い換えだけを発話理由にしない。外部へ観測可能な結果を残す必要がある自律Eventでは、具体的なToolまたは`respond`を選ぶ。
 
 ### 23.1 自由な探索と役割の区別
 
@@ -709,9 +700,9 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
 
 ## 25.2 Conversation の継続
 
-- OV-21：ConversationはAgentごとに`active | completed | abandoned`の状態を持ち、未完了のままidleから再開できる。peer会話はAgentごとのoutbound turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はabandonedとして再開しない。human会話はturn / burst上限の対象外とする。
+- OV-21：ConversationはAgentごとに`active | inactive`の状態を持ち、未完了のままidleから再開できる。peer会話はAgentごとのoutbound turn、active数、24時間TTL、返信cooldown、burst cooldownで制御し、maxTurns / 24時間無活動はinactiveとして再開しない。human会話はturn / burst上限の対象外とする。
 
-ConversationはAgentごとに独立し、paused状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは最後のpeer inbound・24時間以内・maxTurns未満・cooldown外・同じpeerの別activeなしの場合だけ許し、保存済みGoal / modeを再利用する。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のinbound messageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前のinbound Queueで遅延する。hopは使わない。
+ConversationはAgentごとに独立し、paused / completed / abandoned状態を持たない。activeは未完了で開いていることを意味し、lastActivityAtと24時間TTLで再開可否を判定する。idleではAgent Core前のIdleConversationGateが、active peer Conversationから最大3件のID-free候補を作り、`ignore | initiate | resume`を選ぶ。resumeは対象Conversationの最後のメッセージから次発言者が自分と導出でき、24時間以内、maxTurns未満、cooldown外の場合だけ許す。Goal / modeは持たず、再利用しない。Conversation ID / peer ID / correlationはモデルへ渡さず、Runtimeが`counterpart_subject_id`と最後のinbound messageから解決する。peer返信は60秒cooldown、5メッセージごとに30分burst cooldownで頻度を制限し、cooldownはAgent Core前のinbound Queueで遅延する。hopは使わない。
 
 ## 26. 非目標
 

@@ -15,7 +15,7 @@
 ```mermaid
 flowchart TB
   subgraph Long["長期状態"]
-    Self["Self / Commitments<br/>価値・役割・約束"]
+    Self["Self<br/>character / values / communicationStyle / boundaries"]
     Concern["Concern<br/>focus / motiveKinds"]
     Relationship["Relationship<br/>相手理解"]
     Emotion["EmotionEpisode<br/>対象付き感情・残響"]
@@ -23,7 +23,6 @@ flowchart TB
 
   subgraph Conversation["会話Context"]
     Event["Event<br/>今回の事実・依頼・宛先"]
-    Goal["Conversation Goal<br/>reply chainの目的・mode"]
     Histories["histories<br/>直近の会話"]
   end
 
@@ -58,7 +57,6 @@ flowchart TB
   Emotion --> DS
   Emotion --> Expression
   Event --> DS
-  Goal --> DS
   Histories --> DS
   Event --> G12
   G12 --> PC
@@ -72,7 +70,6 @@ flowchart TB
   Policy --> AC
   Expression --> AC
   Event --> AC
-  Goal --> AC
   Histories --> AC
   Self -. self_get .-> AC
   Relationship -. relationship_search .-> AC
@@ -95,12 +92,12 @@ flowchart TB
 | レイヤー | 入力 | 出力 | 主な決定者 |
 |---|---|---|---|
 | 長期状態 | Memory / Event / Reflection | Self、Concern、Relationship、EmotionEpisode | ConcernLifecycle、Reflection、Runtime |
-| Event / 会話 | 受信Event、Conversation | Event、Goal、histories | Runtime、Conversation Goal Composer |
+| Event / 会話 | 受信Event、Conversation | Event、histories | Runtime |
 | G1/G2 | 現在Event、前回予測、前回Action、Memory候補 | predictions、predictionEvaluations、investigation | PredictionLoop / G1G2 Model |
 | G3 | Event、Concern、investigation、予測評価、解釈、前回Action | findings、hypotheses、evaluations | G3 Agent |
 | PredictionContext | G1/G2、G3 | Selector用の予測・不確実性Context | Context Loader / Runtime |
-| Desire Selector | Event、Concern、Goal、histories、Self、Relationship、EmotionEpisode、PredictionContext | Desire、DesirePolicy、expressionPolicy | Desire Selector |
-| Agent Core | Event、Desire、DesirePolicy、expressionPolicy、Goal、histories、Self、制約、Tool | Action、EmotionAssessment | Agent Core |
+| Desire Selector | Event、Concern、histories、Self、Relationship、EmotionEpisode、PredictionContext | Desire、DesirePolicy、expressionPolicy | Desire Selector |
+| Agent Core | Event、Desire、DesirePolicy、expressionPolicy、histories、Self、制約、Tool | Action、EmotionAssessment | Agent Core |
 | 経験更新 | Action、EmotionAssessment、Event、Desire | Memory、Relationship、Concern review | Experience Integration |
 | 長期更新 | 複数経験、Memory | Self、Concern、Relationship | ConcernLifecycle / Reflection |
 
@@ -135,9 +132,8 @@ flowchart LR
 ```mermaid
 flowchart TB
   C["Concern<br/>focus / motiveKinds"] --> DS["Desire Selector"]
-  G["Conversation Goal"] --> DS
   H["histories"] --> DS
-  S["Self / Commitments"] --> DS
+  S["Self"] --> DS
   R["Relationship"] --> DS
   E["EmotionEpisode"] --> DS
   P["PredictionContext"] --> DS
@@ -148,7 +144,6 @@ flowchart TB
   DP --> AC
   EP --> AC
   E["Event"] --> AC
-  G --> AC
   H --> AC
   S --> AC
 ```
@@ -157,7 +152,6 @@ flowchart TB
 
 ```text
 Concern
-Conversation Goal
 Desire
 DesirePolicy
 expressionPolicy
@@ -217,7 +211,6 @@ EmotionAssessmentは今回のDesireを直接決めない。今回のActionにも
 | 出力 | 利用先 | 備考 |
 |---|---|---|
 | Concern.focus / motiveKinds | Desire Selector | Agent Coreへは直接渡さない |
-| Conversation Goal | Desire Selector / Agent Core | reply chainの範囲 |
 | histories | Desire Selector / Agent Core | 現在Eventを優先 |
 | G1/G2 predictions | PredictionContext | Selector用 |
 | G1/G2 investigation | G3起動 | reasonと対象 |
