@@ -32,11 +32,8 @@ PersonBasicKnowledge:
 Relationship:
   解釈された人物像と関係性
 
-Feeling:
-  Event・Relationship・PersonBasicKnowledgeの appraisal
-
-Mood:
-  Feelingの蓄積
+EmotionEpisode:
+  Event・Relationship・PersonBasicKnowledgeの対象付き感情評価・残響
 
 Concern:
   長期的な関心対象
@@ -455,7 +452,7 @@ PersonBasicKnowledge
 Relationship
 関連Memory
 Concern
-Mood
+EmotionEpisode
 Histories
 ```
 
@@ -529,7 +526,9 @@ Desire:
   旅行は楽しめた？
 ```
 
-## MoodとAttention
+## 旧設計の記録：MoodとAttention
+
+> この節はMoodを使っていた旧Attention設計の記録である。現在は作動感情EpisodeをAttentionCandidateのemotion候補として扱う。
 
 ### 状態
 
@@ -572,7 +571,7 @@ occupation unknown
 location unknown
 ```
 
-### Mood bias
+### 旧設計：Mood bias
 
 ```text
 anxiety / vigilance高:
@@ -661,7 +660,7 @@ AttentionはDesireを直接決めず、
    → 抽出単位ごとに1claim
    → 重複しない
 
-10. botごとのMood
+10. 旧設計：botごとのMood
    - 慎重なbotは不安定時に人物理解を優先
    - 好奇心の強いbotは安定時に探索を優先
 
@@ -688,7 +687,7 @@ AttentionはDesireを直接決めず、
 
 ```text
 PersonBasicKnowledge:
-  identity / locale / work-study / lifeの基本情報
+  locale / work-study / lifeの基本情報
   coverageと鮮度だけを持つ
   Memoryを正本とする派生索引
   具体的な話題は持たない
@@ -703,9 +702,9 @@ Relationship:
   PersonBasicKnowledgeは決めない
   Memoryのhook、askPolicy、Relationship、Concern、Desireが決める
 
-Mood:
-  Feelingの積み重ね
-  PersonBasicKnowledgeとRelationshipはFeelingの appraisal入力
+EmotionEpisode:
+  対象付き感情評価・解消・残響
+  PersonBasicKnowledgeとRelationshipは感情評価の入力
 ```
 
 この構造により、
