@@ -31,8 +31,8 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("Desire/DesirePolicy/expressionPolicyを再評価しない");
     expect(agentCoreSystemPrompt).not.toContain("Event評価");
     expect(agentCoreSystemPrompt).toContain("residualは対象・原因を持たない");
-    expect(agentCoreSystemPrompt).toContain("situationへのanger");
-    expect(agentCoreSystemPrompt).toContain("現在の会話の進み方");
+    expect(agentCoreSystemPrompt).not.toContain("situationへのanger");
+    expect(agentCoreSystemPrompt).not.toContain("現在の会話の進み方");
     expect(agentCoreSystemPrompt).toContain("原因は既知時のみ");
     expect(agentCoreSystemPrompt).toContain("futureProximity");
     expect(agentCoreSystemPrompt).toContain("approaching=trueならactiveなfuture感情は減衰せず");
@@ -50,8 +50,9 @@ describe("Agent Core procedure", () => {
     expect(agentCoreSystemPrompt).toContain("emotionResolutions");
     expect(agentCoreSystemPrompt).toContain("targetKind");
     expect(agentCoreSystemPrompt).toContain("sourceKinds");
-    expect(agentCoreSystemPrompt).toContain("ProcessStateは同じ意図・Tool結果の反復でboredom");
-    expect(agentCoreSystemPrompt).toContain("受け身の会話でsituationへのanger");
+    expect(agentCoreSystemPrompt).toContain("ProcessStateは反復でboredom");
+    expect(agentCoreSystemPrompt).toContain("受け身だけでangerにしない");
+    expect(agentCoreSystemPrompt).toContain("価値・境界・意図の妨害");
     expect(agentCoreSystemPrompt).not.toContain("Mood");
     expect(agentCoreSystemPrompt).not.toContain("Feeling");
     expect(agentCoreSystemPrompt).toContain("現在の事実モデル");

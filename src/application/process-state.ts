@@ -96,9 +96,6 @@ export function processStateEmotionAppraisals(state: ProcessState | undefined, c
     const intensity = Math.max(byStreak, byWindow);
     if (intensity > 0) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "同じ意図の反復", sourceKinds: ["stimulation"], intensity });
   }
-  if (state.continuousEngagement >= 3 && state.selfInitiatedRatio <= 0.25) {
-    appraisals.push({ emotion: "anger", targetKind: "situation", targetLabel: "現在の会話の進み方", causeLabel: "受け身のやり取りが続いている", sourceKinds: ["relationship"], intensity: state.continuousEngagement >= 5 ? 2 : 1 });
-  }
   if ((state.repeatedToolCount ?? 0) >= 2) appraisals.push({ emotion: "boredom", targetKind: "activity", targetLabel: activityLabel, causeLabel: "同じTool実行の反復", sourceKinds: ["stimulation"], intensity: 1 });
   return appraisals;
 }

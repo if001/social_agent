@@ -64,7 +64,7 @@ describe("continuous drive attention", () => {
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "失敗した実行" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "失敗したTool実行" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "反復した活動" }));
-    expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "受け身のやり取り" }));
+    expect(signals).not.toContainEqual(expect.objectContaining({ targetLabel: "受け身のやり取り" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "Tool実行量が多い" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "未解消のConcern" }));
     expect(signals).toContainEqual(expect.objectContaining({ targetLabel: "予測と違った出来事" }));

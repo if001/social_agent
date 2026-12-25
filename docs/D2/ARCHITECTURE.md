@@ -188,7 +188,7 @@ Agent Coreの8,000推定tokenはproviderのcontext上限ではなく観測用の
 
 ### EmotionEpisode
 
-感情はEventから生じる対象付きEpisodeとして保持する。発生源、原因、対象、強度、状態、時間プロファイルを持ち、同じ対象・感情・原因を統合する。Agent Coreの入力にはactiveとresidualを渡し、出力の評価と解消をRuntimeが適用する。解消時は残響として保持し、Eventごとの減衰で終了する。ProcessStateは現在の活動や会話の状況への評価を作る。Desire SelectorとActionの表れ方はEpisodeを判断材料にし、EpisodeだけでActionを決定しない。
+感情はEventから生じる対象付きEpisodeとして保持する。発生源、原因、対象、強度、状態、時間プロファイルを持ち、同じ対象・感情・原因を統合する。Agent Coreの入力にはactiveとresidualを渡し、出力の評価と解消をRuntimeが適用する。解消時は残響として保持し、Eventごとの減衰で終了する。ProcessStateは現在の活動への評価を作る。受け身のやり取りだけではangerを作らない。angerは価値・境界・意図への具体的な妨害をEventとContextから評価できる場合だけAgent Coreが返す。Desire SelectorとActionの表れ方はEpisodeを判断材料にし、EpisodeだけでActionを決定しない。
 
 ## Domain Modelと変更権限
 

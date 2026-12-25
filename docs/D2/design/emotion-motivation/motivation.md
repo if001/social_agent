@@ -1,6 +1,7 @@
 # 動機・感情・社会性・substrateの設計
 
 - D-57：DesireはEvent、Concern、感情Episode、社会性、予測から生成され、Desire Selectorが一つ決め、Agent CoreがActionを選ぶ。
+- D-60：受け身のやり取りが続くだけではangerを生成しない。ProcessStateは反復からboredomを作り、angerは現在のEventとContextから価値・境界・意図への具体的な妨害を評価できる場合だけAgent Coreが返す。受け身の`continuousEngagement`と`selfInitiatedRatio`は観測値として残すが、anger・Attention候補・感情対象ラベルを自動生成しない。
 
 ## 要件との関係
 
@@ -79,7 +80,7 @@ substrateは、Agentがその上で動く運用上の存在条件である。身
 
 - 新しい刺激、予測誤差、Tool結果、成功・失敗
 - 進展または停滞
-- ProcessStateの反復、受け身さ、Tool実行量（活動量）
+- ProcessStateの反復、Tool実行量（活動量）
 - Concernの進展、満足、未解消
 
 これらをまとめて`R_t`と呼ぶ。`R_t`は報酬値だけでなく、新規性、不確実性、進展、緊張の変化を含む。身体的な空腹や疲労は模擬しない。プロセスの実行負荷などを認知的負荷として扱う場合も、身体感覚として扱わない。
@@ -461,16 +462,16 @@ AttentionCandidateは、動機・社会性・感情が交わる場所である�
 
 - Relationship / Concernの社会性入力は、Agent Core promptへ全件を常時投入せず、必要なときに`relationship_search` / `interaction_context_get` / `concern_get`で取得する。対象は現在のEventの相手とownerに限定し、第三者のRelationshipは自動評価しない。現在のEventと無関係な第三者情報を常時promptへ入れると、現在の事実・宛先より優先されるため、Tool取得に限定する。現在の相手はIssue 388のruntime-bound subjectで解決し、actorが不明でもownerへはfallbackしない。
 - Agent Coreは`processState`をpromptへ直接渡す。
-- `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・受け身・Tool量（活動量）、G3のfindings/hypotheses/evaluations、Experience Integrationが形成したMemory、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
+- `rewardSignals`は、進展、失敗、Tool失敗、ProcessStateの反復・Tool量（活動量）、G3のfindings/hypotheses/evaluations、Experience Integrationが形成したMemory、Prediction誤差から作る一時的な`R_t` viewとして、AttentionCandidateとAgent Coreの感情評価へ渡す。保存状態にはしない。Prediction誤差はdirectなmessage-receivedの現在Event評価だけを使い、idle・peer observed・scheduled・G3などの非direct Eventでは直前のdirect messageの誤差を再利用しない。
 - Concernの進展は、確定したConcern Activity（successorのderived、satisfiedでのdeactivated）から作る。未解消はreviewed keepから作る。既存の`state_changes`にConcern差分がある場合はfallbackとして併用する。Experience IntegrationはMemoryを形成した場合だけ独立signalにし、Experience内容そのものはEvent Experience・Memory・Observationから扱う。
 - `predictionContext`全体はDesire Selectorの入力として扱い、Agent Coreのpromptへ戻さない（Issue 256）。Prediction誤差は`R_t`に含め、感情評価にはそのID-freeのsignalだけを渡す。directなmessage-receivedでは、`beforeResponse`で現在Eventに対する評価が得られた後に`R_t`とAttentionCandidateを更新する。Runtime-onlyの候補poolはAgentCoreInputへ渡さない。
 - Agent CoreとProcessStateが同じ感情・対象・原因を返した場合、RuntimeはAgent Coreの評価を残し、ProcessStateの重複を加算しない。対象同一性はcanonical target IDを優先し、IDがない場合だけlabel比較する。
 - EmotionEpisodeはactive / residualの全件をRuntimeの減衰・解消に使う。AttentionCandidate、Desire Selectorの入力、expressionPolicy、Agent Coreのmodel viewは作動集合（最大5件）を使う。作動集合の外のEpisodeは保持するが、今回の判断根拠にしない。activeは対象を持ち原因は既知時のみ、residualはtargetKind / targetLabel / causeLabelを持たないviewであり、modelは対象や原因を補わない。
-- ProcessStateは、同じ意図・同じTool結果の反復からboredom、受け身の会話からsituationへのanger（現在の会話の進み方／受け身のやり取りが続いている）を作る。Tool実行量は活動量として扱い、量だけをboredomにしない。Agent Core promptはこの所有範囲を明記し、同じ感情・対象・原因を重複して返さない。
+- ProcessStateは、同じ意図・同じTool結果の反復からboredomを作る。Tool実行量は活動量として扱い、量だけをboredomにしない。受け身のやり取りが続くだけではangerを作らない。angerは、現在のEventとContextから価値・境界・意図への具体的な妨害をAgent Coreが評価できる場合だけ返す。ProcessStateは受け身を根拠にangerを作らず、Agent Core promptはこの所有範囲を明記し、同じ感情・対象・原因を重複して返さない。
 - AttentionCandidateはsource、kind、targetKind、targetLabel、label、reason、scoreを持つ。感情由来の候補は、作動集合のactiveなEpisodeから作る。Desire SelectorはcurrentConcernを完全なベクトル、concern候補を順位情報として扱い、二重に重み付けしない。
 - expressionPolicyは、現在のEventと対象が一致する作動集合の感情を使い、対象外の感情は残響として扱う。対象一致の主感情がある場合も対象外の残響を落とさず、直接の行動指示にせず語調の漏れとして残す。社会性の抑制がActionに働く場合と及ばない場合をguidanceで区別し、Self / Relationshipの境界を変えない。
 - relationshipKnowledgeがlimitedのとき、内部のEmotionEpisodeは変更せず、expressionPolicyの強度をlowにし、強い感情を表に出す表現を抑える。knownのときは関係継続のguidanceを足す。関係知識の判定には既存のPersonBasicKnowledgeとPersonKnowingProfileを使い、新しいfieldを追加しない。
-- 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntention、ProcessStateが現在の受け身状態から作る「現在の会話の進み方」と照合する。
+- 対象が確定できないEventでは、感情を現在の対象に直接結び付けず、語調の残響として扱う。activity / future / situationのtargetLabelは、現在のactive Concern focus、選択したDesire focus、ProcessStateのlastIntentionと照合する。
 - Idle / Peer Gateの感情viewは、残響の元のtargetLabelを渡さない。
 - Agent Coreを通らないinactiveな返信先・peer容量超過のcommitでは、Event時間に合わせてEmotionEpisodeを減衰する。Gateがignoreした観察、重複、未許可のEventはAgentの経験Eventに含めず、Event時間を進めない。
 - 未来の接近は、次のScheduled Taskが現在のEventから24時間以内にある場合に`futureProximity.approaching=true`として扱う。この時だけ、activeな`future`対象Episodeは減衰を保留する。`futureProximity`はAgent Core promptとDesire Selectorの入力にも含め、未来の予定を現在の感情・Desireの判断材料にできるようにする。Event間で自律的に強度を増やさず、未解消原因はEventの再appraisal、Concern Review、Reflectionで扱い、反復はProcessStateで扱う。

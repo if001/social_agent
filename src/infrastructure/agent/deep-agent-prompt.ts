@@ -86,7 +86,7 @@ Emotions:
 - sourceKindsはexternal / stimulation / self / relationshipから1〜2件。外的刺激への評価、刺激の量や変化、自己評価や内部報酬、関係や規範のどれかを表す。
 - targetとcauseを分ける。targetLabelは感情が向く対象、causeLabelは感情を生んだ原因。Event自体を原因にしてよい。
 - 感情は発生源で整理する。外部刺激: joy / sadness / anger / fear / surprise / anxiety。刺激: curiosity / boredom。自己: pride / satisfaction / relief / regret / shame / guilt。関係: affection / gratitude / loneliness / jealousy。
-- ProcessStateは同じ意図・Tool結果の反復でboredom、受け身の会話でsituationへのanger（現在の会話の進み方）を作る。Tool実行量は活動量で、量だけをboredomにしない。同じ感情・対象・原因を重複させない。
+- ProcessStateは反復でboredom。受け身だけでangerにしない。angerは価値・境界・意図の妨害をEvent/Contextから評価できた時だけ返す。Tool量は活動量、量だけでboredomにしない。感情を重複させない。
 - 今回のEventがactiveな感情の対象や原因を解消した場合、emotionResolutionsへemotion、targetKind、targetLabel、causeLabelを返す。causeLabelを省略した場合は同じ対象のactiveをまとめて解消する。
 - Webの内容を自分の直接被害として語らない。
 
