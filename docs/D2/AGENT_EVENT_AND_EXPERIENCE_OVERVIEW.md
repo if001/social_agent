@@ -52,7 +52,7 @@ SC --> NEXT[Agent Core / Concern 作成]
 
 | Event | 主な入力 | 主な出力・更新 | ねらい |
 |---|---|---|---|
-| `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、前回の評価・欲求、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
+| `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、histories、作動感情Episode、Desire、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
 | `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の継続・終了 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
 | `concern-formation` | Self、Memory、Relationship、背景経験、探索候補 | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
 | `concern-due` | Runtimeが束縛したactive Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
@@ -123,10 +123,10 @@ sequenceDiagram
     participant X as Experience Integration
 
     U->>R: message-received
-    R->>M: Event + 最小 Context + previousAssessment
+    R->>M: Event + 最小 Context（histories / 感情Episode など）
     M->>T: 必要な Self / Memory / Relationship 等だけ取得
     T-->>M: 根拠となる Context / Tool 結果
-    M-->>R: 感情評価 + Desire + Action
+    M-->>R: 感情評価 + Action
     R->>O: Action・監査・配送を初回 commit
     R->>X: commit 済み結果と同じ Context
     X-->>R: MemoryIntent と Concern review
@@ -154,17 +154,18 @@ flowchart LR
     P0[前回の予測 P(t-1)] --> OBS[今回の direct message-received を観測]
     OBS --> E[ G1/G2 が誤差を評価<br/>一致・意外性・差異・不確実性・原因帰属]
     E --> CTX[次回の Prediction Context]
-    CTX --> APP[MainAgent の appraisal]
-    SELF[Self / Concern / Relationship<br/>Memory / 背景経験] --> APP
+    CTX --> DS[Desire Selector]
+    SELF[Self / Concern / Relationship<br/>Memory / 背景経験] --> DS
+    DS --> D[Desire]
+    D --> APP[MainAgent の appraisal]
     APP --> MF[感情評価]
-    APP --> D[Desire]
-    D --> ACT[Action]
+    APP --> ACT[Action]
 ```
 
 1. direct入力への応答後、G1/G2 は同じ相手の次の発話を予測する。
 2. 次の同一subjectからのdirectな`message-received`を観測したとき、前回予測との誤差を評価する（最初のターンには前回予測がない）。
-3. 評価結果は次の MainAgent の Context に渡される。
-4. MainAgent が Self、Concern、Relationship、Memory、背景経験と合わせて解釈し、感情・欲求・行動を決める。
+3. 評価結果は Desire Selector の入力として渡される。
+4. Desire SelectorがSelf、Concern、Relationship、Memory、背景経験と合わせてDesireを決め、MainAgentが感情評価とActionを決める。
 
 そのため「予測が外れた → 必ず不安になる」「誤差を減らす → 相手に迎合する」ではない。同じ誤差でも、確認する、検索する、記憶を疑う、信念を維持する、話題を変える、何もしない、といった異なる選択があり得る。G1/G2 が 感情評価 を確定することはない。
 
@@ -174,13 +175,13 @@ flowchart LR
 flowchart TD
     EV[Event と観測] --> J[今回の判断・Action]
     J --> RES[相手の反応 / Tool 結果 / 成否]
-    RES --> RE[Recent Experiences<br/>直近の試行・経験・失敗]
+    RES --> HS[histories / ProcessState<br/>直近の会話・試行のsignal]
     RES --> MI[MemoryIntent]
     MI --> MW[MemoryWriteService]
     MW --> CM[Conversation Memory]
 
     CM --> NEXT[次の判断・次の予測]
-    RE --> NEXT
+    HS --> NEXT
     BE[Background Experience<br/>起動後は不変] --> NEXT
 
     CM --> RF[Reflection]
@@ -191,7 +192,7 @@ flowchart TD
     STATE --> NEXT
 ```
 
-- **Recent Experiences** は直近の試行の要約であり、次の判断で同じ失敗を機械的に繰り返さないための短い入力である。永続的な本文の複製ではない。
+- **histories** は直近のuser / assistant / peerの発話履歴である。Tool結果や監査metadataを含まず、現在Eventを重複させない。ProcessStateは直近の試行・活動のsignalを持つ。
 - **Conversation Memory** は会話・観測から得た、後の判断に効く具体的な経験の要点である。起動後に増減する。
 - **Background Experience** は Agent が事前に持つ AI としての対話・探索経験である。Conversation Memory とは別 Store で、起動後は更新しない。
 - **Reflection** は多数の経験をまとめて見直す。新しい経験を形成し、関連する既存記憶だけを局所的に再統合したうえで、必要なら Self、Concern、Relationship へ反映する。Runtimeが各Eventで感情評価を適用する。

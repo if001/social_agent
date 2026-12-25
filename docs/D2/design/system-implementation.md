@@ -60,11 +60,11 @@
 
 ### Context Builder
 
-Agent Coreへ渡すContextを構築する薄い層。Self、State、Recent Experiences、Previous Assessment、Previous Desire、Relationship、Relevant Memory、Available Tools、Runtime Constraintsを選択する。Context Builderは認知モジュールではなく、Prompt / Context構築のための実装上の責務である。
+Agent Coreへ渡すContextを構築する薄い層。Self、State、histories、作動感情Episode、Desire、Prediction Context、Relationship、Relevant Memory、Available Tools、Runtime Constraintsなどを選択する。Context Builderは認知モジュールではなく、Prompt / Context構築のための実装上の責務である。
 
 ### Agent Core
 
-LLMを中心とする解釈・意思決定層。構造化Feeling、Desire、Actionを一つの構造化出力として返す。Memory、Relationshipの持続更新判断は応答commit後のExperience Integrationへ分離し、MoodはRuntimeがFeelingから決定論的に更新する。
+LLMを中心とする解釈・意思決定層。Desire Selectorが決めたDesireを入力に、構造化された感情評価・解消と最終Actionを一つの構造化出力として返す。Memory、Relationshipの持続更新判断は応答commit後のExperience Integrationへ分離し、MoodはRuntimeがFeelingから決定論的に更新する。
 
 ### Agent State
 
@@ -79,7 +79,7 @@ flowchart TD
   E[Event] --> R[Runtime / Observation / Context Builder]
   R --> C[Agent Core Deep Agent]
   C <--> T[Tool実行・結果]
-  C --> O[Final Feeling / Desire / Action]
+  C --> O[Final Feeling / Action]
   O --> V[Runtime検証・RunとTool履歴保存・Outbox登録]
   V --> D[応答配送]
   V --> EI[Experience Integration]
@@ -87,15 +87,15 @@ flowchart TD
   S --> RF[Event駆動Reflection]
 ```
 
-- Agent Coreは、Event、Previous Assessment、Recent Experiences、必要に応じてToolで取得したContextを使い、Event終了時のFeeling、Desire、最終Actionを同じ構造化出力で確定する。
-- RuntimeはFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。
+- Agent Coreは、Event、Desire、bounded histories、作動感情Episode、必要に応じてToolで取得したContextを使い、Event終了時の感情評価と最終Actionを同じ構造化出力で確定する。
+- Runtimeは感情評価を `assessment` として分離し、Actionを `output` として扱う。
 - ActionとOutboxを一つの初回transactionで確定する。Concernは別のlifecycle commitで確定する。Runtimeはその後にFeelingからMoodを更新し、Experience IntegrationはMemory、Relationshipだけを判断・適用する。後続失敗は初回commitを巻き戻さない。
 - Memoryの圧縮、Self更新、Concern / Relationshipの長期整理は、別EventのReflectionで行う。
 - 応答配送はcommit後のOutboxから行い、配送障害とAgentの判断確定を分離する。
 
 ## 4. Stateの時間スケール
 
-- D-02：StateをSelf、State、Recent Experiences、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
+- D-02：StateをSelf、State、histories、Runtimeの層に分け、外枠を構造化し内容は自然言語とする。
 
 ```text
 長期:
@@ -106,9 +106,9 @@ State（mood / concerns / relationships）
 Memory（検索可能な経験）
 
 直近:
-Recent Experiences（直近2 Eventの意味投影）
-Previous Assessment（直近の成功EventのFeelingと時刻）
-Previous Desire（直近の成功EventのDesireと時刻）
+histories（直近の会話履歴）
+作動感情Episode（active / residualの作動集合）
+ProcessState / rewardSignals
 
 今回のEvent:
 Final Assessment（Feeling）
@@ -176,7 +176,7 @@ Moodは複数Eventへ影響する背景的な気分であり、RuntimeがFeeling
 
 - D-59：Concernの現在状態は`concerns`、履歴は`concern_activities`に分離する。removeは`deleted_at`で論理削除し、Activityの所有AgentはConcernから求める。重複したAgent IDと旧State JSONを正本として保持しない。
 
-FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡す。
+FeelingはEventへの短期反応であり、独立した長期状態として残し続けない。Agent Coreへは、保存するEmotionEpisodeから選んだactive / residualの作動集合だけを渡す。
 
 ### 5.3 Memory
 
@@ -199,13 +199,13 @@ type Memory = {
 
 生成済みの背景経験は、会話由来Memoryとは別Storeに保持する。背景経験は起動後に変更せず、初期化時に定義ファイルから置換する。会話で得た経験は背景経験へ書き戻さず、会話由来Memoryとして保持する。
 
-### 5.4 Recent Experiences
+### 5.4 histories
 
-Recent Experiencesは新しい永続概念ではない。直近2 Eventから、次の判断に必要なObservation要点、Tool signal、Actionまたはfailureを組み立てた入力である。監査用metadataと元のTool本文はEvent logとTool executionに残し、Recent Experiencesへ複製しない。
+historiesは直近の会話履歴であり、user / assistant / peerの発話内容とoccurredAtだけを持つ。Tool結果、監査metadata、完全なAction記録は含めない。交互を前提にせず、assistantだけであってもよい。Context Builderは直近6件までを渡し、現在Eventを重複させない。
 
 ### 5.5 Runtime
 
-1 Event内でのみ使う一時状態には、Event、Observation、取得Memory、Tool実行、Previous Assessment、Model call予算、検証結果などを含む。
+1 Event内でのみ使う一時状態には、Event、Observation、取得Memory、Tool実行、histories、作動感情Episode、Model call予算、検証結果などを含む。
 
 ## 6. Disposition
 
@@ -320,7 +320,7 @@ Disposition
 State
 Memory
 Relationship
-Previous Assessment
+histories / 作動感情Episode
         ↓
 Agent Core
         ↓
@@ -345,7 +345,7 @@ MoodはFeelingより持続し、次の複数Eventへ影響する背景的な気�
 
 ## 12. Desire と Concern
 
-Desireは、今回のEventを受けて「今、何をしたいか」を表す今回限りの判断である。保存状態として重複させず、Agent Coreの出力に含める。
+Desireは、今回のEventを受けて「今、何をしたいか」を表す今回限りの判断である。保存状態として重複させず、Desire Selectorの出力に含める。
 
 Concernは、現在気に掛けていて、次のEventにも残る事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を含む。
 
@@ -422,11 +422,7 @@ Observation Gateは通常peer投稿を扱うかと理由だけを決める。Pee
 
 ## 13. Desire と Action
 
-通常Interactionでは、`desire` を必須で一つ出力する。
-
-```ts
-type Desire = string;
-```
+DesireはDesire Selectorが必須で一つ選び、Agent Coreへの入力になる。
 
 Gate後にDesire Selectorが、今回のEvent、現在のConcern、Histories、Self、Relationship、MoodからDesireを一つ決める。Agent CoreはそのDesireを入力として受け取り、Tool利用・応答・質問・共有・拒否などのActionだけを決める。DesireはConcernの言い換えではなく、具体的な対象と今回の向きを持つ。Concernが空であることは停止理由にならない。
 
@@ -583,7 +579,7 @@ Relationship
 
 ## 18. Agent Core Input
 
-- D-04：Agent Coreは選択済みのContextを受け、feeling、desire、actionを構造化出力する。
+- D-04：Agent Coreは選択済みのContextとDesire Selectorのdesireを受け、feeling、actionを構造化出力する。
 
 Agent CoreへAgentState全体を毎回渡さず、Context Builderが関連情報を選択する。
 
@@ -597,10 +593,6 @@ type AgentCoreInput = {
     transport?: { expiresAt: string; replyTo?: string };
   };
   observation: Observation;
-  previousAssessment?: {
-    occurredAt: string;
-    feeling?: string;
-  };
   desire?: Desire;
   histories?: HistoryMessage[];
   persona?: BotPersona;
@@ -616,7 +608,7 @@ type AgentCoreInput = {
 
 `AgentCoreInput` はAgent Coreへ渡す選択済みContextである。Runtimeはこれと別に、versionを含む完全なPersistent Stateを保持し、Concern lifecycleの検証・commitだけに使う。Context BuilderがConcern本文を選択から除外しても、永続Stateを欠損・加工してはならない。
 
-Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Core、G3、Reflectionには唯一のactive ConcernをIDなしの自然言語viewとして直接渡し、Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、Relationship、経験、substrateを根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
+Self、Memory、Relationshipの本文は初期Contextへ一括投入せず、必要なものを `self_get`、`memory_search`、`relationship_search`、`user_context_get` などのToolで取得する。通常Agent Coreは、唯一のactive ConcernをIDなしの自然言語viewとして返す`concern_get` Toolで取得する。Concernの一覧・本文・履歴を読むToolは公開しない。inactive ConcernはDBとDebugの監査履歴にだけ残し、新Concernの形成はSelf、Memory、Relationship、経験、substrateを根拠とする。`concern_due_focus`はconcern-due専用Toolである。`concern_propose`は持たない。
 
 ## 19. Agent Core Output
 
@@ -624,17 +616,13 @@ Interactionの最終出力と実行記録は分ける。
 
 ```ts
 type AgentCoreOutput = {
-  feeling?: string;
-  desire: string;
   action: FinalAction;
 };
 
 type AgentRunResult = {
-  assessment?: {
-    feeling?: string;
-  };
+  assessment?: EventAssessment;
   output: {
-    desire: string;
+    desire?: { focus: string; intention: string };
     action: FinalAction;
   };
   toolExecutions: ToolExecutionRecord[];
@@ -642,7 +630,7 @@ type AgentRunResult = {
 };
 ```
 
-Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent CoreはFeelingとActionを構造化出力する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desire Selectorの出力をRun結果へ保存し、Agent Coreはそれを入力として使う。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。直近の成功runのFeelingは時刻付き `previousAssessment` として次のAgent Coreへ1件だけ渡す。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
+Desire Selectorは`{ focus, intention }`だけを構造化出力し、Agent CoreはFeelingとActionを構造化出力する。通常Ollama経路ではJSON Schemaを`withStructuredOutput(..., { method: "functionCalling" })`のfunction toolへ渡し、function argumentsだけを候補出力として受ける。DeepAgent経路では`toolStrategy`のstructured output toolへ同じdescription付きJSON Schemaを渡す。field descriptionは出力意味をモデルへ伝えるために保持し、RuntimeのZod検証を置き換えない。Desire Selectorの出力をRun結果へ保存し、Agent Coreはそれを入力として使う。RuntimeはFeelingを `assessment` へ分離して保存し、残りを `output` として扱う。現在Eventの感情評価はRuntimeがEmotionEpisodeへ適用する。今回のTool結果は同じDeep Agent loopですでに参照できるため、初期Contextへ複製しない。
 
 最終Actionは `respond` または `no-external-action` のいずれかである。拒否、保留、非実行通知は`respond`の本文として表現する。ただしidleでは`no-external-action`を選択できない。peer/directではDesireで表した会話目的が満たされていれば、peer/observedではGateが`engage`した後にも具体的な問い、判断を変える差分、次行為又は自発表現がなければ、`no-external-action`を具体的Actionとして選べる。Tool callはDeep Agent内部の中間操作であり、最終ActionからRuntimeへ実行依頼する経路は持たない。Interactionでは、発話又は根拠付きの`no-external-action`を必須とする。
 
@@ -880,11 +868,14 @@ Runtime:
 Internal Event:
   idle
 
+Desire Selector:
+  Concern、Memory、Self、Relationshipから今回のDesireを決める
+
 Agent Core:
-  Concern、Memory、Self、RelationshipからDesireを形成し、具体的なActionを選ぶ
+  そのDesireから具体的なActionを選ぶ
 ```
 
-自律性を固定Automationそのものとは定義しない。RuntimeはAgentごとに自律Eventの機会を与える。Agent Coreは保存済みConcernまたは今回のContextからDesireを形成し、具体的なActionを判断する。
+自律性を固定Automationそのものとは定義しない。RuntimeはAgentごとに自律Eventの機会を与える。Desire Selectorは保存済みConcernまたは今回のContextからDesireを決め、Agent CoreはそのDesireから具体的なActionを判断する。
 
 自律Eventでは、Tool利用と発話判断を独立させる。探索の目的はAgent自身のDesireを満たすことであり、調査結果をユーザーへ報告することではない。Toolを使わなくても話したいことがあれば発話し、探索後の発話は独り言、仮説、感情、反論、途中経過、または具体的な不確かさを埋める問いになり得る。同じ発見を再び発話する場合は、新しい事実、解釈、感情、問いのいずれかを持つ。既知Memoryにないユーザー属性や生活型を推測して接続しない。ユーザーからの返信待ちは沈黙理由にしない。夜間は強制制御ではなく判断材料とする。
 
@@ -933,7 +924,7 @@ Individual Agent
 ├── Current Self（disposition / selfStory / commitments）
 ├── State（Mood / Concerns / Relationships）
 ├── Memory
-└── Recent Experiences
+└── histories
 ```
 
 原則としてMemoryやSelfを個体間で同期しない。同じEventを経験しても、意味づけは個体ごとに異なってよい。
@@ -963,7 +954,7 @@ Agent B:
 - Eventの意味解釈
 - Final Feeling
 - RuntimeによるMood更新
-- Desire生成
+- Desire SelectorによるDesire生成
 - Relationship更新提案
 - Memory内容の意味的生成
 - Self Story / Disposition / Commitmentの変更提案
@@ -1034,13 +1025,12 @@ Relationship
 ### Transient
 
 ```text
-Previous Assessment
-Previous Desire
+histories
+作動感情Episode
 Final Feeling
 Desire
 State Patch
 Concern lifecycle
-Recent Experiences
 ```
 
 ### Runtime
@@ -1056,16 +1046,7 @@ State Validation
 Outbox
 ```
 
-Agent Coreは最低限、
-
-```text
-Final Feeling
-Desire
-Action
-State Patch
-```
-
-を生成する。Reflectionは別モードまたは専用Promptとして実装する。
+Agent Coreは最低限、感情評価とActionを生成する。DesireはDesire Selectorが決め、Actionの入力になる。Reflectionは別モードまたは専用Promptとして実装する。
 
 ## 32. 初期検証シナリオ
 

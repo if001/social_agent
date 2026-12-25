@@ -237,7 +237,7 @@ Selfは通常Interactionから直接変更しない。長期的な変化は、Me
 
 - OV-06：今回の望みをDesire、reply chain内で複数Eventにまたがる目的をConversation Goal、会話外の次のEventにも残る「気に掛けていること」をConcernとして扱い、混同しない。Concernの作成・進展・終了はEvent種別ごとに排他的な保存先を作らず、共通のlifecycle境界を通じて協調させる。
 
-Desireは、今回のEventを受けて「今、何をしたいか」を表す今回の現在のコミットメントである。Desireは保存状態として重複させず、Agent Coreの出力に含める。直前stepのDesireを`occurredAt`付きで次の判断へ1件渡してよい。これは独立したDesire状態ではなく、前回の意図がまだ現在かを判断する入力である。
+Desireは、今回のEventを受けて「今、何をしたいか」を表す今回の現在のコミットメントである。Desireは保存状態として重複させず、Desire Selectorの出力に含める。
 
 Concernは、現在気に掛けていて、次のEventにも影響する事柄である。感情、価値、関係、未完了課題、約束、継続中の関心を統合して表す。未解決課題だけに限らない。
 
@@ -270,7 +270,7 @@ type Desire = {
 - `motiveKinds`: その対象が残る動機の限定集合（好奇心、検証、関係、約束、表現、遊び、自己連続性、回避）
 - `status`: 現在の行動を向ける関心は`active`、過去の関心は`inactive`。Agentごとに`active`は一件だけとする。
 
-Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreには唯一のactive Concernを「現在の関心」として直接渡す。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
+Concernの検索では、`focus`だけを意味・keyword検索の対象とする。`motiveKinds`は対象間の意味的近さではなく、なぜその関心が残るかを表す離散属性である。Agent Coreは`concern_get` Toolで現在のactive Concernを取得する。新しい経験が既存Concernへ影響したかを調べる時は、そのactive ConcernをRuntimeが束縛し、意味上の影響はLLMが判断する。動機の一致だけで対象を束縛しない。
 
 Desireは `{ focus, intention }` で表す。`focus` は今回働きかけたい対象、`intention` は理解・検証・探索・表現・反論・接続・保護・遊び・休止のいずれかである。Action、Tool、配送先、根拠の詳細はDesireに含めない。Concernの根拠はMemoryとConcern Activity、今回の行為はDesireとActionに残す。
 
@@ -286,7 +286,7 @@ ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent Cor
 
 Feelingは、出来事がAgent自身にとってどのような意味を持ったかによって生じる比較的短期の感情反応である。Agent Coreの出力では、喜び・悲しみ・怒り・驚き・不安・警戒・退屈・安堵・誇り・好奇心から異なる1〜3件を選び、各々を強度1〜5で表す構造化値とする。出来事の解釈、理由、願望、計画、Actionを混ぜない。自然言語の感情表現は外部Action本文で使えても、Feelingの正本形式ではない。
 
-Feelingは原則としてTransientであり、独立した長期状態として保存しない。直近の成功Event終了時のFeelingを `previousAssessment` として次のAgent Coreへ1件だけ渡し、経過時間、重要性、未解決性、現在Eventとの関連から残っている影響を判断する。
+Feelingは原則としてTransientであり、独立した長期状態として保存しない。Agent Coreへは、保存するEmotionEpisodeから選んだactive / residualの作動集合を渡して、現在Eventとの関連を判断する。
 
 MoodはFeelingより持続的で、次の複数Eventの意味づけや行動へ影響する背景的な気分である。Runtimeだけが、現在のMoodと今回のFeelingにAgentごと・感情ごとの半減期、加算係数、上限値を適用して更新する感情カテゴリ別の構造化ベクトルである。LLMはMoodを直接更新・提案・自由文で記述しない。設定変更は以後の更新だけへ反映し、Feeling履歴を保持しての再計算は行わない。
 
@@ -409,12 +409,11 @@ Disposition
 State
 Memory
 Relationship
-Previous Assessment
+histories / 作動感情Episode / Desire
         ↓
 Agent Coreによる意味解釈
         ↓
-Final Feeling
-Desire / Action
+Final Feeling / Action
 ```
 
 と考える。
@@ -560,7 +559,7 @@ Feeling、Mood、Desire、Concern、Selfは保存されたまま固定されな�
 
 - OV-16：小さなAgent Loopを基本とし、ToolをAgent自身が世界へ働きかけるCapabilityとして扱う。
 
-本構想では、多段の認知Pipelineを前提としない。基本形は、Event / Observationを受け取ったAgent Coreが、必要なContextをToolで取得し、意味・感情・Desire・Actionを一つの構造化出力として確定する小さなループである。応答commit後のExperience Integrationは次のActionを再判断しない保存判断専用の後続処理であり、この認知ループを分割するものではない。
+本構想では、多段の認知Pipelineを前提としない。基本形は、Gate後にDesire Selectorが今回のDesireを決め、Event / Observationを受け取ったAgent Coreが、必要なContextをToolで取得し、感情評価と最終Actionを一つの構造化出力として確定する小さなループである。応答commit後のExperience Integrationは次のActionを再判断しない保存判断専用の後続処理であり、この認知ループを分割するものではない。
 
 Toolの入力と、Agentが読むTool Resultは同じ表現である必要はない。Runtimeの正本、Tool入力、Agent Coreの最終出力は、検証可能な構造を保つ。一方、Tool ResultはAgentが経験・状態・探索結果を意味として読むための自然言語viewを基本とする。たとえばConcernは「関心: …／動機: …」、Feelingは「感情: 怒り（強さ3）」として渡せる。このviewは正本からRuntimeが決定論的に生成する派生値であり、LLMが再要約・保存する状態ではない。後続Toolの対象指定又はファイル探索・ページングに本当に必要な安定参照だけは併記してよいが、表示のために永続IDを露出しない。
 
@@ -572,15 +571,13 @@ Agent Core
         ├── Self
         ├── Disposition
         ├── Current State
-        ├── Previous Assessment
-        ├── Previous Desire
-        ├── Recent Experiences
+        ├── histories
+        ├── 作動感情Episode
         ├── Relationship
         └── Relevant Memory
         │
         ↓
-Final Feeling
-Desire / Action
+Final Feeling / Action
         │
         ├── Respond
         └── No-external-action
@@ -592,9 +589,9 @@ Experience Integration（Memory / Relationship / Concern review） / Reflection
 loop
 ```
 
-Agent CoreはLLMを中心とする。Observationの解釈、Desireの生成、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。単一EventからのRelationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Desire / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。RuntimeがそのEventでFocusした最大1件のConcernも、ここで明確な満足・価値喪失、又は継続期間が長く退屈・反復がある場合だけdeactivate reviewへ回せる。複数経験をまたぐSelf Story、Concernの長期更新はReflectionとConcern Eventの責務である。
+Agent CoreはLLMを中心とする。Observationの解釈、Feeling、必要なMemoryの検索判断、Tool選択、Action生成を行う。DesireはGate後にDesire Selectorが決め、Agent Coreは入力として受け取る。単一EventからのRelationship・Memoryの持続更新の判断は、commit済みのEvent、確定したAssessment / Action、Tool結果、同じ初期Contextを受けるExperience Integrationが行う。MoodはRuntimeがそのEventのFeelingを減衰・累積して更新する。RuntimeがそのEventでFocusした最大1件のConcernも、ここで明確な満足・価値喪失、又は継続期間が長く退屈・反復がある場合だけdeactivate reviewへ回せる。複数経験をまたぐSelf Story、Concernの長期更新はReflectionとConcern Eventの責務である。
 
-Feelingは、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価として、Agent Coreが最終Actionと同じ構造化出力で確定する。Event Assessmentを独立した別のLLM callとして必須にしない。Runtimeは出力のうちFeelingを `assessment` として分離し、DesireとActionを `output` として扱う。Experience Integrationのschema・provider・保存失敗は、既にcommitしたActionやoutboxを失敗にしない。
+Feelingは、Event、再解釈、取得したContext、Tool結果を踏まえたEvent終了時の評価として、Agent Coreが最終Actionと同じ構造化出力で確定する。Event Assessmentを独立した別のLLM callとして必須にしない。Runtimeは出力のうちFeelingを `assessment` として分離し、Actionを `output` として扱う。Experience Integrationのschema・provider・保存失敗は、既にcommitしたActionやoutboxを失敗にしない。
 
 これらの認知処理を必ず別々のLLM呼び出しや独立ブロックとして実装することは前提としない。
 
@@ -683,7 +680,7 @@ AgentはすべてのConcern、依頼、探索を等しく勤勉に処理しな�
                             │
                             ▼
                        AGENT CORE
-          LLM: Feeling / Desire / Action
+          LLM: Feeling / Action
                  │                    │
                  ▼                    ▼
             TOOL LOOP            STATE PATCH
