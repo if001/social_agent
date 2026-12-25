@@ -18,6 +18,7 @@ requires: agent
 ## Scope
 
 - `docs/D2/DEBUG_UI.md`を現在の画面構成に合わせて整理する
+- ユーザー承認を得て、`docs/D1/PROJECT_OVERVIEW.md`からDebug UIのGoal Composition表示要件を削除する
 - 共通シェル、ルーティング、ヘッダー、更新、エラー表示を整理する
 - Agent選択、Event Timeline、Event詳細、Conversations、State、Metricsの各ページについて、パネルごとの表示項目とデータ元を整理する
 - 偶数/奇数やステップのない旧パネル番号ではなく、Stepとパネル名で表示仕様を整理する
@@ -33,7 +34,8 @@ requires: agent
 
 ## Implementation notes
 
-- 対象ファイルは`docs/D2/DEBUG_UI.md`のみ。
+- 対象ファイルは`docs/D2/DEBUG_UI.md`と、承認済みの`docs/D1/PROJECT_OVERVIEW.md`のGoal Composition表示要件。
+- D1の修正は2026-12-25のユーザー承認に基づき、Debug UIがGoal Compositionをmessage位置へ表示する一文の削除だけを行う。
 - 現行コードは`src/debug-ui/page.ts`、`src/debug-ui/repository.ts`、`src/debug-ui/event-view.ts`、`src/debug-ui/conversation-view.ts`、`src/debug-ui/person-knowing-profile.ts`、`src/debug-ui/server.ts`。
 - 現在の画面は5つの画面ルートとAgent選択からなる。
 - 現行もの: 5段階フロー、EmotionEpisode表示、Metricsページ。

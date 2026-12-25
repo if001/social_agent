@@ -69,7 +69,9 @@ PostgreSQL (app schema)
 - `days`は省略または不正値なら30。1〜365に丸める。
 - 未知のAgentのoverview・metrics、未知のEvent・Run詳細は404。一覧APIは未知のAgentでも空配列を返す。
 - query例外は500とJSON error。
-- 現在のUIが呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`だけである。runs、memories、predictions、memory-updates、trace-gaps、background-experiences、g3はAPIのみで、ページではまだ表示しない。
+- 現在のUIが直接呼ぶAPIは`/api/agents`、`/api/agents/:agentId`、`events?limit=500`、`events/:eventId`、`metrics?days=`だけである。
+- `runs`、`memories`、`background-experiences`、`trace-gaps`の専用APIは画面から呼ばれていない。
+- `predictions`、`memory-updates`、`g3`の専用APIも画面からは呼ばれていない。ただし、Event詳細はEvent traceに含まれるprediction / predictionEvaluation / G3 task / memoryMutationを表示する。
 
 ### 3.2 データ所有
 
@@ -254,7 +256,7 @@ Step3と同じく、Runtime専用分岐のEventでは「Runtime専用分岐」�
 
 - **Experience Integration**
   - 各runのstatus
-  - Memory mutationの合計とoperation別件数
+  - Memory mutationのoperation別件数
   - 詳細はexperienceIntegrationsとmemoryMutations
 - **ConcernLifecycle結果**
   - keepReviewCount
@@ -433,7 +435,6 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - Debug UI は本番の状態を変更しないため、表示と現在 State がずれる場合がある。
 - raw ID は監査用に表示するが、summary では focus など人間が読める値を優先する。
 - prompt 全文、モデルの内部思考、secret は表示しない。
-- Tool実行の「詳細を表示」は、現在`tool_executions`の`input`と`result`も含む。これは「Toolの生入出力全文は表示しない」という§2の原則と一致していない。
 
 ### 現行実装との差分
 
@@ -444,7 +445,8 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - Event詳細の`Selected Concern`は`eventDecisionView`で計算されるが、Agent Core出力パネルに表示されていない。
 - Event traceの`stateChanges`は取得できるが、専用パネルがない。
 - `/api/agents/:agentId/trace-gaps`はAPIとしてあるが、画面から呼ばれていない。Event台帳に起点のない更新を通常traceと区別して表示するNFR-12の画面表示は未実装である。
-- ヘッダーの最終更新時刻は表示しない。`status`は読み込み失敗のメッセージだけを表示する。
+- Tool実行の「詳細を表示」は、現在`tool_executions`の`input`と`result`も含む。これは「Toolの生入出力全文は表示しない」という§2の原則と一致していない。
+- StateのReflection / Reflector attemptsの「詳細を表示」は、Reflection runの`input`・`output`と`reflection_tool_executions`の`input`・`result`も含む。Toolの生入出力を表示しない原則と一致していない。
 
 ## 8. テスト方針
 
@@ -455,8 +457,9 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
   - HTML escape
   - Event の decision / commit / post-process
   - Conversation Tree / Idle Gate / 親不明root
-  - 5画面の shell と routing、Agent選択ページ
+  - HTML shellがページ名、ナビゲーション、ルーター関数、主要ヘルパーを含むことの確認
   - summary helper の定義
+  - クライアント側の全route実行とAgent選択画面の操作は未test
 - `tests/unit/debug-ui-person-knowing-profile.test.ts` / `tests/integration/debug-ui-repository.test.ts`
   - PersonKnowingProfileの表示とrepositoryの読取り契約
 - `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
