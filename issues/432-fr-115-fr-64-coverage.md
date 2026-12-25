@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-26
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-115, FR-64, FR-85]
