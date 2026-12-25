@@ -529,7 +529,7 @@ EmotionEpisode、Desire、Concern、Selfは保存されたまま固定されな�
 
 ### Eventの経過による変化
 
-EmotionEpisodeは、新しいEventごとに固定の半減期で減衰する。経過時刻の差ではなくEventを単位に適用する。解消は現在Eventで明示的に指定された感情評価で行う。
+EmotionEpisodeは、新しいEventごとに固定の半減期で減衰する。経過時刻の差ではなくEventを単位に適用する。解消は現在Eventの明示的な解消指定で行う。
 
 ### 新しい出来事による変化
 

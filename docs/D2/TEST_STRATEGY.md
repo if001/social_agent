@@ -120,7 +120,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-7 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/integration/persistence.test.ts` | State の契約と永続化 |
 | FR-8 | Unit | `tests/unit/memory-context.test.ts`, `tests/unit/domain-contracts.test.ts` | Concern の契約と上限 |
 | FR-43 | Unit, Contract, Integration | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts` | Desire SelectorとAgent Core Actionの分離 |
-| FR-9 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/unit/emotion-runtime.test.ts`, `tests/unit/emotion-working-set.test.ts`, `tests/unit/emotion-target-context.test.ts`, `tests/unit/continuous-drive-attention.test.ts`, `tests/system/emotion-action-loop.test.ts`, `tests/contract/agent-harness.contract.test.ts` | 感情評価・解消の適用、減衰・残響、作動集合、ProcessState評価 |
+| FR-9 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/unit/emotion-runtime.test.ts`, `tests/unit/emotion-working-set.test.ts`, `tests/unit/emotion-target-context.test.ts`, `tests/unit/continuous-drive-attention.test.ts`, `tests/unit/process-state.test.ts`, `tests/unit/desire-selector-prompt.test.ts`, `tests/system/emotion-action-loop.test.ts`, `tests/contract/agent-harness.contract.test.ts` | 感情評価・解消の適用、減衰・残響、作動集合、ProcessState評価、expressionPolicy |
 | FR-10 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | Memory の契約と検索、Reflection Memoryごとの根拠Event選別 |
 | FR-71 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 古い順の16 Event Formation、既存Memory非複写、古い根拠による更新禁止 |
 | FR-72 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 再活性化理由と有限予算、局所クラスターだけを扱うReconciliation |
@@ -327,4 +327,4 @@ Conversation変更では、ConversationがGoal / mode / Goal Compositionを持�
 - RuntimeがEventごとに感情評価・解消を適用し、Episodeを統合・減衰・解消・残響へ移すことをunit / system testで検証する。
 - 作動集合を最大5件選び、対象一致を優先し、Attention候補・Desire Selector入力・Agent Coreの感情viewでその集合が使われることをunit testで検証する。expressionPolicyは別のunit testで検証する。
 - ProcessStateが現在の活動や会話の状況への対象付き評価を作ることをunit testで検証する。
-- Experience Integrationの出力schemaが旧Mood fieldを拒否すること、ReflectionのskillがMoodを参照しないことをunit testで検証する。
+- Experience Integrationの出力schemaが旧Mood fieldを拒否すること、Reflection SelfのskillがMoodを参照しないことをunit testで検証する。
