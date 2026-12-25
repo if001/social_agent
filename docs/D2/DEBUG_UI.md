@@ -97,6 +97,14 @@ PostgreSQL (app schema)
 - `predictions`、`memory-updates`、`g3`の専用APIも画面からは呼ばれていない。ただし、Event詳細はEvent traceに含まれるprediction / predictionEvaluation / G3 task / memoryMutationを表示する。
 - 要確認ビューと比較ビューに必要なread APIは、実装時にこの節へ追加する。既存APIで合成できるものは新設しない。
 
+#### 設計上追加が必要な取得
+
+- Metricsの前期間差: 現在の`/metrics?days=`は1期間の値だけを返す。前期間の同じ集計を返すqueryまたはresponseが必要
+- Event詳細の関連Event: 同じcorrelation、causation、Conversation、派生Eventの一覧は現在のEvent traceにない。Event詳細APIまたは専用read APIが必要
+- Stateの値から変化元Eventへのリンク: 現在のoverviewは値を変えたEventの参照を返さない。値ごとのprovenanceが必要
+- 要確認ビュー: 失敗、配送失敗、trace gap、停滞などを横断する一覧APIが必要
+- Peer Initiation Gateの判断: 現在は判断記録を保存していない。表示するなら監査記録の追加が必要
+
 ### 3.2 データ所有
 
 Debug UI は対象 Agent のデータだけを表示する。
@@ -204,11 +212,11 @@ Event詳細の中心は、「このEventで、各層が何を入力し、何を�
 
 | Step | 層 | 入力 | 判断すること | 出力 / 次の層へ |
 |---|---|---|---|---|
-| 1 Event 発生 | Runtime | source、occurredAt、payload、correlation / causation、agentId | Eventの役割と経路の分類。internal targetKind、message-received、idle、concern-formation、concern-due、memory-updateなど | Event台帳のEvent。目的、理由、対象、kind、source、status |
+| 1 Event 発生 | Eventの生成元（Scheduler / Runtime） | source、occurredAt、payload、correlation / causation、agentId、kind、targetKind | 判断なし。kindとtargetKindは生成元が決めた入力であり、この画面は受け取ったEventの役割を表示するだけ | Event台帳のEvent。kind、source、status、observation。表示用の目的・理由・対象はその値から作る |
 | 2 Gate / Conversation | Observation Gate、Idle Conversation Gate、Peer Initiation Gate | Eventと観測内容、現在のSelf、Emotion、Concern、Relationship、最近の会話、候補Conversation / peer | このEventを通常処理へ進めるか。idleならignore / initiate / resumeのどれか。会話を開始するならどのpeerか | `observationGate`、`conversationRouteDecision`、Conversation候補。ignoreなら後続へ進まない |
-| 3 Desire Selector | Desire Selector | Event、現在のConcern、histories、注意候補、Self、Relationship、感情Episodeの作動集合、人物知識、PredictionContext | 今回何を望むか（Desire）。実行方針（DesirePolicy）。感情と社会性による表れ方（expressionPolicy） | `Desire`、`DesirePolicy`、`expressionPolicy`。この3つをAgent Coreへ渡す |
-| 4 Agent Core / Commit | Agent Core、Runtime | Event、Desire、DesirePolicy、expressionPolicy、histories、Self、実行制約、利用可能Tool、必要な状態をToolで取得した結果 | 方針の範囲で、Toolを使うか、Actionをrespond / no-external-actionのどちらにするか、本文・宛先をどうするか。Action後の感情評価 | Tool実行、Action、EmotionAssessment / EmotionResolution。Runtimeがcommitし、status、run、stateChanges、memoryMutation、outboxを確定する |
-| 5 Core後処理 | Experience Integration、ConcernLifecycle、PredictionLoop / G3、配送、Scheduled Task | commit済みのEvent、Action、Assessment、Run結果 | 経験をどうMemory・Relationshipへ適用するか。Concernをkeep / deactivate / createのどれにするか。次回予測・G3・配送・Scheduled Taskを進めるか | Memory mutation、Relationship更新、Concern activity、outbox、派生Event、prediction / evaluation、G3 task、scheduled task |
+| 3 Desire Selector | Desire Selector | Event、現在のConcern、histories、注意候補、Self、Relationship、感情Episodeの作動集合、人物知識、PredictionContext（応答前G1/G2とpre-response G3を含む） | 今回何を望むか（Desire）。実行方針（DesirePolicy）。感情と社会性による表れ方（expressionPolicy） | `Desire`、`DesirePolicy`、`expressionPolicy`。この3つをAgent Coreへ渡す |
+| 4 Agent Core / Commit | Agent Core、Runtime | Event、Desire、DesirePolicy、expressionPolicy、histories、Self、実行制約、利用可能Tool、必要な状態をToolで取得した結果 | 方針の範囲で、Toolを使うか、Actionをrespond / no-external-actionのどちらにするか、本文・宛先をどうするか。Action後の感情評価 | Tool実行、Action、EmotionAssessment / EmotionResolution、Toolが作成したScheduled Task。Runtimeがcommitし、status、run、stateChanges、今回注目した関心、outboxを確定する |
+| 5 Core後処理 | Experience Integration、ConcernLifecycle、PredictionLoop / G3、配送 | commit済みのEvent、Action、Assessment、Run結果 | 経験をどうMemory・Relationshipへ適用するか。Concernをreviewed(direction=keep) / deactivated / created / derivedのどれにするか。応答後のG1/G2予測・評価とpost-response G3、配送を進めるか | Memory mutation、Relationship更新、Concern activity、outbox、派生Event、応答後のprediction / evaluation、G3 task |
 
 - 適用されるGateだけを実行する。該当しないGateは「未実行」または「対象外」と表示する。
 - 各層は、上流が決めた値を再評価しない。
@@ -216,7 +224,7 @@ Event詳細の中心は、「このEventで、各層が何を入力し、何を�
   - Desire Selectorは方針を決め、最終Actionや本文を決めない。
   - Agent Coreは方針の範囲で実行し、Desire / DesirePolicy / expressionPolicyを再評価しない。
   - Core後処理はこのEventのActionを再判定せず、後続の状態と処理を確定する。
-- 「入力」は、その層が判断に使えた保存済み入力である。表示では要約し、完全な内容は「詳細を表示」に置く。
+- 「入力」は、その層が判断に使えた入力である。保存済みの入力に加え、UIが既存データから導出する表示用の分類（relationshipKnowledgeなど）は、保存された入力と区別して示す。完全な内容は「詳細を表示」に置く。
 - 「判断」は、その層が決めた結果である。後段の値と混ぜない。
 - 「出力」は、次の層へ渡した値と、永続化された副作用に分けて示す。
 
@@ -228,7 +236,7 @@ Event詳細の先頭には、次の順で置く。
 
 1. **状態** — 完了 / 失敗 / 無視 / 処理中 / Runなし
 2. **Action** — respond / no-external-action / Runtime専用分岐の合成Action / なし
-3. **主な変化** — stateChanges、memoryMutations、outbox、Concern lifecycle、派生Event、予測の件数。0件なら「変化なし」
+3. **主な変化** — stateChanges、memoryMutations、outbox、Concern lifecycle、派生Event、予測の件数。すべて取得でき、0件なら「変化なし」。層が未実行または記録なしの場合は、0件とせずその状態を表示する
 4. **要確認** — failureReason、入力断面なし、Runtime専用分岐、事後処理の失敗
 5. **概要** — Eventの1行要約
 6. **メタ情報** — 話者、処理担当、発生時刻、Event ID（コピー可能）
@@ -264,18 +272,19 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
 - すべてのパネルに「詳細を表示」を置き、raw JSONへ到達できるようにする。
 - 詳細のJSONはそのStepの判断根拠に限定する。別の層の値を混ぜない。
 
-### 5.3 Step 1: Event 発生
+### 5.3 Step 1: Event 発生（判断なし）
 
 **この層の問い**: どんなEventが、どの経路で発生したか。
 
-- **入力**: source、occurredAt、payload、correlation / causation、agentId
-- **判断**: RuntimeがEventのkindとinternal targetKindを分類し、処理経路を選ぶ。`idle`、`concern-formation`、`concern-due`、`memory-update`などはここで決まる。
-- **出力**: Event、目的、理由、対象、source、status
+- **入力**: source、occurredAt、payload、correlation / causation、agentId、kind、targetKind
+- **判断**: この段階に判断はない。kindとtargetKindは、SchedulerなどのEvent生成元が決めた入力である。Runtimeはその値を使って分岐するが、この画面の表示のために分類し直さない。
+- **出力**: Event台帳のEvent。kind、source、status、observation
+- **表示用の要約**: 「目的」はinternalKind / targetKindから作る説明文であり、Runtimeの判断結果ではない
 
 パネル:
 
 - **Eventの役割・Concern経路** — Event、目的、理由、対象
-  - 目的は`internalKind`または`observation.content.targetKind`の値で決める
+  - 目的は`internalKind`または`observation.content.targetKind`の値を日本語の説明へ対応付けた表示用の要約である
   - 理由は`observation.content.reason`、なければ概要
   - 対象は`observation.content.targetId`、なければ`—`
 - **発火した Event** — Kind、発生時刻、Source、状態、概要
@@ -309,9 +318,9 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
   - 注意候補（kind、label、score、reason）
   - 人物知識プロファイル（basic / breadth / depth / model）
   - Self（character、values、communicationStyle、boundaries）
-  - Relationship（description）と`relationshipKnowledge`（limited / known）
+  - Relationship（description）。関係知識の表示用分類`relationshipKnowledge`（limited / known）は、人物知識プロファイルからUIが導出するもので、保存された入力ではない
   - 感情Episodeの作動集合（件数と、最大5件の代表）
-  - PredictionContext（前回の予測・評価・G3結果）
+  - PredictionContext。direct messageではDesire Selectorの前に応答前G1/G2とpre-response G3を実行し、その結果も含む。前回の予測・評価・G3結果も参照する
 - **判断**:
   - `Desire`: focusとintention。今回の対象と向き
   - `DesirePolicy`: intentionを実行する方針
@@ -340,23 +349,23 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
   - respondの本文と宛先、no-external-actionの理由
   - Actionの後に、どの感情を評価・解消するか
 - **出力**: Tool実行、Action、EmotionAssessment / EmotionResolution、failureReason
-- **Commitの出力**: Event status、Run ID、Outbox、stateChanges、memoryMutation、今回注目したConcern
+- **Commitの出力**: Event status、Run ID、Outbox、stateChanges、今回注目した関心
 
 `Desire`、`DesirePolicy`、`expressionPolicy`をAgent Coreが再評価したように表示しない。感情EpisodeやRelationshipも、ここで重み付けをやり直したように見せない。
 
 パネル:
 
-- **Agent Core 入力** — Desire、DesirePolicy、expressionPolicy、Eventの概要、histories件数。詳細は`snapshot.agentCoreInput`
+- **Agent Core 入力** — Desire、DesirePolicy、expressionPolicy、Eventの概要、histories件数。詳細は保存断面からUIが整形したAgent Core入力ビュー
 - **Tool 実行** — Tool名、成功/失敗、結果の要約、Error。Tool実行がない場合は「Tool 実行なし」
+- **Scheduled Task（このRunのToolが作成）** — instruction、status、executeAt
 - **Agent Core 出力**
-  - 今回注目したConcern
   - Emotions（emotionと強度）
   - Emotion resolutions（解消したemotion）
   - Action（respondはtype / content / recipient、no-external-actionはtype / reason）
   - failureReason（ある場合）
 - **Commit（内部処理）**
-  - Event status、Run ID、Outbox作成数、focused Concern件数
-  - stateChangesとmemoryMutationの要約（target / operationの件数）
+  - Event status、Run ID、Outbox作成数、今回注目した関心件数
+  - stateChangesの要約（target / operationの件数）
   - すべての値は「詳細を表示」でrawへ到達できる
 
 ### 5.7 Step 5: Core後処理
@@ -366,11 +375,11 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
 - **入力**: commit済みのEvent、Action、Assessment、Run結果
 - **判断・処理**:
   - Experience Integration: 経験をMemoryとRelationshipへどう適用するか
-  - ConcernLifecycle: keep / deactivate / create / derive
-  - PredictionLoop / G3: 次回予測と評価
+  - ConcernLifecycle: reviewed(direction=keep) / deactivated / created / derived
+  - PredictionLoop / G3: 応答後のG1/G2予測・評価とpost-response G3
   - 配送: Outboxを配送する
-  - 派生Event、Scheduled Taskを進める
-- **出力**: Memory mutation、Relationship更新、Concern activity、outbox、派生Event、prediction / evaluation、G3 task、scheduled task
+  - 派生Eventを記録する
+- **出力**: Memory mutation、Relationship更新、Concern activity、outbox、派生Event、応答後のprediction / evaluation、G3 task
 - **この層がしないこと**: このEventのDesire、Action、本文を再判定しない
 
 パネル:
@@ -380,15 +389,19 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
 - **配送** — Outboxごとのstatus、attempt、destination
 - **派生 Event** — 派生Eventのkind、summary、status
 - **予測 / G3** — predictions件数、predictionEvaluations件数、G3 task件数。G3 taskのphase、status、findings / hypotheses件数、failureReason
-- **Scheduled Task** — instruction、status、executeAt
 
-### 5.8 Runtime専用分岐
+### 5.8 Agent Coreを通らないEvent
 
-`internal` Eventの`targetKind`が`concern-formation`または`concern-due`の場合は、Agent Coreを通らない。
+この5段階のStep3 / Step4は、Agent RuntimeがDesire SelectorとAgent Coreを通るEventを対象にする。次の経路では、通常の判断パネルを表示しない。
 
-- Step3とStep4の両方に、通常のDesire Selector / Agent Coreパネルの代わりに「Runtime専用分岐」を表示する。
-- 入力、Runtimeが決めた処理、出力を、通常のStepと同じ「入力 → 判断 → 出力」の形式で表示する。
-- 「未実行」と「失敗」を区別する。Agent Coreがないことを空白で示さない。
+| 経路 | 実行される処理 | 画面 |
+|---|---|---|
+| `concern-formation` / `concern-due` のRuntime分岐 | RuntimeがConcernLifecycleを呼ぶ。Agent Coreは実行しない | Step3とStep4に「Runtime専用分岐」を表示する。入力、Runtimeが決めた処理、出力を「入力 → 判断 → 出力」の形式で示す |
+| `memory-update` | RuntimeのMemoryUpdateHandlerがMemory更新だけを実行し、Agent Coreへ進まない | 入力と適用結果だけを表示する。Desire Selector / Agent Coreは対象外とする |
+| `reflection` / `person-review` | SchedulerがReflection runtimeを直接呼び、Agent Runtimeの判断処理を通らない | この5段階のEvent詳細では扱わない。記録はStateのReflection / Reflector attemptsに表示する |
+
+- 「未実行」「対象外」「失敗」を区別する。Agent Coreがないことを空白で示さない。
+- Runtime専用分岐の入出力パネルは、通常のStepと同じ「入力 → 判断 → 出力」の順に置く。
 
 ### 5.9 関連Event
 
@@ -426,7 +439,7 @@ Event詳細の下部に「関連Event」を置く。
 - **Kind**: `all`とEvent kind / targetKind。kindでグループ化する。
 - **Status**: `all`と表示status。
 - **期間**: from / to。
-- **異常のみ**: 失敗、無視、processingのまま、Runなしなど、確認が必要なEventに限定する。
+- **異常のみ**: 失敗、processingのまま、Runなしなど、確認が必要なEventに限定する。無視は異常に含めず、Statusフィルタで見る。
 - **密度**: compact / all。
 - フィルタ後の件数 / 全件数を表示する。
 
@@ -613,16 +626,22 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 
 処理担当は、発話者とは別にEventの`agentId`を表示する。
 
-### 7.3 Agent Coreの判断
+### 7.3 Agent Core出力と値の由来
 
-Agent Core出力は、Runのresult.assessmentとresult.outputから表示する。
+Agent Coreが決めた値:
 
-- 今回注目したConcern: focused activityのConcern。なければsnapshotのactive Concern
+- Action: type、content、recipient、reason
 - Emotions: Eventで生じた、または再評価した対象付き感情
 - Emotion resolutions: 今回解消した感情
-- Desire: focusとintention
-- Action: type、content、recipient、reason
 - failureReason
+- Tool実行
+
+Agent Coreの判断として表示しない値:
+
+- Desire: Desire Selectorの出力。Runtimeが`result.output.desire`へコピーしても、由来はDesire Selectorである
+- DesirePolicy、expressionPolicy: Desire Selectorの出力
+- 今回注目した関心: Runtimeがcommit時にactive Concernから作るConcern activity。Agent Coreが選んだのではない
+- Memory / Relationshipの更新: Experience Integrationの結果
 
 入力snapshot、Tool一覧、stateChangesを同じパネルへ混ぜない。
 
@@ -630,7 +649,9 @@ Agent Core出力は、Runのresult.assessmentとresult.outputから表示する�
 
 Commitパネルは、そのEventの同期commit結果だけを表示する。
 
-- Event status、Run ID、Outbox作成数、focused Concern件数、stateChangeの要約、memoryMutationの要約
+- Event status、Run ID、Outbox作成数、今回注目した関心件数、stateChangeの要約
+
+Memory mutationはExperience Integration、Scheduled TaskはAgent CoreのToolが作る結果である。どちらもCommitパネルへ混ぜない。
 
 次の処理はCore後処理としてStep5の各パネルに分ける。
 
@@ -638,10 +659,9 @@ Commitパネルは、そのEventの同期commit結果だけを表示する。
 - ConcernLifecycleのresult（deactivated / created / derived / reviewed）
 - 配送
 - 派生Event
-- 予測 / G3
-- Scheduled Task
+- 応答後の予測 / G3
 
-Concern activityは「選ばれたConcernの一覧」ではない。`focused`はそのRunで中心にしたConcern、`deactivated / created / derived / reviewed`はConcernLifecycleの結果を表す。
+Concern activityは「選ばれたConcernの一覧」ではない。`focused`はそのRunで中心にしたConcern、`deactivated / created / derived / reviewed`はConcernLifecycleの結果を表す。Scheduled TaskはStep4のTool結果として表示する。
 
 ### 7.5 Conversation
 
@@ -689,6 +709,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - 入力・判断・出力を分ける表示と、Desire Selectorの`expressionPolicy`表示
 - Timelineのcompact表示、全列表示、検索、期間、異常のみ、異常の短い理由、URL state
 - 要確認ビュー、Compareビュー、関連Eventパネル
+- Metricsの前期間比較、Stateの変化元Event参照、関連Event取得、要確認集約、Peer Initiation Gate監査記録のためのread data / 保存
 - Stateの値から変化元Eventへのリンク、スレッド見出しのcounter / cooldown、検索・折りたたみ
 - Metricsの定義・分母・前期間差・Timelineへの絞り込みリンク
 - 未実行・対象外・記録なしの区別、日本語主ラベル、用語ヘルプ
