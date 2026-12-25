@@ -91,7 +91,8 @@ export function eventOutcomeView(detail: Detail): Row {
   const isG3Failure = (item: Row): boolean => item.status === "failed" || typeof item.failureReason === "string" && item.failureReason.trim() !== "";
   const preG3Failures = g3Rows.filter((item) => item.phase === "pre-response" && isG3Failure(item)).length;
   const g3Failures = g3Rows.filter((item) => item.phase !== "pre-response" && isG3Failure(item)).length;
-  const postFailures = eiFailures + deliveryFailures + g3Failures;
+  const memoryMutationFailures = rows(detail.memoryMutations).filter((item) => item.status === "failed" || typeof item.failureReason === "string" && item.failureReason.trim() !== "").length;
+  const postFailures = eiFailures + deliveryFailures + g3Failures + memoryMutationFailures;
   const issues: string[] = [];
   if (runtimeTarget === "memory-update") issues.push(`Agent Core対象外: ${runtimeTarget}`);
   else if (runtimeTarget === "reflection" || runtimeTarget === "person-review") issues.push(`Agent Runtime対象外: ${runtimeTarget}`);
@@ -107,6 +108,7 @@ export function eventOutcomeView(detail: Detail): Row {
   if (deliveryFailures > 0) issues.push(`配送失敗 ${String(deliveryFailures)}件`);
   if (preG3Failures > 0) issues.push(`応答前G3失敗 ${String(preG3Failures)}件`);
   if (g3Failures > 0) issues.push(`G3失敗 ${String(g3Failures)}件`);
+  if (memoryMutationFailures > 0) issues.push(`Memory mutation失敗 ${String(memoryMutationFailures)}件`);
   return {
     status, actionType: text(action?.type, "なし"), hasRun: run !== undefined, runtimeOnly: runtimeTarget, nonCore,
     changes: {

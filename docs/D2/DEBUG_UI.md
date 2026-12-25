@@ -195,7 +195,7 @@ Agent 所有の Event、Run、State、Memory、Conversation を、`agent_id` 条
 
 ### 4.6 URL state
 
-- Timeline: `q`、`kind`、`status`、`from`、`to`、`anomaly`、`density`
+- Timeline: `q`、`kind`、`status`、`from`、`to`、`anomaly`、`missingRun`、`density`
 - Conversations: `q`、`status`、`page`
 - Metrics: `days`
 - Compare: `left`、`right`
@@ -440,6 +440,7 @@ Event詳細の下部に「関連Event」を置く。
 - **Status**: `all`と表示status。
 - **期間**: from / to。
 - **異常のみ**: 失敗、processingのまま、Runなしなど、確認が必要なEventに限定する。無視は異常に含めず、Statusフィルタで見る。
+- **Runなし**: Agent RunがないEventに限定する。memory-update、reflection、person-reviewなど設計上Runを持たない経路は除外する。
 - **密度**: compact / all。
 - フィルタ後の件数 / 全件数を表示する。
 
@@ -585,7 +586,7 @@ PersonKnowingProfileの12列はsubjectごとのカードで表示する。最初
 
 - 種別: Event失敗、Run失敗、配送失敗、Experience Integration失敗、trace gap、処理中Event、Runなし、保存断面なし
 - 各項目: 種別、要約、発生時刻、対象Event / Conversation、理由、状態
-- 種別で絞り込める。Event失敗 / Run失敗 / 処理中 / Runなしの件数は、対応するstatusのTimelineへリンクする。ほかの種別は対応するTimeline条件がないため、一覧かEvent詳細への導線だけを置く
+- 種別で絞り込める。Event失敗 / Run失敗 / 処理中の件数は対応するstatusのTimelineへ、Runなしの件数はmissingRunのTimelineへリンクする。ほかの種別は対応するTimeline条件がないため、Event詳細への導線だけを置く
 - ignoreやno-external-actionは異常扱いしない。必要な場合だけTimelineのstatusフィルタから見る
 - 修正・再実行・却下はできない。Event詳細へ移動して読むだけである
 - 0件の場合は「要確認なし」と表示する。確認できた結果ではなく、このビューの対象項目が0件であることを明記する

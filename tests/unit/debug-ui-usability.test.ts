@@ -89,6 +89,10 @@ describe("Debug UI usability helpers", () => {
     const core = client.agentCoreInputHtml(snapshot);
     expect(core).toContain("DesirePolicy");
     expect(core).toContain("expressionPolicy");
+    expect(input).toContain("<b>応答前予測</b><span>なし</span>");
+    const withPre = client.selectorInputHtml({ ...snapshot, predictionContext: { previousPrediction: { id: "pre:run-1" }, g3: {} } });
+    expect(withPre).toContain("<b>応答前予測</b><span>あり</span>");
+    expect(withPre).toContain("<b>pre-response G3</b><span>あり</span>");
   });
 
   it("NFR-12: formats previous-period deltas without inventing values", () => {
@@ -114,6 +118,9 @@ describe("Debug UI usability helpers", () => {
     const postFailed = eventOutcomeView({ ...detail, outbox: [{ status: "failed", attempt: 1 }], experienceIntegrations: [{ status: "failed", applied: null }], g3Tasks: [{ status: "failed", input: { phase: "post-response" } }, { status: "failed", input: { phase: "pre-response" } }] });
     expect(postFailed.postFailures).toBe(3);
     expect(postFailed.issues).toEqual(expect.arrayContaining(["Experience Integration失敗 1件", "配送失敗 1件", "G3失敗 1件", "応答前G3失敗 1件"]));
+    const mutationFailed = eventOutcomeView({ ...detail, memoryMutations: [{ status: "failed", failureReason: "write failed" }] });
+    expect(mutationFailed.postFailures).toBe(1);
+    expect(mutationFailed.issues).toContain("Memory mutation失敗 1件");
   });
 });
 
