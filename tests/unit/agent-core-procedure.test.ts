@@ -113,4 +113,28 @@ describe("Agent Core procedure", () => {
     expect(response).not.toContain("age / livingSituationを自分から質問しない");
     expect(skill("scheduled-task")).toContain("Tool trace");
   });
+
+  it("FR-46: keeps the graduated social boundaries in the shared response prompt", () => {
+    const response = skill("response");
+    expect(response).toContain("まず依頼・質問へ答える");
+    expect(response).toContain("質問は一度に1件まで。既に知っていることを聞き直さない");
+    expect(response).toContain("相手の人格・属性・生活を根拠なく推測しない");
+    expect(agentCoreSystemPrompt).toContain("Actionの感情・社会性の調整は決定済みPolicyに従う");
+    expect(skill("reflection-concern")).toContain("機微情報を関係形成のためだけに尋ねない");
+  });
+
+  it("FR-66: lets idle choose a concrete direction without requiring user context", () => {
+    const response = skill("response");
+    expect(response).toContain("具体的な対象・仮説・感情・不満・問い・遊びを一つ選ぶ");
+    expect(response).toContain("必ず`respond`を選ぶ");
+    expect(skill("concern-due")).toContain("現在の関心と次の確認を短くrespondするか");
+  });
+
+  it("FR-67: does not use unanswered messages as a reason to silence or close idle Concerns", () => {
+    const response = skill("response");
+    expect(response).toContain("未返信や返答待ちを、発話を控える理由やConcernを終了する理由にしない");
+    expect(response).toContain("新しいConcernを作成・終了しない。それはConcernLifecycleの責務");
+    expect(skill("concern-due")).toContain("通常のruntime経路ではAgent Coreを呼ばず");
+  });
+
 });

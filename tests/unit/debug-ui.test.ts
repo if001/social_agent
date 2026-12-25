@@ -244,7 +244,7 @@ describe("Agent Debug UI", () => {
     server.close();
   });
 
-  it("NFR-12, AC-147: ships the URL-based Debug UI shell", async () => {
+  it("NFR-12: ships the URL-based Debug UI shell", async () => {
     const repository = { listAgents: () => Promise.resolve([]), getOverview: () => Promise.resolve(undefined), listRuns: () => Promise.resolve([]), getRun: () => Promise.resolve(undefined), listMemories: () => Promise.resolve([]) } as unknown as DebugUiRepository;
     const server = createDebugUiServer(repository); const page = (await request(server, "/")).body;
     expect(page).toContain("const __name=(value)=>value;");

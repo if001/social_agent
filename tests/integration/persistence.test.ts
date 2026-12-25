@@ -701,7 +701,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM memories WHERE id='lineage-signal'");
   });
 
-  it("FR-82, FR-78: persists an Event Experience without a long-term Memory and exposes it to Reflection", async () => {
+  it("FR-74, FR-82, FR-78: persists an Event Experience without a long-term Memory and exposes it to Reflection", async () => {
     const agentId = "experience-projection-agent";
     const eventId = "experience-projection-event";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
@@ -1738,7 +1738,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await pool.query("DELETE FROM agents WHERE id=$1", [agentId]);
   });
 
-  it("AC-195: restores missing idle and reflection schedules without moving existing due times", async () => {
+  it("FR-39, FR-45: restores missing idle and reflection schedules without moving existing due times", async () => {
     const agentId = "schedule-recovery-agent";
     await pool.query("INSERT INTO agents(id,family_id) VALUES ($1,'family')", [agentId]);
     await pool.query("DELETE FROM autonomous_schedules WHERE agent_id=$1", [agentId]);

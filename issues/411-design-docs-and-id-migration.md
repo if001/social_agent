@@ -98,7 +98,7 @@ D1には概念設計、実装設計、予測設計がある。D1の概念設計�
 - C-73のConversation記述は移行時点のまま保持した。現在の要件との整合は後続Issueで扱う。
 - ローカルのskill ID規則と`trace_check.py`をOV / D / DDと廃止C-IDに対応させた。
 - 相対リンク: 欠損0件。
-- `trace_check.py`: ERROR 3件（AC-147、AC-195、AC-407）、WARN 15件。すべて変更前から存在する。
+- `trace_check.py`: ERROR 3件、WARN 15件。すべて変更前から存在する。
 - 型検査: 成功。
 - 単体・契約テスト: 488件成功、1件失敗（`tests/unit/config-lifecycle.test.ts`のInitial Self値。変更前から存在する）。
 - system test: 85件成功。

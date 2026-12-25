@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentActionSchema, AgentCoreInputSchema, AgentDesireSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
+import { AgentActionSchema, AgentCoreInputSchema, AgentCoreOutputSchema, AgentDesireSchema, AgentStateSchema, AgentTurnSchema, ConcernActivityIntentSchema, ConcernChangeSchema, ConcernSchema, EpisodicMemorySchema, EventAssessmentSchema, initialSelfFromConfig, InitialSelfConfigSchema, MessageEnvelopeSchema, PersistedSelfSchema, SelfSchema } from "../../src/domain/contracts.js";
 import { ConcernReflectorOutputSchema } from "../../src/application/reflection.js";
 import { agentCoreInputFixture, messageFixture } from "../../src/testing/contract-fixtures.js";
 import { modelObservationForAgentCore, observationFromEvent } from "../../src/infrastructure/persistence/postgres-agent-context-loader.js";
@@ -165,6 +165,14 @@ describe("domain contracts", () => {
     const model = { id: "pm-1", observerAgentId: "other-agent", subjectId: "user-main", version: 0, aspects: [{ aspect: "character", summary: "傾向", updatedAt: "2026-01-01T00:00:00.000Z" }] };
     expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [model] }).success).toBe(false);
     expect(AgentCoreInputSchema.safeParse({ ...input, otherPersonModels: [{ ...model, observerAgentId: input.run.agentId, subjectId: input.run.agentId }] }).success).toBe(false);
+  });
+
+
+  it("FR-85: confines the Agent Core output contract to the action", () => {
+    const action = { type: "no-external-action", reason: "発話しない" };
+    expect(AgentCoreOutputSchema.safeParse({ action }).success).toBe(true);
+    expect(AgentCoreOutputSchema.safeParse({ action, memory: [{ content: "直接書込み" }] }).success).toBe(false);
+    expect(AgentCoreOutputSchema.safeParse({ action, relationship: { subjectId: "peer", description: "直接書込み" } }).success).toBe(false);
   });
 
 });
