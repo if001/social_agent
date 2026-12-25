@@ -16,7 +16,7 @@ const input = () => {
 };
 
 describe("ExperienceIntegration", () => {
-  it("FR-30, FR-82, NFR-7: converts only the legacy peer response in a persisted decision snapshot", () => {
+  it("FR-82, NFR-7: converts only the legacy peer response in a persisted decision snapshot", () => {
     const core = agentCoreInputFixture();
     const legacy = structuredClone(core) as unknown as Record<string, unknown>;
     legacy.recentExperiences = [{ eventId: "old-event", runId: "old-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "旧peer応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "旧形式の返答", peer: { name: "aka", content: "旧形式の返答" } } }], progressChanged: false }];

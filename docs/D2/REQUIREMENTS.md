@@ -228,8 +228,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 ## R5. Contextと実行予算
 
 - NFR-3：Contextの所有権、件数、文字列長、推定tokenを制限する。（D-01, D-08）
-- FR-29：Recent Experienceと重複する通常優先度のepisodic Memoryを除外する。（OV-10, D-01）
-- FR-30：Recent Experienceは次の判断に必要なObservation要点、Action、Tool signal、進展有無だけを持ち、重複Event metadata、監査metadata、元入力本文を持たない。（OV-10, D-01）
+- FR-29：Recent Experienceと重複する通常優先度のepisodic Memoryを除外する。（OV-10, D-01、廃止：Recent Experience削除に伴い重複排除対象がなくなった）
+- FR-30：Recent Experienceは次の判断に必要なObservation要点、Action、Tool signal、進展有無だけを持ち、重複Event metadata、監査metadata、元入力本文を持たない。（OV-10, D-01、廃止：Recent Experience削除に伴い入力自体がなくなった）
 - FR-31：Memoryは会話またはTool結果の転載ではなく、後の検索と判断で再利用する具体的要点として生成する。（OV-10）
 - NFR-4：Agent Contextを4,500推定token以内に収める。system promptとTool schemaを含むmodel入力が8,000推定tokenを超えた場合は警告するが、provider呼び出しを中断しない。（D-01, D-04、追加：具体的なtoken上限は実装判断）
 - NFR-5：model call数（最大22回）、Deep Agent step数、Tool call数（最大20回）、deadlineをRun単位で制限する。Graph safety上限はこれらの予算式から分離し、実際のGraph stepをRun相関ログへ記録する。Graph safety上限が先に到達した場合は、残余model call予算があれば、それまでに取得・記録済みのTool結果を根拠に通常Toolなしの最終Actionを1回試みる。この回復も失敗した場合だけRunを失敗にする。（D-08, D-09）
