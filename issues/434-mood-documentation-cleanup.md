@@ -3,24 +3,33 @@ created_at: 2026-12-26
 status: created
 type: change
 plan: []
-requirements: [FR-9, OV-15]
-requires: agent
+requirements: [FR-9, OV-15, OV-07]
+requires: human
 ---
 
-# 434 Moodを前提とする旧記述を現行の感情Episodeへ合わせる
+# 434 D1のMood記述とTest StrategyのMood参照を現行の感情Episodeへ合わせる
 
 ## Background
 
-Issue 367でMood、Feeling、AffectDynamicsが削除され、現在の実装は対象付きEmotionEpisodeとProcessStateを使う。一方、D1のOV-15とProject Overview、D2の設計・詳細設計・Test StrategyにはMoodを現在の状態として扱う記述が残っている。D1の変更を伴うため、Issue 433から切り出した。
+Issue 367でMood、Feeling、AffectDynamicsが削除され、現在の実装は対象付きEmotionEpisodeとProcessStateを使う。D1のOV-07とOV-15にはMoodを現在の状態として扱う記述が残り、TEST_STRATEGYにもMoodを前提とする記述がある。D2の設計・詳細設計のMood記述は既存のIssue 413が扱う。このIssueはその未対応範囲だけを扱う。
+
+D1の変更にはユーザーの承認が必要である。
+
+## Dependencies
+
+- Issue 413（D2の設計・詳細設計の旧Mood記述を扱う）
 
 ## Scope
 
-- D1 / D2に残るMoodの旧記述を確認し、EmotionEpisode・ProcessStateへ置き換えるか旧設計として明示する
-- OV-15など、Moodを前提とするIDの扱いを決める
-- Test StrategyのMoodに関する記述を実態に合わせる
+- D1のOV-07、OV-15とProject Overviewに残るMoodの記述を、EmotionEpisode・ProcessStateへ置き換えるか旧設計として明示する
+- TEST_STRATEGYのMoodに関する記述を実態に合わせる
+
+## Out of scope
+
+- D2の設計・詳細設計に残るMood記述（Issue 413）
 
 ## Acceptance criteria
 
-- [ ] AC-434-1: 読者がMoodを現行機能と誤認する記述がなくなる。
-- [ ] AC-434-2: 要件・設計に残すなら実装とテストがあり、残さないなら廃止または旧設計として明示される。
+- [ ] AC-434-1: D1とTEST_STRATEGYから、Moodを現行機能と誤認する記述がなくなる。
+- [ ] AC-434-2: OV-07とOV-15の扱いが決まり、D1の変更がユーザーに承認されている。
 - [ ] AC-434-3: trace_checkのERROR/WARNが増えない。

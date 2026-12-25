@@ -31,14 +31,15 @@ D1とARCHITECTUREに残るRecent Experience用Tool投影の表現と、detailed-
 ## 確認結果
 
 - FR-29とFR-30はIssue 231で削除されたRecent Experienceを前提とするため、廃止として明示した。対応するテスト名からFR-29 / FR-30を取り除き、TEST_STRATEGYの該当行を削除した。
-- `recent-experience`は現在もToolResultDestinationとprojectionの名前として実装に残る。FR-37とNFR-1、D1 / ARCHITECTUREのTool投影の記述は、この投影先を指すものとして維持する。
-- Moodはsrcに実装がなく、Issue 367で削除済みだった。D1 / D2の広い範囲に旧記述が残るため、Issue 434へ切り出した。
+- `recent-experience`は現在もToolResultDestinationの名前として実装に残るが、Recent Experienceという保存先はない。通常のTool履歴は`conversation-history`、修復・回復の証拠とExperience Integrationの事実根拠は`recent-experience`投影を使う。FR-37、NFR-1、D1 / ARCHITECTUREの記述をこの実際の投影先に合わせて書き直した。
+- Moodはsrcに実装がなく、Issue 367で削除済みだった。D2の設計・詳細設計は既存のIssue 413、D1のOV-07 / OV-15とTEST_STRATEGYはIssue 434で扱う。
 
 ## 上流への反映
 
-- `docs/D2/REQUIREMENTS.md`: FR-29とFR-30を廃止として明示した。
-- `docs/D2/TEST_STRATEGY.md`: 廃止したFR-29 / FR-30のテスト割当を削除した。
-- `tests`の旧FR-29 / FR-30ラベルを、実際に検証している要件のラベルへ整理した。
+- `docs/D2/REQUIREMENTS.md`: FR-29とFR-30を廃止した要件の節へ移し、FR-37とNFR-1を実際のTool投影の記述へ更新した。
+- `docs/D2/TEST_STRATEGY.md`: 廃止したFR-29 / FR-30のテスト割当と、実装のない重複排除・Recent Observationの記述を削除した。
+- `docs/D2/ARCHITECTURE.md`: ADR-3から廃止したFR-29 / FR-30を外し、Tool投影の記述を実際の投影先へ合わせた。`docs/D1/PROJECT_OVERVIEW.md`の同じ記述も更新した（承認済みの文書整合の継続）。
+- `tests/unit/experience-integration.test.ts`: removedのrecentExperiencesを注入して別の検証をすり抜けていたテストを、現行のstrictなAgentCoreInputのround-tripと削除済みfieldの拒否を検証する内容へ書き直した。旧FR-29 / FR-30のラベルはテスト名から外した。
 
 ## 実装メモ
 

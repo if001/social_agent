@@ -617,7 +617,7 @@ Action:
 
 人格的な内部状態とTool利用を分離しない。
 
-現在の実装では、Agent Context取得用のTool、Web / Web Archive、File、Scheduled Task、Agent間送信などのToolをRegistryへ登録し、Deep Agent内の同じloopで実行する。完全な入出力は監査用に保存し、Recent Experienceには判断に必要な識別signalだけを投影する。
+現在の実装では、Agent Context取得用のTool、Web / Web Archive、File、Scheduled Task、Agent間送信などのToolをRegistryへ登録し、Deep Agent内の同じloopで実行する。完全な入出力は監査用に保存し、モデルへ再提示するTool結果は共通のprojectorで要約し、判断に必要な識別signalだけを投影する。
 
 ## 23. 自律性
 
