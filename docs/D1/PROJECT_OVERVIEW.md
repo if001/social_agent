@@ -577,8 +577,7 @@ Agent Core
         └── Relevant Memory
         │
         ↓
-Final Feeling
-Desire / Action
+Final Feeling / Action
         │
         ├── Respond
         └── No-external-action

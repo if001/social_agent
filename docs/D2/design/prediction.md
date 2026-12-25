@@ -56,7 +56,8 @@
 ```text
 direct message(subject S)
   → Context Builder: Sの前回Prediction / 前回Action / 評価を取得
-  → MainAgent: Feeling / Desire / Action
+  → Desire Selector: Desire
+  → MainAgent: Feeling / Action
   → commit
   → G1/G2: 前回Predictionを今回観測と照合し、次発話を予測
   → 必要時 G3 Task

@@ -20,6 +20,7 @@ D1とARCHITECTUREに残るRecent Experience用Tool投影の表現と、detailed-
 - FR-29、FR-30、FR-37、NFR-1の記述が現在の履歴・Tool Result viewと一致するか確認する
 - 現在も必要な振る舞いなら実装とテストを追加し、不要なら要件を廃止するか文書を訂正する
 - TEST_STRATEGYの対応表を実態に合わせる
+- D1 / ARCHITECTUREのRecent Experience用Tool投影の表現と、D1 / D2のMood記述も現行実装に合わせて確認する
 
 ## Acceptance criteria
 

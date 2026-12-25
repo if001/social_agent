@@ -616,17 +616,13 @@ Interactionの最終出力と実行記録は分ける。
 
 ```ts
 type AgentCoreOutput = {
-  feeling?: string;
-  desire: string;
   action: FinalAction;
 };
 
 type AgentRunResult = {
-  assessment?: {
-    feeling?: string;
-  };
+  assessment?: EventAssessment;
   output: {
-    desire: string;
+    desire?: { focus: string; intention: string };
     action: FinalAction;
   };
   toolExecutions: ToolExecutionRecord[];
@@ -1050,16 +1046,7 @@ State Validation
 Outbox
 ```
 
-Agent Coreは最低限、
-
-```text
-Final Feeling
-Desire
-Action
-State Patch
-```
-
-を生成する。Reflectionは別モードまたは専用Promptとして実装する。
+Agent Coreは最低限、感情評価とActionを生成する。DesireはDesire Selectorが決め、Actionの入力になる。Reflectionは別モードまたは専用Promptとして実装する。
 
 ## 32. 初期検証シナリオ
 

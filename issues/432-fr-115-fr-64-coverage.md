@@ -3,7 +3,7 @@ created_at: 2026-12-26
 status: doing
 type: change
 plan: []
-requirements: [FR-115, FR-64]
+requirements: [FR-115, FR-64, FR-85]
 requires: agent
 ---
 
@@ -18,12 +18,13 @@ Issue 431でtrace_checkのWARNを解消するため、FR-115とFR-64を参照す
 - FR-115の要件文とAgent Core Prompt viewに関するD1/D2の記述を現行のbounded prompt viewに合わせる
 - FR-115のテストを現行prompt viewの項目に合わせる
 - FR-64の既存test範囲を確認し、直接検証できていない部分を記録する
-- 上記に付随して同じ文書内の明らかなAgent Core出力契約の食い違いを直す
+- 上記に付随して、FR-85と設計文書に残るAgent CoreがDesireを出力する旧記述を直す
 
 ## Out of scope
 
 - 新しいPredictionLoopやMemoryWriteの実装変更
-- FR-115、FR-64以外の要件の意味変更（残ったRecent Experience表現はIssue 433で確認する）
+- 残ったRecent ExperienceとMoodの旧記述（Issue 433で確認する）
+- 新しい機能の実装変更
 
 ## 確認結果
 
@@ -41,7 +42,7 @@ Issue 431でtrace_checkのWARNを解消するため、FR-115とFR-64を参照す
 
 - `docs/D1/PROJECT_OVERVIEW.md`: ユーザー承認のもと、previousAssessment / Recent Experiencesと旧Desire出力の記述を現行prompt view・Desire Selector・Actionへ更新した。
 - `docs/D2/REQUIREMENTS.md`: FR-115を現行prompt viewの内容へ更新した。
-- `docs/D2`の設計文書: Agent Core Prompt view、histories、作動感情Episodeの記述へ更新し、旧previousAssessment / recentViewを削除した。Agent CoreがDesireを出力する記述もDesire Selectorの責務へ直した。
+- `docs/D2`の設計文書: Agent Core Prompt view、histories、作動感情Episodeの記述へ更新し、旧previousAssessment / recentViewを削除した。Agent CoreがDesireを出力する記述もDesire Selectorの責務へ直した（FR-85を含む）。
 - FR-29、FR-30、FR-37、NFR-1の旧Recent Experience表現は意味を確認できないため変更せず、Issue 433へ切り出した。
 
 ## 実装メモ
