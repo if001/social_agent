@@ -16,41 +16,17 @@ const input = () => {
 };
 
 describe("ExperienceIntegration", () => {
-  it("FR-30, FR-82, NFR-7: converts only the legacy peer response in a persisted decision snapshot", () => {
+
+  it("FR-82, NFR-7: restores the current Agent Core decision snapshot and rejects the removed recentExperiences field", () => {
     const core = agentCoreInputFixture();
-    const legacy = structuredClone(core) as unknown as Record<string, unknown>;
-    legacy.recentExperiences = [{ eventId: "old-event", runId: "old-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "旧peer応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "旧形式の返答", peer: { name: "aka", content: "旧形式の返答" } } }], progressChanged: false }];
-    expect(() => parseDecisionInput(legacy)).toThrow();
+    expect(parseDecisionInput(structuredClone(core))).toEqual(core);
+    expect(() => parseDecisionInput({ ...core, recentExperiences: [] })).toThrow();
   });
 
-  it("FR-82: ignores an obsolete archived Conversation mode while restoring an Experience Integration input", () => {
+  it("FR-82: rejects an obsolete archived Conversation mode while restoring an Experience Integration input", () => {
     const legacy = structuredClone(agentCoreInputFixture()) as unknown as Record<string, unknown>;
     legacy.conversation = { goal: "旧形式の会話", mode: "peer", status: "active" };
-
     expect(() => parseDecisionInput(legacy)).toThrow("mode");
-  });
-
-  it("NFR-8: keeps rejecting an unrelated unknown Action field in a persisted snapshot", () => {
-    const core = agentCoreInputFixture();
-    const invalid = structuredClone(core) as unknown as Record<string, unknown>;
-    invalid.recentExperiences = [{ eventId: "invalid-event", runId: "invalid-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "不正な応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "返答", arbitraryRoute: "somewhere" } }], progressChanged: false }];
-    expect(() => parseDecisionInput(invalid)).toThrow();
-  });
-
-  it("NFR-8: rejects a peer value that does not match the known legacy peer schema", () => {
-    const core = agentCoreInputFixture();
-    for (const peer of [{ name: "aka", content: "返答", arbitraryRoute: "somewhere" }, { name: "   ", content: "返答" }, { name: "aka", content: "   " }, { name: "a".repeat(121), content: "返答" }, { name: "aka", content: "a".repeat(6_001) }]) {
-      const invalid = structuredClone(core) as unknown as Record<string, unknown>;
-      invalid.recentExperiences = [{ eventId: "invalid-peer-event", runId: "invalid-peer-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "壊れた旧peer応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "返答", peer } }], progressChanged: false }];
-      expect(() => parseDecisionInput(invalid)).toThrow();
-    }
-  });
-
-  it("NFR-8: rejects an otherwise valid field added to the known legacy Action shape", () => {
-    const core = agentCoreInputFixture();
-    const invalid = structuredClone(core) as unknown as Record<string, unknown>;
-    invalid.recentExperiences = [{ eventId: "mixed-action-event", runId: "mixed-action-run", agentId: core.run.agentId, occurredAt: core.run.occurredAt, eventKind: "message-received", observation: { summary: "新旧混在応答", facts: [] }, steps: [{ type: "action", action: { type: "respond", content: "返答", recipient: "channel", peer: { name: "aka", content: "返答" } } }], progressChanged: false }];
-    expect(() => parseDecisionInput(invalid)).toThrow();
   });
 
   it("FR-82: requires an Event-specific Experience even when no long-term Memory is retained", () => {

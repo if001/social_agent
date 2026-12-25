@@ -375,7 +375,7 @@ describeDatabase("PostgreSQL persistence", () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it("FR-1, FR-7, FR-10, FR-29, FR-30, FR-43, NFR-1, NFR-3: loads a minimal Agent Core context and retrieval Tools without crossing Agent ownership", async () => {
+  it("FR-1, FR-7, FR-10, FR-43, NFR-1, NFR-3: loads a minimal Agent Core context and retrieval Tools without crossing Agent ownership", async () => {
     for (const agentId of ["a", "b"]) {
       await pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ($1,$2,$2,0) ON CONFLICT (observer_agent_id,subject_id) DO NOTHING", [`self:${agentId}`, agentId]);
       await pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ($1,'character','Careful learner'),($1,'values','Growing continuously') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary", [`self:${agentId}`]);

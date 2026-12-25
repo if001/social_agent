@@ -58,7 +58,7 @@ describe("tools", () => {
     expect(registry.projectResult("web_page", result, "immediate")).toContain("参照: s1");
   });
 
-  it("FR-30, FR-37: stores decision signals instead of large Tool input and output bodies in Recent Experience", () => {
+  it("FR-37: projects decision signals instead of large Tool input and output bodies for the recent-experience destination", () => {
     const registry = new ToolRegistry([{ name: "writer", description: "Write", schema: z.object({}), resultPolicy: { kind: "standard" }, execute: () => Promise.resolve({ ok: true }) }]);
     const body = "private-body-".repeat(500);
     const input = registry.projectInput({ path: "notes/report.md", content: body, mode: "replace" });

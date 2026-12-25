@@ -30,7 +30,7 @@
 |---|---|---|
 | ADR-1 | すべてのEventを単一のAgentRuntimeへ入力し、UIは送受信だけを担う。 | FR-1, FR-2, NFR-1 |
 | ADR-2 | EventはAgent Core内でAssessmentとActionを確定し、Candidate DetectionとLong-term Reviewを外す。 | FR-2, FR-3, FR-5 |
-| ADR-3 | Context Builderは判断に必要な状態だけを選び、Agent所有権とtoken budgetを境界で保証する。 | NFR-1, NFR-3, NFR-4, FR-29, FR-30 |
+| ADR-3 | Context Builderは判断に必要な状態だけを選び、Agent所有権とtoken budgetを境界で保証する。 | NFR-1, NFR-3, NFR-4 |
 | ADR-4 | Deep AgentsのresponseFormatとtoolStrategyで構造化出力を取得し、Runtimeで厳密に再検証してrepairする。 | FR-11, FR-12, FR-13, FR-14, FR-15, FR-16 |
 | ADR-5 | 最終Actionをrespond、no-external-actionに限定する。拒否・非実行を伝える場合もrespondの本文に統合する。`no-external-action`はEventごとの発話契約が許す場合に使い、内部Event、会話目的が満たされたpeer/direct、認知後も具体的な発話動機がないpeer/observedを明示的な根拠にする。 | FR-17, FR-20, FR-21, FR-22, FR-23, FR-90 |
 | ADR-6 | ToolはDeep Agent内のloopで実行し、登録、権限、回数、冪等性、結果投影をRuntimeが管理する。 | FR-4, FR-32, FR-33, FR-35, FR-36, FR-37, FR-38 |
@@ -161,7 +161,7 @@ G3とMainAgentのConversation Memory・Background Experienceの検索は`retriev
 
 通常コードは登録有無、入力schema、権限、冪等性、最大20回のTool call、Runごとの設定上限、同一Tool・同一入力の反復、結果サイズを検証する。Graph recursion safetyはTool・model予算から分離した設定上限で止め、実際のGraph stepをRun相関ログへ残す。モデルが未登録Tool名を生成した場合はprovider障害としてrunを中断せず、失敗Tool Messageを同じloopへ返して別Toolまたは最終Actionへ回復させる。Tool実績は成功・失敗を含めてRunへ関連付けるが、Tool成否から発話可否を決定しない。
 
-完全なTool入出力は監査記録に保存するが、Recent Experienceへは再判断に必要な識別子、URL、path、query、件数、状態などのsignalだけを投影する。本文fieldは文字数、短いpreview、hashへ変換し、巨大な本文を次のmodel入力へ戻さない。Tool固有projectorがある場合はそれを優先する。同一Tool入力の反復判定にも同じ投影を使うため、本文をContextへ戻さず反復を検出できる。
+完全なTool入出力は監査記録に保存する。モデルへ再提示するTool結果は`ToolResultDestination`に応じて共通projectorで投影し、通常の会話履歴の再提示は`conversation-history`、修復・回復の証拠とExperience Integrationの事実根拠は`recent-experience`投影を使う。再判断に必要な識別子、URL、path、query、件数、状態などのsignalだけを渡し、本文fieldは文字数、短いpreview、hashへ変換して、巨大な本文を次のmodel入力へ戻さない。Tool固有projectorがある場合はそれを優先する。同一Tool入力の反復判定にも同じ投影を使うため、本文をContextへ戻さず反復を検出できる。
 
 ## Event-driven autonomyとReflection
 
