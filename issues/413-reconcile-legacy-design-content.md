@@ -82,4 +82,4 @@ D1とD2の文書にある旧設計の記述を、現在の要件と設計に合�
 ## 進捗（2026-12-26）
 
 - D1 ConversationのGoal / mode / completed / abandoned / 旧resume条件を現行要件へ合わせた（Issue 428として完了）。
-- D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。`docs/D2/design/agent-layers.md`からConversation Goalと旧Self項目の現行記述を除去した。`docs/D2/detailed-design/context-coordination.md`の図・表・確認観点をEmotionEpisode、EmotionAssessment、GoalなしのConversationへ更新した。`docs/D2/design/prediction.md`のFeeling表現を感情評価へ更新し、`docs/D2/detailed-design/person-knowing.md`のDesire Selector入力とAttention説明をEmotionEpisodeへ合わせた。
+- D2の設計・詳細設計に残る旧用語・旧schemaの確認と更新は進行中。`docs/D2/design/agent-layers.md`からConversation Goalと旧Self項目の現行記述を除去した。`docs/D2/detailed-design/context-coordination.md`の図・表・確認観点をEmotionEpisode、EmotionAssessment、GoalなしのConversationへ更新した。`docs/D2/design/prediction.md`のFeeling表現を感情評価へ更新し、`docs/D2/detailed-design/person-knowing.md`のDesire Selector入力とAttention説明をEmotionEpisodeへ合わせた。`docs/D2/design/conversation.md`の旧Goal/mode節を履歴として明示し、現行設計と旧実装差分を区別した。`docs/D2/design/person-knowledge.md`のMood/Attention節を旧設計として明示し、現在のDesire Selector入力と結論をEmotionEpisodeへ更新した。
