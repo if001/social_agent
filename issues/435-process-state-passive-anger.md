@@ -4,7 +4,7 @@ status: doing
 type: change
 plan: []
 requirements: [FR-9, D-60]
-requires: agent
+requires: human
 ---
 
 # 435 受け身のやり取りだけを anger の根拠にしない
@@ -32,7 +32,6 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 
 ## Out of scope
 
-- D1の変更。
 - ProcessStateの`continuousEngagement`、`selfInitiatedRatio`観測項目自体の削除。
 - 数値だけから「価値・境界・意図の妨害」を自動判定する新しいProcessState signalの追加。
 - 新しい感情種別の追加。
@@ -42,13 +41,15 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 
 - `D-60`を感情・動機設計へ追加し、実装はこの決定に従う。
 - Agent Coreの意味評価を anger の正本とし、ProcessStateから anger を重複生成しない。
-- D1の変更はないため、ユーザー承認待ちの上流変更はない。
+- D1のOV-07関連本文は、利用者承認（2026-12-26「方針はOK」）を得たうえで同じ方針へ更新する。
+- 人の作業: D1変更の承認（2026-12-26に取得済み）。エージェント作業: D1/D2文書と実装・テストの更新。
 
 ## 差分
 
 | 種別 | ID | 内容 | 文書 |
 |---|---|---|---|
 | MODIFIED | FR-9 | ProcessStateの受け身だけによるanger生成を削除し、angerは現在のEventとContextで価値・境界・意図の具体的な妨害を評価した場合だけ返す | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | OV-07（関連本文） | ProcessStateの会話状況anger記述をD-60へ合わせる（ユーザー承認済み） | `docs/D1/PROJECT_OVERVIEW.md` |
 | ADDED | D-60 | 受け身のやり取りだけを anger の根拠にしない。anger は価値・境界・意図への具体的な妨害を意味評価した場合だけ返す | `docs/D2/design/emotion-motivation/motivation.md` |
 
 ## 影響範囲
@@ -59,6 +60,9 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 |---|---|---|
 | `docs/D2/REQUIREMENTS.md` FR-9 | ProcessStateが受け身からangerを作る記述 | 更新する |
 | `docs/D2/design/emotion-motivation/motivation.md` | ProcessState/R_tの受け身、anger生成、感情対象ラベルの記述 | 更新しD-60を追加する |
+| `docs/D2/ARCHITECTURE.md` | ProcessStateが会話状況への評価を作る要約 | 更新する |
+| `docs/D2/design/system-implementation.md` | ProcessStateが会話状況への評価を作る現行注記 | 更新する |
+| `docs/D1/PROJECT_OVERVIEW.md` OV-07関連本文 | ProcessStateが会話状況へのangerを作る記述 | 更新する（ユーザー承認済み） |
 | `docs/D2/TEST_STRATEGY.md` | ProcessStateが会話の状況への感情評価を作るという検証方針 | 更新する |
 | `src/application/process-state.ts` | 受け身条件によるanger appraisal | 削除する |
 | `src/application/continuous-drive-attention.ts` | 受け身条件による`受け身のやり取り`のR_t候補 | 削除する |
@@ -74,7 +78,7 @@ Issue 353で、ProcessStateの`continuousEngagement`と`selfInitiatedRatio`か�
 
 | 文書 | 反映内容 | 状態 |
 |---|---|---|
-| `docs/D1/PROJECT_OVERVIEW.md` | 変更なし（OV-07はすでに対象付き感情評価として定義し、特定のProcessState条件を持たない） | 不要 |
+| `docs/D1/PROJECT_OVERVIEW.md` | OV-07関連本文のProcessState説明をD-60へ合わせる。ユーザー承認（2026-12-26「方針はOK」）済み | 反映済み |
 
 ## Acceptance criteria
 

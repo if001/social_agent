@@ -277,7 +277,7 @@ ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent Cor
 
 感情は、対象・発生源・保存時の強度0〜100・状態を持つEmotionEpisodeとして保存する。Agent Coreは今回のEventで生じた感情評価を最大3件（emotion、targetKind、targetLabel、causeLabel、sourceKinds、強度1〜5）と、解消するactive Episodeを最大5件で返し、Runtimeが1〜5を20倍して保存する。
 
-Runtimeは同じ対象・感情・原因のEpisodeを統合し、Eventごとに減衰・解消・残響へ移す。保存する全Episodeからactive / residualの作動集合を最大5件選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。ProcessStateは現在の活動や会話の状況へのboredomやangerなど対象付きの評価を作る。旧Moodの気分ベクトル、旧Feelingの型・列・設定は持たない。
+Runtimeは同じ対象・感情・原因のEpisodeを統合し、Eventごとに減衰・解消・残響へ移す。保存する全Episodeからactive / residualの作動集合を最大5件選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。ProcessStateは現在の活動へのboredomなど対象付きの評価を作る。受け身のやり取りが続くだけではangerを作らない。angerは、現在のEventとContextから価値・境界・意図への具体的な妨害を評価できる場合だけAgent Coreが返す。旧Moodの気分ベクトル、旧Feelingの型・列・設定は持たない。
 
 ## 10. Scheduled Task
 
