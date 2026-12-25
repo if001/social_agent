@@ -430,7 +430,9 @@ type PersonModelChange = {
 - Relationshipはotherを更新する。
 - 同じReflectionで同じperson_modelを二重更新しない。
 
-## 既存テーブルの変更
+## 旧schemaからの変更履歴
+
+> この節の削除対象は旧schemaからの移行履歴であり、現行schemaではない。
 
 ```text
 agents:
@@ -441,7 +443,7 @@ agent_families:
 
 agent_states:
   削除 disposition / self_story / relationships
-  残す commitments / mood / mood_vector / version / updated_at
+  旧schemaにあった commitments / mood / mood_vector も現行schemaから削除済み
 ```
 
 `agents`はbot専用のまま。
@@ -451,14 +453,11 @@ user-mainはコード側の予約ID。
 
 ```ts
 type AgentState = {
-  mood: Mood;
-  commitments: string[];
-  version: number;
+  concerns: Concern[];
 };
 ```
 
-ConcernはAgentStateに含めない。
-Concern tableを正本とする。
+Concern tableを正本とし、読み取り時点のconcernsをAgentStateへ含める。
 
 ### ReflectionInput
 
@@ -474,7 +473,6 @@ type ReflectionInput = {
 
   events: EventView[];
   memories: EpisodicMemory[];
-  mood: Mood;
   stateChanges: StateChange[];
   substrate: SubstrateView;
 };
@@ -492,7 +490,6 @@ type CurrentSelfView = {
   values: string;
   communicationStyle: string;
   boundaries: string;
-  commitments: string[];
   version: number;
 };
 ```
@@ -521,7 +518,7 @@ Evaluation fixtures
 ```
 
 identity / disposition / selfStory依存を削除し、
-self aspectsとcommitmentsへ置き換える。
+self aspectsへ置き換える。
 
 ### persona
 
@@ -612,8 +609,6 @@ agents
 agent_families
 self person_models
 person_model_aspects
-commitments
-mood初期値
 ```
 
 self person_modelがない場合は起動失敗。
@@ -650,10 +645,7 @@ personModels:
   - subjectId: shiro
     aspects: ...
 
-commitments: []
-
 initialState:
-  mood: ...
   concerns: []
 
 attention: ...

@@ -10,7 +10,7 @@
 
 ConversationはConcernの子ではなく、複数Eventを束ねる並行可能な会話文脈である。ConversationはGoalとmodeを持たず、statusはactive | inactiveだけを持つ。Conversation Lifecycleは意味的な終了状態を持たない。メッセージの保存構造は[Conversation Messageモデル](../detailed-design/conversation-message-model.md)を参照する。
 
-> 注記: この文書の「旧設計の記録」と付いた節は、Conversation Goal / modeを削除した経緯と当時の設計を残すための履歴である。現行設計は「位置づけ」「active / inactive」「通常会話メッセージへの返信」「inactive Conversationへの返信」に従う。
+> 注記: この文書の「旧設計の記録」と付いた節は、Conversation Goal / modeを削除した経緯と当時の設計を残すための履歴である。現行設計は「位置づけ」「active / inactive」「Conversation Lifecycleと返信」に従う。
 
 ## レイヤー
 
@@ -92,8 +92,7 @@ active:
 Agent全体のactive上限:
   PEER_CONVERSATION_MAX_ACTIVE
 
-同じpeerのactive:
-  1件まで
+同一peerに複数activeがあり得る。resume候補はConversation単位で、同一peerに複数ある場合はcandidateIndexで選ぶ。
 ```
 
 無制限に並行できるわけではない。
@@ -366,10 +365,10 @@ Concernを進めるための手段である。
 Desire Selectorは、Goalではなく、
 Concern・Event・historiesから今回の焦点を決める。
 
-## Conversation Lifecycleの置き換え（履歴）
+## Conversation Lifecycleと返信
 
-Lifecycleは不要になるが、
-active枠の管理とinactive化は必要である。
+Conversation Lifecycleの意味的な終了判定は持たず、
+active枠の管理とinactive化だけを行う。
 
 ```text
 active:

@@ -91,7 +91,7 @@ flowchart TB
 - `Desire`は今回のEvent限りの「今何をしたいか」。
 - `DesirePolicy`はDesireを実行するためのTool/Action方針。
 - `EmotionAssessment`は今回のEventで確定する対象付き感情評価・解消であり、RuntimeがEmotionEpisodeへ適用する。
-- ConversationはGoalやmodeを持たず、thread・participants・status・root messageだけを持つ。
+- ConversationはGoalやmodeを持たず、thread・participants・counterpart・status・root message・lastActivityAt・turn数・cooldownを持つ。
 - `Agent Core`の最終的外部Actionは`respond`。
 
 ---
@@ -260,17 +260,12 @@ Agent Coreが再決定しないもの:
 
 ### 途切れ候補
 
-1. **感情Episode → Desire Selector**
-   - Desire Selectorは作動感情Episodeを入力として受け取る。
-   - Agent Coreは完了済みの感情記録を別入力として受け取らず、作動感情Episodeを使う。
-   - 感情評価はAgent Coreの出力として保存し、次のEventでは作動集合だけを使う。
-
-2. **DesireのTool結果による修正**
+1. **DesireのTool結果による修正**
    - DesireはAgent Core前に確定し、Agent CoreはDesireを変更しない。
    - Tool結果がDesireの前提を覆した場合、DesireとActionがずれる可能性がある。
    - 修正するなら、Desire Selectorの再実行か、Agent Coreに限定した再選択が必要。
 
-3. **DesirePolicyの生成元**
+2. **DesirePolicyの生成元**
    - 現在はintentionから決定的に生成する。
    - intentionとpolicyの対応が増えると、policy tableの保守が必要。
 
@@ -300,6 +295,7 @@ Agent Coreが再決定しないもの:
 
 ```text
 Tool結果 → Desire修正
+DesirePolicyの生成元
 ```
 
-の1点。
+の2点。
