@@ -326,5 +326,5 @@ Conversation変更では、ConversationがGoal / mode / Goal Compositionを持�
 - 感情評価の最大3件、解消の最大5件、強度1〜5、同一対象・感情・原因の統合、別原因の保持をunit testで検証する。保存強度は0〜100である。
 - RuntimeがEventごとに感情評価・解消を適用し、Episodeを統合・減衰・解消・残響へ移すことをunit / system testで検証する。
 - 作動集合を最大5件選び、対象一致を優先し、Attention候補・Desire Selector入力・Agent Coreの感情viewでその集合が使われることをunit testで検証する。expressionPolicyは別のunit testで検証する。
-- ProcessStateが現在の活動や会話の状況への対象付き評価を作ることをunit testで検証する。
+- ProcessStateが反復から対象付きboredomを作り、受け身のやり取りだけではangerを作らないことをunit testで検証する。
 - Experience Integrationの出力schemaが旧Mood fieldを拒否すること、Reflection SelfのskillがMoodを参照しないことをunit testで検証する。

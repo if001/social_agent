@@ -63,9 +63,6 @@ export function buildRewardSignals(input: RewardSignalInput): readonly Attention
     if (process.activityStreak >= 2 || (process.recentActivityCount >= 4 && process.recentActivityShare >= 0.6)) {
       signals.push({ targetKind: "activity", targetLabel: "反復した活動", reason: `${activityLabel}で同じ意図の反復が続いている`, score: 0.5 });
     }
-    if (process.continuousEngagement >= 3 && process.selfInitiatedRatio <= 0.25) {
-      signals.push({ targetKind: "situation", targetLabel: "受け身のやり取り", reason: "受け身のやり取りが続いている", score: 0.5 });
-    }
     if (process.toolCallLoad >= 8) signals.push({ targetKind: "activity", targetLabel: "Tool実行量が多い", reason: "直近のTool実行量が多い", score: 0.5 });
   }
   const g3 = input.predictionContext?.g3;

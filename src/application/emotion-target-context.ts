@@ -27,7 +27,6 @@ export function emotionTargetContext(input: EmotionTargetContextInput, currentDe
     ids.add(concern.id);
   }
   addLabel(input.processState?.lastIntention);
-  if (input.processState !== undefined && input.processState.continuousEngagement >= 3 && input.processState.selfInitiatedRatio <= 0.25) addLabel("現在の会話の進み方");
   addLabel(currentDesire?.focus);
   const isSelfTarget = input.personKnowingProfile?.subjectId === input.currentSelf.agentId || input.observation.actor?.id === input.currentSelf.agentId;
   if (isSelfTarget) {

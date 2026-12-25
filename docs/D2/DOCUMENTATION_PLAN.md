@@ -35,7 +35,7 @@
 | `docs/D2/design/conversation.md` | D-54 | ConversationとConcernの層、継続 |
 | `docs/D2/design/person-knowledge.md` | D-55 | RelationshipとPersonBasicKnowledge |
 | `docs/D2/design/emotion-motivation/emotion.md` | D-56 | 感情の概念と変化 |
-| `docs/D2/design/emotion-motivation/motivation.md` | D-57 | 動機、社会性、substrate |
+| `docs/D2/design/emotion-motivation/motivation.md` | D-57, D-60 | 動機、社会性、substrate、受け身だけによるanger生成の禁止 |
 | `docs/D2/design/emotion-motivation/autonomy-cycle.md` | D-58 | 不完全さ、自律、感情の循環 |
 
 ## 現在の詳細設計文書

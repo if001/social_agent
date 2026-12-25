@@ -46,7 +46,7 @@ describe("FR-9: ProcessState emotion appraisals", () => {
     expect(processStateEmotionAppraisals(base, "explore", "別の話題")).toEqual([]);
   });
 
-  it("turns low self-initiated engagement into a situation-targeted anger appraisal", () => {
-    expect(processStateEmotionAppraisals({ ...base, continuousEngagement: 5, selfInitiatedRatio: 0 }, "connect", "会話")).toContainEqual({ emotion: "anger", targetKind: "situation", targetLabel: "現在の会話の進み方", causeLabel: "受け身のやり取りが続いている", sourceKinds: ["relationship"], intensity: 2 });
+  it("FR-9: does not create anger from low self-initiated engagement alone", () => {
+    expect(processStateEmotionAppraisals({ ...base, continuousEngagement: 5, selfInitiatedRatio: 0 }, "connect", "会話")).toEqual([]);
   });
 });

@@ -123,7 +123,7 @@ describe("Desire Selector prompt", () => {
     expect(desireExpressionPolicy([target("anger", 10)], "challenge", { selfBoundaries: "境界" })).toMatchObject({ tone: "neutral", intensity: "low" });
   });
 
-  it("FR-9: treats the current activity/future/situation focus as a target label", () => {
+  it("FR-9: treats current activity as a target label but does not infer a situation label from passive ProcessState", () => {
     const input = agentCoreInputFixture();
     const activity = { id: "activity-episode", agentId: input.run.agentId, emotion: "boredom", targetKind: "activity", targetLabel: "同じ分類作業", causeLabel: "反復", sourceKinds: ["stimulation"], intensity: 80, status: "active", origin: "process", createdAt: input.run.occurredAt, updatedAt: input.run.occurredAt } as never;
     const context = desireExpressionContext(input, { focus: "同じ分類作業", intention: "explore" });
@@ -132,8 +132,8 @@ describe("Desire Selector prompt", () => {
     input.processState = { activityStreak: 0, recentActivityCount: 0, recentActivityShare: 0, interruptionCount: 0, continuousEngagement: 3, selfInitiatedRatio: 0.2, toolCallLoad: 0 };
     const situation = { ...(activity as Record<string, unknown>), id: "situation-episode", targetKind: "situation", targetLabel: "現在の会話の進み方", emotion: "anger" } as never;
     const situationContext = desireExpressionContext(input);
-    expect(situationContext.targetLabels).toContain("現在の会話の進み方");
-    expect(desireExpressionPolicy([situation], "challenge", situationContext).guidance).toContain("反発");
+    expect(situationContext.targetLabels ?? []).not.toContain("現在の会話の進み方");
+    expect(desireExpressionPolicy([situation], "challenge", situationContext).guidance).not.toContain("反発");
   });
 
   it("FR-9: applies limited and known relationship guidance without changing emotion episodes", () => {
