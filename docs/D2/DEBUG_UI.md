@@ -262,7 +262,7 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
 
 各Stepは、次の3欄を同じ順で表示する。
 
-1. **入力** — その層が参照した保存済み入力。件数と代表値を先に示す
+1. **入力** — その層が参照した入力。保存済み入力と、UIが導出した表示用の分類は区別して示す。件数と代表値を先に示す
 2. **判断** — その層が決めた値。判断の責任者を明示する
 3. **出力** — 次へ渡した値、保存された結果、失敗
 
@@ -677,7 +677,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 
 | 層 | 決めること | 決めないこと |
 |---|---|---|
-| Runtime（Event） | Eventのkind、targetKind、役割、経路 | Desire、Action、本文 |
+| Eventの生成元（Scheduler / Runtime） | Eventのkind、targetKind、source、occurredAt | Desire、Action、本文 |
 | Gate | 通常処理へ進めるか。idleの会話経路、会話開始のpeer | Desire、Action、本文 |
 | Desire Selector | Desire、DesirePolicy、expressionPolicy | Action type、本文、Tool利用 |
 | Agent Core | 方針の範囲でのTool利用、Action、本文、EmotionAssessment | Desire、DesirePolicy、expressionPolicyの再評価 |
@@ -696,7 +696,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 
 - Event Timelineの表は`Conversation`列の見出しがあるが、行のセルが出力されていない。Conversation statusを表示する設計だが、現在は表示されない。
 - Event詳細のパネル見出し番号がステップ番号と一致していない。Step2は`2-1`、`2-3`で`2-2`がない。Step3は`2-4`、`2-5`、`2-5`で番号が重複する。Step4は`3-1`〜`3-3`、Step5は`4-1`〜`4-6`になっている。
-- Event詳細の`Selected Concern`は`eventDecisionView`で計算されるが、Agent Core出力パネルに表示されていない。
+- 今回注目した関心（`Selected Concern`）は`eventDecisionView`で計算されるが、新しい設計で置くStep4のCommitに表示されていない。
 - Event traceの`stateChanges`は取得できるが、専用パネルがない。
 - `/api/agents/:agentId/trace-gaps`はAPIとしてあるが、画面から呼ばれていない。Event台帳に起点のない更新を通常traceと区別して表示するNFR-12の画面表示は未実装である。
 - Tool実行の「詳細を表示」は、現在`tool_executions`の`input`と`result`も含む。これは「Toolの生入出力全文は表示しない」という §2 の原則と一致していない。
