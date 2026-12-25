@@ -284,7 +284,7 @@ ConcernはAgent Coreの最終出力へ直接混在させず、通常のAgent Cor
 
 - OV-07：感情はEventに対する対象付きの短期的な評価として扱い、現在の感情はEmotionEpisodeとして保持する。Eventごとに評価・解消・残響を更新し、作動集合を次の判断に使う。
 
-感情は、対象・発生源・強度1〜5・状態を持つEmotionEpisodeとして保存する。Agent Coreは今回のEventで生じた感情評価を最大3件（emotion、targetKind、targetLabel、causeLabel、sourceKinds、強度1〜5）と、解消するactive Episodeを最大5件で返す。
+感情は、対象・発生源・保存時の強度0〜100・状態を持つEmotionEpisodeとして保存する。Agent Coreは今回のEventで生じた感情評価を最大3件（emotion、targetKind、targetLabel、causeLabel、sourceKinds、強度1〜5）と、解消するactive Episodeを最大5件で返し、Runtimeが1〜5を20倍して保存する。
 
 Runtimeは同じ対象・感情・原因のEpisodeを統合し、Eventごとに減衰・解消・残響へ移す。保存する全Episodeからactive / residualの作動集合を最大5件選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewへ渡す。ProcessStateは現在の活動や会話の状況へのboredomやangerなど対象付きの評価を作る。旧Moodの気分ベクトル、旧Feelingの型・列・設定は持たない。
 
@@ -521,15 +521,15 @@ Situation
 
 ただし、完了・予約・確認済み・出典を偽らない。明示的なCommitmentとScheduled Taskは、Agentが担う役割や約束への忠実さとして別に扱う。Agentは不満や面倒を表してよいが、実行状況と根拠を正直に扱う。
 
-## 19. 感情と状態の時間変化
+## 19. 感情と状態の変化
 
-- OV-15：EmotionEpisode、Desire、Concern、Selfは時間経過、新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・明示的reviewに至らない場合は、Runtimeが決定論的に`inactive`へ移してよい。
+- OV-15：EmotionEpisode、Desire、Concern、Selfは新しいEvent、Memory想起、経験蓄積で変化する。Concernは時間だけで閉じないが、十分な取得・再検討機会後も維持・進展・明示的reviewに至らない場合は、Runtimeが決定論的に`inactive`へ移してよい。
 
 EmotionEpisode、Desire、Concern、Selfは保存されたまま固定されない。
 
-### 時間による変化
+### Eventの経過による変化
 
-時間経過によって感情の影響が薄れることがある。
+EmotionEpisodeは、新しいEventごとに固定の半減期で減衰する。経過時刻の差ではなくEventを単位に適用する。解消は現在Eventで明示的に指定された感情評価で行う。
 
 ### 新しい出来事による変化
 
@@ -541,7 +541,7 @@ EmotionEpisode、Desire、Concern、Selfは保存されたまま固定されな�
 
 ### 経験の蓄積による変化
 
-繰り返し似た意味を持つ経験をすることで、Self StoryやDispositionが変化することがある。現在の実装では、この複数経験にまたがる統合をReflectionで行う。EmotionEpisodeは、各Eventの感情評価をRuntimeが適用し、時間経過で減衰・解消する。ReflectionはEventの単なる要約や一時的な感情評価をSelfにしない。
+繰り返し似た意味を持つ経験をすることで、Self StoryやDispositionが変化することがある。現在の実装では、この複数経験にまたがる統合をReflectionで行う。EmotionEpisodeは、各Eventの感情評価をRuntimeが適用し、Eventごとに減衰する。解消は現在Eventの明示的な解消入力で行う。ReflectionはEventの単なる要約や一時的な感情評価をSelfにしない。
 
 ただし、これを単純な数式や固定的な学習率で表現することは前提としない。
 

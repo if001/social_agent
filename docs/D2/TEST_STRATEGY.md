@@ -70,12 +70,12 @@
 
 `tests/live/ollama-user-response.test.ts`は実Ollamaを呼び、次を確認する。
 
-- 入力「こんにちは。今日は少し話したいです。」に対し、感情評価とDesire / Actionを確定し、空でない応答をOutboxへ保存・配送する。
+- 入力「こんにちは。今日は少し話したいです。」に対し、空でない応答と質問1件を返し、その応答をOutboxへ保存・配送する。
 - 初回に意図的な`action: string`不正出力を与え、実Ollamaによるrepair後にEvent、Receipt、Outboxを一度だけcommitする。
 
 `tests/live/ollama-reflection.test.ts`は、実OllamaがReflectionのproduction構造化出力経路から有効なmaintenance結果を返すことを確認する。
 
-`tests/live/ollama-prediction.test.ts`は、実OllamaがG1/G2のproduction構造化出力経路から予測候補、predictionEvaluation、G3起動判断を返し、感情評価、remember、observationCandidatesを返さないことを確認する。
+`tests/live/ollama-prediction.test.ts`は、実OllamaがG1/G2のproduction構造化出力経路から予測候補とpredictionEvaluationの配列を返し、`feeling` fieldを持たないことを確認する。
 
 ### Production-like text UI E2E
 
@@ -120,7 +120,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-7 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/integration/persistence.test.ts` | State の契約と永続化 |
 | FR-8 | Unit | `tests/unit/memory-context.test.ts`, `tests/unit/domain-contracts.test.ts` | Concern の契約と上限 |
 | FR-43 | Unit, Contract, Integration | `tests/unit/memory-context.test.ts`, `tests/contract/agent-harness.contract.test.ts`, `tests/integration/persistence.test.ts` | Desire SelectorとAgent Core Actionの分離 |
-| FR-9 | Contract, Unit, Live | `tests/contract/agent-harness.contract.test.ts`, `tests/unit/memory-context.test.ts`, `tests/live/ollama-user-response.test.ts` | 感情評価・解消・残響とAssessment引継ぎ |
+| FR-9 | Unit, Contract, System | `tests/unit/domain-contracts.test.ts`, `tests/unit/emotion-runtime.test.ts`, `tests/unit/emotion-working-set.test.ts`, `tests/unit/emotion-target-context.test.ts`, `tests/unit/continuous-drive-attention.test.ts`, `tests/system/emotion-action-loop.test.ts`, `tests/contract/agent-harness.contract.test.ts` | 感情評価・解消の適用、減衰・残響、作動集合、ProcessState評価 |
 | FR-10 | Unit, Integration | `tests/unit/domain-contracts.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | Memory の契約と検索、Reflection Memoryごとの根拠Event選別 |
 | FR-71 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 古い順の16 Event Formation、既存Memory非複写、古い根拠による更新禁止 |
 | FR-72 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 再活性化理由と有限予算、局所クラスターだけを扱うReconciliation |
@@ -323,8 +323,8 @@ Conversation変更では、ConversationがGoal / mode / Goal Compositionを持�
 - 行動差を主張する場合は、反復paired live evaluation artifactと集計を保存する。
 # EmotionEpisodeの動力学
 
-- EmotionEpisodeのカテゴリ、重複禁止、強度1〜5をcontract testで検証する。
+- 感情評価の最大3件、解消の最大5件、強度1〜5、同一対象・感情・原因の統合、別原因の保持をunit testで検証する。保存強度は0〜100である。
 - RuntimeがEventごとに感情評価・解消を適用し、Episodeを統合・減衰・解消・残響へ移すことをunit / system testで検証する。
-- 作動集合を最大5件選び、Attention、Desire Selector、expressionPolicy、Agent Coreの感情viewで同じ集合を使うことをunit testで検証する。
+- 作動集合を最大5件選び、対象一致を優先し、Attention候補・Desire Selector入力・Agent Coreの感情viewでその集合が使われることをunit testで検証する。expressionPolicyは別のunit testで検証する。
 - ProcessStateが現在の活動や会話の状況への対象付き評価を作ることをunit testで検証する。
-- Experience IntegrationとReflectionの出力schemaがEmotionEpisodeを直接更新しないことをcontract testで検証する。
+- Experience Integrationの出力schemaが旧Mood fieldを拒否すること、ReflectionのskillがMoodを参照しないことをunit testで検証する。
