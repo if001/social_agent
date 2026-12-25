@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-25
-status: doing
+status: done
 type: change
 plan: []
 requirements: [NFR-12, AC-27]
@@ -49,15 +49,15 @@ Issue 429で、Debug UIを「結論→理由→証拠」の順に読み、各層
 
 ## Acceptance criteria
 
-- [ ] AC-430-1: Event詳細の先頭に結論・例外・判断サマリがあり、5ステップが入力・判断・出力で読める。
-- [ ] AC-430-2: 各層の判断境界が画面の値に対応し、Agent Coreが上流のPolicyを再評価しないことを文言と配置で示す。
-- [ ] AC-430-3: Prediction、Scheduled Task、Memory mutation、Commitの帰属が設計書と一致する。
-- [ ] AC-430-4: Timelineのcompact / all、検索、期間、異常のみ、Conversation列、URL stateが動く。
-- [ ] AC-430-5: State / Metricsから変化元Event・条件付きTimelineへ移動できる。
-- [ ] AC-430-6: 要確認、Compare、関連Eventが表示でき、データがない場合を明示できる。
-- [ ] AC-430-7: ToolとReflectionのraw Tool I/Oを詳細表示へ出さない。
-- [ ] AC-430-8: 追加・変更した振る舞いのテストがあり、`tsc --noEmit`、unit/contract、system、integrationが通る。
-- [ ] AC-430-9: spec-analyze changeでCRITICAL / HIGHがない。
+- [x] AC-430-1: Event詳細の先頭に結論・例外・判断サマリがあり、5ステップが入力・判断・出力で読める。
+- [x] AC-430-2: 各層の判断境界が画面の値に対応し、Agent Coreが上流のPolicyを再評価しないことを文言と配置で示す。
+- [x] AC-430-3: Prediction、Scheduled Task、Memory mutation、Commitの帰属が設計書と一致する。
+- [x] AC-430-4: Timelineのcompact / all、検索、期間、異常のみ、Conversation列、URL stateが動く。
+- [x] AC-430-5: State / Metricsから変化元Event・条件付きTimelineへ移動できる。
+- [x] AC-430-6: 要確認、Compare、関連Eventが表示でき、データがない場合を明示できる。
+- [x] AC-430-7: ToolとReflectionのraw Tool I/Oを詳細表示へ出さない。
+- [x] AC-430-8: 追加・変更した振る舞いのテストがあり、`tsc --noEmit`、unit/contract、system、integrationが通る。
+- [x] AC-430-9: spec-analyze changeでCRITICAL / HIGHがない。
 
 ## Tests
 
@@ -65,3 +65,14 @@ Issue 429で、Debug UIを「結論→理由→証拠」の順に読み、各層
 - 必要なread modelのintegration testを`tests/integration/debug-ui-repository.test.ts`へ追加する
 - page scriptが構文的に有効であること、HTML escape、SELECT-only、Agent ownership filterを維持する
 - 既存testの期待値を、新しい設計の表示へ正当に更新する
+
+## 実装メモ
+
+- Event詳細を結論ヘッダー、判断サマリ、5ステップの入力・判断・出力へ再構成した。
+- Timelineにcompact / all、検索、期間、異常のみ、Runなし、URL state、Conversation列を実装した。
+- 前期間Metrics、関連Event、State provenance、要確認APIをread modelと画面へ追加した。
+- 要確認、Compare、関連Eventパネルを追加した。
+- Agent CoreとDesire Selectorの判断境界、Predictionの応答前後の帰属、Step5 badge、memory mutation失敗を扱った。
+- Tool実行・Reflection・Compareからraw Tool I/Oを除いた。
+- レビュー記録: `docs/work/reviews/2026-12-25-issue-430.md`
+- 分析記録: `docs/work/analyze/2026-12-25-430-change.md`
