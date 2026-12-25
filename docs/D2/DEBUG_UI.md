@@ -482,3 +482,5 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - [Issue 150](../../issues/150-debug-ui-human-readable-summaries.md)
 - [Issue 151](../../issues/151-debug-ui-summary-helpers.md)
 - [Issue 152](../../issues/152-debug-ui-event-purpose-helper.md)
+- [Issue 427](../../issues/427-debug-ui-page-panel-design.md)
+- [Issue 428](../../issues/428-d1-conversation-goal-model-cleanup.md)
