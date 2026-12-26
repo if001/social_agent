@@ -33,7 +33,7 @@ describeDatabase("Concern creation persistence", () => {
   });
 
 
-  it("FR-26: records the saved article used as the Concern seed", async () => {
+  it("FR-26, FR-131, AC-39: records the saved article used as the Concern seed", async () => {
     const concern = await repository.insertActive({ agentId: "c", candidate: { focus: "保存記事の問い", motiveKinds: ["curiosity"], reason: "記事から" }, policy: "independent", seenArticleSnapshotId: "snapshot-seed", now: "2026-02-10T00:00:03.000Z" });
     const evidence = (await database.pool.query<{ snapshot_id: string; role: string }>("SELECT snapshot_id,role FROM concern_web_evidence WHERE concern_id=$1", [concern.id])).rows;
     expect(evidence).toEqual([{ snapshot_id: "snapshot-seed", role: "seed" }]);

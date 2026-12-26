@@ -146,12 +146,13 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-25 | Unit, Integration, System | `tests/unit/concern-lifecycle.test.ts`, `tests/unit/scheduler.test.ts`, `tests/unit/reflection.test.ts`, `tests/integration/persistence.test.ts` | 共通lifecycle境界、Activity監査、状態遷移 |
 | FR-97 | Unit, Integration, Evaluation | `tests/unit/concern-create-model.test.ts`, `tests/unit/concern-create.test.ts`, `tests/integration/persistence.test.ts`, `tests/integration/concern-create.test.ts`, `tests/evaluation/person-knowing-profile-evaluation.test.ts`, `tests/evaluation/concern-lifecycle-evaluation.test.ts` | Concern focusのprofile subject / weights / active Concern不変 / Continuous Drive・Attention layerのprofile評価（profile-name-gap / profile-basic-person / profile-person-concern pair、rubricはname-gap / basic-gap / person-depth / memory-gap / concern） |
 | FR-95 | Unit, Integration, System | `tests/unit/experience-integration.test.ts`, `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | Event後のdeactivate review 1回、keep / close、close時だけcreate、Action commit非巻戻し |
-| FR-121 | Unit, Integration | `tests/unit/concern-lifecycle.test.ts`, `tests/integration/persistence.test.ts` | create / deactivate の active 0 前提、active 0 許容、one-active |
-| FR-122 | Unit | `tests/unit/concern-lifecycle.test.ts` | selectPolicy → generateWithPolicy の2回呼び出し、policy と focus の非連動 |
+| FR-121 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts`, `tests/integration/persistence.test.ts` | create / deactivate の active 0 前提、active 0 許容、one-active |
+| FR-122 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/unit/concern-create-model.test.ts`, `tests/integration/concern-create.test.ts` | selectPolicy → generateWithPolicy の2回呼び出し、concern-formationでも同様、policyとfocusの非連動 |
 | FR-123 | Unit | `tests/unit/concern-lifecycle.test.ts` | deactivate の停滞・退屈・反復シグナルと close reason |
 | FR-128 | Unit | `tests/unit/agent-core-procedure.test.ts` | ゴースト定義、問いの非列挙、話題の非強制 |
 | FR-129 | Unit, Integration | `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts` | state_changes から SelfChange、self_changes / self_change_records、Context 参照 |
 | FR-130 | Unit, Integration | `tests/unit/substrate.test.ts`, `tests/integration/persistence.test.ts` | structured substrate、自然言語view、Reflection / Concern Context注入、Agent CoreのTool取得 |
+| FR-131 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 保存済みWeb記事seed、snapshot保存、記事なし・検索失敗時の継続 |
 | FR-44 | Unit, Integration, System | `tests/unit/reflection.test.ts`, `tests/unit/reflection-harness.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/tool-loop.test.ts` | ReflectionのReflectorが新規作成を拒否し、deactivate後のcreateはlifecycleが行うこと |
 | FR-26 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/system/self-drive-autonomy.test.ts` | idleが探索modeを記録しないこと |
 | FR-27 | Unit, System | `tests/system/self-drive-autonomy.test.ts` | 具体対象への着地 |
@@ -264,6 +265,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
 | AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/conversation-runtime-model.test.ts`, `tests/integration/conversation-user-reply.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-11 |
+| AC-39 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 保存済みWeb記事seedの受け渡し、snapshot保存、記事なし・失敗時の継続 |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 
