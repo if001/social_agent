@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-26
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-121, FR-122, FR-27, FR-28, FR-68, FR-97, FR-131]
@@ -98,15 +98,25 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-436-1: FR-122が、parentなしのindependent選択と、全createで2回のLLMを呼ぶ現行実装に一致する。
-- [ ] AC-436-2: FR-131とAC-39が、保存済みWeb記事seed、snapshot保存、記事なし・検索失敗時の継続を定める。
-- [ ] AC-436-3: DD-04が、Context取得、policy選択、focus生成、profile、exploration候補、記事seed、検証、失敗、保存を記述する。
-- [ ] AC-436-4: DD-04がドキュメント一覧へ登録され、関連設計とTest Strategyから参照される。
-- [ ] AC-436-5: FR-121、FR-122、FR-131のTest Strategy対応が実在するテストと一致し、`trace_check`のERROR/WARNが増えない。
-- [ ] AC-436-6: 差分と上流への反映が完了し、変更は文書とテスト名に限定される。
+- [x] AC-436-1: FR-122が、parentなしのindependent選択と、全createで2回のLLMを呼ぶ現行実装に一致する。
+- [x] AC-436-2: FR-131とAC-39が、保存済みWeb記事seed、snapshot保存、記事なし・検索失敗時の継続を定める。
+- [x] AC-436-3: DD-04が、Context取得、policy選択、focus生成、profile、exploration候補、記事seed、検証、失敗、保存を記述する。
+- [x] AC-436-4: DD-04がドキュメント一覧へ登録され、関連設計とTest Strategyから参照される。
+- [x] AC-436-5: FR-121、FR-122、FR-131のTest Strategy対応が実在するテストと一致し、`trace_check`のERROR/WARNが増えない。
+- [x] AC-436-6: 差分と上流への反映が完了し、変更は文書とテスト名に限定される。
 
 ## Tests
 
 - FR-121: active 0前提、one-active、派生Activityの保存。
 - FR-122: policy選択→focus生成の2回呼び出し、4 policy、policyとfocusの非連動。
 - FR-131: 保存済み記事の受け渡し、snapshotの記録、記事がない場合の継続、deepenでは記事を使わないこと。
+
+## 実装メモ
+
+- DD-04（`docs/D2/detailed-design/concern-creation.md`）を新設し、Context、policy選択、focus生成、profile、探索候補、記事seed、検証、失敗、保存を記録した。
+- FR-122を現行実装へ合わせ、FR-131とAC-39を追加した。FR-131は追加由来とし、記事snapshotは作成seedの出所監査記録として扱う。
+- Test StrategyのFR-121、FR-122、FR-131、AC-39の対応を実テストへ合わせ、既存の記事テスト名へFR-131 / AC-39を付与した。
+- `trace_check` INFOはFR-131の追加由来により1件増えた（45→46）。ERROR / WARNは0。
+- レビュー記録: `docs/work/reviews/2026-12-26-issue-436.md`
+- 分析記録: `docs/work/analyze/2026-12-26-436-change.md`
+- 検証: unit 23テスト、integration 5テスト成功。最終spec-analyze change: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。最終レビュー: 残るCRITICAL/HIGH/MEDIUMなし。
