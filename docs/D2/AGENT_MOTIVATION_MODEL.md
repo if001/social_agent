@@ -326,6 +326,8 @@ flowchart TD
 
 `distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はself person_modelやStateとして別途保存しない。
 
+Contextの取得元と上限、policy選択の優先順位、focus生成、保存済み記事seed、監査保存は[Concern作成の詳細設計](detailed-design/concern-creation.md)を参照する。
+
 自己更新の差分は`state_changes`に残し、Reflectionがself person_model / other person_model / concernsの実変更時だけSelfChangeを生成し、`self_changes` / `self_change_records`へ保存する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
 
 Scheduled Taskは予約の正本である。期限到来時にSchedulerがTaskをclaimし、通常のRuntimeへSystem Eventを投入する。Action、Outbox、再試行、監査の経路を迂回しない。

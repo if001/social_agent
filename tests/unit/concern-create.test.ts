@@ -61,7 +61,7 @@ describe("ConcernLifecycleCreate", () => {
     expect(loadContext).toHaveBeenCalledWith("a", expect.objectContaining({ contextMemories: [{ content: "形成用Memory" }] }), undefined);
   });
 
-  it("FR-26: passes one saved article to the generator and records its snapshot", async () => {
+  it("FR-26, FR-131, AC-39: passes one saved article to the generator and records its snapshot", async () => {
     let selectedQuery = "";
     let selectedLimit = 0;
     const select = vi.fn((input: { readonly query: string; readonly limit: number }) => { selectedQuery = input.query; selectedLimit = input.limit; return Promise.resolve({ snapshotId: "snapshot-1", title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" }); });
@@ -73,7 +73,7 @@ describe("ConcernLifecycleCreate", () => {
     expect(insertActive).toHaveBeenCalledWith(expect.objectContaining({ seenArticleSnapshotId: "snapshot-1" }));
   });
 
-  it("FR-26: does not select an article for deepen", async () => {
+  it("FR-26, FR-131: does not select an article for deepen", async () => {
     const select = vi.fn(() => Promise.resolve(undefined));
     const { service, generationInput } = setup({ parent, policy: "deepen", provider: { select } });
     await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
@@ -81,7 +81,7 @@ describe("ConcernLifecycleCreate", () => {
     expect(generationInput()?.seenArticle).toBeUndefined();
   });
 
-  it("FR-28: uses parent and exploration candidates as the bridge query", async () => {
+  it("FR-28, FR-131: uses parent and exploration candidates as the bridge query", async () => {
     let selectedQuery = "";
     let selectedLimit = 0;
     const select = vi.fn((input: { readonly query: string; readonly limit: number }) => { selectedQuery = input.query; selectedLimit = input.limit; return Promise.resolve(undefined); });
@@ -91,21 +91,21 @@ describe("ConcernLifecycleCreate", () => {
     expect(selectedLimit).toBe(3);
   });
 
-  it("FR-28: uses a random exploration candidate for distant", async () => {
+  it("FR-28, FR-131: uses a random exploration candidate for distant", async () => {
     const select = vi.fn(() => Promise.resolve(undefined));
     const { service } = setup({ parent, policy: "distant", provider: { select }, random: () => 0 });
     await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
     expect(select).toHaveBeenCalledWith({ query: "古代の都市", limit: 3 }, expect.any(AbortSignal));
   });
 
-  it("FR-26: does not select an article for independent when a parent exists", async () => {
+  it("FR-26, FR-131: does not select an article for independent when a parent exists", async () => {
     const select = vi.fn(() => Promise.resolve(undefined));
     const { service } = setup({ parent, policy: "independent", provider: { select } });
     await service.create({ agentId: "a", parentConcernId: "p1", trigger: "concern-due", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
     expect(select).not.toHaveBeenCalled();
   });
 
-  it("FR-26: logs when no saved article is found", async () => {
+  it("FR-26, FR-131: logs when no saved article is found", async () => {
     const log = vi.fn();
     const logger: Logger = { log, child: () => logger };
     const select = vi.fn(() => Promise.resolve(undefined));
@@ -114,7 +114,7 @@ describe("ConcernLifecycleCreate", () => {
     expect(log).toHaveBeenCalledWith("info", "concern_article.not_found", expect.objectContaining({ agentId: "a", policy: "independent" }));
   });
 
-  it("FR-26: logs article selection failure and continues", async () => {
+  it("FR-26, FR-131: logs article selection failure and continues", async () => {
     const log = vi.fn();
     const logger: Logger = { log, child: () => logger };
     const select = vi.fn(() => Promise.reject(new Error("archive unavailable")));
@@ -123,7 +123,7 @@ describe("ConcernLifecycleCreate", () => {
     expect(log).toHaveBeenCalledWith("warn", "concern_article.selection_failed", expect.objectContaining({ agentId: "a", policy: "independent" }));
   });
 
-  it("FR-26: continues generation when article selection fails", async () => {
+  it("FR-26, FR-131: continues generation when article selection fails", async () => {
     const select = vi.fn(() => Promise.reject(new Error("archive unavailable")));
     const { service, insertActive } = setup({ provider: { select } });
     await expect(service.create({ agentId: "a", trigger: "concern-formation", now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal)).resolves.toMatchObject({ id: "new" });

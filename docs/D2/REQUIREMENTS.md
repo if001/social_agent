@@ -217,7 +217,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-69：`concern-due`は、再検討が必要と判定されたexperience batchを契機に、Runtime束縛済みの一件の既存Concernを`ConcernLifecycle.deactivate`で再検討する。`closed`のときだけ`create`に`parentConcernId`、`previousCloseReason`、experienceを渡して次のConcernを作る。`derive + fork`や`concern_propose`は持たない。束縛は`focus`の関連性で先に確定し、`motiveKinds`は親選択の検索語にはしない。Event入力だけでdeactivate又はno-opを判断でき、`concern_due_focus`は任意の追加読取りとする。親Concern、根拠Experience、理由はConcern Activityとして保存する。`concern-due`自身は既存Concernの統合・満足・放棄を担わない。不進展・予測誤差は、起動済みEventでの再評価材料として使う。独立Concernの幅を作る責務は持たない。（OV-06, OV-14, OV-17）
 - FR-95：Experience Integrationは初回Action / Outbox commit後、Event Experience、Memoryを保存した後、通常Eventでは`ConcernLifecycle.deactivate`のreviewを1回呼ぶ。reviewはRuntimeが束縛した唯一のactive Concernに対し、今回のobservation、experience、currentDesire、作成Memoryと、FR-123のsignalsを使って`keep | close`を決める。closeのときだけ`ConcernLifecycle.create`が次Concernを作る。focusConcernのような独立した事前判定は持たない。active Concernがない場合はreviewしない。`concern-due` / `concern-formation`はRuntimeの既存lifecycle経路を使い、Experience Integrationから二重reviewしない。review失敗は初回Action / Outboxを巻き戻さない。create / deactivate commit済みのConcernはno-opとする。（OV-06, D-05, D-06）
 - FR-121：Concernの作成と終了は`ConcernLifecycle.create` / `deactivate`に集約する。createはactive 0を前提とし、deactivateはLLM reviewでkeep / closeを決める。active 0は一時的に許容し、one-activeはDB制約で守る。（OV-06, D-05）
-- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。決定論はemergencyのみ。policyはpreviousCloseReasonがstagnant / bored / stale / abandonedの場合、同じplay・Concernを続ける候補を避け、distantを優先する。（OV-06, D-05）
+- FR-122：`create`は`selectPolicy`と`generateWithPolicy`の2回のLLMでpolicyとfocusを決める。policyは`independent` / `deepen` / `bridge` / `distant`で、内部専用。focusと食い違ってもエラーにしない。concern-formationを含むすべてのcreateがこの2回のLLM呼び出しを行い、parentがなければindependentを選ぶ。policyはpreviousCloseReasonがstagnant / bored / stale / abandonedの場合、同じplay・Concernを続ける候補を避け、distantを優先する。（OV-06, D-05）
 - FR-123：`deactivate`のreviewは、Concernのfocus/motiveKinds、`keepReviewCount`、今回のobservation、experience、currentDesire、作成Memoryを入力にし、`keepReviewCount`が5回以上で現在も続ける具体的な根拠がない場合に`stagnant` / `bored`などで閉じられる。`bored`は同じplay・Concernの反復、又は関心の薄れから、keepReviewCountが少なくても、外部の事実根拠がなくても閉じられる。一度の一時的な感情評価だけではcloseせず、`satisfied` / `abandoned` / `superseded`は今回の経験で判断する。（OV-06, D-06）
 - FR-27：`bridge`と`distant`は`ConcernLifecycle.create`のpolicyとして、抽象語だけで完結させず、人物、作品、出来事、技術、場所など検証可能な具体的対象へ着地させる。（OV-11, OV-17）
 - FR-28：探索領域カタログは`config/exploration-domains.yaml`に重複のない100〜200件を保持する。全件をモデル入力へ入れず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を渡す。`concern-formation`はactive 0の緊急createに限る。永続cursorや固定順の巡回は持たない。（OV-11, OV-17、追加：カタログ件数と供給方法は実装判断）
@@ -344,6 +344,8 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-129：RuntimeはAgent Runの`state_changes`をsemanticな変更証拠としてReflectionへ渡す。Reflectionは、self person_model / other person_model / concernsに実変更がある場合だけ、changed / preserved / reason / uncertaintyを短く生成し、`self_changes`に保存する。変更対象の明細は`self_change_records`に保存する。Reflection自身の変更は`self_change_records`のbefore / afterで証拠化する。MetaSelfという独立した自己モデル・テーブルは作らない。Agent CoreとConcern作成は直近のSelfChangeを参照できる。rawなbefore / afterや永続IDはモデルへ渡さない。変更がない場合はSelfChangeを作らない。（D-06, OV-20）
 - FR-130：AgentSubstrate（embodiment、bodyのform / replacement、model、memoryのstore / scope / persistence / portability、knowledgeのmemory / conversation / web、toolsのreplacement、capabilities（idle間隔、Scheduled Task、会話の最大ターン・burst・cooldown・再開TTL、能動発話））をID-freeの自己記述として保持する。静的な値はconfig/initial-selfのstructured profileを正本とし、tools.availableだけをRuntimeのToolRegistryから合成する。LLMにはstructured値を自然言語へ埋め込んだSubstrateViewを渡し、Reflection / Concern作成のContextへ含める。Agent Coreは`substrate_get` Toolで取得する。substrateは現在の器・交換可能性・Memoryの永続性・知識の共有境界・Toolを示す事実であり、ゴーストの問いを固定するテーマではない。（OV-20）
 
+- FR-131：Concern作成は、既存Web Archiveの保存済み記事を任意のseedとして使える。使った記事のsnapshotはConcernの作成根拠として保存する。記事がない場合や検索に失敗した場合も、記事なしでConcern作成を続ける。（OV-11, OV-17）
+
 ## 完了判定
 
 - AC-1：自動testはschema、境界、失敗時の非commit、運用不変条件を判定する。（FR-13, FR-15, NFR-8, NFR-10）
@@ -360,6 +362,7 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-36：substrateがReflection / Concern作成のContextに含まれ、Agent Coreが`substrate_get` Toolで取得でき、structured profileと自然言語viewが一致することをUnit / Integration testで確認する。（FR-130）
 - AC-37：Concern作成とfocus更新でprofile subject / basicGaps / weightsが選択され、self-only Eventではprofileを付けず、profileが変わってもactive Concernが変更されないことをUnit / Integration / Evaluation testで確認する。（FR-97, FR-90, FR-94）
 - AC-38：Conversation TreeのCT-1〜CT-11をUnit / Integration / System testで確認する。（FR-125, FR-126, NFR-12）
+- AC-39：Concern作成が保存済みWeb記事を任意のseedとして使い、記事のsnapshotを保存し、記事なし・検索失敗でも作成を続けることをUnit / Integration testで確認する。（FR-131）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、感情Episode、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（OV-03, OV-13, OV-14, D-10, D-34, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）

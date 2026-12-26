@@ -45,6 +45,7 @@
 | `docs/D2/detailed-design/conversation-message-model.md` | DD-01 | Conversation Message、保存構造、Tree、counter |
 | `docs/D2/detailed-design/person-knowing.md` | DD-02 | 相手を知る段階、flow、情報不足の計算 |
 | `docs/D2/detailed-design/context-coordination.md` | DD-03 | Contextの時間軸、ToolとActionへの接続 |
+| `docs/D2/detailed-design/concern-creation.md` | DD-04 | Concern作成のContext、policy選択、focus生成、profile、探索候補、記事seed、保存 |
 
 ## ID
 
