@@ -3,7 +3,7 @@ created_at: 2026-12-27
 status: doing
 type: change
 plan: []
-requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29]
+requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29, AC-39, AC-40]
 requires: agent
 ---
 
@@ -65,10 +65,9 @@ requires: agent
 | MODIFIED | FR-122 | policyを4分類へ変更し、seed排他、deepenだけがparentを使うこと、previousCloseReasonの扱いを明記する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | FR-131 | saved-article policyの記事選択、記事なしのcreate中止、snapshot監査を明記する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | AC-29 | 前回bored時のdistant固定をやめ、deepenを避ける規則へ合わせる | `docs/D2/REQUIREMENTS.md` |
-| ADDED | AC-40 | 4 policyの排他性、deepen以外でparentをseedにしないこと、選択されたseedだけを生成へ渡すことを確認する | `docs/D2/REQUIREMENTS.md` |
+| MODIFIED | AC-39 | saved-articleで記事なし・検索失敗時にcreateしないことを確認する | `docs/D2/REQUIREMENTS.md` |
+| ADDED | AC-40 | 4 policyの排他性、deepen以外でparentをseedにしないこと、共通Contextと選択したseed Contextだけを生成へ渡すことを確認する | `docs/D2/REQUIREMENTS.md` |
 | MODIFIED | DD-04 | Concern作成のpolicy、Context、選択手順、記事seed、失敗時の詳細設計を4分類へ変更する | `docs/D2/detailed-design/concern-creation.md` |
-| MODIFIED | D-57 | Concern creation方針の要約を4分類へ変更する | `docs/D2/design/emotion-motivation/motivation.md` |
-| MODIFIED | D-57 | Agent Motivation ModelのConcern lifecycle要約を4分類へ変更する | `docs/D2/AGENT_MOTIVATION_MODEL.md` |
 
 ## 影響範囲
 
@@ -76,13 +75,14 @@ requires: agent
 
 | 場所 | 内容 | 対応 |
 |---|---|---|
-| `docs/D2/REQUIREMENTS.md` FR-26、FR-27、FR-28、FR-68、FR-122、FR-131、AC-29 | 旧policy名・4分類・seed排他 | 更新する |
+| `docs/D2/REQUIREMENTS.md` FR-26、FR-27、FR-28、FR-68、FR-122、FR-131、AC-29、AC-39、AC-40 | 旧policy名・4分類・seed排他 | 更新する |
 | `docs/D2/REQUIREMENTS.md` 完了判定 | AC-40の追加 | 更新する |
 | `docs/D2/detailed-design/concern-creation.md` | DD-04のContext、policy選択、生成、記事seed | 更新する |
-| `docs/D2/design/emotion-motivation/motivation.md` | `bridge` / `distant`を使うConcern作成の説明 | 更新する |
-| `docs/D2/AGENT_MOTIVATION_MODEL.md` | Concern lifecycleのpolicy一覧と探索の説明 | 更新する |
-| `docs/D2/design/system-implementation.md` | idle節にある旧policy名 | 更新する |
-| `docs/D2/TEST_STRATEGY.md` | `distant`候補、旧policy名を前提とする記述 | 更新する |
+| `docs/D2/design/system-implementation.md` | concern-formationの旧source記述、idle節の旧policy名 | 更新する |
+| `docs/D2/AGENT_MOTIVATION_MODEL.md` | concern-formationの旧source記述 | 更新する |
+| `docs/D2/ARCHITECTURE.md` | idle Eventごとに探索候補を渡す旧記述 | 更新する |
+| `docs/D2/TEST_STRATEGY.md` | `distant`候補、AC-39の旧継続条件、policyの説明 | 更新する |
+| `docs/D2/AGENT_EVENT_AND_EXPERIENCE_OVERVIEW.md` | concern-formation・deactivate後の旧source記述 | 更新する |
 | `docs/D2/DOCUMENTATION_PLAN.md` | DD-04の説明 | 変更しない（Concern作成の詳細設計として維持） |
 | `src/application/concern-create.ts` | 現行policy enumとarticle選択 | 変更しない（実装Issue） |
 | `src/infrastructure/agent/concern-create-model.ts` | 現行policy prompt | 変更しない（実装Issue） |

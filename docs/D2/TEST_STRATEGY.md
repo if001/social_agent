@@ -15,7 +15,7 @@
 - Tool schema、権限、冪等性、call budget、同一入力反復、結果上限
 - `recent-experience`向けTool投影が400文字以内で識別signalを残し、巨大な入力・結果本文を含めないこと
 - Concern schedule、Scheduled Task、Reflection、Debug UIの読取り契約
-- idleが探索modeを記録せず、`ConcernLifecycle.create`のpolicyが探索方向を扱うこと
+- idleが探索modeを記録せず、`ConcernLifecycle.create`のpolicyがseed種別を扱うこと
 - 探索領域カタログの件数・重複検証、`exploration-domain`候補の上限制御、create policyの具体化
 - Agent Core入力でTool定義を二重投入しないこと、8,000推定token超過をwarningにしてprovider呼び出しを継続すること
 - Reflectionのモデル向けfield説明、flat変更record、repair、入力token上限
@@ -265,7 +265,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-19 | Contract | `tests/contract/structured-output-description.test.ts` | 通常OllamaとDeepAgentのdescription伝播 |
 | AC-27 | Unit, Contract, Integration | `tests/unit/debug-ui.test.ts`, `tests/contract/discord-adapter.contract.test.ts`, `tests/integration/persistence.test.ts` | メッセージ単位node、message_relationsの親辺、親不明root、Conversation statusとEvent traceを持つConversation Tree |
 | AC-38 | Unit, Integration, System | `tests/unit/conversation-tree.test.ts`, `tests/integration/conversation-tree.test.ts`, `tests/integration/conversation-branch.test.ts`, `tests/integration/conversation-normal-message.test.ts`, `tests/integration/conversation-runtime-model.test.ts`, `tests/integration/conversation-user-reply.test.ts`, `tests/integration/persistence.test.ts`, `tests/system/active-conversation-preference.test.ts` | Conversation TreeのCT-1〜CT-11 |
-| AC-39 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 保存済みWeb記事seedの受け渡し、snapshot保存、記事なし・失敗時の継続 |
+| AC-39 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 保存済みWeb記事seedの受け渡し、snapshot保存、記事なし・検索失敗時のcreate中止 |
 | AC-40 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 4 policyの排他、deepenだけがparentをseedに使うこと、選択したseed Contextだけを生成へ渡すこと |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。

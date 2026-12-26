@@ -111,7 +111,7 @@ LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回�
 | `saved-article` | `seenArticle`（title、source、fetchedAt、summary） |
 | `exploration-domain` | `explorationCandidates`（最大8件）、`explorationCandidateDetails` |
 
-`memories`にはRuntimeが渡した`contextMemories`を含める。`concern-formation`ではretrievalのscope `all`、limit 4の結果が渡される。検索語はparent focus、今回のexperience summary、observation summary、latest Desire focusから作る。
+`memories`にはRuntimeが渡した`contextMemories`を含める。`concern-formation`ではretrievalのscope `all`、limit 4の結果が渡される。検索語は今回のexperience summary、observation summary、latest Desire focusから作る。parent Concernのfocusは検索語に使わない。
 
 ### 4.3 subjectとprofile
 
@@ -144,7 +144,7 @@ policyは内部専用であり、focusと食い違ってもエラーにしない
 - `deepen`はparentの未解決の問い・Activity・根拠Memory・closeReason・失敗した方法から、より深い具体的な対象へ移る。
 - `memory`は関連Memory・Experience・Relationshipから、まだ続いている問いを具体化する。
 - `saved-article`は記事の具体的な主張・論点から関心対象を一つ選ぶ。記事の要約をfocusにしない。
-- `exploration-domain`はexplorationCandidatesから親から離れた具体的対象を選ぶ。
+- `exploration-domain`はexplorationCandidatesから具体的な対象を選ぶ。
 
 すべてのfocusは、複数Eventにわたり残る一つの関心対象であり、初見で意味が分かる具体的な名詞句とする。会話固有の略語・引用語は説明なしで使わない。検証・調査・理解などの動作、手順、日時、採点方法、結果、根拠、会話ログ、配送先、IDをfocusに含めない。`isAbstractOnly`に該当するfocusは拒否する。schema上の最大長は160文字で、promptでは20〜40文字程度を目安にする。
 

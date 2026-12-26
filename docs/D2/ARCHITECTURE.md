@@ -165,7 +165,7 @@ G3とMainAgentのConversation Memory・Background Experienceの検索は`retriev
 
 ## Event-driven autonomyとReflection
 
-常時思考loopは持たない。Schedulerは`idle`、`concern-formation`、`reflection`および明示的Scheduled TaskをEventとして発火し、lease付きでclaimする。新しいMemoryはAgentごとにcoalesceされた永続`concern-due` signalを発行し、Schedulerがそれをclaimして内部Eventを起動する。`memory-update`はG1/G2/Reflectionと、G3のMemoryIntentを採否したMainAgent、`prediction-g3`はG1/G2、`prediction-g3-result`はG3完了後のRuntimeが発生させるinternal Eventであり、Schedulerの自律Eventとは分ける。Scheduled TaskのTool descriptionはToolの用途、入力schemaは各fieldへ保存する内容、scheduled-task skillは期限到来後の共通実行規則をそれぞれ記述し、実行規則を`instruction`へ複製しない。`idle`の次回時刻はActionに依存せず、`autonomyReviewIntervalMs`で再開する。夜間のidle抑制は`AUTONOMY_IDLE_QUIET_HOURS`と`AUTONOMY_IDLE_QUIET_TIME_ZONE`で設定し、抑制中は次の許可時刻へ再スケジュールする。`idle`などの自律Eventは通常Agent Loopへ入る。Concernごとの時刻scheduleと成功後の自動再予約は持たない。Schedulerは`idle` Eventごとに`config/exploration-domains.yaml`からランダムな最大8件を候補として渡すが、探索方法は指定しない。通常Agent Coreは`concern_get` Toolで現在のactive Concernを取得し、Concern一覧からFocusを選択しない。新Concernの形成は`ConcernLifecycle.create`だけが担い、永続的な探索modeとcursorは持たない。モードの成功・失敗による巡回状態も保存しない。
+常時思考loopは持たない。Schedulerは`idle`、`concern-formation`、`reflection`および明示的Scheduled TaskをEventとして発火し、lease付きでclaimする。新しいMemoryはAgentごとにcoalesceされた永続`concern-due` signalを発行し、Schedulerがそれをclaimして内部Eventを起動する。`memory-update`はG1/G2/Reflectionと、G3のMemoryIntentを採否したMainAgent、`prediction-g3`はG1/G2、`prediction-g3-result`はG3完了後のRuntimeが発生させるinternal Eventであり、Schedulerの自律Eventとは分ける。Scheduled TaskのTool descriptionはToolの用途、入力schemaは各fieldへ保存する内容、scheduled-task skillは期限到来後の共通実行規則をそれぞれ記述し、実行規則を`instruction`へ複製しない。`idle`の次回時刻はActionに依存せず、`autonomyReviewIntervalMs`で再開する。夜間のidle抑制は`AUTONOMY_IDLE_QUIET_HOURS`と`AUTONOMY_IDLE_QUIET_TIME_ZONE`で設定し、抑制中は次の許可時刻へ再スケジュールする。`idle`などの自律Eventは通常Agent Loopへ入る。Concernごとの時刻scheduleと成功後の自動再予約は持たない。Schedulerは`idle` Eventごとに探索候補を渡さない。Concern作成で`exploration-domain` policyが選ばれたときだけ、`config/exploration-domains.yaml`からランダムな最大8件を候補として渡す。通常Agent Coreは`concern_get` Toolで現在のactive Concernを取得し、Concern一覧からFocusを選択しない。新Concernの形成は`ConcernLifecycle.create`だけが担い、永続的な探索modeとcursorは持たない。モードの成功・失敗による巡回状態も保存しない。
 
 Event優先順位は`message-received/human/direct`、`message-received/peer/direct`、`message-received/peer/observed`、memory-update、G3、reflectionの順とする。direct入力が待っている間は下位Eventを開始せず、実行中でも強制中断せず短いtransaction単位で完了させる。`memory-update`は専用MemoryUpdateHandlerが処理し、LLMを呼ばない。G3は別DeepAgent、Reflectionは専用LLM処理であり、MainAgentのAgentHarnessを通らない。
 
@@ -203,7 +203,7 @@ Selfは自分に対するperson_modelの`character`、`values`、`communicationS
 | Self | 直接変更しない | Conversation Memory根拠と理由を伴って変更する | 初期化、version、所有権を検証する |
 | 感情Episode | Agent CoreはAssessmentで評価と解消だけを返す | 変更しない | 所有権とversionを検証し、減衰・評価・解消・残響を適用してcommitする |
 | Relationship | Agent Coreは直接変更しない | 整理・変更してよい | 所有権とversionを検証してcommitする |
-| Concern | 通常Agent Coreは提案しない。`ConcernLifecycle.create`が現在の経験と関連Memoryから一件だけ形成する | 唯一のactive Concernを維持・進展・inactive化する。inactive化後の次Concernは`create`が形成する | lifecycle commitが一件のactive制約、Activity、ID、versionを同一transactionで確定する |
+| Concern | 通常Agent Coreは提案しない。`ConcernLifecycle.create`が選択したseed policyから一件だけ形成する | 唯一のactive Concernを維持・進展・inactive化する。inactive化後の次Concernは`create`が形成する | lifecycle commitが一件のactive制約、Activity、ID、versionを同一transactionで確定する |
 | Prediction | G1/G2/G3が生成する | 変更しない | Event / Runへ保存し、predictionEvaluationをMainAgentへ渡す |
 | Conversation Memory | Agent Coreは直接変更しない | Formationで新規形成し、Reconciliationで種別規則に従って既存Memoryを再統合する | MemoryWriteServiceがcreate / update / no-op / split、ID、時刻、根拠、所有権、versionを付与する |
 | Background Experience | 変更しない | 変更しない | 初期化時にYAMLから置換し、会話で更新しない |

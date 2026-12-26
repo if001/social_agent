@@ -54,7 +54,7 @@ SC --> NEXT[Agent Core / Concern 作成]
 |---|---|---|---|
 | `message-received` | 人間又はallowlist peerの発話、送信者種別、宛先性、histories、作動感情Episode、Desire、必要に応じて取得した相手文脈 | directは通常Loop、peer/observedはGateの`engage`時だけ通常Loopへ入り、発話又は`no-external-action`・Experience Integration | 人間・peerとの社会的入力を解釈する |
 | `idle` | 現在の Concern、直近の経験 | 自律的な発話または拒否、Concern の継続・終了 | 自分が気に掛かる事柄を、自身の興味・感情で進める |
-| `concern-formation` | Self、Memory、Relationship、背景経験、探索候補 | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
+| `concern-formation` | 共通Contextと、選択したseed（memory / saved-article / exploration-domain） | 新しい Concern、または外部 Action なし | 継続して気に掛ける問いを形成する |
 | `concern-due` | Runtimeが束縛したactive Concernと再検討対象experience batchの要約 | deactivate → create、必要時だけ発話、または無発話完了 | 一回の経験で既存Concernを閉じるか再検討し、closedなら次のConcernを作る |
 | `scheduled-task` | 予約内容と時刻 | 通常 Loop の Action / Outbox / 監査 | 約束・予約を実行する |
 | `memory-update` | 決定済みの MemoryIntent と RAG 候補 | Conversation Memory の create / update / no-op | LLM を呼ばず記憶だけを安全に適用する |
@@ -106,7 +106,7 @@ flowchart LR
 - Session開始時に根拠となるEvent範囲を固定する。Memory Formationは最大16件のEvent Experienceから、今後も再利用すべき経験を形成する。
 - Reconciliationは形成結果・利用履歴・未再検討のMemoryなどから候補を取得し、関連するMemoryを補強・更新・分割・維持する。全Memoryを一括で書き換えない。
 - Memoryの整理後に、根拠Memoryを用いてConcern、Relationship、Selfを順に見直す。感情EpisodeはReflectionでは更新せず、各Eventの感情評価をRuntimeが減衰・累積する。Selfは通常Eventでは変更せず、Reflectionだけが更新できる。
-- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、`ConcernLifecycle.create`がSelf、今回の経験、関連Memory、必要なら旧Concernから次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じcreate経路で次の関心へ移る。
+- Concernは唯一のactive Concernの更新・inactive化を扱う。新規focus / motiveKindsをReflector自身は出力しない。Experience Integration又はReflectionがactive Concernをinactive化した後、`ConcernLifecycle.create`が選択したseed policy（deepen / memory / saved-article / exploration-domain）から次の一件を形成する。長く扱われず、Reflectionでも進展しないConcernもRuntimeが決定論的に`inactive`へ移し、同じcreate経路で次の関心へ移る。
 - 各対象は独立したstatusと監査を持つ。失敗した対象だけを次回Sessionで再試行し、完了済みのbatchや対象は重複実行しない。Memoryが失敗した場合は後続の長期状態更新を`blocked`にする。
 
 ## 通常会話のフロー
