@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-27
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29, AC-39, AC-40]
@@ -97,15 +97,24 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-437-1: FR-122が`deepen` / `memory` / `saved-article` / `exploration-domain`の4 policy、1回のcreateで1 seed、deepenだけがparentを使うことを定める。
-- [ ] AC-437-2: FR-26、FR-27、FR-28、FR-68、FR-131、AC-29に`independent` / `bridge` / `distant`を現行policyとして扱う記述が残らない。
-- [ ] AC-437-3: DD-04が4 policyの選択、seedごとのContext、排他性、記事選定、失敗時の扱いを記述する。
-- [ ] AC-437-4: `memory`がConversation Memory、Event Experience、Background Experience、Relationshipを候補にできることを要件・設計に記録する。
-- [ ] AC-437-5: 関連設計とTest Strategyの旧policy名の記述が更新され、相対リンクとID参照が壊れない。
-- [ ] AC-437-6: コード・テスト・migrationを変更しない。実装は後続Issueへ分離されている。
-- [ ] AC-437-7: `trace_check`のERROR/WARNが増えていない。
+- [x] AC-437-1: FR-122が`deepen` / `memory` / `saved-article` / `exploration-domain`の4 policy、1回のcreateで1 seed、deepenだけがparentを使うことを定める。
+- [x] AC-437-2: FR-26、FR-27、FR-28、FR-68、FR-131、AC-29に`independent` / `bridge` / `distant`を現行policyとして扱う記述が残らない。
+- [x] AC-437-3: DD-04が4 policyの選択、seedごとのContext、排他性、記事選定、失敗時の扱いを記述する。
+- [x] AC-437-4: `memory`がConversation Memory、Event Experience、Background Experience、Relationshipを候補にできることを要件・設計に記録する。
+- [x] AC-437-5: 関連設計とTest Strategyの旧policy名の記述が更新され、相対リンクとID参照が壊れない。
+- [x] AC-437-6: コード・テスト・migrationを変更しない。実装は後続Issueへ分離されている。
+- [x] AC-437-7: `trace_check`のERROR/WARNが増えていない。
 
 ## Tests
 
 - ドキュメントのみのため、このIssueではテストを追加・変更しない。
 - Issue 438で4 policyの選択、seed排他、deepenのparent要件、memoryのContext、saved-articleの記事なしcreate中止、exploration-domainの候補利用を確認する。
+
+## 実装メモ
+
+- ドキュメントのみを変更し、コード・テスト・migrationは変更していない。
+- 実装はIssue 438へ分離した（status: created）。
+- レビュー記録: `docs/work/reviews/2026-12-27-issue-437.md`
+- 分析記録: `docs/work/analyze/2026-12-27-437-docs.md`
+- 最終確認: `trace_check` ERROR 0 / WARN 0 / INFO 47（AC-40のテスト未参照は実装Issue 438で解消）、`git diff --check`成功、相対リンク有効。
+- 最終spec-analyze docs: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。
