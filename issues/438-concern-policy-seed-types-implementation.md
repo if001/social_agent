@@ -30,7 +30,7 @@ Issue 437で、Concern作成policyを次の4分類へ整理した。
 - `CreationPolicy`を`deepen` / `memory` / `saved-article` / `exploration-domain`へ変更する。
 - policy選択prompt・生成prompt・model入力・Context LoaderをIssue 437のDD-04へ合わせる。
 - `deepen`だけがparent ConcernとparentDetailsを生成Contextへ渡す。
-- 選択したpolicyのseed Contextだけを`generateWithPolicy`へ渡す。
+- 共通Contextと、選択したpolicyのseed Contextだけを`generateWithPolicy`へ渡し、他のseed Contextは渡さない。
 - `memory`ではConversation Memory、Event Experience、Background Experience、Relationshipを候補にできる。
 - `saved-article`では保存済み記事だけを選び、explorationCandidatesとMemoryを検索語に使わない。記事を選べない場合はcreateしない。
 - `exploration-domain`ではランダムな最大8件の探索候補だけを使う。
@@ -65,7 +65,7 @@ Issue 437で、Concern作成policyを次の4分類へ整理した。
 - [ ] AC-438-3: `memory`がConversation Memory、Event Experience、Background Experience、Relationshipを候補にできる。
 - [ ] AC-438-4: `saved-article`が保存済み記事だけを候補にし、explorationCandidatesとMemoryを検索語に使わず、記事なし・失敗時にcreateしない。
 - [ ] AC-438-5: `exploration-domain`がランダムな最大8件の探索候補だけを使う。
-- [ ] AC-438-6: 1回のcreateで選択されたseed Contextだけが`generateWithPolicy`へ渡される。
+- [ ] AC-438-6: 1回のcreateで共通Contextと選択されたseed Contextだけが`generateWithPolicy`へ渡され、他のseed Contextは渡されない。
 - [ ] AC-438-7: 既存active Concernに対する移行と、旧policy名を含むテスト・fixtureの更新が完了する。
 - [ ] AC-438-8: `trace_check`のERROR/WARNが増えず、`spec-analyze change`でCRITICAL/HIGHがない。
 
