@@ -310,10 +310,10 @@ focus候補の重みはprofileから計算する。
 Concern focusで使うsubjectは次の規則とする。
 
 ```text
-- Event由来の作成: Eventに非selfのsubjectがあればsubject_idをJavaScript文字列昇順（UTF-16 code unit）で並べた先頭を使う
-- Eventにsubjectがない作成: user-mainを使う
-- Eventがない作成（concern-formation / concern-due / reflection）: user-mainを使う
-- Eventのsubjectがselfだけの作成: profileを付けない
+- eventIdがある作成: Eventに非selfのsubjectがあればsubject_idをJavaScript文字列昇順（UTF-16 code unit）で並べた先頭を使う
+- eventIdがある作成でEventにsubjectがない場合: user-mainを使う
+- eventIdがない作成: user-mainを使う
+- eventIdがある作成でEventのsubjectがselfだけの場合: profileを付けない
 - focus更新: relationship subjectにuser-mainがあればuser-main、なければsubjectをJavaScript文字列昇順（UTF-16 code unit）で選ぶ
 - profileはactive Concernの強制close・focus書き換えに使わない
 ```
