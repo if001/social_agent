@@ -30,7 +30,7 @@
 5. `generateWithPolicy`が`{ focus, motiveKinds, reason }`を返す。
 6. 検証済みのcandidateを保存する。policyとfocusが食い違ってもエラーにしない。
 
-LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回にまとめない。`concern-formation`も含め、すべてのcreateがこの2回のLLM呼び出しを行う。
+LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回にまとめない。`concern-formation`でも、この2回のLLM呼び出しを行う。
 
 ## 3. Context
 
@@ -48,16 +48,19 @@ LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回�
 | `selfChange` | 最新のSelfChange。`concern-formation`では渡さない。本文は最大1,200文字 |
 | `substrate` | structured profileと利用可能Toolから作る自然言語view |
 | `parent` / `parentDetails` | 親のfocus・motiveKinds、直近Activity 10件、根拠Memory最大5件 |
+| `observation` | 今回のEvent observationのsummary、facts。任意 |
+| `experience` | 今回確定したExperienceのsummary、facts。任意 |
+| `trigger` | `concern-formation` / `concern-due` / `post-event` / `reflection`。作成契機としてpolicyとgenerationの入力に使う |
 | `explorationCandidates` | 探索領域カタログからランダムな最大8件 |
 | `explorationCandidateDetails` | 候補のlabel、description、source |
 | `seenArticle` | policy選択後に任意で選ぶ保存済み記事1件 |
 
 ### 3.1 subjectとprofile
 
-- Eventに非selfのsubjectがあれば、subject_idをUTF-16 code unit順に並べた先頭を使う。
-- Eventにsubjectがなければ`user-main`を使う。
-- Eventのsubjectがselfだけならprofileを付けない。
-- Eventがない`concern-formation` / `concern-due` / `reflection`では`user-main`を使う。
+- eventIdがある作成では、Eventに非selfのsubjectがあればsubject_idをUTF-16 code unit順に並べた先頭を使う。
+- eventIdがある作成でEventにsubjectがなければ`user-main`を使う。
+- eventIdがある作成でEventのsubjectがselfだけならprofileを付けない。
+- eventIdがない作成では`user-main`を使う。
 - profileのsubjectIdと不足項目は、モデル向け入力からsubjectIdを除いて渡す。
 
 `concernFocusContext`は[person-knowing.md](person-knowing.md)のPersonKnowingProfileを使う。基本情報、話題の広さ、話題の深さ、人物モデルの不足度を正規化し、`basic` / `breadth` / `depth` / `personModel`の重みとする。すべての不足が0なら、重みはすべて0とする。
