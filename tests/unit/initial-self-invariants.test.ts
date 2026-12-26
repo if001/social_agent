@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { loadInitialSelfFile } from "../../src/config/initial-self.js";
+import { loadPersonaFile } from "../../src/config/persona.js";
 
 const agents = ["aka", "ao", "shiro"] as const;
+const persona = (agent: string) => loadPersonaFile(`config/personas/${agent}.yaml`);
 const initialSelf = (agent: string) => loadInitialSelfFile(`config/initial-self/${agent}.yaml`);
 
 describe("Initial Self configuration invariants", () => {
@@ -27,6 +29,22 @@ describe("Initial Self configuration invariants", () => {
         expect(Object.keys(other.aspects)).toEqual(["character"]);
         expect(other.aspects.character?.summary.trim()).not.toBe("");
       }
+    }
+  });
+
+  it("OV-02: does not duplicate fixed persona expression rules in the self person model", async () => {
+    for (const agent of agents) {
+      const [personaValue, selfValue] = await Promise.all([persona(agent), initialSelf(agent)]);
+      const self = selfValue.personModels.find(({ subjectId }) => subjectId === agent);
+      const narrativeLines = [self?.aspects.communicationStyle?.summary, self?.aspects.boundaries?.summary]
+        .flatMap((summary) => (summary ?? "").split(/\r?\n/))
+        .map((line) => line.trim())
+        .filter((line) => line !== "");
+      const fixedRules = [...personaValue.communication.tone, ...personaValue.communication.responseStyle, ...personaValue.communication.avoid]
+        .flatMap((rule) => rule.split(/\r?\n/))
+        .map((line) => line.trim())
+        .filter((line) => line !== "");
+      for (const rule of fixedRules) expect(narrativeLines).not.toContain(rule);
     }
   });
 
