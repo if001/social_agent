@@ -59,7 +59,7 @@ LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回�
 
 ### 3.2 `memory`
 
-- 関連するConversation Memory、Event Experience、Background Experienceを使う。
+- 関連するConversation Memory、Event Experience、直近のBackground Experienceを使う。
 - 必要に応じてRelationship / otherPersonModel、Selfの価値観、currentDesireも判断材料にする。
 - ユーザーが以前に話した予定・過去の発言は、Conversation Memoryまたは関連するEvent Experienceとして扱う。別個の「ユーザー予定Memory」は持たない。
 - Scheduled Taskは実行責務の正本であり、必要なら補助情報として参照する。ConcernのseedはMemory・Experience側の内容を主にする。
@@ -107,7 +107,7 @@ LLM呼び出しは`selectPolicy` → `generateWithPolicy`の順を守り、1回�
 | policy | 追加で渡すContext |
 |---|---|
 | `deepen` | `parent`、`parentDetails`（focus・motiveKinds、直近Activity 10件、根拠Memory最大5件） |
-| `memory` | `memories`（最大8件）、`recentExperiences`（最大4件）、Background Experienceの検索結果 |
+| `memory` | `memories`（最大8件）、`recentExperiences`（最大4件）、`backgroundExperiences`（直近最大4件） |
 | `saved-article` | `seenArticle`（title、source、fetchedAt、summary） |
 | `exploration-domain` | `explorationCandidates`（最大8件）、`explorationCandidateDetails` |
 

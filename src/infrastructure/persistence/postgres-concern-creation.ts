@@ -16,7 +16,7 @@ import { toEmotionEpisodeView } from "../../domain/emotion.js";
 import { PostgresEmotionEpisodeRepository } from "./postgres-emotion-episode.js";
 import { userMainSubjectId } from "../../application/canonical-subject.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
-import { agentRuns, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
+import { agentRuns, backgroundExperiences as backgroundExperienceRows, concerns, concernActivities, concernWebEvidence, eventExperiences, eventSubjects, memories, selfChanges, personModelAspects, personModels } from "./schema.js";
 
 function stringFacts(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -77,9 +77,10 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const profile = profileSubjectId === undefined ? undefined : await new PostgresPersonKnowingProfileService(this.database, new PostgresPersonModelRepository(this.database, new SequenceIdGenerator([]), () => new Date()), new PostgresPersonTopicClusterRepository(this.database)).compute(agentId, profileSubjectId);
 
     const experiences = await this.database.db.select({ summary: eventExperiences.summary, facts: eventExperiences.facts }).from(eventExperiences).where(eq(eventExperiences.agentId, agentId)).orderBy(desc(eventExperiences.occurredAt)).limit(4);
+    const backgroundExperienceRowsForAgent = await this.database.db.select({ place: backgroundExperienceRows.place, relationship: backgroundExperienceRows.relationship, action: backgroundExperienceRows.action, feeling: backgroundExperienceRows.feeling, outcome: backgroundExperienceRows.outcome, lesson: backgroundExperienceRows.lesson }).from(backgroundExperienceRows).where(eq(backgroundExperienceRows.agentId, agentId)).orderBy(desc(backgroundExperienceRows.occurredAt)).limit(4);
+    const backgroundExperiences = backgroundExperienceRowsForAgent.map(({ place, relationship, action, feeling, outcome, lesson }) => ({ content: [place, relationship, action, feeling, outcome, lesson].filter((value) => value.trim() !== "").join(" ") }));
     const latestDesire = input.currentDesire ?? this.desireFromResult((await this.database.db.select({ result: agentRuns.result }).from(agentRuns).where(eq(agentRuns.agentId, agentId)).orderBy(desc(agentRuns.startedAt)).limit(1))[0]?.result);
     const queryText = [
-      parent?.focus,
       input.experience?.summary,
       input.observation?.summary,
       latestDesire?.focus
@@ -108,6 +109,7 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
       otherPersonModels,
       ...(profile === undefined || profileSubjectId === undefined ? {} : { concernFocusContext: buildConcernFocusContext(profile.profile, profile.basicGaps) }),
       recentExperiences: experiences.map(({ summary, facts }) => ({ summary, facts: stringFacts(facts) })),
+      ...(backgroundExperiences.length === 0 ? {} : { backgroundExperiences }),
       ...(emotionEpisodes.length === 0 ? {} : { emotionEpisodes }),
       ...(latestDesire === undefined ? {} : { currentDesire: latestDesire }),
       memories: recentMemories,

@@ -11,6 +11,7 @@ const input: ConcernPolicyInput = {
   recentExperiences: [],
   emotionEpisodes: [{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }],
   memories: [{ content: "菌糸の比較" }],
+  backgroundExperiences: [{ content: "以前の研究で学んだこと" }],
   explorationCandidates: ["古代の都市"],
   parent: { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" },
   parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "菌糸の比較を続けた" }] },
@@ -33,39 +34,42 @@ describe("concern create model", () => {
     expect(view.emotionEpisodes).toEqual([{ emotion: "boredom", targetKind: "activity", targetLabel: "比較", sourceKinds: ["stimulation"], intensity: 4, status: "active" }]);
     expect(concernPolicySystemPrompt).toContain("emotionEpisodes");
     expect((view.substrate as { description?: string } | undefined)?.description).toContain("software-process");
-    expect(concernGenerationSystemPrompt("bridge")).toContain("substrate");
-    expect(concernGenerationSystemPrompt("independent")).toContain("motiveKinds");
-    expect(concernGenerationSystemPrompt("independent")).toContain("関心対象(focus)とは");
-    expect(concernGenerationSystemPrompt("independent")).toContain("先頭を主motive");
-    expect(concernGenerationSystemPrompt("independent")).toContain("currentDesire・話題の分類だけからmotiveKindを選ばない");
-    expect(concernGenerationSystemPrompt("independent")).toContain("verification: 既存の予測");
-    expect(concernGenerationSystemPrompt("distant")).toContain("substrate");
-    expect(concernGenerationSystemPrompt("independent")).toContain("explorationCandidateDetails");
-    expect(concernGenerationSystemPrompt("independent")).toContain("seenArticle");
+    expect(concernGenerationSystemPrompt("deepen")).toContain("substrate");
+    expect(concernGenerationSystemPrompt("memory")).toContain("motiveKinds");
+    expect(concernGenerationSystemPrompt("memory")).toContain("関心対象(focus)とは");
+    expect(concernGenerationSystemPrompt("memory")).toContain("先頭を主motive");
+    expect(concernGenerationSystemPrompt("memory")).toContain("currentDesire・話題の分類だけからmotiveKindを選ばない");
+    expect(concernGenerationSystemPrompt("memory")).toContain("verification: 既存の予測");
+    expect(concernGenerationSystemPrompt("saved-article")).toContain("seenArticle");
+    expect(concernGenerationSystemPrompt("memory")).toContain("Conversation Memory");
+    expect(concernGenerationSystemPrompt("memory")).toContain("Background Experience");
+    expect(concernGenerationSystemPrompt("exploration-domain")).toContain("explorationCandidates");
     expect(concernPolicySystemPrompt).toContain("explorationCandidateDetails");
+    expect((view as Record<string, unknown>).backgroundExperiences).toEqual([{ content: "以前の研究で学んだこと" }]);
   });
 
   it("FR-122: generator input carries the selected policy", () => {
-    const view = concernGenerationModelInput({ ...input, policy: "bridge" }) as Record<string, unknown>;
-    expect(view.policy).toBe("bridge");
+    const view = concernGenerationModelInput({ ...input, policy: "memory" }) as Record<string, unknown>;
+    expect(view.policy).toBe("memory");
   });
 
   it("FR-122: prompts cover all four policies and concrete focus", () => {
-    for (const policy of ["independent", "deepen", "bridge", "distant"]) expect(concernPolicySystemPrompt).toContain(policy);
+    for (const policy of ["deepen", "memory", "saved-article", "exploration-domain"]) expect(concernPolicySystemPrompt).toContain(policy);
     expect(concernPolicySystemPrompt).toContain("stagnant");
         expect(concernGenerationSystemPrompt("deepen")).toContain("親の未解決の問い");
     expect(concernGenerationSystemPrompt("deepen")).toContain("parentDetails");
     expect(concernGenerationSystemPrompt("deepen")).toContain("substrate");
     expect(concernGenerationSystemPrompt("deepen")).toContain("略語・造語");
-    expect(concernGenerationSystemPrompt("bridge")).toContain("性質");
-    expect(concernGenerationSystemPrompt("distant")).toContain("離れた");
-    expect(concernGenerationSystemPrompt("distant")).toContain("explorationCandidatesから一つ選び");
-    expect(concernGenerationSystemPrompt("independent")).toContain("独立");
+    expect(concernGenerationSystemPrompt("memory")).toContain("Background Experience");
+    expect(concernGenerationSystemPrompt("saved-article")).toContain("記事の要約そのもの");
+    expect(concernGenerationSystemPrompt("exploration-domain")).toContain("explorationCandidatesから具体的な対象を");
+    expect(concernGenerationSystemPrompt("deepen")).toContain("親の未解決の問い");
   });
 
   it("FR-122: policy and candidate schemas reject invalid values", () => {
     expect(ConcernPolicyDecisionSchema.safeParse({ policy: "reset", reason: "x" }).success).toBe(false);
-    expect(ConcernPolicyDecisionSchema.safeParse({ policy: "distant", reason: "x" }).success).toBe(true);
+    expect(ConcernPolicyDecisionSchema.safeParse({ policy: "exploration-domain", reason: "x" }).success).toBe(true);
+    expect(ConcernPolicyDecisionSchema.safeParse({ policy: "distant", reason: "x" }).success).toBe(false);
     expect(ConcernCandidateSchema.safeParse({ focus: "", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
     expect(ConcernCandidateSchema.safeParse({ focus: "具体対象", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(true);
     expect(ConcernCandidateSchema.safeParse({ focus: "関係性のあり方", motiveKinds: ["curiosity"], reason: "x" }).success).toBe(false);
@@ -78,8 +82,8 @@ describe("concern create model", () => {
     const view = concernPolicyModelInput({ ...input, concernFocusContext: context }) as Record<string, unknown>;
     expect(view.concernFocusContext).toEqual({ basicGaps: ["occupation"], basicCoverage: 0.2, topicBreadth: 0.4, topicDepth: 0.6, personModelCoverage: 0.8, weights: { basic: 0.8, breadth: 0.6, depth: 0.4, personModel: 0.2 } });
     expect(JSON.stringify(view)).not.toContain("user-main");
-    expect(concernGenerationSystemPrompt("independent")).toContain("weights.basic");
-    expect(concernGenerationSystemPrompt("independent")).toContain("active Concernを強制的にclose・focus書き換えしない");
+    expect(concernGenerationSystemPrompt("memory")).toContain("weights.basic");
+    expect(concernGenerationSystemPrompt("memory")).toContain("active Concernを強制的にclose・focus書き換えしない");
   });
 
   it("FR-90, FR-97: passes profile metrics to Concern focus update without subjectId", () => {

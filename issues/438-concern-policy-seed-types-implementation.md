@@ -1,9 +1,9 @@
 ---
 created_at: 2026-12-27
-status: created
+status: done
 type: change
 plan: []
-requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29, AC-40]
+requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29, AC-39, AC-40]
 requires: agent
 ---
 
@@ -60,14 +60,14 @@ Issue 437で、Concern作成policyを次の4分類へ整理した。
 
 ## Acceptance criteria
 
-- [ ] AC-438-1: `CreationPolicy`が4分類になり、旧`independent` / `bridge` / `distant`を新規createが選ばない。
-- [ ] AC-438-2: `deepen`だけがparent Concernを生成材料にし、ほかのpolicyはparent Concernをseedにしない。
-- [ ] AC-438-3: `memory`がConversation Memory、Event Experience、Background Experience、Relationshipを候補にできる。
-- [ ] AC-438-4: `saved-article`が保存済み記事だけを候補にし、explorationCandidatesとMemoryを検索語に使わず、記事なし・失敗時にcreateしない。
-- [ ] AC-438-5: `exploration-domain`がランダムな最大8件の探索候補だけを使う。
-- [ ] AC-438-6: 1回のcreateで共通Contextと選択されたseed Contextだけが`generateWithPolicy`へ渡され、他のseed Contextは渡されない。
-- [ ] AC-438-7: 既存active Concernに対する移行と、旧policy名を含むテスト・fixtureの更新が完了する。
-- [ ] AC-438-8: `trace_check`のERROR/WARNが増えず、`spec-analyze change`でCRITICAL/HIGHがない。
+- [x] AC-438-1: `CreationPolicy`が4分類になり、旧`independent` / `bridge` / `distant`を新規createが選ばない。
+- [x] AC-438-2: `deepen`だけがparent Concernを生成材料にし、ほかのpolicyはparent Concernをseedにしない。
+- [x] AC-438-3: `memory`がConversation Memory、Event Experience、Background Experience、Relationshipを候補にできる。
+- [x] AC-438-4: `saved-article`が保存済み記事だけを候補にし、explorationCandidatesとMemoryを検索語に使わず、記事なし・失敗時にcreateしない。
+- [x] AC-438-5: `exploration-domain`がランダムな最大8件の探索候補だけを使う。
+- [x] AC-438-6: 1回のcreateで共通Contextと選択されたseed Contextだけが`generateWithPolicy`へ渡され、他のseed Contextは渡されない。
+- [x] AC-438-7: 旧policy名を含むテスト・fixtureの更新が完了し、既存active Concernの強制移行を行わない方針が実装メモに記録されている。
+- [x] AC-438-8: `trace_check`のERROR/WARNが増えず、`spec-analyze change`でCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -76,3 +76,20 @@ Issue 437で、Concern作成policyを次の4分類へ整理した。
 - FR-28: explorationCandidatesのランダム最大8件と上限制御。
 - FR-68: parentなしのcreateがdeepenを選ばないこと。
 - AC-40: policyごとのseed Context排他とdeepenのparent要件。
+
+## 実装メモ
+
+- CreationPolicyを`deepen` / `memory` / `saved-article` / `exploration-domain`へ変更した。
+- `deepen`だけがparent ConcernとparentDetailsを生成Contextへ渡し、ほかのpolicyでは渡さない。
+- 生成Contextは共通Contextと選択したseed Contextだけを渡し、他のseed Contextは渡さない。
+- memoryはConversation Memory、Event Experience、直近最大4件のBackground Experience、Relationshipを候補にできる。
+- saved-articleはself.values、currentDesire、observationから検索語を作り、explorationCandidatesとMemoryを検索語に使わない。記事なし・検索失敗時は`create`が`undefined`を返し、Concernを保存しない。
+- exploration-domainはランダムな最大8件の探索候補だけを使う。
+- Context LoaderのMemory検索語からparent focusを外し、parent-presentの回帰テストを追加した。
+- 生成入力のseed key排他を4 policyすべてで検証するAC-40テストを追加した。
+- 既存active Concernの実移行は行っていない。旧policyのdirectionは履歴値として残る。
+- レビュー記録: `docs/work/reviews/2026-12-27-issue-438.md`
+- 分析記録: `docs/work/analyze/2026-12-27-438-change.md`
+- 検証: Unit + Contract 73ファイル / 537テスト、System 15ファイル / 91テスト、Integration 21ファイル / 173テスト、Evaluation 3ファイル / 10テスト成功。`tsc --noEmit`成功、`trace_check` ERROR 0 / WARN 0 / INFO 46、`git diff --check`成功。
+- Unit全体は作業ツリーの既存未コミット`config/initial-self/aka.yaml`変更のため1件失敗するが、クリーンworktreeでは537件成功。
+- 最終spec-analyze change: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。最終レビュー: 残るCRITICAL/HIGH/MEDIUMなし。

@@ -56,7 +56,7 @@ function lifecycleFor(store: Store, self: ConcernCreationContext["self"], review
     }
   };
   let lastGeneration: ConcernGenerationInput | undefined;
-  const policySelector = { select: (input: ConcernPolicyInput) => Promise.resolve({ policy: input.previousCloseReason === "stagnant" || input.previousCloseReason === "bored" ? "distant" as const : "deepen" as const, reason: "方針" }) };
+  const policySelector = { select: (input: ConcernPolicyInput) => Promise.resolve(input.previousCloseReason === "stagnant" || input.previousCloseReason === "bored" ? { policy: "exploration-domain" as const, reason: "方針" } : input.parent === undefined ? { policy: "memory" as const, reason: "方針" } : { policy: "deepen" as const, reason: "方針" }) };
   const generator = { generate: (input: ConcernGenerationInput) => {
     lastGeneration = input;
     return Promise.resolve({ focus: "古代の都市と自己の連続性", motiveKinds: ["curiosity"] as Concern["motiveKinds"], reason: "経験から" });
@@ -74,19 +74,23 @@ describe("Concern lifecycle evaluation", () => {
     const closed = await lifecycle.deactivate({ agentId: "a", trigger: "concern-due", now }, new AbortController().signal);
     expect(closed).toEqual({ closed: true, concernId: "math", reason: "stagnant" });
     const ghost = await lifecycle.create({ agentId: "a", parentConcernId: "math", ...(closed.closed ? { previousCloseReason: closed.reason } : {}), trigger: "concern-due", now }, new AbortController().signal);
+    expect(ghost).toBeDefined();
+    if (ghost === undefined) throw new Error("expected a created Concern");
     expect(ghost.focus).toBe("古代の都市と自己の連続性");
-    expect(generation()?.policy).toBe("distant");
+    expect(generation()?.policy).toBe("exploration-domain");
     expect(store.concerns.filter(({ status }) => status === "active")).toHaveLength(1);
     expect(store.concerns.find(({ id }) => id === "math")?.status).toBe("inactive");
-    expect(store.activities).toEqual(expect.arrayContaining([expect.objectContaining({ concernId: "math", kind: "deactivated", reason: "stagnant" }), expect.objectContaining({ concernId: ghost.id, kind: "derived", direction: "distant" })]));
+    expect(store.activities).toEqual(expect.arrayContaining([expect.objectContaining({ concernId: "math", kind: "deactivated", reason: "stagnant" }), expect.objectContaining({ concernId: ghost.id, kind: "derived", direction: "exploration-domain" })]));
   });
 
   it("FR-121: creates an emergency Concern when active is 0", async () => {
     const store: Store = { concerns: [], activities: [] };
     const { lifecycle, generation } = lifecycleFor(store, { character: "根拠を確かめる", values: "観察を続けた" });
     const created = await lifecycle.create({ agentId: "a", trigger: "concern-formation", now }, new AbortController().signal);
+    expect(created).toBeDefined();
+    if (created === undefined) throw new Error("expected a created Concern");
     expect(created.status).toBe("active");
-    expect(generation()?.policy).toBe("deepen");
+    expect(generation()?.policy).toBe("memory");
     expect(store.concerns).toHaveLength(1);
   });
 
