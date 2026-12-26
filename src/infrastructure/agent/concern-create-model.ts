@@ -19,17 +19,24 @@ const concernInputGuide = `入力:
 - currentDesire: 今回のDesire。ない場合もある。
 - emotionEpisodes: 現在のEmotionEpisode。対象・状態・強度・原因を見る。単一Eventの一時的な感情だけでConcernを作らない。
 - memories: 関連Memoryのcontent。IDは含まない。
+- backgroundExperiences: 関連するBackground Experienceのcontent。
 - explorationCandidates: 探索領域のラベル一覧。
 - explorationCandidateDetails: 候補のlabel、description、source。
 - seenArticle: 参照した記事のtitle、source、fetchedAt、summary。
 - selfChange: 直近の自己変化のcontent。
 - substrate: 自分の器、Memory、知識共有、Tool能力の説明。
-- parent: 現在の親ConcernのfocusとmotiveKinds。
-- parentDetails: 親のcloseReason、activities、evidenceMemories。
+- parent: 現在の親ConcernのfocusとmotiveKinds。deepenのseed。
+- parentDetails: 親のcloseReason、activities、evidenceMemories。deepenのseed。
 - previousCloseReason: 前回Concernを閉じた理由。
 - trigger: concern-formation / concern-due / post-event / reflection。
-  concern-formationは新規関心、concern-dueは既存関心の見直し、post-eventは今回の経験後の形成、reflectionはReflection後の形成として扱う。`;
+  concern-formationは新規関心、concern-dueは既存関心の見直し、post-eventは今回の経験後の形成、reflectionはReflection後の形成として扱う。
 
+seed Context:
+- deepen: parent、parentDetailsだけが追加のseed。
+- memory: memories、recentExperiences、backgroundExperiencesだけが追加のseed。
+- saved-article: seenArticleだけが追加のseed。
+- exploration-domain: explorationCandidates、explorationCandidateDetailsだけが追加のseed。
+共通Contextはすべてのpolicyで使うが、選ばれていないseed Contextは入力に含まれない。`;
 
 const motiveKindDetermination = `motiveKindsの決定:
 focusを決めた後、focusに対して自分が何をしたいかの方向性を、入力の根拠から一つずつ確認する。
@@ -58,39 +65,39 @@ const personKnowingGuidance = `concernFocusContextの使い方:
 - weightsは候補の優先度の目安であり、根拠のない話題を強制しない。
 - active Concernがある場合は、profileが変わってもactive Concernを強制的にclose・focus書き換えしない。`;
 
-export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどの方針で作るかを決める軽量なpolicy selectorです。${concernInputGuide}
+export const concernPolicySystemPrompt = `あなたはAgentが次のConcernをどのseedから作るかを決める軽量なpolicy selectorです。${concernInputGuide}
 
 手順:
-1. trigger、observation、experience、parentを確認する。parentがなければindependent。
-2. previousCloseReasonがstagnant / bored / stale / abandonedなら、同じplay・Concernを続ける候補を避け、distantを優先する。親と性質を共有する候補があればbridge。
-3. experienceが親の下位問い・失敗・詳細ならdeepen。
-4. explorationCandidatesが親と性質を共有するならbridge。
-5. それ以外はdeepen。
+1. trigger、observation、experience、parent、previousCloseReason、利用可能なseedを確認する。
+2. parentがなければdeepenを選ばない。
+3. previousCloseReasonがstagnant / bored / stale / abandonedならdeepenを避け、memory / saved-article / exploration-domainから選ぶ。
+4. parentがあり、その未解決の問い・Activity・根拠Memoryを深めるならdeepen。
+5. parentをseedにしないなら、利用できる候補とContextに合うmemory / saved-article / exploration-domainから選ぶ。
 6. reasonには入力の事実だけから選んだ理由を短く書く。ID、status、次の手順は書かない。
 
-policyはindependent / deepen / bridge / distant のいずれか。focus、motiveKinds、本文は返さず、指定されたfunction toolを一度だけ呼ぶ。`;
+policyはdeepen / memory / saved-article / exploration-domainのいずれか。focus、motiveKinds、本文は返さず、指定されたfunction toolを一度だけ呼ぶ。`;
 
 export function concernGenerationSystemPrompt(policy: ConcernGenerationInput["policy"]): string {
   const instruction = policy === "deepen"
     ? "親の未解決の問いから、踏み込んだ対象へ関心を移す。parentDetailsのActivity、根拠Memory、closeReason、失敗した方法を読み、入力にある具体物を一つ選ぶ。入力にある具体物を最低1つ使い、入力にない固有名詞・事実を作らない。otherPersonModelsは現在の相手理解として使い、関係の続きや相手をもっと知る具体的な焦点を作れる。substrateは親Concernが自己・関係・連続性・共有知識に関係する場合だけ使う。"
-    : policy === "bridge"
-      ? "親の性質を一つ抽象化し、その性質を共有する別の対象へ関心を移す。移る先はexplorationCandidatesから一つ選び、recentExperiencesをそのまま使わない。otherPersonModelsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、その記事の具体的な主張と親の共有性質を見つけ、記事の要約はしない。"
-      : policy === "distant"
-        ? "親から離れた対象へ関心を移す。focusの主対象はexplorationCandidatesから一つ選び、recentExperiencesや現在の会話の対象をそのまま使わない。otherPersonModelsは抽象化の材料にできるが、相手そのものをfocusにしない。substrateは候補の一つとして使えるが必要ではない。seenArticleがある場合、記事のある対象を抽出し関心対象とする。記事の要約はしない。"
-        : "親のない独立した関心を、Self・otherPersonModels・Desire・Memoryから作る。otherPersonModelsは現在の相手理解であり、相手をもっと知りたい・関係を進めたいという具体的な関心の材料にできる。substrateは自己の器・交換可能性・共有知識・Toolの事実であり、必要な場合だけ具体的な対象として使う。seenArticleがある場合、記事の具体的な主張・事実を一つ選び、自分が何に引っかかったかをfocusにし、記事の要約はしない。";
+    : policy === "memory"
+      ? "関連するConversation Memory、Event Experience、Background Experience、Relationshipから、まだ続いている問いを具体的な対象へする。memoryには過去の発言・予定・経験、backgroundExperiencesには背景経験が入る。単発の一時的な感情や現在の会話だけを根拠にしない。入力にない固有名詞・事実を作らない。"
+      : policy === "saved-article"
+        ? "seenArticleの具体的な主張・論点・対象を一つ選び、そこから調べたい関心をfocusへ派生させる。記事の要約そのものをfocusにしない。入力にない固有名詞・事実を作らない。"
+        : "explorationCandidatesから具体的な対象を一つ選び、その対象が残る動機をmotiveKindsで表す。候補の存在や探索領域の広さそのものを動機にしない。入力にない固有名詞・事実を作らない。";
   return `次の持続的Concernを一つ、指定されたfunction toolで返す。${concernInputGuide}
 
 
 手順:
-1. 選択済みのpolicyとparentの有無を確認する。
-2. trigger、observation、experience、parent、previousCloseReason、explorationCandidates、seenArticleを読む。
+1. 選択済みpolicyと、そのseed Contextを確認する。
+2. trigger、observation、experience、選択済みpolicyのseed Contextを読む。
 3. 関心を示す対象(focus)を決める
 4. 関心に対する方向(motiveKinds)を1〜3件選ぶ。先頭を主motiveとする。
 ${motiveKindDetermination}
 5. reasonにはfocusとmotiveKindsを入力のどのMemory・経験・関係から選んだかを短く書く。ID、status、実行手順、次の質問は書かない。
-6. observationは今回のEvent、experienceは今回確定した経験としてfocusの根拠にする。triggerがconcern-dueなら既存parentの見直し、post-eventなら今回の経験、concern-formationなら新規の長期関心として扱う。
+6. observationは今回のEvent、experienceは今回確定した経験としてfocusの根拠にする。triggerがconcern-dueなら前回Concernの見直し、post-eventなら今回の経験、concern-formationなら新規の長期関心として扱う。
    substrateの物理境界を超えるfocus（物理的な待ち合わせ・移動・物の受け渡し・直接見聞き）を作らない。必要な場合は、ユーザーへの依頼や観測情報の要求へ変換する。
-7. 入力のSelf・Memory・経験に根拠がない対象をfocusにしない。policyは選択済みの作成方針として入力に含まれる。
+7. 選択したseedと共通Contextに根拠がない対象をfocusにしない。policyは選択済みの作成方針として入力に含まれる。
 
 関心対象(focus)とは:
 - Agentが今後も繰り返し注意を向けたいこと
@@ -129,15 +136,16 @@ export function concernPolicyModelInput(input: ConcernPolicyInput): unknown {
     self: input.self,
     otherPersonModels: input.otherPersonModels.slice(0, 8),
     ...concernFocusModelView(input.concernFocusContext),
-    recentExperiences: input.recentExperiences,
+    ...(input.recentExperiences === undefined ? {} : { recentExperiences: input.recentExperiences }),
     ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
     ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes.slice(0, 12) }),
-    memories: input.memories.slice(0, 8),
+    ...(input.memories === undefined ? {} : { memories: input.memories.slice(0, 8) }),
+    ...(input.backgroundExperiences === undefined ? {} : { backgroundExperiences: input.backgroundExperiences.slice(0, 8) }),
     ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }),
     ...(input.seenArticle === undefined ? {} : { seenArticle: input.seenArticle }),
     ...(input.selfChange === undefined ? {} : { selfChange: input.selfChange }),
     ...(input.substrate === undefined ? {} : { substrate: input.substrate }),
-    explorationCandidates: input.explorationCandidates,
+    ...(input.explorationCandidates === undefined ? {} : { explorationCandidates: input.explorationCandidates }),
     ...(input.experience === undefined ? {} : { experience: input.experience }),
     ...(input.observation === undefined ? {} : { observation: input.observation }),
     ...(input.parent === undefined ? {} : { parent: { focus: input.parent.focus, motiveKinds: input.parent.motiveKinds } }),

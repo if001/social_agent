@@ -16,11 +16,11 @@ import {
   type PersistedSelf
 } from "../domain/contracts.js";
 
-export const CreationPolicySchema = z.enum(["independent", "deepen", "bridge", "distant"]).describe("parentをどう扱うか。parentがなければindependent、親の下位問いへ潜るならdeepen、性質を共有する別領域へ移るならbridge、親から離れた対象へ移るならdistant");
+export const CreationPolicySchema = z.enum(["deepen", "memory", "saved-article", "exploration-domain"]).describe("次のConcernをどのseedから作るか。deepen=既存Concern、memory=Memory、saved-article=保存済みWeb Archiveの記事、exploration-domain=探索領域カタログ");
 export type CreationPolicy = z.infer<typeof CreationPolicySchema>;
 
 export const ConcernPolicyDecisionSchema = z.object({
-  policy: CreationPolicySchema.describe("入力のparent、previousCloseReason、experience、explorationCandidatesの関係から選ぶ作成方針"),
+  policy: CreationPolicySchema.describe("入力のparent、previousCloseReason、experience、利用可能なseedから選ぶ作成方針"),
   reason: z.string().trim().min(1).max(400).describe("入力の事実だけからpolicyを選んだ理由。ID、status、実行手順、次の質問は書かない")
 }).strict().describe("次のConcernをどの方針で作るか。focusやmotiveKindsは返さない");
 export type ConcernPolicyDecision = z.infer<typeof ConcernPolicyDecisionSchema>;
@@ -38,10 +38,11 @@ export type ConcernCreationContext = {
   readonly self: PersistedSelf;
   readonly otherPersonModels: readonly { readonly description: string }[];
   readonly concernFocusContext?: ConcernFocusContext;
-  readonly recentExperiences: readonly { readonly summary: string; readonly facts: readonly string[] }[];
+  readonly recentExperiences?: readonly { readonly summary: string; readonly facts: readonly string[] }[];
   readonly currentDesire?: AgentDesire;
   readonly emotionEpisodes?: readonly EmotionEpisodeView[];
-  readonly memories: readonly { readonly content: string }[];
+  readonly memories?: readonly { readonly content: string }[];
+  readonly backgroundExperiences?: readonly { readonly content: string }[];
   readonly explorationCandidateDetails?: readonly { readonly label: string; readonly description: string; readonly source: string }[];
   readonly seenArticle?: SeenArticle;
   readonly selfChange?: { readonly content: string };
@@ -51,7 +52,7 @@ export type ConcernCreationContext = {
     readonly activities: readonly { readonly kind: string; readonly reason?: string; readonly occurredAt: string }[];
     readonly evidenceMemories: readonly { readonly content: string }[];
   };
-  readonly explorationCandidates: readonly string[];
+  readonly explorationCandidates?: readonly string[];
 };
 
 export type ConcernFocusWeights = { readonly basic: number; readonly breadth: number; readonly depth: number; readonly personModel: number };
@@ -163,11 +164,10 @@ export class ConcernLifecycleCreate {
     private readonly policySelector: ConcernPolicySelector,
     private readonly generator: ConcernGenerator,
     private readonly seenArticleProvider?: SeenArticleProvider,
-    private readonly random: () => number = Math.random,
     private readonly logger: Logger = noopLogger
   ) {}
 
-  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
+  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern | undefined> {
     const parent = input.parentConcernId === undefined ? undefined : await this.repository.loadParent(input.agentId, input.parentConcernId);
     if (input.parentConcernId !== undefined && parent === undefined) throw new Error(`Parent Concern was not found: ${input.parentConcernId}`);
     const context = await this.repository.loadContext(input.agentId, input, parent);
@@ -181,11 +181,12 @@ export class ConcernLifecycleCreate {
       ...(input.observation === undefined ? {} : { observation: input.observation })
     };
     const decision = await this.policySelector.select(policyInput, signal);
-    const seenArticle = await this.#selectSeenArticle(decision.policy, policyInput, signal);
+    if (decision.policy === "deepen" && parent === undefined) throw new Error("deepen requires a parent Concern");
+    const seenArticle = decision.policy === "saved-article" ? await this.#selectSeenArticle(policyInput, signal) : undefined;
+    if (decision.policy === "saved-article" && seenArticle === undefined) return undefined;
     const candidate = await this.generator.generate({
-      ...policyInput,
-      policy: decision.policy,
-      ...(seenArticle === undefined ? {} : { seenArticle: { title: seenArticle.title, source: seenArticle.source, fetchedAt: seenArticle.fetchedAt, summary: seenArticle.summary } })
+      ...this.#generationInput(decision.policy, policyInput, seenArticle),
+      policy: decision.policy
     }, signal);
     return this.repository.insertActive({
       agentId: input.agentId,
@@ -201,36 +202,39 @@ export class ConcernLifecycleCreate {
     });
   }
 
-  async #selectSeenArticle(policy: CreationPolicy, input: ConcernPolicyInput, signal: AbortSignal): Promise<SeenArticleSelection | undefined> {
-    if (this.seenArticleProvider === undefined || policy === "deepen") return undefined;
-    if (policy === "independent" ? input.parent !== undefined : input.parent === undefined) return undefined;
-    const query = policy === "bridge"
-      ? [input.parent?.focus, ...input.explorationCandidates.slice(0, 3)].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ")
-      : policy === "distant"
-        ? this.#randomCandidates(input.explorationCandidates, 2).join(" ")
-        : [input.self.values, input.currentDesire?.focus, input.memories[0]?.content].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
+  #generationInput(policy: CreationPolicy, input: ConcernPolicyInput, seenArticle?: SeenArticleSelection): ConcernGenerationInput {
+    const common = {
+      agentId: input.agentId,
+      trigger: input.trigger,
+      policy,
+      self: input.self,
+      otherPersonModels: input.otherPersonModels,
+      ...(input.concernFocusContext === undefined ? {} : { concernFocusContext: input.concernFocusContext }),
+      ...(input.currentDesire === undefined ? {} : { currentDesire: input.currentDesire }),
+      ...(input.emotionEpisodes === undefined ? {} : { emotionEpisodes: input.emotionEpisodes }),
+      ...(input.selfChange === undefined ? {} : { selfChange: input.selfChange }),
+      ...(input.substrate === undefined ? {} : { substrate: input.substrate }),
+      ...(input.observation === undefined ? {} : { observation: input.observation }),
+      ...(input.experience === undefined ? {} : { experience: input.experience })
+    };
+    if (policy === "deepen") return { ...common, ...(input.parent === undefined ? {} : { parent: input.parent }), ...(input.parentDetails === undefined ? {} : { parentDetails: input.parentDetails }) };
+    if (policy === "memory") return { ...common, memories: input.memories ?? [], recentExperiences: input.recentExperiences ?? [], backgroundExperiences: input.backgroundExperiences ?? [] };
+    if (policy === "saved-article") return { ...common, ...(seenArticle === undefined ? {} : { seenArticle: { title: seenArticle.title, source: seenArticle.source, fetchedAt: seenArticle.fetchedAt, summary: seenArticle.summary } }) };
+    return { ...common, explorationCandidates: input.explorationCandidates ?? [], ...(input.explorationCandidateDetails === undefined ? {} : { explorationCandidateDetails: input.explorationCandidateDetails }) };
+  }
+
+  async #selectSeenArticle(input: ConcernPolicyInput, signal: AbortSignal): Promise<SeenArticleSelection | undefined> {
+    if (this.seenArticleProvider === undefined) return undefined;
+    const query = [input.self.values, input.currentDesire?.focus, input.observation?.summary].filter((value): value is string => typeof value === "string" && value.trim() !== "").join(" ");
     if (query === "") return undefined;
     try {
       const article = await this.seenArticleProvider.select({ query, limit: 3 }, signal);
-      if (article === undefined) this.logger.log("info", "concern_article.not_found", { agentId: input.agentId, policy });
-      else this.logger.log("info", "concern_article.selected", { agentId: input.agentId, policy, snapshotId: article.snapshotId });
+      if (article === undefined) this.logger.log("info", "concern_article.not_found", { agentId: input.agentId, policy: "saved-article" });
+      else this.logger.log("info", "concern_article.selected", { agentId: input.agentId, policy: "saved-article", snapshotId: article.snapshotId });
       return article;
     } catch (error) {
-      this.logger.log("warn", "concern_article.selection_failed", { agentId: input.agentId, policy, ...errorLogContext(error) });
+      this.logger.log("warn", "concern_article.selection_failed", { agentId: input.agentId, policy: "saved-article", ...errorLogContext(error) });
       return undefined;
     }
-  }
-
-  #randomCandidates(values: readonly string[], count: number): readonly string[] {
-    const copy = [...values];
-    for (let index = copy.length - 1; index > 0; index -= 1) {
-      const swap = Math.floor(this.random() * (index + 1));
-      const current = copy[index];
-      const other = copy[swap];
-      if (current === undefined || other === undefined) continue;
-      copy[index] = other;
-      copy[swap] = current;
-    }
-    return copy.slice(0, count);
   }
 }

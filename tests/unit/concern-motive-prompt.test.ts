@@ -4,7 +4,7 @@ import { concernGenerationSystemPrompt } from "../../src/infrastructure/agent/co
 
 describe("Concern motiveKind determination", () => {
   it("selects a primary motive from focus and input evidence", () => {
-    const prompt = concernGenerationSystemPrompt("independent");
+    const prompt = concernGenerationSystemPrompt("memory");
     expect(prompt).toContain("focusを決めた後");
     expect(prompt).toContain("curiosity");
     expect(prompt).toContain("既存の予測・仮説・合意・記録");

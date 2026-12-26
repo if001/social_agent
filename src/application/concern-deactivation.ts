@@ -170,7 +170,7 @@ export type ConcernLifecycleApplyResult =
 export class ConcernLifecycle {
   constructor(private readonly repository: ConcernLifecycleRepository, private readonly reviewer: ConcernReviewer, private readonly creation?: ConcernLifecycleCreate, private readonly updater?: ConcernUpdateGenerator) {}
 
-  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern> {
+  async create(input: CreateConcernInput, signal: AbortSignal): Promise<Concern | undefined> {
     if (this.creation === undefined) throw new Error("Concern creation is not configured");
     return this.creation.create(input, signal);
   }

@@ -134,7 +134,6 @@ export function createBotComposition(options: BotCompositionOptions) {
       createOllamaConcernPolicySelector(config.auxChat, logger),
       createOllamaConcernGenerator(config.auxChat, logger),
       new WebArchiveSeenArticleProvider(webArchive),
-      Math.random,
       logger
     ),
     createOllamaConcernUpdateGenerator(config.auxChat, logger)

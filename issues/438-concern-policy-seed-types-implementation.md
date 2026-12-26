@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-27
-status: created
+status: doing
 type: change
 plan: []
 requirements: [FR-26, FR-27, FR-28, FR-68, FR-122, FR-131, AC-29, AC-40]

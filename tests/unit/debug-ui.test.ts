@@ -105,11 +105,11 @@ describe("Agent Debug UI", () => {
     const activities = [{
       kind: "deactivated", reason: "stagnant", focus: "親の関心", occurredAt: "2026-11-25T00:00:00.000Z"
     }, {
-      kind: "derived", direction: "bridge", previousCloseReason: "stagnant", focus: "子の関心", sourceConcernFocus: "親の関心",
+      kind: "derived", direction: "exploration-domain", previousCloseReason: "stagnant", focus: "子の関心", sourceConcernFocus: "親の関心",
       evidenceMemoryIds: ["memory-1"], eventKind: "concern-due", eventSummary: "新しい経験を受け取った", occurredAt: "2026-11-25T00:00:01.000Z"
     }];
-    expect(concernLineage(activities)).toEqual([expect.objectContaining({ parent: "親の関心", child: "子の関心", direction: "bridge", previousCloseReason: "stagnant", evidenceMemoryIds: ["memory-1"] })]);
-    expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: activities })).toMatchObject({ result: "close → create を確定", closeReason: "stagnant", direction: "bridge", previousCloseReason: "stagnant" });
+    expect(concernLineage(activities)).toEqual([expect.objectContaining({ parent: "親の関心", child: "子の関心", direction: "exploration-domain", previousCloseReason: "stagnant", evidenceMemoryIds: ["memory-1"] })]);
+    expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: activities })).toMatchObject({ result: "close → create を確定", closeReason: "stagnant", direction: "exploration-domain", previousCloseReason: "stagnant" });
     expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: [] })).toMatchObject({ result: "継続（keep）" });
     expect(concernDueOutcome({ event: { internalKind: "concern-due" }, concernActivities: activities.slice(0, 1) })).toMatchObject({ result: "close のみ（active 0）", closeReason: "stagnant" });
     const failedOutcome = concernDueOutcome({ event: { internalKind: "concern-due" }, run: { failureReason: "model timeout" } });
