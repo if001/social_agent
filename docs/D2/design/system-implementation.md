@@ -821,12 +821,12 @@ Internal Eventは自律性の入口として採用するが、Agent Coreが直�
 現在のScheduler targetKindは、`idle`、`concern-formation`、`concern-due`、`reflection`、`scheduled-task` である。
 
 - `idle`: 一定期間の無活動を契機とし、既存ConcernをAgent自身の興味・感情・動機で行動・探索・発話する。
-- `concern-formation`: 一定間隔で起動し、active 0のときだけ`ConcernLifecycle.create`を呼ぶ緊急createである。active 1では何もしない。createはSelf、Memory、Background Experience、Relationshipまたは`explorationCandidates`から独立Concernを形成する。候補としてランダムな最大8件の探索領域をpayloadに含める。 Contextの取得元、policy選択、focus生成、記事seedの詳細は[Concern作成の詳細設計](../detailed-design/concern-creation.md)を参照する。
+- `concern-formation`: 一定間隔で起動し、active 0のときだけ`ConcernLifecycle.create`を呼ぶ緊急createである。active 1では何もしない。seedは`memory`、`saved-article`、`exploration-domain`のいずれかとし、`deepen`は選ばない。exploration-domainを選んだときだけ、探索領域からランダムな最大8件を候補にする。Contextの取得元、policy選択、focus生成、記事seedの詳細は[Concern作成の詳細設計](../detailed-design/concern-creation.md)を参照する。
 - `concern-due`: 新しいMemoryを契機に、既存Concernを`deactivate`で再検討し、closedなら`create`で次を作る。
 - `reflection`: 通常のAgent Coreではなく専用Reflection処理へ渡す。
 - `scheduled-task`: System Eventとして通常のAgent Loopへ渡す。
 
-`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的な探索modeとcursorは持たない。
+`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`memory`、`saved-article`、`exploration-domain`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的な探索modeとcursorは持たない。
 
 基本フローは、
 
