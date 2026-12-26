@@ -47,7 +47,8 @@
     "conversation:close-active-peers": "node --env-file=.env --import tsx scripts/close-active-conversations.ts",
     "output:measure": "node --env-file=.env --import tsx scripts/measure-output-style.ts",
     "commitments:cleanup": "node --env-file=.env --import tsx scripts/remove-commitment-change-records.ts",
-    "commitments:cleanup:test": "node --env-file=.env.db.test --import tsx scripts/remove-commitment-change-records.ts"
+    "commitments:cleanup:test": "node --env-file=.env.db.test --import tsx scripts/remove-commitment-change-records.ts",
+    "rm:emotion": "node --env-file=.env.db.test --import tsx scripts/remove-legacy-emotion-data.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
