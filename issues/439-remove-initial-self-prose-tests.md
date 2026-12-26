@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-27
-status: doing
+status: done
 type: change
 plan: []
 requirements: []
@@ -62,15 +62,26 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-439-1: `tachikoma-persona.test.ts`から実configの文章を固定する断言がなくなる。
-- [ ] AC-439-2: 実configの文章を変更しても、構造・schemaの不変条件テストは意図どおり残り、文章変更だけでは失敗しない。
-- [ ] AC-439-3: `tests/system/self-drive-autonomy.test.ts`が実configの文章を期待値にしない。
-- [ ] AC-439-4: configの読み込み・schemaの検証は引き続き`config-lifecycle.test.ts`などで担保される。
-- [ ] AC-439-5: 実装コード・正の文書・設定本文を変更しない。
-- [ ] AC-439-6: `trace_check`のERROR/WARNが増えず、変更後の全testが成功する。
+- [x] AC-439-1: `tachikoma-persona.test.ts`から実configの文章を固定する断言がなくなる。
+- [x] AC-439-2: 実configの文章を変更しても、構造・schemaの不変条件テストは意図どおり残り、文章変更だけでは失敗しない。
+- [x] AC-439-3: `tests/system/self-drive-autonomy.test.ts`が実configの文章を期待値にしない。
+- [x] AC-439-4: configの読み込み・schemaの検証は引き続き`config-lifecycle.test.ts`などで担保される。
+- [x] AC-439-5: 実装コード・正の文書・設定本文を変更しない。
+- [x] AC-439-6: `trace_check`のERROR/WARNが増えず、変更後の全testが成功する。
 
 ## Tests
 
 - 実configの文章を変更しても構造テストが通ること。
 - Initial Selfの必須aspect、legacy field不在、personaとの重複禁止の不変条件が検証されること。
 - system testがconfig文章の一致ではなく、自発的なTool探索とActionの挙動を検証すること。
+
+## 実装メモ
+
+- `tests/unit/tachikoma-persona.test.ts`を削除し、設定の文章を断言するテストを除去した。
+- 代わりに`tests/unit/initial-self-invariants.test.ts`を追加し、必須aspectの非空、未知participantのcharacter-only、既知participantの存在、legacy Mood不在、persona固定ruleとself narrativeの行単位重複禁止だけを検証する。
+- `tests/system/self-drive-autonomy.test.ts`から実configの文章をpromptに含むことの断言を削除し、非空のcurrentSelfを使った自律Actionの挙動だけを確認する。
+- 実装コード、正の文書、設定本文は変更していない。
+- レビュー記録: `docs/work/reviews/2026-12-27-issue-439.md`
+- 分析記録: `docs/work/analyze/2026-12-27-439-change.md`
+- 検証: Unit + Contract 73ファイル / 532テスト、System 15ファイル / 91テスト成功（関連testは24+1）、`tsc --noEmit`成功、`trace_check` ERROR 0 / WARN 0 / INFO 46、`git diff --check`成功。
+- 最終spec-analyze change: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。最終レビュー: 残るCRITICAL/HIGH/MEDIUMなし。
