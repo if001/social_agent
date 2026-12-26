@@ -11,7 +11,9 @@ const context: ConcernCreationContext = {
   recentExperiences: [],
   memories: [{ content: "菌糸の比較を続けた" }],
   explorationCandidates: ["古代の都市"],
-  backgroundExperiences: [{ content: "以前の研究で学んだこと" }]
+  backgroundExperiences: [{ content: "以前の研究で学んだこと" }],
+  parentDetails: { closeReason: "stagnant", activities: [{ kind: "deactivated", reason: "停滞", occurredAt: "2026-01-01T00:00:00.000Z" }], evidenceMemories: [{ content: "親の根拠" }] },
+  explorationCandidateDetails: [{ label: "古代の都市", description: "都市計画の具体例", source: "exploration-domains" }]
 };
 const parent: Concern = { id: "p1", focus: "菌糸ネットワーク", motiveKinds: ["curiosity"], status: "inactive" };
 
@@ -43,6 +45,23 @@ describe("ConcernLifecycleCreate", () => {
     expect(generationInput()).not.toHaveProperty("explorationCandidates");
     expect(generationInput()).not.toHaveProperty("parentDetails");
     expect(insertActive).toHaveBeenCalledWith({ agentId: "a", policy: "memory", candidate: { focus: "新しい対象", motiveKinds: ["curiosity"], reason: "候補" }, now: "2026-02-01T00:00:00.000Z" });
+  });
+
+  it("FR-122, AC-40: passes only common Context and the selected seed Context", async () => {
+    const seedKeys = ["parent", "parentDetails", "memories", "recentExperiences", "backgroundExperiences", "seenArticle", "explorationCandidates", "explorationCandidateDetails"] as const;
+    const cases = [
+      { policy: "deepen" as const, parent, selected: ["parent", "parentDetails"] },
+      { policy: "memory" as const, selected: ["memories", "recentExperiences", "backgroundExperiences"] },
+      { policy: "saved-article" as const, selected: ["seenArticle"] },
+      { policy: "exploration-domain" as const, selected: ["explorationCandidates", "explorationCandidateDetails"] }
+    ];
+    for (const testCase of cases) {
+      const provider = testCase.policy === "saved-article" ? { select: vi.fn(() => Promise.resolve({ snapshotId: "snapshot-1", title: "保存記事", source: "https://example.test/article", fetchedAt: "2026-01-01T00:00:00.000Z", summary: "記事の要約" })) } : undefined;
+      const { service, generationInput } = setup({ policy: testCase.policy, ...(testCase.parent === undefined ? {} : { parent: testCase.parent }), ...(provider === undefined ? {} : { provider }) });
+      await service.create({ agentId: "a", ...(testCase.policy === "deepen" ? { parentConcernId: "p1" } : {}), trigger: "concern-formation", experience: { summary: "菌糸の比較", facts: ["比較した"] }, now: "2026-02-01T00:00:00.000Z" }, new AbortController().signal);
+      const actual = new Set(Object.keys(generationInput() as Record<string, unknown>));
+      for (const key of seedKeys) expect(actual.has(key)).toBe(testCase.selected.includes(key));
+    }
   });
 
   it("FR-122: uses a parent and previousCloseReason for a deep policy", async () => {

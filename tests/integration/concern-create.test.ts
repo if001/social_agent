@@ -54,6 +54,18 @@ describeDatabase("Concern creation persistence", () => {
     expect(loaded.backgroundExperiences).toEqual([{ content: "研究室 同僚 検証した 驚き 成果あり 続けて確認する" }]);
   });
 
+  it("FR-122, AC-40: does not use parent focus in the memory retrieval query", async () => {
+    await database.pool.query("INSERT INTO agents(id,family_id) VALUES ('parent-leak-agent','family')");
+    await database.pool.query("INSERT INTO agent_states(agent_id) VALUES ('parent-leak-agent')");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('parent-leak-old','parent-leak-agent','episodic','親固有の秘密語 古い記憶','2026-01-01')");
+    await database.pool.query("INSERT INTO memories(id,agent_id,kind,content,occurred_at) VALUES ('parent-leak-new-1','parent-leak-agent','episodic','最近の関係ない記憶1','2026-02-01'),('parent-leak-new-2','parent-leak-agent','episodic','最近の関係ない記憶2','2026-02-02'),('parent-leak-new-3','parent-leak-agent','episodic','最近の関係ない記憶3','2026-02-03'),('parent-leak-new-4','parent-leak-agent','episodic','最近の関係ない記憶4','2026-02-04'),('parent-leak-new-5','parent-leak-agent','episodic','最近の関係ない記憶5','2026-02-05'),('parent-leak-new-6','parent-leak-agent','episodic','最近の関係ない記憶6','2026-02-06'),('parent-leak-new-7','parent-leak-agent','episodic','最近の関係ない記憶7','2026-02-07'),('parent-leak-new-8','parent-leak-agent','episodic','最近の関係ない記憶8','2026-02-08')");
+    const parentWithSecretFocus: Concern = { id: 'parent-leak', focus: '親固有の秘密語', motiveKinds: ['curiosity'], status: 'inactive' };
+    const loaded = await repository.loadContext('parent-leak-agent', { agentId: 'parent-leak-agent', trigger: 'concern-formation', now: '2026-02-10T00:00:05.000Z' }, parentWithSecretFocus);
+    expect(loaded.memories?.map(({ content }) => content)).toEqual([
+      '最近の関係ない記憶8','最近の関係ない記憶7','最近の関係ない記憶6','最近の関係ない記憶5','最近の関係ない記憶4','最近の関係ない記憶3','最近の関係ない記憶2','最近の関係ない記憶1'
+    ]);
+  });
+
   it("FR-121: rejects a second active Concern through the one-active invariant", async () => {
     await expect(repository.insertActive({ agentId: "a", candidate: { focus: "二つ目", motiveKinds: ["curiosity"], reason: "重複" }, policy: "memory", now: "2026-02-10T00:00:01.000Z" })).rejects.toThrow();
   });

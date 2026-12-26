@@ -81,7 +81,6 @@ export class PostgresConcernCreationRepository implements ConcernCreationReposit
     const backgroundExperiences = backgroundExperienceRowsForAgent.map(({ place, relationship, action, feeling, outcome, lesson }) => ({ content: [place, relationship, action, feeling, outcome, lesson].filter((value) => value.trim() !== "").join(" ") }));
     const latestDesire = input.currentDesire ?? this.desireFromResult((await this.database.db.select({ result: agentRuns.result }).from(agentRuns).where(eq(agentRuns.agentId, agentId)).orderBy(desc(agentRuns.startedAt)).limit(1))[0]?.result);
     const queryText = [
-      parent?.focus,
       input.experience?.summary,
       input.observation?.summary,
       latestDesire?.focus
