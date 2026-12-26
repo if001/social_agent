@@ -826,7 +826,7 @@ Internal Eventは自律性の入口として採用するが、Agent Coreが直�
 - `reflection`: 通常のAgent Coreではなく専用Reflection処理へ渡す。
 - `scheduled-task`: System Eventとして通常のAgent Loopへ渡す。
 
-`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的な探索modeとcursorは持たない。
+`idle` はEvent種類を細分化せず、唯一のactive Concernを現在の関心として探索・考察・発話する。`deepen`、`memory`、`saved-article`、`exploration-domain`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。永続的な探索modeとcursorは持たない。
 
 基本フローは、
 

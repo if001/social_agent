@@ -322,11 +322,11 @@ flowchart TD
     CAND --> LOOP
 ```
 
-`idle`は既存Concernを一つfocusして進める。`deepen`、`bridge`、`distant`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。これはConcernを進める方法の説明であり、Concern作成を要求するものではない。`bridge`は抽象化そのものを目的にせず、ある対象から「惹かれる性質」を取り出し、その性質を共有する別領域の人物、作品、出来事、技術、場所などへ具体化する。
+`idle`は既存Concernを一つfocusして進める。`deepen`、`memory`、`saved-article`、`exploration-domain`は`ConcernLifecycle.create`の内部policyであり、idleは探索modeを記録しない。これは次のConcernをどのseedから作るかの説明であり、Concern作成を要求するものではない。1回のcreateでseedは1つだけを使い、parent Concernをseedにできるのは`deepen`だけである。
 
-`distant`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のdistant候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、独立Concernとして作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はself person_modelやStateとして別途保存しない。
+`exploration-domain`のために、`config/exploration-domains.yaml`へ100〜200件の幅広い探索領域を置く。これは好みや永続的関心ではなく、既存Concernだけでは生まれにくい幅を作るための索引である。Schedulerは全件をContextへ投入せず、`ConcernLifecycle.create`のexploration-domain候補としてランダムな最大8件を`explorationCandidates`として含める。createは候補から具体的対象を`focus`として選び、その対象が残る動機を1〜3件の`motiveKinds`で表せるときだけ、Concernを作る。候補の存在や関心地図の幅そのものは動機にしない。永続cursorや固定順の巡回は持たない。「未知の領域」はself person_modelやStateとして別途保存しない。
 
-Contextの取得元と上限、policy選択の優先順位、focus生成、保存済み記事seed、監査保存は[Concern作成の詳細設計](detailed-design/concern-creation.md)を参照する。
+Contextの取得元と上限、seed policyの選択、focus生成、保存済み記事seed、監査保存は[Concern作成の詳細設計](detailed-design/concern-creation.md)を参照する。
 
 自己更新の差分は`state_changes`に残し、Reflectionがself person_model / other person_model / concernsの実変更時だけSelfChangeを生成し、`self_changes` / `self_change_records`へ保存する。Agent CoreとConcern作成はそのSelfChangeを参照する。ゴーストは固定テーマではなく、SelfChangeとsubstrateから生まれる自己連続性・境界・存在意義の問いとして扱う。`concern-formation`はactive 0の緊急createに限り、active 1では何もしない。
 
