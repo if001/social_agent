@@ -195,7 +195,7 @@ RSS/Atomは、検知したいテーマや関心の方向性がすでにあり、
 - 検索語から未知の関連ページを探す必要がある調査。これは`web_list`を使う
 - テーマに合う購読先がない場合。RSSを無理に使わず、既存Web検索を使う
 
-方向性の有無は、Event種別・内部状態のID・テキストの部分一致で機械的に判定しない。AgentがConcern、Desire、会話文脈、現在の観察から意味的に判断する。RuntimeはRSS Toolを特定のEvent種別だけで隠すことをせず、Tool説明と必要なSkillに上記の使い分けを示す。
+方向性の有無は、Event種別・内部状態のID・テキストの部分一致で機械的に判定しない。AgentがConcern、Desire、会話文脈、現在の観察から意味的に判断する。RuntimeはRSS Toolを特定のEvent種別だけで隠すことをせず、Tool説明に上記の使い分けを示す。
 
 ### 3.2 購読先の設定
 
@@ -223,7 +223,7 @@ RSS_FEED_MAX_RESPONSE_BYTES=1000000
 - `feed_list`：設定済みの購読先一覧を返す。少なくともURLと、取得できていればFeedのtitleを返す。
 - `feed_read`：`feed_list`が返した設定済みURLを選び、項目一覧を返す。
 
-`feed_list`/`feed_read`のTool説明には、方向性が決まっているConcern探索・idle時のテーマ調査・会話の話題作りに使い、自由探索や一般検索には使わないこと、検索と本文取得は`web_list`/`web_page`へ任せることを短く示す。Tool説明だけで判断できない文脈では、RSSの使い分けを書いたSkillを読む。
+`feed_list`/`feed_read`のTool説明には、方向性が決まっているConcern探索・idle時のテーマ調査・会話の話題作りに使い、自由探索や一般検索には使わないこと、検索と本文取得は`web_list`/`web_page`へ任せることを短く示す。RSS専用のSkillは追加しない。
 
 `feed_read`の入力は次を基本とする。
 

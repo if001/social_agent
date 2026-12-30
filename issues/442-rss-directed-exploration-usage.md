@@ -28,7 +28,7 @@ RSSを、方向性のない自由探索や一般的なWeb検索の代替とし�
 - `docs/D2/REQUIREMENTS.md`のFR-133とAC-42にRSSの利用場面を追加する。
 - `docs/D2/detailed-design/external-tool-connections.md`のRSSの目的・役割分担・利用場面・Tool説明・検証方針を更新する。
 - `docs/D2/TEST_STRATEGY.md`のFR-133の主な検証へ利用場面の説明を追加する。
-- RSS Toolの許可・禁止を、Runtimeのコード上の文字列一致やイベント種別だけで機械判定しない。テーマの方向性はAgentが文脈から意味的に判断し、Tool説明とSkillで判断基準を示す（NFR-22）。
+- RSS Toolの許可・禁止を、Runtimeのコード上の文字列一致やイベント種別だけで機械判定しない。テーマの方向性はAgentが文脈から意味的に判断し、Tool説明で判断基準を示す（NFR-22）。
 
 ## Out of scope
 
@@ -48,7 +48,7 @@ RSSを、方向性のない自由探索や一般的なWeb検索の代替とし�
 | MODIFIED | RSSを「偶然の出会い」の入口とする説明から、方向性が決まっている探索のための新着確認へ変更 | `docs/D2/detailed-design/external-tool-connections.md` §1, §3 |
 | MODIFIED | `feed_list`/`feed_read`のTool説明・使う場面・使わない場面を追加 | `docs/D2/detailed-design/external-tool-connections.md` §3.3 |
 | MODIFIED | FR-133のテスト方針に利用場面の説明確認を追加 | `docs/D2/TEST_STRATEGY.md` |
-| MODIFIED | DD-05の検証方針に方向性のあるテーマ・使わない場面のSkill/Tool説明確認を追加 | `docs/D2/detailed-design/external-tool-connections.md` §4 |
+| MODIFIED | DD-05の検証方針に方向性のあるテーマ・使わない場面のTool説明確認を追加 | `docs/D2/detailed-design/external-tool-connections.md` §4 |
 
 ## 影響範囲
 
@@ -61,7 +61,7 @@ RSSを、方向性のない自由探索や一般的なWeb検索の代替とし�
 | `docs/D2/detailed-design/external-tool-connections.md` §1 | RSSの目的 | 方向性のある新着確認へ更新 |
 | 同 §3.1 | Web Toolとの役割分担 | 偶然の入口という説明を修正し、利用の判断基準を追加 |
 | 同 §3.3 | `feed_list`/`feed_read` | Tool説明と利用・非利用の場面を追加 |
-| 同 §4 | 検証方針 | Tool説明・Skillが選択基準を持つことを確認 |
+| 同 §4 | 検証方針 | Tool説明が選択基準を持つことを確認 |
 | `docs/D2/TEST_STRATEGY.md` FR-133行 | テスト方針の「主な検証」 | 利用場面を追記 |
 | `docs/D2/DEBUG_UI.md` | RSSの利用状況はEvent traceのTool実績 | 変更しない |
 | `src/`、`config/`、`.env.sample` | 実装・設定 | 変更しない |
@@ -87,14 +87,14 @@ RSSを、方向性のない自由探索や一般的なWeb検索の代替とし�
   - 用語・歴史・人物などの一般的な調査
   - 特定記事の本文確認や事実確認
   - 検索語で関連ページを探す必要がある未知の話題
-- 場面判定はAgentの意味判断とし、イベント種別や文字列一致でRSS Toolの公開を切り替えない。Tool説明には使う場面・使わない場面・既存Web検索との違いを短く書き、RSSのSkillが必要ならそれを読ませる。
+- 場面判定はAgentの意味判断とし、イベント種別や文字列一致でRSS Toolの公開を切り替えない。Tool説明には使う場面・使わない場面・既存Web検索との違いを短く書く。RSS専用のSkillは追加しない。
 - 設定できる購読先の一覧やToolの権限は既存のDD-05のまま変更しない。
 
 ## Acceptance criteria
 
 - [ ] AC-442-1: FR-133とDD-05が、RSSを方向性が決まっているConcern探索・idle時のテーマ調査・話題作りに使うと定め、自由探索や一般検索の代替にしないと明記している。
 - [ ] AC-442-2: DD-05が、RSSの使う場面・使わない場面を例示し、既存`web_list`/`web_page`との役割分担を維持している。
-- [ ] AC-442-3: DD-05が、利用場面をイベント種別や文字列一致で機械判定せず、Agentの意味判断とTool説明・Skillで判断することを定めている。
+- [ ] AC-442-3: DD-05が、利用場面をイベント種別や文字列一致で機械判定せず、Agentの意味判断とTool説明で判断することを定めている。
 - [ ] AC-442-4: `feed_list`/`feed_read`のTool説明に用途と利用場面が入ること、FR-133の検証方針に利用場面の説明確認が入ることが、DD-05またはTEST_STRATEGYに記録されている。
 - [ ] AC-442-5: 実装コード・設定・購読先・Concern/idle会話のアルゴリズムを変更していない。
 - [ ] AC-442-6: 新しい文脈のレビューと`spec-analyze change`でCRITICAL/HIGHがなく、`git diff --check`が成功する。
