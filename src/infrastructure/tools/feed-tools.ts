@@ -7,7 +7,7 @@ import type { RegisteredTool } from "../../application/tool-registry.js";
 import { DomainError } from "../../domain/contracts.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
 import { validateRssFeedUrl } from "../../config/rss-feeds.js";
-import { boundToolResult, modelFromBoundedToolResult } from "./bounded-tool-result.js";
+import { assertModelResultCapacity, boundToolResult, modelFromBoundedToolResult } from "./bounded-tool-result.js";
 import { ModelResultBudget } from "./model-result-budget.js";
 
 export type FeedItem = {
@@ -103,39 +103,98 @@ function toIsoDate(value: string | undefined): string | undefined {
 
 function validateXmlStructure(xml: string): void {
   if (/<!DOCTYPE|<!ENTITY/iu.test(xml)) throw new DomainError("VALIDATION", "Feed XML must not contain a DTD or entity declaration");
-  const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/gu, " ").replace(/<!--[\s\S]*?-->/gu, " ");
-  if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/iu.test(withoutCdata)) throw new DomainError("VALIDATION", "Feed XML has an undeclared entity");
+  const validateEntities = (text: string) => {
+    if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/iu.test(text)) throw new DomainError("VALIDATION", "Feed XML has an undeclared entity");
+  };
   const stack: string[] = [];
   let elements = 0;
   let roots = 0;
-  for (const match of withoutCdata.matchAll(/<[^>]*>/gu)) {
-    const token = match[0];
-    if (token.startsWith("<?")) continue;
-    if (token.startsWith("!")) throw new DomainError("VALIDATION", "Feed XML has an unsupported declaration");
+  let position = 0;
+  let textStart = 0;
+  const flushText = (end: number) => {
+    const text = xml.slice(textStart, end);
+    if (stack.length === 0 && text.trim() !== "") throw new DomainError("VALIDATION", "Feed XML has text outside its single root element");
+    validateEntities(text);
+  };
+  while (position < xml.length) {
+    const openingIndex = xml.indexOf("<", position);
+    if (openingIndex === -1) { flushText(xml.length); break; }
+    flushText(openingIndex);
+    if (xml.startsWith("<!--", openingIndex)) {
+      const end = xml.indexOf("-->", openingIndex + 4);
+      if (end === -1) throw new DomainError("VALIDATION", "Feed XML has an unclosed comment");
+      const body = xml.slice(openingIndex + 4, end);
+      if (body.includes("--") || body.endsWith("-")) throw new DomainError("VALIDATION", "Feed XML comment is not well formed");
+      position = end + 3; textStart = position; continue;
+    }
+    if (xml.startsWith("<![CDATA[", openingIndex)) {
+      const end = xml.indexOf("]]>", openingIndex + 9);
+      if (end === -1) throw new DomainError("VALIDATION", "Feed XML has an unclosed CDATA section");
+      position = end + 3; textStart = position; continue;
+    }
+    if (xml.startsWith("<?", openingIndex)) {
+      const end = xml.indexOf("?>", openingIndex + 2);
+      if (end === -1) throw new DomainError("VALIDATION", "Feed XML has an unclosed processing instruction");
+      position = end + 2; textStart = position; continue;
+    }
+    if (xml.startsWith("<!", openingIndex)) throw new DomainError("VALIDATION", "Feed XML has an unsupported declaration");
+    let quote: string | undefined;
+    let end = openingIndex + 1;
+    for (; end < xml.length; end += 1) {
+      const character = xml[end];
+      if (quote !== undefined) { if (character === quote) quote = undefined; continue; }
+      if (character === '"' || character === "'") quote = character;
+      else if (character === ">") break;
+    }
+    if (end >= xml.length) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+    const token = xml.slice(openingIndex, end + 1);
     const closing = /^<\s*\/\s*([^\s>]+)\s*>$/u.exec(token);
     if (closing !== null) {
       if (stack.pop() !== (closing[1]?.toLowerCase() ?? "")) throw new DomainError("VALIDATION", "Feed XML is not well formed");
-      continue;
+    } else {
+      const opening = /^<\s*([^\s/>]+)/u.exec(token);
+      if (opening === null) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+      const name = opening[1]?.toLowerCase() ?? "";
+      const selfClosing = /\/\s*>$/u.test(token);
+      const rawAttributes = token.slice(opening[0].length, token.length - 1).replace(/\/\s*$/u, "").trim();
+      const seenAttributes = new Set<string>();
+      let at = 0;
+      while (at < rawAttributes.length) {
+        const spacingStart = at;
+        while (at < rawAttributes.length && /\s/u.test(rawAttributes[at] ?? "")) at += 1;
+        if (at >= rawAttributes.length) break;
+        if (at === spacingStart && at !== 0) throw new DomainError("VALIDATION", "Feed XML attributes must be separated by whitespace");
+        const nameMatch = /^[A-Za-z_:][A-Za-z0-9_.:-]*/u.exec(rawAttributes.slice(at));
+        if (nameMatch === null) throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+        const attributeName = nameMatch[0];
+        if (seenAttributes.has(attributeName)) throw new DomainError("VALIDATION", "Feed XML has a duplicate attribute");
+        seenAttributes.add(attributeName);
+        at += attributeName.length;
+        while (at < rawAttributes.length && /\s/u.test(rawAttributes[at] ?? "")) at += 1;
+        if (rawAttributes[at] !== "=") throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+        at += 1;
+        while (at < rawAttributes.length && /\s/u.test(rawAttributes[at] ?? "")) at += 1;
+        const attributeQuote = rawAttributes[at];
+        if (attributeQuote !== '"' && attributeQuote !== "'") throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+        at += 1;
+        const valueEnd = rawAttributes.indexOf(attributeQuote, at);
+        if (valueEnd === -1) throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+        const attributeValue = rawAttributes.slice(at, valueEnd);
+        if (attributeValue.includes("<")) throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+        validateEntities(attributeValue);
+        at = valueEnd + 1;
+      }
+      if (stack.length === 0) roots += 1;
+      elements += 1;
+      if (elements > 5_000) throw new DomainError("LIMIT_EXCEEDED", "Feed XML has too many elements");
+      if (!selfClosing) {
+        stack.push(name);
+        if (stack.length > 32) throw new DomainError("LIMIT_EXCEEDED", "Feed XML is too deep");
+      }
     }
-    const opening = /^<\s*([^\s/>]+)/u.exec(token);
-    if (opening === null) throw new DomainError("VALIDATION", "Feed XML is not well formed");
-    const name = opening[1]?.toLowerCase() ?? "";
-    const selfClosing = /\/\s*>$/u.test(token);
-    const rawAttributes = (selfClosing ? token.slice(0, token.lastIndexOf("/")) : token.slice(0, -1)).slice(opening[0].length).trim();
-    if (rawAttributes !== "") {
-      const withoutAttributes = rawAttributes.replace(/[A-Za-z_:][A-Za-z0-9_.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*')/gu, "").replace(/\s+/gu, "");
-      if (withoutAttributes !== "") throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
-    }
-    if (stack.length === 0) roots += 1;
-    elements += 1;
-    if (elements > 5_000) throw new DomainError("LIMIT_EXCEEDED", "Feed XML has too many elements");
-    if (!selfClosing) {
-      stack.push(name);
-      if (stack.length > 32) throw new DomainError("LIMIT_EXCEEDED", "Feed XML is too deep");
-    }
+    position = end + 1; textStart = position;
   }
   if (stack.length !== 0 || roots !== 1) throw new DomainError("VALIDATION", "Feed XML is not well formed");
-  if (withoutCdata.replace(/<[^>]*>/gu, "").includes("<")) throw new DomainError("VALIDATION", "Feed XML has malformed text");
 }
 
 export function parseFeedDocument(xmlInput: string, feedUrl: string, maxItems = 20): ParsedFeed {
@@ -333,6 +392,7 @@ export function createFeedTools(options: FeedToolOptions): readonly RegisteredTo
     resultPolicy: { kind: "standard", modelView: (value: unknown) => modelView(value) },
     experienceEvidence: false,
     execute: (_input, context) => {
+      assertModelResultCapacity(resultBudget, context.runId, maxModelResultCharacters, JSON.stringify([...allowed.entries()]).length * 2 + 4096);
       const sources = [...allowed.entries()].map(([url]) => ({ url, ...(titles.has(url) ? { title: titles.get(url) } : {}) }));
       return Promise.resolve({ ok: true, value: toolResult({ sources }, context.runId) });
     }
@@ -346,6 +406,7 @@ export function createFeedTools(options: FeedToolOptions): readonly RegisteredTo
     execute: async (input, context, signal) => {
       const source = allowed.get(normalizeFeedUrl(input.url).href);
       if (source === undefined) throw new DomainError("VALIDATION", "RSS feed URL is not configured; use feed_list and pass a configured URL");
+      assertModelResultCapacity(resultBudget, context.runId, maxModelResultCharacters, options.maxResponseBytes * 2 + 4096);
       const combined = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
       try {
         const loaded = await loadFeed(source, transport, combined, options.maxResponseBytes);

@@ -16,6 +16,11 @@ function truncationSuffix(originalCharacters: number, omittedCharacters: number,
   return `\n[truncated: originalCharacters=${String(originalCharacters)}, omittedCharacters=${String(omittedCharacters)}, sha256=${sha256}]`;
 }
 
+/** Character count reserved for the full truncation signal at a given original-text length. */
+export function truncationSignalCharacters(originalCharacters: number): number {
+  return truncationSuffix(originalCharacters, originalCharacters, "0000000000000000").length;
+}
+
 /** Shared per-Run budget for the model-facing success results of MCP and RSS/Atom Tools. */
 export class ModelResultBudget {
   readonly #used = new Map<string, number>();
@@ -24,6 +29,10 @@ export class ModelResultBudget {
   constructor(runLimit: number) {
     if (!Number.isInteger(runLimit) || runLimit < 0) throw new Error("Model result Run limit must be a non-negative integer");
     this.#runLimit = runLimit;
+  }
+
+  remaining(runId: string): number {
+    return Math.max(0, this.#runLimit - (this.#used.get(runId) ?? 0));
   }
 
   take(runId: string, text: string, callLimit: number): BoundedModelText {

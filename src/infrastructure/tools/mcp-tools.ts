@@ -5,7 +5,7 @@ import type { McpServerConfig, McpSettings } from "../../config/mcp-servers.js";
 import type { RegisteredTool } from "../../application/tool-registry.js";
 import { DomainError } from "../../domain/contracts.js";
 import { noopLogger, type Logger } from "../../observability/logger.js";
-import { boundToolResult, modelFromBoundedToolResult } from "./bounded-tool-result.js";
+import { assertModelResultCapacity, boundToolResult, modelFromBoundedToolResult } from "./bounded-tool-result.js";
 import { McpClient, type McpFetch, type McpToolDescription } from "./mcp-client.js";
 import { ModelResultBudget } from "./model-result-budget.js";
 
@@ -239,6 +239,7 @@ export async function createMcpTools(settings: McpSettings, options: McpToolOpti
       resultPolicy,
       experienceEvidence: allowed.experienceEvidence,
       execute: async (input, context, signal) => {
+        assertModelResultCapacity(resultBudget, context.runId, resultCharacterLimit, server.maxResponseBytes * 2 + 4096);
         const runCounts = serverCallCounts.get(context.runId) ?? new Map<string, number>();
         const used = runCounts.get(server.id) ?? 0;
         if (used >= server.maxCallsPerRun) throw new DomainError("LIMIT_EXCEEDED", `MCP server ${server.id} call limit reached for this Run`);

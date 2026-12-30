@@ -29,11 +29,16 @@ describe("RSS/Atom feed tools", () => {
     ]);
     expect(parseFeedDocument(rss1, feedUrl)).toMatchObject({ title: "RDF Feed", items: [{ title: "RDF Article", url: "https://example.test/rdf-item", publishedAt: "2026-12-30T10:00:00.000Z" }] });
     expect(parseFeedDocument(atom, feedUrl)).toMatchObject({ title: "Atom Feed", items: [{ title: "Atom Article", url: "https://example.test/atom", summary: "Atom summary" }] });
-    expect(() => parseFeedDocument(`${rss2}<`, feedUrl)).toThrow("malformed");
+    expect(() => parseFeedDocument(`${rss2}<`, feedUrl)).toThrow("well formed");
     expect(() => parseFeedDocument(rss2.replace("First &amp; Story", "First & Story"), feedUrl)).toThrow("undeclared entity");
     expect(() => parseFeedDocument(rss2.replace('version="2.0"', "version=2.0"), feedUrl)).toThrow("malformed attributes");
     expect(() => parseFeedDocument(`${rss2}${rss2}`, feedUrl)).toThrow("not well formed");
     expect(() => parseFeedDocument(rss2.replace("First &amp; Story", "First &nbsp; Story"), feedUrl)).toThrow("undeclared entity");
+    expect(parseFeedDocument(rss2.replace('version="2.0"', 'version="2.0" note="a > b"'), feedUrl).title).toBe("Test Feed");
+    expect(() => parseFeedDocument(rss2.replace('version="2.0"', 'version="2.0" version="2.0"'), feedUrl)).toThrow("duplicate attribute");
+    expect(() => parseFeedDocument(rss2.replace('version="2.0"', 'version="2.0"note="x"'), feedUrl)).toThrow("separated by whitespace");
+    expect(() => parseFeedDocument(`junk${rss2}`, feedUrl)).toThrow("outside");
+    expect(() => parseFeedDocument(`<!-- bad -- comment -->${rss2}`, feedUrl)).toThrow("comment");
   });
 
   it("FR-133, AC-42: feed_list and feed_read use configured URLs and carry the directed-use contract", async () => {
@@ -103,4 +108,13 @@ describe("RSS/Atom feed tools", () => {
     const second = await tight.execute("feed_read", { url: feedUrl, limit: 1 }, { agentId: "a", runId: "total-run", idempotencyKey: "two" }, new AbortController().signal);
     expect((second.value as { model: string }).model).toContain("omittedCharacters=");
   });
+
+  it("FR-35, FR-37: fails before fetching RSS when the remaining budget cannot hold the required truncation signal", async () => {
+    let transportCalls = 0;
+    const transport: FeedTransport = () => { transportCalls += 1; return Promise.resolve({ status: 200, body: rss2 }); };
+    const registry = new ToolRegistry(createFeedTools({ feedUrls: [feedUrl], maxResponseBytes: 10_000, transport, resultBudget: new ModelResultBudget(5) }));
+    await expect(registry.execute("feed_read", { url: feedUrl, limit: 1 }, { agentId: "a", runId: "tiny", idempotencyKey: "read" }, new AbortController().signal)).rejects.toMatchObject({ code: "LIMIT_EXCEEDED" });
+    expect(transportCalls).toBe(0);
+  });
+
 });

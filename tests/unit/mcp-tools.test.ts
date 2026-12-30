@@ -337,4 +337,20 @@ describe("MCP configuration", () => {
       expect(mcpDescriptorSha256({ description: searchTool.description, inputSchema: searchTool.inputSchema, name: searchTool.name })).toBe(mcpDescriptorSha256(searchTool));
     } finally { await rm(directory, { recursive: true, force: true }); }
   });
+
+  it("FR-35, FR-37: fails before fetching MCP when the remaining budget cannot hold the required truncation signal", async () => {
+    let mcpCalls = 0;
+    const fetcher: McpFetch = (_input, init) => {
+      const request = rpcBody(init);
+      if (request.method === "initialize") return Promise.resolve(initializeResponse(request.id));
+      if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
+      if (request.method === "tools/list") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool] } }));
+      if (request.method === "tools/call") { mcpCalls += 1; return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: "ok" }] } })); }
+      throw new Error("unexpected");
+    };
+    const registry = new ToolRegistry(await createMcpTools(settings([server({ allowedTools: [allowed(searchTool)] })]), { fetcher, resultBudget: new ModelResultBudget(5) }));
+    await expect(registry.execute(mcpToolAlias("stub", "search"), { q: "x" }, { agentId: "a", runId: "tiny", idempotencyKey: "call" }, new AbortController().signal)).rejects.toMatchObject({ code: "LIMIT_EXCEEDED" });
+    expect(mcpCalls).toBe(0);
+  });
+
 });
