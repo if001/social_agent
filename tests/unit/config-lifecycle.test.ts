@@ -87,7 +87,7 @@ describe("configuration and lifecycle", () => {
   it("FR-88: does not expose arbitrary internal agent delivery to Agent Core", async () => {
     const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope); await writeFile(`${cwd}/.env.sample`, required);
     const config = await loadConfig({ cwd, environment: {} }); const pool = new Pool({ connectionString: config.database.url });
-    const composition = createBotComposition({ pool, config, queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() } });
+    const composition = await createBotComposition({ pool, config, queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() } });
     expect(composition.toolRegistry.definitions().map(({ name }) => name)).not.toContain("agent_send");
     expect(composition.limits).toMatchObject({ maxSteps: 22, maxToolCalls: 20 });
     await pool.end(); await scope.close();
@@ -201,4 +201,60 @@ describe("configuration and lifecycle", () => {
     expect(config.agentChat).toMatchObject({ model: "agent-model", think: true });
     expect(config.auxChat).toMatchObject({ model: "aux-model", think: false });
   });
+
+  it("FR-133: loads RSS_FEED_URLS as a lossless JSON array and defaults MCP settings without a config file", async () => {
+    const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
+    await writeFile(`${cwd}/.env.sample`, required);
+    const config = await loadConfig({ cwd, environment: { RSS_FEED_URLS: JSON.stringify(["https://example.test/feed?topic=a,b", "https://example.test/other"]), RSS_FEED_MAX_RESPONSE_BYTES: "1234" } });
+    expect(config.rss).toEqual({ feedUrls: ["https://example.test/feed?topic=a,b", "https://example.test/other"], maxResponseBytes: 1234 });
+    expect(config.mcp).toMatchObject({ servers: [], maxRunModelResultCharacters: 6000, maxTotalTools: 16 });
+    const mixed = await loadConfig({ cwd, environment: { RSS_FEED_URLS: JSON.stringify(["http://unsafe.test/rss", "https://news.ycombinator.com/rss", "https://example.test/rss?token=secret", "https://b.hatena.ne.jp/hotentry.rss"]) } });
+    expect(mixed.rss.feedUrls).toEqual(["https://news.ycombinator.com/rss", "https://b.hatena.ne.jp/hotentry.rss"]);
+    await expect(loadConfig({ cwd, environment: { RSS_FEED_URLS: "not-json" } })).rejects.toThrow("JSON string array");
+    await scope.close();
+  });
+
+
+  it("FR-133, AC-42: registers the configured RSS tools in the bot composition", async () => {
+    const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
+    await writeFile(`${cwd}/.env.sample`, required);
+    const config = await loadConfig({ cwd, environment: { RSS_FEED_URLS: JSON.stringify(["https://news.ycombinator.com/rss"]) } });
+    const pool = new Pool({ connectionString: config.database.url });
+    const composition = await createBotComposition({ pool, config, queue: { publish: () => Promise.resolve(), subscribe: () => Promise.resolve() } });
+    expect(composition.toolRegistry.definitions().map(({ name }) => name)).toEqual(expect.arrayContaining(["feed_list", "feed_read"]));
+    expect(composition.toolRegistry.isExperienceEvidence("feed_read")).toBe(true);
+    expect(composition.toolRegistry.isExperienceEvidence("feed_list")).toBe(false);
+    await pool.end(); await scope.close();
+  });
+
+
+  it("FR-132, NFR-13: resolves MCP credentials from merged .env input and isolates malformed MCP config", async () => {
+    const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
+    await mkdir(`${cwd}/config`, { recursive: true });
+    await writeFile(`${cwd}/.env.sample`, required);
+    const yaml = `version: 1
+servers:
+  - id: stub
+    enabled: true
+    transport: streamable-http
+    url: https://mcp.test/rpc
+    auth: { type: bearer, tokenEnvironmentVariable: STUB_MCP_TOKEN }
+    allowedTools:
+      - name: search
+        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        resultPolicy: standard
+        experienceEvidence: true
+    allowedContexts: [agent-core]
+`;
+    await writeFile(`${cwd}/config/mcp-servers.yaml`, yaml);
+    await writeFile(`${cwd}/.env`, "STUB_MCP_TOKEN=from-dotenv\n");
+    const valid = await loadConfig({ cwd, environment: {} });
+    expect(valid.mcp.servers[0]?.authorizationToken).toBe("from-dotenv");
+    await writeFile(`${cwd}/config/mcp-servers.yaml`, "version: [unterminated\n");
+    const malformed = await loadConfig({ cwd, environment: {} });
+    expect(malformed.mcp.servers).toEqual([]);
+    expect(malformed.mcp.problems?.length).toBeGreaterThan(0);
+    await scope.close();
+  });
+
 });

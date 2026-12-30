@@ -53,7 +53,7 @@ describe("production-like text UI user response", () => {
         investigation: undefined
       })]);
       const config = { ...loaded, botId: "live-e2e-agent", defaultOutputDestination: "text-user", runDeadlineMs: Math.max(loaded.runDeadlineMs, 300_000) };
-      const composition = createBotComposition({ pool, config, queue, logger, limits: { maxToolCalls: 0, maxSteps: 2 } });
+      const composition = await createBotComposition({ pool, config, queue, logger, limits: { maxToolCalls: 0, maxSteps: 2 } });
       expect(composition.toolRegistry.definitions().length).toBeGreaterThanOrEqual(10);
       await composition.runtime.start(new AbortController().signal);
       try { await receive?.(messageFixture({ id: "production-like-user-message", destination: "live-e2e-agent", source: "text-user", replyTo: "text-user", sentAt, availableAt: sentAt, expiresAt, payload: { type: "user-message", text: "動作確認です。日本語で一文だけ返答してください。", sourceType: "terminal" } })); }

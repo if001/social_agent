@@ -94,7 +94,7 @@ servers:
 - `maxTools`、`maxTotalTools`、`maxDescriptorCharacters`、`maxTotalDescriptorCharacters`は、モデルへ渡すTool定義の登録上限である。NFR-4の制約として、登録後の説明・入力Schemaの合計が上限を超える場合は、Toolを黙って切り詰めず、設定順に登録できない候補を除外して理由をlogへ残す。現在のContext、system prompt、全Tool schemaの推定tokenも既存の計測に含める。
 - `allowedContexts`はToolを公開する実行文脈である。初期値は`agent-core`だけとし、G3やReflectionへ広げる場合は別途の判断として設定を変更する。
 - `maxCallsPerRun`は既存のRun全体の最大20回とは別に、そのServerへの呼び出しを追加で制限する。`timeoutMs`と`maxResponseBytes`は呼び出しごとの上限である。`maxResponseBytes`は`tools/call`だけでなく`initialize`、`tools/list`を含むすべてのMCP HTTP応答へ適用し、JSONをbuffer・parseする前にstreamingでbyte数を数えて上限で中断する。`tools/list`は更に`maxDiscoveryResponseBytes`・`maxDiscoveryTotalBytes`・`maxDiscoveredTools`を使う。`initialize`のServer instructionsはAgent入力へ自動注入せず、必要な場合も上限付きの監査用記録に留める。
-- `maxModelResultCharacters`は、投影とFR-114 rendererを通した後にモデルへ入れる1回の結果の文字数上限である。`maxRunModelResultCharacters`は同じRunでMCP/RSS Toolからモデルへ入れる結果の合計文字数上限である。超過分は黙って消さず、決定的な境界で切り詰め、`truncated: true`、`originalCharacters`、`omittedCharacters`、原文hashを結果のsignalとして残す。原文は監査用途にだけ保存し、モデルへ全量を再提示しない。content-readの`defaultRequestCharacters`/`runCharacterBudget`はこの上限の内側で使う。
+- `maxModelResultCharacters`は、投影とFR-114 rendererを通した後にモデルへ入れる1回の結果の文字数上限である。`maxRunModelResultCharacters`は同じRunでMCP/RSS Toolからモデルへ入れる結果の合計文字数上限である。超過分は黙って消さず、決定的な境界で切り詰め、`truncated: true`、`originalCharacters`、`omittedCharacters`、原文hashを結果のsignalとして残す。残り文字数がそのsignalすら収まらない場合は空の成功結果を返さず、取得・呼び出しの前に結果上限の失敗を返す。同じRunで同時に呼ばれても予算の確認から取得・消費までを直列化し、後続が取得だけして失敗しない。原文は監査用途にだけ保存し、モデルへ全量を再提示しない。content-readの`defaultRequestCharacters`/`runCharacterBudget`はこの上限の内側で使う。
 - `allowedTools`の各項目の`resultPolicy`、文字数上限、`experienceEvidence`は、Serverが返すTool annotationから自動決定せず、運用設定で決める。Server側の`readOnlyHint`などのannotationは参考情報であり、読み取り専用の根拠にしない。
 - 設定ファイルがない場合、MCP Toolなしで通常起動する。設定の構文エラーは起動時に検出し、該当Serverを登録しない理由を開発者向けlogへ残す。
 
@@ -104,7 +104,7 @@ servers:
 2. `tools/list`は`nextCursor`がある限り次ページを取得し、全ページを走査する。ページ数は`maxDiscoveryPages`、1レスポンスは`maxDiscoveryResponseBytes`、全ページ合計は`maxDiscoveryTotalBytes`、Tool総数は`maxDiscoveredTools`で制限する。受信・解析の途中で上限を超えた場合もそのServerのToolを部分登録せず、Toolなしとして扱う。重複または循環したcursor、ページ数上限、途中のtimeout・transport Error・応答Schema不正も同じくServer単位で無効にする。
 3. `tools/list`の結果から、`allowedTools`の名前と一致し、canonical descriptorのSHA-256が`approvedDescriptorSha256`に一致するToolだけを候補にする。
 4. 各候補の承認済み説明、入力JSON Schema、Protocol版、Server名をそのプロセスのスナップショットとして保持する。Runごとに`tools/list`をやり直さない。
-5. 入力Schemaを現在のTool入力検証へ変換する。対応するJSON Schemaの範囲は、top-levelのobjectとその`properties`、`required`、`additionalProperties`、入れ子の`type`（string / number / integer / boolean / array / object）、`enum`、`const`、`minimum`、`maximum`、`minLength`、`maxLength`、`minItems`、`maxItems`、`items`、`description`に限定する。`$ref`、`$defs`、`oneOf`、`anyOf`、`allOf`、`not`、条件式、`patternProperties`、未知のvalidation keywordなど、完全には保持できないものはToolを登録しない。未対応keywordを落として広いvalidatorへ変換しない。
+5. 入力Schemaを現在のTool入力検証へ変換する。対応するJSON Schemaの範囲は、top-levelのobjectとその`properties`、`required`、`additionalProperties`、入れ子の`type`（string / number / integer / boolean / array / object）、`enum`、`const`、`minimum`、`maximum`、`exclusiveMinimum`、`exclusiveMaximum`、`minLength`、`maxLength`、`pattern`、`minItems`、`maxItems`、`items`、`description`、`title`、`default`、rootの`$schema`に限定する。`required`の名前は`properties`に存在しなければならない。`$ref`、`$defs`、`oneOf`、`anyOf`、`allOf`、`not`、条件式、`patternProperties`、未知のvalidation keywordなど、完全には保持できないものはToolを登録しない。未対応keywordを落として広いvalidatorへ変換しない。
 6. 入力Schemaが未対応、モデル向けaliasが既存Toolまたは他のMCP Toolと衝突する、必須の説明がない、登録上限を超えるなどの候補は登録しない。既存Tool名には`mcp_`で始まるものを予約し、aliasとremote Tool名の対応をsnapshotへ記録してlogへ理由を残す。
 7. 接続、認証、`tools/list`のいずれかに失敗したServerは、そのServerのToolだけを登録しない。Agent全体の起動や他のServerのToolは継続する。
 8. 実行中のTools変更通知は現在のRunの判断材料へ即時反映しない。Snapshotはプロセス起動時または明示的な再接続時にだけ更新する。再接続時にもdescriptorの承認hashを再確認し、変わったToolは登録しない。
@@ -210,7 +210,7 @@ RSS_FEED_MAX_RESPONSE_BYTES=1000000
 - はてなブックマーク：人気エントリー（総合）のRSS。このFeedはRSS 1.0（RDF）で配信されるため、3.3の対応形式に含める。
 - 購読先の追加は環境設定の変更で行う。Agentや利用者がTool実行中に購読先を追加するAPIは作らない。
 - 設定されたURLだけを読み取り対象にする。Tool入力に任意のURLを渡して外部Feedを取得することはできない。
-- 購読先は公開HTTPS URLに限定する。userinfoを含むURL、token・key・Authorization等の秘密をqueryへ含むURLは設定エラーとして登録しない。設定URLはモデルへ返り、Tool入力として監査へ残るため、秘密情報の運搬に使わない。
+- 購読先は公開HTTPS URLに限定する。userinfoを含むURL、token・key・Authorization等の秘密をqueryへ含むURLは設定エラーとして登録しない（不正な要素だけを除外し、他の購読先・Agent起動は継続する）。設定URLはモデルへ返り、Tool入力として監査へ残るため、秘密情報の運搬に使わない。
 - 接続前にhostを解決し、そのIPv4/IPv6アドレスがloopback、private、link-local、multicast、unspecified、予約領域でないpublic addressであることを確認する。接続・DNS解決は検証済みのアドレスへ行い、redirect先にも同じ確認を適用する。Host名がこれら内部宛てに解決される場合や、確認後に宛先が変わるDNS rebindingは拒否する。
 - `feed_read`のHTTP取得はredirectを最大3回までとし、各Locationを再検証する。HTTPSからHTTPへの降格、設定URLと異なるoriginへのredirect、userinfo付きLocationは拒否する。Feedの移転先は、運用者が`RSS_FEED_URLS`へ直接追加する。
 - URLが不正・到達不能・解析不能でも、そのFeedだけを失敗させ、他のFeedやAgent運転を止めない。

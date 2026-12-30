@@ -10,6 +10,8 @@ import { loadPersonaFile } from "./persona.js";
 import { loadExplorationDomainCatalog } from "./exploration-domains.js";
 import { loadAgentPeersFile, type AgentPeers } from "./agent-peers.js";
 import { loadInitialSelfFile } from "./initial-self.js";
+import { parseRssFeedUrls } from "./rss-feeds.js";
+import { loadMcpServersFile, type McpSettings } from "./mcp-servers.js";
 
 const HttpUrl = z.url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol), "must use HTTP(S)");
 const OptionalText = z.preprocess((value) => typeof value === "string" && value.trim() === "" ? undefined : value, z.string().min(1).optional());
@@ -66,6 +68,8 @@ const ConfigSchema = z.object({
   OLLAMA_EMBEDDING_BASE_URL: HttpUrl,
   OLLAMA_EMBEDDING_MODEL: z.string().min(1),
   OLLAMA_EMBEDDING_DIMENSION: z.coerce.number().int().positive().max(65_535),
+  RSS_FEED_URLS: z.string().default("[]"),
+  RSS_FEED_MAX_RESPONSE_BYTES: z.coerce.number().int().positive().default(1_000_000),
   DISCORD_BOT_TOKEN: OptionalText,
   DISCORD_CHANNEL_ID: OptionalText,
   DISCORD_BOT_USER_ID: OptionalText,
@@ -120,6 +124,8 @@ export type AppConfig = {
   readonly auxChat: { readonly baseUrl: string; readonly apiKey: string; readonly model: string; readonly think: false };
   readonly embedding: { readonly baseUrl: string; readonly model: string; readonly dimension: number };
   readonly web: { readonly baseUrl: string };
+  readonly rss: { readonly feedUrls: readonly string[]; readonly maxResponseBytes: number };
+  readonly mcp: McpSettings;
   readonly discord?: { readonly token: string; readonly botUserId: string; readonly ownerIds: readonly string[]; readonly guildIds: readonly string[]; readonly channelIds: readonly string[]; readonly queueDestination: string };
   readonly defaultOutputDestination: string;
   readonly queueRoot: string;
@@ -158,7 +164,10 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   const sample = await readEnvironmentFile(resolve(cwd, ".env.sample"));
   const local = await readEnvironmentFile(resolve(cwd, ".env"));
   const processFile = options.environmentFile === undefined ? {} : await readEnvironmentFile(resolve(cwd, options.environmentFile));
-  const value = ConfigSchema.parse({ ...sample, ...local, ...processFile, ...(options.environment ?? process.env) });
+  const mergedEnvironment = { ...sample, ...local, ...processFile, ...(options.environment ?? process.env) };
+  const value = ConfigSchema.parse(mergedEnvironment);
+  const rssFeedUrls = parseRssFeedUrls(value.RSS_FEED_URLS);
+  const mcp = await loadMcpServersFile(resolve(cwd, "config", "mcp-servers.yaml"), mergedEnvironment);
   const configuredPersonaPath = value.BOT_PERSONA_FILE === undefined ? undefined : resolve(cwd, value.BOT_PERSONA_FILE);
   const conventionalPersonaPath = resolve(cwd, "config", "personas", `${value.BOT_ID}.yaml`);
   let persona: BotPersona | undefined;
@@ -194,6 +203,8 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
     auxChat: { baseUrl: value.OLLAMA_BASE_URL, apiKey: value.OLLAMA_API_KEY, model: value.OLLAMA_AUX_MODEL ?? value.OLLAMA_CHAT_MODEL ?? "", think: false },
     embedding: { baseUrl: value.OLLAMA_EMBEDDING_BASE_URL, model: value.OLLAMA_EMBEDDING_MODEL, dimension: value.OLLAMA_EMBEDDING_DIMENSION },
     web: { baseUrl: value.SIMPLE_CLIENT_BASE_URL },
+    rss: { feedUrls: rssFeedUrls, maxResponseBytes: value.RSS_FEED_MAX_RESPONSE_BYTES },
+    mcp,
     ...(value.DISCORD_BOT_TOKEN !== undefined && value.DISCORD_BOT_USER_ID !== undefined && channelIds.length > 0
       ? { discord: { token: value.DISCORD_BOT_TOKEN, botUserId: value.DISCORD_BOT_USER_ID, ownerIds, guildIds, channelIds, queueDestination: value.DISCORD_QUEUE_DESTINATION ?? `discord:${value.BOT_ID}` } } : {}),
     defaultOutputDestination: value.DEFAULT_OUTPUT_DESTINATION ?? `discord:${value.BOT_ID}`,

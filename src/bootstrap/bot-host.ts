@@ -119,13 +119,13 @@ export async function createProductionBotHost(config: AppConfig): Promise<BotHos
   const pool = new Pool({ connectionString: config.database.url.replace("postgresql+psycopg://", "postgresql://") });
   const logger = createStdoutLogger({ botId: config.botId, agentId: config.botId });
   const timings = config.schedulerTimings;
-  let composition: ReturnType<typeof createBotComposition>;
+  let composition: Awaited<ReturnType<typeof createBotComposition>>;
   try {
     // Existing databases may have lost one or more recurring schedules.
     // Install all three idempotently without moving an existing next run.
     await new PostgresAgentLeaseRepository(createRuntimeDatabase(pool)).ensureAutonomousSchedules(config.botId, { autonomyReviewIntervalMs: timings.autonomyReviewIntervalMs, concernFormationIntervalMs: timings.concernFormationIntervalMs, stateReviewIntervalMs: timings.stateReviewIntervalMs, personReviewQuietMs: timings.personReviewQuietMs });
     await requireSelfPersonModel(pool, config.botId);
-    composition = createBotComposition({ pool, config, logger });
+    composition = await createBotComposition({ pool, config, logger });
   }
   catch (error) { await pool.end(); throw error; }
   const lifecycle = new ProcessLifecycle();
