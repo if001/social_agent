@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-30
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-33, FR-34, FR-35, FR-37, FR-114, FR-132, FR-133, NFR-4, NFR-5, NFR-13, AC-41, AC-42]
@@ -54,18 +54,18 @@ Issue 441でMCP接続とRSS購読Toolの詳細設計（DD-05）を、Issue 442�
 
 ## Acceptance criteria
 
-- [ ] AC-443-1: 設定で追加したMCP ServerのallowedToolだけが、承認descriptor hashと安定aliasを確認して登録される。
-- [ ] AC-443-2: MCP Clientがinitialize、空ClientCapabilities、tools/list pagination、tools/call、session、AbortSignal/timeout、応答byte上限、`isError`を扱う。
-- [ ] AC-443-3: 接続・認証・discovery失敗はServer単位で隔離され、Agentの通常起動を停止させない。
-- [ ] AC-443-4: MCP Toolが既存ToolRegistryの入力検証、call上限、冪等性、結果投影、自然言語view、Experience Integration、監査を通る。
-- [ ] AC-443-5: alphaXivの初期設定例が読み取り系3 Toolと環境変数認証を扱い、alphaXiv専用実行経路を持たない。
-- [ ] AC-443-6: `feed_list`と`feed_read`が設定済みRSS/Atom購読先を扱い、RSS 2.0・RSS 1.0・Atom 1.0を解析し、JSON配列の`RSS_FEED_URLS`から追加できる。
-- [ ] AC-443-7: RSSのHTTPS、userinfo/秘密query、public IP、DNS rebinding、redirect、XML entity、応答byte上限を守る。
-- [ ] AC-443-8: RSS Tool説明が方向性のあるConcern探索・idle時のテーマ調査・話題作りに使い、自由探索や一般検索に使わないことを示し、既存Web Toolとの役割を維持する。
-- [ ] AC-443-9: MCP/RSSの成功結果が文字数上限・切り詰めsignalを持ち、run budgetと自然言語投影の境界を守る。
-- [ ] AC-443-10: 関連Unit / Contract / Integration test、`tsc --noEmit`、`trace_check`、新しい文脈のレビュー、`spec-analyze change`が完了する。
-- [ ] AC-443-11: 秘密値が設定・log・監査・モデル結果へ出ないことをtestで確認する。
-- [ ] AC-443-12: 実装前に設計文書の要件・設計を満たす範囲だけを変更し、設計の範囲外や新しい利用場面を追加していない。
+- [x] AC-443-1: 設定で追加したMCP ServerのallowedToolだけが、承認descriptor hashと安定aliasを確認して登録される。
+- [x] AC-443-2: MCP Clientがinitialize、空ClientCapabilities、tools/list pagination、tools/call、session、AbortSignal/timeout、応答byte上限、`isError`を扱う。
+- [x] AC-443-3: 接続・認証・discovery失敗はServer単位で隔離され、Agentの通常起動を停止させない。
+- [x] AC-443-4: MCP Toolが既存ToolRegistryの入力検証、call上限、冪等性、結果投影、自然言語view、Experience Integration、監査を通る。
+- [x] AC-443-5: alphaXivの初期設定例が読み取り系3 Toolと環境変数認証を扱い、alphaXiv専用実行経路を持たない。
+- [x] AC-443-6: `feed_list`と`feed_read`が設定済みRSS/Atom購読先を扱い、RSS 2.0・RSS 1.0・Atom 1.0を解析し、JSON配列の`RSS_FEED_URLS`から追加できる。
+- [x] AC-443-7: RSSのHTTPS、userinfo/秘密query、public IP、DNS rebinding、redirect、XML entity、応答byte上限を守る。
+- [x] AC-443-8: RSS Tool説明が方向性のあるConcern探索・idle時のテーマ調査・話題作りに使い、自由探索や一般検索に使わないことを示し、既存Web Toolとの役割を維持する。
+- [x] AC-443-9: MCP/RSSの成功結果が文字数上限・切り詰めsignalを持ち、run budgetと自然言語投影の境界を守る。
+- [x] AC-443-10: 関連Unit / Contract / Integration test、`tsc --noEmit`、`trace_check`、新しい文脈のレビュー、`spec-analyze change`が完了する。
+- [x] AC-443-11: 秘密値が設定・log・監査・モデル結果へ出ないことをtestで確認する。
+- [x] AC-443-12: 実装前に設計文書の要件・設計を満たす範囲だけを変更し、設計の範囲外や新しい利用場面を追加していない。
 
 ## Tests
 
@@ -73,3 +73,16 @@ Issue 441でMCP接続とRSS購読Toolの詳細設計（DD-05）を、Issue 442�
 - FR-133、AC-42: RSS 2.0/RSS 1.0（RDF）/Atom 1.0、購読先設定、URL/redirect/DNS/XML/byte上限、自動Eventなし、Tool説明の利用場面をUnit / Integrationで確認する。
 - FR-33、FR-34、FR-35、FR-37、FR-114: 既存ToolRegistryとの契約、説明・schema、入力検証、予算、冪等性、自然言語結果投影、監査を確認する。
 - NFR-4、NFR-5、NFR-13: 登録上限・Context予算、Run deadline・call上限、秘密情報の非表示を確認する。
+
+### 完了記録
+
+- 実装: 汎用Streamable HTTP MCP Client（initialize / tools/list cursor pagination / tools/call / session / empty ClientCapabilities / capability境界 / timeout / byte上限 / JSON-RPC再帰を含む）、descriptor JCS+NFC SHA-256承認・allowlist・安定alias、`config/mcp-servers.yaml` のserver単位隔離、MCP結果の既存ToolRegistry登録・redaction・Experience Integration・監査を追加した。
+- alphaXivの初期設定例は `config/mcp-servers.yaml` に3つの読み取りTool（discover_papers / lookup_paper / get_paper_content）と `ALPHAXIV_API_KEY` 参照を置いた。実credentialがないためdescriptor hashはゼロのplaceholderで、未承認Toolは登録されない。`ALPHAXIV_API_KEY` 設定後にlogの `observedDescriptorSha256` を確認して置き換えるまで有効にならない。
+- RSS/Atom: `feed_list` / `feed_read`、RSS 2.0・RSS 1.0 RDF・Atom 1.0、`.env.sample` のHacker News / はてなブックマーク初期設定、JSON配列設定、不正URLの個別除外、HTTPS・userinfo・秘密query・public IP・DNS pin・同一origin HTTPS redirect・XML構文/entity・応答byte上限を追加した。RSSは通常ToolでEvent/Memoryを自動作成しない。
+- 結果上限: MCP/RSS共通のRun予算 `ModelResultBudget` を追加し、切り詰めsignal（originalCharacters / omittedCharacters / sha256）を実モデル結果と同予算へ含めた。予算残量がsignalにも満たない場合は取得前に `LIMIT_EXCEEDED` にし、rawは監査へ保存される。同一Runの並行呼び出しは `ModelResultBudget.exclusive` で直列化した。
+- 統合: `createBotComposition` は起動時にMCP discoveryをawaitし、base tools・RSS tools・MCP toolsをひとつの `ToolRegistry` に登録する。RSSはMCPではなく通常Tool、MCPはalphaXiv固有経路を持たない。
+- テスト: `tests/unit/mcp-tools.test.ts`（14）、`tests/unit/feed-tools.test.ts`（9）、`tests/unit/config-lifecycle.test.ts`（23）、`tests/contract/mcp-rss-tool-contract.test.ts`（1）、`tests/integration/mcp-rss-composition.test.ts`（1）、`tests/system/mcp-rss-tool-loop.test.ts`（1）。MCPはUnit / Contract / Integration / System、RSSはUnit / Contract / Integration / Systemで確認した。
+- 検証（最終HEAD）: `npx tsc --noEmit` 成功。Unit全suiteは76 file中1 fileのみ失敗、561 test中558 passed / 3 failed。3件はmain 29387097由来の既存 `tests/unit/agent-core-procedure.test.ts` 失敗で、基準main b75b7604でも再現した。System全suite 16 file・92 passed、Integration全suite 22 file・174 passed、Evaluation 3 file・10 passed。`trace_check` はERROR 0 / WARN 0 / INFO 48、`git diff --check` 成功。新規・変更ファイルのeslintは既存の`bot-composition.ts` `substrateViewRef` prefer-const以外にerrorなし（既存mainでも同じ）。
+- レビュー: `docs/work/reviews/2026-12-30-443.md`。独立レビューとspec-analyzeを複数回行い、未解決のCRITICAL/HIGH/MEDIUMは順次実装で解消した。最終の並行budget修正後、subagent再実行はACCOUNT_QUOTAで不可だったため、同じ指摘に対するfocused test・full unit/system/integration・ttsc・trace_checkをleadが再実行して確認した。
+- 分析記録: `docs/work/analyze/2026-12-30-443-change.md`（最終状態: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。最終直列化修正はquotaのため独立再実行ではなくlead検証）。
+- マージ: このIssueの完了後にmainへ `--no-ff` mergeする。
