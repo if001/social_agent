@@ -727,6 +727,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
   - Conversation Tree / Idle Gate / 親不明root
   - HTML shellがページ名、ナビゲーション、ルーター関数、主要ヘルパーを含むことの確認
   - summary helperの定義
+  - Relationshipのsubject・aspect別表示、aspect別の根拠Event、Selfとの共通field helper
   - Findings read API
 - `tests/unit/debug-ui-usability.test.ts`
   - Timelineの検索・status・期間・異常のみフィルタ
@@ -736,7 +737,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
   - Tool / Reflectionのraw I/O非表示
 - `tests/unit/debug-ui-person-knowing-profile.test.ts` / `tests/integration/debug-ui-repository.test.ts`
   - PersonKnowingProfileの表示とrepositoryの読取り契約
-  - 前期間metrics、関連Event、State provenance、Relationshipのaspect表示、Findings
+  - 前期間metrics、関連Event、State provenance、Relationshipのaspect read model、Findings
 - `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
   - Conversation TreeのCT-1〜CT-11
   - message_relations / conversation_messages / message_processingのjoin

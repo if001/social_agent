@@ -93,6 +93,7 @@ describeDatabase("Debug UI repository", () => {
     expect(multiModels[0]?.aspects.map(({ aspect }) => aspect)).toEqual(["character", "values"]);
     expect(multiModels[0]?.aspects.find(({ aspect }) => aspect === "values")?.evidenceEventIds).toEqual(["debug-multi-values-event"]);
     expect(multiModels[0]?.aspects.find(({ aspect }) => aspect === "character")?.evidenceEventIds).toEqual([]);
+    expect(relationships.map(({ subjectId }) => subjectId)).not.toContain("debug-no-model");
   });
 
   it("NFR-12: exposes current active/residual Emotion episodes in the state overview", async () => {
