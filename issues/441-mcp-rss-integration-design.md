@@ -99,10 +99,10 @@ requires: agent
 
 - [ ] AC-441-1: DD-05がMCP Serverを設定で追加できる汎用Client構造、起動時discoveryと期限、cursor pagination、allowlistと承認descriptor hash（JCS正規化）、決定論的なmodel-facing alias、discoveryの応答・Tool数上限、失敗時の扱いを定めている。
 - [ ] AC-441-2: DD-05がMCP Toolも既存ToolRegistryのschema検証、権限、予算、timeout、中断、冪等性、FR-114の自然言語結果投影、Experience Integration、監査に従い、standard成功結果とcontent-readをadapterで必ず文字数上限内にし、切り詰めsignalを付けることを定めている。
-- [ ] AC-441-3: DD-05がMCP prompt/resource、sampling、elicitation、roots、write Toolを初期の対象外とし、Client capabilityを宣言せずServerからの要求を拒否する境界を定めている。
+- [ ] AC-441-3: DD-05がMCP prompt/resource、sampling、elicitation、roots、write Toolを初期の対象外とし、ClientCapabilitiesを空objectとし、Serverが広告したtools capabilityだけを確認し、Serverからの要求を拒否する境界を定めている。
 - [ ] AC-441-4: DD-05がalphaXivを最初のMCP接続先とし、読み取り系Toolだけの初期許可Tool、承認descriptor hash、APIキーの環境変数参照、alphaXiv固有実装を持たないことを定めている。
 - [ ] AC-441-5: DD-05がRSS/Atomを通常の読み取りToolとし、既存`web_list`/`web_page`/Web Archiveとの役割分担を定めている。
-- [ ] AC-441-6: DD-05がHacker Newsとはてなブックマークを初期購読先とし、`RSS_FEED_URLS`で購読先を追加できること、許可済みHTTPS購読先だけを読み、userinfo・秘密queryを拒否し、public IP検証・redirect・XML entityを検証し、フィード取得だけを契機に自動入力・自動Event化しないことを定めている。
+- [ ] AC-441-6: DD-05がHacker Newsとはてなブックマークを初期購読先とし、`RSS_FEED_URLS`のlosslessなJSON配列で購読先を追加できること、許可済みHTTPS購読先だけを読み、userinfo・秘密queryを拒否し、public IP検証・redirect・XML entity・応答byte上限を検証し、フィード取得だけを契機に自動入力・自動Event化しないことを定めている。
 - [ ] AC-441-7: `ARCHITECTURE.md`からDD-05へ参照があり、`DOCUMENTATION_PLAN.md`の詳細設計一覧にDD-05がある。
 - [ ] AC-441-8: 今回のIssueは文書だけを変更し、実装コード・設定ファイル・`.env.sample`を変更していない。
 - [ ] AC-441-9: `trace_check`のERRORが0で、FR-132/133未テストのWARNだけが新規要件に由来すること、新しい文脈のレビューと`spec-analyze change`でCRITICAL/HIGHがない。

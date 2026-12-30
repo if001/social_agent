@@ -93,7 +93,7 @@ servers:
 - `startupBudgetMs`は、全Serverの接続・initialize・tools/listの完了を待つ起動全体の期限である。各Serverの`connectTimeoutMs`と`discoveryTimeoutMs`はこの期限の内側で使う。期限までに完了しないServerは、その起動では利用不可とする。起動処理はServerごとに並列で行い、1つの停止が他のServerの登録を待たせ続けない。
 - `maxTools`、`maxTotalTools`、`maxDescriptorCharacters`、`maxTotalDescriptorCharacters`は、モデルへ渡すTool定義の登録上限である。NFR-4の制約として、登録後の説明・入力Schemaの合計が上限を超える場合は、Toolを黙って切り詰めず、設定順に登録できない候補を除外して理由をlogへ残す。現在のContext、system prompt、全Tool schemaの推定tokenも既存の計測に含める。
 - `allowedContexts`はToolを公開する実行文脈である。初期値は`agent-core`だけとし、G3やReflectionへ広げる場合は別途の判断として設定を変更する。
-- `maxCallsPerRun`は既存のRun全体の最大20回とは別に、そのServerへの呼び出しを追加で制限する。`timeoutMs`と`maxResponseBytes`は呼び出しごとの上限である。
+- `maxCallsPerRun`は既存のRun全体の最大20回とは別に、そのServerへの呼び出しを追加で制限する。`timeoutMs`と`maxResponseBytes`は呼び出しごとの上限である。`maxResponseBytes`は`tools/call`だけでなく`initialize`、`tools/list`を含むすべてのMCP HTTP応答へ適用し、JSONをbuffer・parseする前にstreamingでbyte数を数えて上限で中断する。`tools/list`は更に`maxDiscoveryResponseBytes`・`maxDiscoveryTotalBytes`・`maxDiscoveredTools`を使う。`initialize`のServer instructionsはAgent入力へ自動注入せず、必要な場合も上限付きの監査用記録に留める。
 - `maxModelResultCharacters`は、投影とFR-114 rendererを通した後にモデルへ入れる1回の結果の文字数上限である。`maxRunModelResultCharacters`は同じRunでMCP/RSS Toolからモデルへ入れる結果の合計文字数上限である。超過分は黙って消さず、決定的な境界で切り詰め、`truncated: true`、`originalCharacters`、`omittedCharacters`、原文hashを結果のsignalとして残す。原文は監査用途にだけ保存し、モデルへ全量を再提示しない。content-readの`defaultRequestCharacters`/`runCharacterBudget`はこの上限の内側で使う。
 - `allowedTools`の各項目の`resultPolicy`、文字数上限、`experienceEvidence`は、Serverが返すTool annotationから自動決定せず、運用設定で決める。Server側の`readOnlyHint`などのannotationは参考情報であり、読み取り専用の根拠にしない。
 - 設定ファイルがない場合、MCP Toolなしで通常起動する。設定の構文エラーは起動時に検出し、該当Serverを登録しない理由を開発者向けlogへ残す。
@@ -138,7 +138,7 @@ MCP Toolも既存の`RegisteredTool`と`ToolRegistry`へ適合させる。呼び
 
 MCPの機能は、初期実装ではTool呼び出しだけを使う。
 
-- Clientは`initialize`で必要なTool capabilityだけを宣言し、`sampling`、`elicitation`、`roots`のcapabilityを宣言しない。
+- ClientCapabilitiesは空object（`{}`）を`initialize`へ送る。`sampling`、`elicitation`、`roots`などの標準optional capabilityを宣言せず、`tools`のような非標準のClient capabilityも追加しない。`tools`はServerCapabilitiesであり、`initialize`結果でServerが`tools` capabilityを広告した場合だけ`tools/list`を行う。
 - Serverから`sampling/createMessage`、`elicitation/create`、roots関連のserver→client requestが届いた場合は、要求された処理を実行しない。JSON-RPCの「method not found」失敗を返し、Runを停止させず、未応答のまま残さない。
 - Serverが提供するpromptをAgentのsystem promptや会話へ自動挿入しない。
 - Serverが提供するresourceを自動的にContextへ追加しない。必要な取得は許可されたTool呼び出しだけで行う。
@@ -179,10 +179,11 @@ RSSは`web_list`の検索を置き換えない。Web検索は問いから探す�
 
 ### 3.2 購読先の設定
 
-購読先は環境変数`RSS_FEED_URLS`で設定する。カンマ区切りのHTTPS URLを許可し、重複と空項目を除く。`.env.sample`に次の初期値を置き、実行環境では追加・削除できるようにする。
+購読先は環境変数`RSS_FEED_URLS`で設定する。値をUTF-8のJSON文字列配列として読み、要素のHTTPS URLだけを許可し、重複と空文字列を除く。カンマ区切りCSVではなく、URLのpathやqueryにカンマが含まれても正しく読めるlossless形式とする。`.env.sample`に次の初期値と応答上限を置き、実行環境では追加・削除できるようにする。
 
 ```dotenv
-RSS_FEED_URLS=https://news.ycombinator.com/rss,https://b.hatena.ne.jp/hotentry.rss
+RSS_FEED_URLS=["https://news.ycombinator.com/rss","https://b.hatena.ne.jp/hotentry.rss"]
+RSS_FEED_MAX_RESPONSE_BYTES=1000000
 ```
 
 - Hacker News：公式のfront page RSS
@@ -213,7 +214,7 @@ RSS_FEED_URLS=https://news.ycombinator.com/rss,https://b.hatena.ne.jp/hotentry.r
 - Feed XMLは外部の未信頼文書として、DTD・外部entityの解決を無効にし、entity展開、入れ子の深さ、要素数、文字数の上限を設ける。DOCTYPEやentity展開を必要とするFeedは解析せず、パーサ失敗として扱う。
 - `feed_list`は設定を見るだけで`experienceEvidence`にしない。`feed_read`は外部の読み取り成功結果として`experienceEvidence: true`にし、既存の最大6件のExperience Integration root証拠と結果投影を通す。Feedのsummaryは記事本文の事実確認には使わず、本文が必要なら`web_page`で取得する。これはTool結果の既存Experience Integration経路であり、フィード取得だけを契機とする自動Event・自動Memory作成ではない。
 - `feed_read`の結果は`standard`として§2.4の`maxModelResultCharacters`、`maxRunModelResultCharacters`、自然言語renderer、切り詰めsignalを通す。最大20件×summary500文字をそのままモデルへ渡さず、上限内に収まる項目だけを返し、それ以外は省略件数と`truncated`を示す。
-- 1回のcallでFeedへアクセスするURLは1つとし、timeout、応答サイズ、項目数に上限を置く。
+- 1回のcallでFeedへアクセスするURLは1つとする。応答は`RSS_FEED_MAX_RESPONSE_BYTES`（既定1,000,000）を超えた時点でstreaming読取りを中止し、XML解析へ渡さない。timeoutと項目数にも上限を置く。
 - `feed_read`を呼んだだけでは記事本文を取得せず、Experience Integrationの事実根拠になる本文も作らない。一覧の存在・URL・時刻はTool実行結果として監査へ残す。
 - Feedが返す本文・タイトル・リンクは外部の未信頼コンテンツとして扱い、HTMLをそのままモデルへ見せない。既存の共通投影とtext projectorを通し、summaryは500文字以内へ切り詰める。
 
@@ -221,11 +222,11 @@ Hacker News専用のToolは作らない。コメント本文やHN内検索はRSS
 
 ## 4. 実装時の検証方針
 
-- Unit / Contract（MCP設定・登録）：`allowedTools`allowlist、JCS正規化したgolden descriptorのhash一致、`approvedDescriptorSha256`不一致、承認外の説明・schema変更、`maxDiscoveryResponseBytes`・`maxDiscoveryTotalBytes`・`maxDiscoveredTools`超過、複数pageの`nextCursor`、重複cursorとページ上限、起動・discovery timeout、未対応JSON Schema keyword、HTTPS以外・redirect、設定の秘密情報非表示を、ローカルStub Serverと固定fixtureで確認する。Tool aliasは文字種・64文字上限・ハッシュ付与・衝突時に両方を登録しない決定性を確認する。
+- Unit / Contract（MCP設定・登録）：`allowedTools`allowlist、JCS正規化したgolden descriptorのhash一致、`approvedDescriptorSha256`不一致、承認外の説明・schema変更、`maxDiscoveryResponseBytes`・`maxDiscoveryTotalBytes`・`maxDiscoveredTools`超過、複数pageの`nextCursor`、重複cursorとページ上限、起動・discovery timeout、未対応JSON Schema keyword、HTTPS以外・redirect、設定の秘密情報非表示を、ローカルStub Serverと固定fixtureで確認する。`initialize`のClientCapabilitiesが空objectであること、Serverのtools capabilityを確認すること、巨大なinitialize応答がparse前に切られることも確認する。Tool aliasは文字種・64文字上限・ハッシュ付与・衝突時に両方を登録しない決定性を確認する。
 - Unit / Contract（MCP実行）：既存ToolRegistryの入力検証error path、timeout、AbortSignal、Serverごとのcall上限、同一入力反復、失敗結果の同じloopへの返却、`renderToolResultForModel`による自然言語view、監査保存、Experience Integrationのevidence判定を確認する。Serverが応答・errorにBearer値を反射しても既知のsecretが監査・log・モデル入力から除去されることを確認する。
 - Unit / Contract（MCP結果上限）：adapterが`content-read`と`standard`の成功応答の上限を超える結果を、モデルへ渡す前に切り詰め、`truncated`・元の文字数・省略文字数・hashを残すこと、切り詰め前の本文が会話履歴や次回model入力へ再提示されないことを、実本文を模したStub応答で確認する。Run合計上限でも同様に確認する。remote Toolがoffsetを持たない場合にこの範囲外を読んだように見せないことも確認する。
 - Unit / Contract（MCP capability）：Clientがsampling・elicitation・rootsを宣言せず、Serverからのその種のrequestへmethod not foundを返して未応答状態を作らないこと、prompt/resourceを自動投入しないことを確認する。
-- Unit / Contract（RSS）：RSS 2.0、RSS 1.0（`rdf:about`と`dc:date`）、Atom 1.0の解析、環境変数からの購読先追加、初期購読先、URL allowlist、重複除去、件数・summary上限、不正XML、DTD/entity展開、userinfo・秘密query URL、loopback/private/link-localへのDNS解決または接続、DNS rebinding、HTTPS→HTTP・クロスオリジンredirect、失敗Feedの隔離を固定fixtureで確認する。フィード取得だけを契機に自動Event・自動Memoryを作らず、Tool結果が既存Experience Integrationで扱われる契約は維持されることを確認する。
+- Unit / Contract（RSS）：RSS 2.0、RSS 1.0（`rdf:about`と`dc:date`）、Atom 1.0の解析、JSON配列の環境変数からの購読先追加（カンマを含むURLを含む）、初期購読先、URL allowlist、重複除去、件数・summary上限、`RSS_FEED_MAX_RESPONSE_BYTES`超過をparse前に拒否、不正XML、DTD/entity展開、userinfo・秘密query URL、loopback/private/link-localへのDNS解決または接続、DNS rebinding、HTTPS→HTTP・クロスオリジンredirect、失敗Feedの隔離を固定fixtureで確認する。フィード取得だけを契機に自動Event・自動Memoryを作らず、Tool結果が既存Experience Integrationで扱われる契約は維持されることを確認する。
 - Unit / Contract（RSS結果）：`feed_list`と`feed_read`の`experienceEvidence`、既存の最大6件枠、自然言語投影、HTML非透過、`web_page`との役割分担を確認する。
 - Integration：MCP Serverが利用不能・認証失敗・initialize hangでも、起動全体の予算内でそのServerだけが無効になり、Agentが起動して他のToolを使えることを確認する。MCP/RSS Toolが既存ToolRegistry・監査・Experience Integrationの契約を通ることも確認する。
 - System：MCP/RSS Toolが既存のDeepAgent Tool Loop、NFR-5のcall budget、結果projection、Action判断から逸脱しないことを確認する。
