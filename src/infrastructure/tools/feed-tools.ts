@@ -117,6 +117,8 @@ function validateXmlStructure(xml: string): void {
     }
   }
   if (stack.length !== 0) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+  const textOutsideCdata = withoutCdata.replace(/<\s*\/?\s*[^\s/>]+(?:\s[^<>]*?)?\/?\s*>/gu, "");
+  if (textOutsideCdata.includes("<") || /&(?!(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);)/iu.test(textOutsideCdata)) throw new DomainError("VALIDATION", "Feed XML has malformed text or an entity");
 }
 
 export function parseFeedDocument(xmlInput: string, feedUrl: string, maxItems = 20): ParsedFeed {
@@ -143,56 +145,92 @@ export function parseFeedDocument(xmlInput: string, feedUrl: string, maxItems = 
 }
 
 /** True only for a globally routable address (loopback, private, link-local, multicast and documentation ranges are rejected). */
-export function isPublicFeedAddress(address: string): boolean {
-  const value = address.toLowerCase();
-  const family = isIP(value);
-  if (family === 4) {
-    const [a = 0, b = 0, c = 0] = value.split(".").map(Number);
-    if (a === 0 || a === 10 || a === 127) return false;
-    if (a === 100 && b >= 64 && b <= 127) return false;
-    if (a === 169 && b === 254) return false;
-    if (a === 172 && b >= 16 && b <= 31) return false;
-    if (a === 192 && b === 168) return false;
-    if (a === 192 && b === 0 && c === 0) return false;
-    if (a === 192 && b === 0 && c === 2) return false;
-    if (a === 198 && (b === 18 || b === 19)) return false;
-    if (a === 198 && b === 51 && c === 100) return false;
-    if (a === 203 && b === 0 && c === 113) return false;
-    return a >= 1 && a <= 223 && !(a === 224 || a >= 240);
-  }
-  if (family === 6) {
-    if (value === "::" || value === "::1") return false;
-    if (value.startsWith("::ffff:")) return isPublicFeedAddress(value.slice(7));
-    if (/^(?:f[cd]|fe[89ab]|ff)/u.test(value)) return false;
-    const first = Number.parseInt(value.split(":")[0] ?? "", 16);
-    if (Number.isNaN(first) || first < 0x2000 || first > 0x3fff) return false;
-    if (value.startsWith("2001:db8:")) return false;
-    return true;
-  }
-  return false;
+function ipv4Public(words: readonly number[]): boolean {
+  const [a = 0, b = 0, c = 0] = words;
+  if (a === 0 || a === 10 || a === 127) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 192 && b === 0 && c === 0) return false;
+  if (a === 192 && b === 0 && c === 2) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return a >= 1 && a <= 223 && !(a === 224 || a >= 240);
 }
 
+function ipv6Words(value: string): readonly number[] | undefined {
+  let address = value.toLowerCase();
+  if (address.includes("%")) return undefined;
+  if (address.includes(".")) {
+    const separator = address.lastIndexOf(":");
+    const ipv4 = address.slice(separator + 1).split(".").map(Number);
+    if (separator < 0 || ipv4.length !== 4 || ipv4.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return undefined;
+    const [a = 0, b = 0, c = 0, d = 0] = ipv4;
+    address = `${address.slice(0, separator + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = address.split("::");
+  if (halves.length > 2) return undefined;
+  const left = halves[0] === "" ? [] : halves[0]?.split(":") ?? [];
+  const right = halves.length === 2 && halves[1] !== "" ? halves[1]?.split(":") ?? [] : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return undefined;
+  const parts = [...left, ...Array<string>(halves.length === 2 ? missing : 0).fill("0"), ...right];
+  const words = parts.map((part) => /^[0-9a-f]{1,4}$/u.test(part) ? Number.parseInt(part, 16) : Number.NaN);
+  return words.length === 8 && words.every(Number.isFinite) ? words : undefined;
+}
+
+/** True only for a globally routable address (loopback, private, link-local, multicast, transition and documentation ranges are rejected). */
+export function isPublicFeedAddress(address: string): boolean {
+  const value = address.trim().replace(/^\[|\]$/gu, "").toLowerCase();
+  const family = isIP(value);
+  if (family === 4) return ipv4Public(value.split(".").map(Number));
+  if (family !== 6) return false;
+  const words = ipv6Words(value);
+  if (words === undefined) return false;
+  const [first = 0, second = 0, third = 0, fourth = 0, fifth = 0, sixth = 0, seventh = 0, eighth = 0] = words;
+  if (first === 0 && second === 0 && third === 0 && fourth === 0 && fifth === 0) {
+    if (sixth === 0 && seventh === 0 && (eighth === 0 || eighth === 1)) return false;
+    if (sixth === 0xffff) return ipv4Public([seventh >> 8, seventh & 0xff, eighth >> 8, eighth & 0xff]);
+    return false;
+  }
+  if ((first & 0xfe00) === 0xfc00) return false;
+  if ((first & 0xffc0) === 0xfe80) return false;
+  if ((first & 0xff00) === 0xff00) return false;
+  if (first === 0x2002) return false;
+  if (first === 0x2001 && (second === 0 || second === 0x0db8)) return false;
+  return (first & 0xe000) === 0x2000;
+}
+
+
 async function resolvePublicAddresses(hostname: string) {
-  if (isIP(hostname) !== 0) {
-    if (!isPublicFeedAddress(hostname)) throw new DomainError("VALIDATION", "Feed host is not a public address");
-    return [{ address: hostname, family: isIP(hostname) }];
+  const host = hostname.replace(/^\[|\]$/gu, "");
+  if (isIP(host) !== 0) {
+    if (!isPublicFeedAddress(host)) throw new DomainError("VALIDATION", "Feed host is not a public address");
+    return [{ address: host, family: isIP(host) }];
   }
   let addresses: readonly { address: string; family: number }[];
-  try { addresses = await dnsLookup(hostname, { all: true, verbatim: true }); }
+  try { addresses = await dnsLookup(host, { all: true, verbatim: true }); }
   catch (error) { throw new DomainError("EXTERNAL", "Feed host could not be resolved", { cause: error }); }
   if (addresses.length === 0 || addresses.some(({ address }) => !isPublicFeedAddress(address))) throw new DomainError("VALIDATION", "Feed host resolves to a non-public address");
   return addresses;
 }
 
-/** Default transport pins the DNS-resolved public address and reads at most maxBytes from the response stream. */
-export async function fetchFeedTransport(url: URL, signal: AbortSignal, maxBytes: number): Promise<FeedTransportResponse> {
-  const addresses = await resolvePublicAddresses(url.hostname);
+/** The actual socket connects to these already-validated addresses; DNS cannot be re-resolved by the request library. */
+export function pinnedFeedLookup(addresses: readonly { readonly address: string; readonly family: number }[]): LookupFunction {
   const primary = addresses.find(({ family }) => family === 4) ?? addresses[0];
   if (primary === undefined) throw new DomainError("EXTERNAL", "Feed host has no address");
-  const lookupFunction = ((hostname: string, options: unknown, callback: (...args: unknown[]) => void) => {
+  return ((hostname: string, options: unknown, callback: (...args: unknown[]) => void) => {
     if (typeof options === "object" && options !== null && "all" in options && (options as { all?: unknown }).all === true) callback(null, addresses.map(({ address, family }) => ({ address, family })));
     else callback(null, primary.address, primary.family);
   }) as unknown as LookupFunction;
+}
+
+/** Default transport pins the DNS-resolved public address and reads at most maxBytes from the response stream. */
+export async function fetchFeedTransport(url: URL, signal: AbortSignal, maxBytes: number): Promise<FeedTransportResponse> {
+  const addresses = await resolvePublicAddresses(url.hostname);
+  const lookupFunction = pinnedFeedLookup(addresses);
   return await new Promise<FeedTransportResponse>((resolve, reject) => {
     let settled = false;
     const fail = (error: unknown) => { if (settled) return; settled = true; const reason = signal.aborted ? new DomainError(signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? "TIMEOUT" : "ABORTED", "Feed request was aborted", { cause: error }) : error instanceof DomainError ? error : new DomainError("EXTERNAL", "Feed request failed", { cause: error }); reject(reason); };
@@ -234,6 +272,7 @@ async function loadFeed(source: URL, transport: FeedTransport, signal: AbortSign
       let next: URL;
       try { next = new URL(response.location, current); } catch { throw new DomainError("VALIDATION", "Feed redirect URL is invalid"); }
       if (next.protocol !== "https:" || next.origin !== allowedOrigin || next.username !== "" || next.password !== "") throw new DomainError("VALIDATION", "Feed redirect is outside the configured HTTPS origin");
+      try { validateRssFeedUrl(next.href); } catch { throw new DomainError("VALIDATION", "Feed redirect URL failed the configured feed URL policy"); }
       current = next;
       continue;
     }
@@ -268,7 +307,7 @@ export function createFeedTools(options: FeedToolOptions): readonly RegisteredTo
   const toolResult = (raw: unknown, runId: string) => boundToolResult(raw, runId, maxModelResultCharacters, resultBudget);
   const list: RegisteredTool = {
     name: "feed_list",
-    description: "設定済みのRSS/Atom購読先一覧を返す。方向性が決まっているConcernの探索、idle Eventでのテーマが定まったニュース調査、会話の話題作りで、どの購読先を見るか選ぶために使う。方向性のない自由探索や一般検索には使わない。",
+    description: "設定済みのRSS/Atom購読先一覧を返す。方向性が決まっているConcernの探索、idle Eventでのテーマが定まったニュース調査、会話の話題作りで、どの購読先を見るか選ぶために使う。方向性のない自由探索や一般検索、記事本文の取得には使わない。検索はweb_list、本文の取得・保存はweb_pageを使う。",
     schema: z.object({}).strict(),
     resultPolicy: { kind: "standard", modelView: (value: unknown) => modelView(value) },
     experienceEvidence: false,

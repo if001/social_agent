@@ -48,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function jsonRpcResponseFromText(text: string, contentType: string, id: number): unknown {
+function jsonRpcMessagesFromText(text: string, contentType: string): unknown[] {
   const candidates: unknown[] = [];
   if (contentType.toLowerCase().includes("text/event-stream")) {
     for (const block of text.split(/\r?\n\r?\n/u)) {
@@ -65,14 +65,7 @@ function jsonRpcResponseFromText(text: string, contentType: string, id: number):
       if (Array.isArray(parsed)) { for (const item of parsed) candidates.push(item as unknown); } else candidates.push(parsed);
     } catch (error) { throw new DomainError("VALIDATION", "MCP returned invalid JSON", { cause: error }); }
   }
-  const matching = candidates.find((candidate) => isRecord(candidate) && candidate.id === id);
-  if (!isRecord(matching)) throw new DomainError("VALIDATION", "MCP response did not contain the JSON-RPC response");
-  if (isRecord(matching.error)) {
-    const message = typeof matching.error.message === "string" ? matching.error.message : "MCP request failed";
-    throw new DomainError("EXTERNAL", message.slice(0, 500));
-  }
-  if (!("result" in matching)) throw new DomainError("VALIDATION", "MCP response did not contain a result");
-  return matching.result;
+  return candidates;
 }
 
 /**
@@ -144,7 +137,22 @@ export class McpClient {
     this.#nextId += 1;
     const response = await this.#post({ jsonrpc: "2.0", id, method, params }, signal, timeoutMs, maxBytes);
     if (response.status === 202 || response.status === 204 || response.text.trim() === "") throw new DomainError("VALIDATION", `MCP ${method} returned no response`);
-    try { return { result: jsonRpcResponseFromText(response.text, response.contentType, id), bytes: response.bytes }; }
+    try {
+      const messages = jsonRpcMessagesFromText(response.text, response.contentType);
+      const serverRequests = messages.filter((candidate) => isRecord(candidate) && typeof candidate.method === "string" && candidate.id !== undefined);
+      for (const request of serverRequests) {
+        const requestRecord = request as Record<string, unknown>;
+        await this.#post({ jsonrpc: "2.0", id: requestRecord.id, error: { code: -32601, message: "Method not found" } }, signal, timeoutMs, maxBytes);
+      }
+      const matching = messages.find((candidate) => isRecord(candidate) && candidate.id === id && !("method" in candidate));
+      if (!isRecord(matching)) throw new DomainError("VALIDATION", "MCP response did not contain the JSON-RPC response");
+      if (isRecord(matching.error)) {
+        const message = typeof matching.error.message === "string" ? matching.error.message : "MCP request failed";
+        throw new DomainError("EXTERNAL", message.slice(0, 500));
+      }
+      if (!("result" in matching)) throw new DomainError("VALIDATION", "MCP response did not contain a result");
+      return { result: matching.result, bytes: response.bytes };
+    }
     catch (error) { if (error instanceof DomainError && error.code === "EXTERNAL") throw new DomainError("EXTERNAL", this.#safeMessage(error.message)); throw error; }
   }
 
@@ -175,7 +183,8 @@ export class McpClient {
       if (seenTools > limits.maxTools) throw new DomainError("LIMIT_EXCEEDED", "MCP tools/list Tool limit reached");
       for (const candidate of parsed.data.tools) {
         const tool = z.object({ name: z.string().min(1).max(128), description: z.string().min(1), inputSchema: z.record(z.string(), z.unknown()) }).loose().safeParse(candidate);
-        if (tool.success) tools.push({ name: tool.data.name, description: tool.data.description, inputSchema: tool.data.inputSchema });
+        if (!tool.success) throw new DomainError("VALIDATION", "MCP tools/list contained an invalid tool descriptor", { cause: tool.error });
+        tools.push({ name: tool.data.name, description: tool.data.description, inputSchema: tool.data.inputSchema });
       }
       const next = parsed.data.nextCursor;
       if (next === undefined || next === "") return tools;
@@ -189,8 +198,14 @@ export class McpClient {
     const unpack = (value: unknown): McpCallResult => {
       if (!isRecord(value)) throw new DomainError("VALIDATION", "MCP tools/call result is invalid");
       if (value.isError === true) throw new DomainError("EXTERNAL", "MCP tool reported an error");
-      const content = Array.isArray(value.content) ? value.content : [];
-      const text = content.flatMap((item) => isRecord(item) && item.type === "text" && typeof item.text === "string" ? [item.text] : []).join("\n");
+      if (!Array.isArray(value.content)) throw new DomainError("VALIDATION", "MCP tools/call result content must be an array");
+      const content = value.content;
+      const text = content.flatMap((item) => {
+        if (!isRecord(item) || typeof item.type !== "string") throw new DomainError("VALIDATION", "MCP tools/call content item is invalid");
+        if (item.type !== "text") return [];
+        if (typeof item.text !== "string") throw new DomainError("VALIDATION", "MCP tools/call text content is invalid");
+        return [item.text];
+      }).join("\n");
       return { text, ...(value.structuredContent === undefined ? {} : { structuredContent: value.structuredContent }) };
     };
     return unpack(response.result);

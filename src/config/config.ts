@@ -164,9 +164,10 @@ export async function loadConfig(options: { readonly cwd?: string; readonly envi
   const sample = await readEnvironmentFile(resolve(cwd, ".env.sample"));
   const local = await readEnvironmentFile(resolve(cwd, ".env"));
   const processFile = options.environmentFile === undefined ? {} : await readEnvironmentFile(resolve(cwd, options.environmentFile));
-  const value = ConfigSchema.parse({ ...sample, ...local, ...processFile, ...(options.environment ?? process.env) });
+  const mergedEnvironment = { ...sample, ...local, ...processFile, ...(options.environment ?? process.env) };
+  const value = ConfigSchema.parse(mergedEnvironment);
   const rssFeedUrls = parseRssFeedUrls(value.RSS_FEED_URLS);
-  const mcp = await loadMcpServersFile(resolve(cwd, "config", "mcp-servers.yaml"), options.environment ?? process.env);
+  const mcp = await loadMcpServersFile(resolve(cwd, "config", "mcp-servers.yaml"), mergedEnvironment);
   const configuredPersonaPath = value.BOT_PERSONA_FILE === undefined ? undefined : resolve(cwd, value.BOT_PERSONA_FILE);
   const conventionalPersonaPath = resolve(cwd, "config", "personas", `${value.BOT_ID}.yaml`);
   let persona: BotPersona | undefined;

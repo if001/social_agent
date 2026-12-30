@@ -52,11 +52,8 @@ const McpServersFileSchema = z.object({
   maxRunModelResultCharacters: NonNegativeInteger.default(6_000),
   maxTotalTools: PositiveInteger.default(16),
   maxTotalDescriptorCharacters: NonNegativeInteger.default(16_000),
-  servers: z.array(McpServerSchema).default([])
-}).strict().superRefine((value, context) => {
-  if (new Set(value.servers.map((server) => server.id)).size !== value.servers.length) context.addIssue({ code: "custom", path: ["servers"], message: "server ids must be unique" });
-  if (value.servers.reduce((sum, server) => sum + server.allowedTools.length, 0) > value.maxTotalTools) context.addIssue({ code: "custom", path: ["servers"], message: "configured MCP tools exceed maxTotalTools" });
-});
+  servers: z.array(z.unknown()).default([])
+}).strict();
 
 export type McpServerFileConfig = z.infer<typeof McpServerSchema>;
 export type McpServerConfig = Omit<McpServerFileConfig, "auth"> & { readonly authorizationToken?: string };
@@ -66,26 +63,57 @@ export type McpSettings = {
   readonly maxTotalTools: number;
   readonly maxTotalDescriptorCharacters: number;
   readonly servers: readonly McpServerConfig[];
+  /** Invalid entries are isolated and reported here instead of aborting Agent startup. */
+  readonly problems?: readonly string[];
 };
 
-const EMPTY_SETTINGS = McpServersFileSchema.parse({ version: 1 });
+const EMPTY_HEADER = McpServersFileSchema.parse({ version: 1 });
+function emptySettings(problem: string): McpSettings {
+  return {
+    startupBudgetMs: EMPTY_HEADER.startupBudgetMs,
+    maxRunModelResultCharacters: EMPTY_HEADER.maxRunModelResultCharacters,
+    maxTotalTools: EMPTY_HEADER.maxTotalTools,
+    maxTotalDescriptorCharacters: EMPTY_HEADER.maxTotalDescriptorCharacters,
+    servers: [],
+    problems: [problem]
+  };
+}
+
+function resolveServer(server: z.infer<typeof McpServerSchema>, environment: Readonly<Record<string, string | undefined>>): McpServerConfig {
+  const token = environment[server.auth.tokenEnvironmentVariable]?.trim();
+  const rest = Object.fromEntries(Object.entries(server).filter(([key]) => key !== "auth")) as Omit<McpServerFileConfig, "auth">;
+  return { ...rest, ...(token === undefined || token === "" ? {} : { authorizationToken: token }) };
+}
 
 export async function loadMcpServersFile(path: string, environment: Readonly<Record<string, string | undefined>>): Promise<McpSettings> {
-  let parsed: z.infer<typeof McpServersFileSchema>;
-  try { parsed = McpServersFileSchema.parse(parse(await readFile(path, "utf8"))); }
+  let text: string;
+  try { text = await readFile(path, "utf8"); }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") parsed = EMPTY_SETTINGS;
-    else throw error;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { startupBudgetMs: EMPTY_HEADER.startupBudgetMs, maxRunModelResultCharacters: EMPTY_HEADER.maxRunModelResultCharacters, maxTotalTools: EMPTY_HEADER.maxTotalTools, maxTotalDescriptorCharacters: EMPTY_HEADER.maxTotalDescriptorCharacters, servers: [], problems: [] };
+    return emptySettings("mcp_config_unreadable");
+  }
+  let document: unknown;
+  try { document = parse(text); } catch { return emptySettings("mcp_config_not_yaml"); }
+  const header = McpServersFileSchema.safeParse(document);
+  if (!header.success) return emptySettings("mcp_config_shape_invalid");
+  const problems: string[] = [];
+  const servers: McpServerConfig[] = [];
+  const ids = new Set<string>();
+  let totalTools = 0;
+  for (const [index, raw] of header.data.servers.entries()) {
+    const server = McpServerSchema.safeParse(raw);
+    if (!server.success) { problems.push(`servers[${String(index)}]: invalid_server_config`); continue; }
+    if (ids.has(server.data.id)) { problems.push(`servers[${String(index)}]: duplicate_server_id`); continue; }
+    if (totalTools + server.data.allowedTools.length > header.data.maxTotalTools) { problems.push(`servers[${String(index)}]: max_total_tools_exceeded`); continue; }
+    ids.add(server.data.id); totalTools += server.data.allowedTools.length;
+    servers.push(resolveServer(server.data, environment));
   }
   return {
-    startupBudgetMs: parsed.startupBudgetMs,
-    maxRunModelResultCharacters: parsed.maxRunModelResultCharacters,
-    maxTotalTools: parsed.maxTotalTools,
-    maxTotalDescriptorCharacters: parsed.maxTotalDescriptorCharacters,
-    servers: parsed.servers.map((server) => {
-      const token = environment[server.auth.tokenEnvironmentVariable]?.trim();
-      const rest = Object.fromEntries(Object.entries(server).filter(([key]) => key !== "auth")) as Omit<McpServerFileConfig, "auth">;
-      return { ...rest, ...(token === undefined || token === "" ? {} : { authorizationToken: token }) };
-    })
+    startupBudgetMs: header.data.startupBudgetMs,
+    maxRunModelResultCharacters: header.data.maxRunModelResultCharacters,
+    maxTotalTools: header.data.maxTotalTools,
+    maxTotalDescriptorCharacters: header.data.maxTotalDescriptorCharacters,
+    servers,
+    ...(problems.length === 0 ? {} : { problems })
   };
 }

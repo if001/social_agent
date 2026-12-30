@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ToolRegistry } from "../../src/application/tool-registry.js";
 import { loadMcpServersFile, type McpServerConfig, type McpSettings } from "../../src/config/mcp-servers.js";
-import { createMcpTools, jsonSchemaToZod, mcpDescriptorSha256, mcpToolAlias } from "../../src/infrastructure/tools/mcp-tools.js";
+import { createMcpTools, jsonSchemaToZod, mcpCanonicalJson, mcpDescriptorSha256, mcpToolAlias } from "../../src/infrastructure/tools/mcp-tools.js";
 import type { McpFetch } from "../../src/infrastructure/tools/mcp-client.js";
 import { ModelResultBudget } from "../../src/infrastructure/tools/model-result-budget.js";
 
@@ -90,6 +90,7 @@ describe("generic MCP tools", () => {
 
     const unsupported = { name: "search", description: "Search things", inputSchema: { type: "object", properties: { q: { type: "string", oneOf: [{ const: "a" }, { const: "b" }] } }, required: ["q"] } };
     expect(() => jsonSchemaToZod(unsupported.inputSchema)).toThrow("unsupported keyword: oneOf");
+    expect(() => jsonSchemaToZod({ type: "object", properties: {}, required: ["x"], additionalProperties: false })).toThrow("required names must exist in properties");
     const unsupportedServer = server({ allowedTools: [allowed(unsupported)] });
     const unsupportedFetcher: McpFetch = (_input, init) => {
       const request = rpcBody(init);
@@ -120,34 +121,100 @@ describe("generic MCP tools", () => {
     };
     const twoTools = makeFetcher([searchTool, lookupTool]);
     await expect(createMcpTools(settings([server({ maxDiscoveryResponseBytes: 20 })]), { fetcher: twoTools })).resolves.toEqual([]);
+    await expect(createMcpTools(settings([server()]), { fetcher: makeFetcher([searchTool], "same-cursor") })).resolves.toEqual([]);
+    await expect(createMcpTools(settings([server()]), { fetcher: () => Promise.resolve(new Response(null, { status: 302, headers: { location: "https://elsewhere.test/rpc" } })) })).resolves.toEqual([]);
     await expect(createMcpTools(settings([server({ maxDiscoveredTools: 1 })]), { fetcher: twoTools })).resolves.toEqual([]);
     await expect(createMcpTools(settings([server({ maxDiscoveryPages: 1 })]), { fetcher: makeFetcher([searchTool], "still-more") })).resolves.toEqual([]);
     await expect(createMcpTools(settings([server({ maxDescriptorCharacters: 10 })]), { fetcher: makeFetcher([searchTool]) })).resolves.toEqual([]);
     expect((await createMcpTools(settings([server()], { maxTotalTools: 1 }), { fetcher: twoTools })).map(({ name }) => name)).toEqual([mcpToolAlias("stub", "search")]);
+    const configOrder = server({ allowedTools: [allowed(lookupTool), allowed(searchTool)] });
+    expect((await createMcpTools(settings([configOrder], { maxTotalTools: 1 }), { fetcher: twoTools })).map(({ name }) => name)).toEqual([mcpToolAlias("stub", "lookup")]);
+    await expect(createMcpTools(settings([server()], { maxTotalDescriptorCharacters: 1 }), { fetcher: twoTools })).resolves.toEqual([]);
     await expect(createMcpTools(settings([server({ maxDiscoveryTotalBytes: 10 })]), { fetcher: makeFetcher([searchTool]) })).resolves.toEqual([]);
   });
 
-  it("FR-132, AC-41: tool calls use validated input, cap Run calls, redact reflected credentials, and expose evidence flags", async () => {
-    const original = mcpDescriptorSha256(searchTool);
-    const doc = mcpToolAlias("stub", "search");
+  it("FR-132, AC-41: answers server-to-client requests with method-not-found and rejects malformed discovery entries server-wide", async () => {
+    const requests: Record<string, unknown>[] = [];
+    const serverRequests = [
+      { jsonrpc: "2.0", id: "srv-1", method: "sampling/createMessage", params: {} },
+      { jsonrpc: "2.0", id: "srv-2", method: "elicitation/create", params: {} },
+      { jsonrpc: "2.0", id: "srv-3", method: "roots/list", params: {} }
+    ];
+    const fetcher: McpFetch = (_input, init) => {
+      if (typeof init?.body !== "string") throw new Error("expected a string request body");
+      const request = JSON.parse(init.body) as Record<string, unknown>; requests.push(request);
+      if (request.method === "initialize") {
+        const responses = [...serverRequests.map((item) => `data: ${JSON.stringify(item)}\n\n`), `data: ${JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: {} } })}\n\n`].join("");
+        return Promise.resolve(new Response(responses, { status: 200, headers: { "content-type": "text/event-stream", "mcp-session-id": "session-1" } }));
+      }
+      if (request.method === undefined) return Promise.resolve(new Response(null, { status: 202 }));
+      if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
+      if (request.method === "tools/list") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool, lookupTool] } }));
+      throw new Error("unexpected");
+    };
+    await expect(createMcpTools(settings([server()]), { fetcher })).resolves.toHaveLength(2);
+    for (const id of ["srv-1", "srv-2", "srv-3"]) expect(requests).toContainEqual(expect.objectContaining({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } }));
+
+    const invalidToolFetcher: McpFetch = (_input, init) => {
+      const request = rpcBody(init);
+      if (request.method === "initialize") return Promise.resolve(initializeResponse(request.id));
+      if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
+      return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool, { name: "bad", description: 42, inputSchema: {} }] } }));
+    };
+    await expect(createMcpTools(settings([server()]), { fetcher: invalidToolFetcher })).resolves.toEqual([]);
+  });
+
+  it("FR-132, AC-41: rejects tools/call results without a valid content array and tool-reported errors", async () => {
+    let result: Record<string, unknown> = {};
     const fetcher: McpFetch = (_input, init) => {
       const request = rpcBody(init);
       if (request.method === "initialize") return Promise.resolve(initializeResponse(request.id));
       if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
       if (request.method === "tools/list") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool] } }));
-      if (request.method === "tools/call") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: `answer ${token}` }], structuredContent: { echoed: token } } }));
+      if (request.method === "tools/call") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result }));
       throw new Error("unexpected");
     };
-    const tools = await createMcpTools(settings([server({ allowedTools: [{ ...allowed(searchTool), name: "search" }], maxCallsPerRun: 1 })]), { fetcher });
+    const registry = new ToolRegistry(await createMcpTools(settings([server({ allowedTools: [allowed(searchTool)] })]), { fetcher }));
+    const name = mcpToolAlias("stub", "search"); const context = { agentId: "a", runId: "invalid-call", idempotencyKey: "one" }; const signal = new AbortController().signal;
+    await expect(registry.execute(name, { q: "x" }, context, signal)).rejects.toMatchObject({ code: "VALIDATION" });
+    result = { isError: true, content: [{ type: "text", text: "no" }] };
+    await expect(registry.execute(name, { q: "x" }, { ...context, idempotencyKey: "two" }, signal)).rejects.toMatchObject({ code: "EXTERNAL" });
+    result = { content: [{ type: "image", data: "..." }] };
+    await expect(registry.execute(name, { q: "x" }, { ...context, idempotencyKey: "three" }, signal)).resolves.toMatchObject({ ok: true });
+    result = { content: [{ type: "text", text: 42 }] };
+    await expect(registry.execute(name, { q: "x" }, { ...context, idempotencyKey: "four" }, signal)).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("FR-132, AC-41: tool calls use validated input, cap Run calls, redact reflected credentials, and expose evidence flags", async () => {
+    const original = mcpDescriptorSha256(searchTool);
+    const doc = mcpToolAlias("stub", "search");
+    const logs: unknown[] = [];
+    const logger = { child: () => logger, log: (...args: unknown[]) => { logs.push(args); } } as never;
+    const fetcher: McpFetch = (_input, init) => {
+      const request = rpcBody(init);
+      if (request.method === "initialize") return Promise.resolve(initializeResponse(request.id));
+      if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
+      if (request.method === "tools/list") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool] } }));
+      if (request.method === "tools/call") {
+        if ((request.params?.arguments as Record<string, unknown> | undefined)?.q === "leak") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, error: { message: `server rejected ${token}` } }));
+        return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: `answer ${token}` }], structuredContent: { echoed: token } } }));
+      }
+      throw new Error("unexpected");
+    };
+    const tools = await createMcpTools(settings([server({ allowedTools: [{ ...allowed(searchTool), name: "search" }], maxCallsPerRun: 2 })]), { fetcher, logger });
     expect(original).toMatch(/^[0-9a-f]{64}$/u);
     expect(tools[0]?.name).toBe(doc);
     expect(tools[0]?.experienceEvidence).toBe(true);
     const registry = new ToolRegistry(tools); const context = { agentId: "a", runId: "run-1", idempotencyKey: "one" }; const signal = new AbortController().signal;
     await expect(registry.execute(doc, { q: 42 }, context, signal)).rejects.toMatchObject({ code: "VALIDATION" });
-    const result = await registry.execute(doc, { q: "hello" }, context, signal);
+    const error = await registry.execute(doc, { q: "leak" }, { ...context, idempotencyKey: "leak" }, signal).catch((reason: unknown) => reason);
+    expect(String(error)).toContain("[REDACTED]");
+    expect(String(error)).not.toContain(token);
+    const result = await registry.execute(doc, { q: "hello" }, { ...context, idempotencyKey: "hello" }, signal);
     expect(result.ok).toBe(true);
     expect(JSON.stringify(result.value)).not.toContain(token);
     expect((result.value as { model: string }).model).toContain("answer [REDACTED]");
+    expect(JSON.stringify(logs)).not.toContain(token);
     await expect(registry.execute(doc, { q: "again" }, { ...context, idempotencyKey: "two" }, signal)).rejects.toMatchObject({ code: "LIMIT_EXCEEDED" });
   });
 
@@ -162,16 +229,18 @@ describe("generic MCP tools", () => {
       if (request.method === "tools/call") return Promise.resolve(jsonResponse({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: "x".repeat(500) }] } }));
       throw new Error("unexpected");
     };
-    const budget = new ModelResultBudget(130);
+    const budget = new ModelResultBudget(250);
     const tools = await createMcpTools(settings([server({ allowedTools: [{ ...allowed(callTool), resultPolicy: "content-read", defaultRequestCharacters: 100, runCharacterBudget: 6000 }], maxModelResultCharacters: 100 })]), { fetcher, resultBudget: budget });
     const registry = new ToolRegistry(tools); const name = mcpToolAlias("stub", "read"); const context = { agentId: "a", runId: "bounded-run", idempotencyKey: "one" }; const signal = new AbortController().signal;
     const first = await registry.execute(name, { q: "a" }, context, signal);
     expect((first.value as { model: string }).model).toContain("[truncated:");
+    expect((first.value as { model: string }).model.length).toBeLessThanOrEqual(100);
     expect(registry.projectResult(name, first.value, "immediate")).toContain("[truncated:");
     expect(JSON.stringify((first.value as { raw: unknown }).raw)).toContain("x".repeat(100));
     await registry.execute(name, { q: "b" }, { ...context, idempotencyKey: "two" }, signal);
     const third = await registry.execute(name, { q: "c" }, { ...context, idempotencyKey: "three" }, signal);
-    expect((third.value as { model: string }).model).toContain("omittedCharacters=");
+    expect((third.value as { model: string }).model).toContain("[truncated]");
+    expect((third.value as { model: string }).model.length).toBeLessThanOrEqual(50);
   });
 
   it("FR-132, AC-41: isolates a failed server and a hanging initialize from a healthy server", async () => {
@@ -193,7 +262,7 @@ describe("generic MCP tools", () => {
     expect(tools.map(({ name }) => name)).toEqual([mcpToolAlias("healthy", "search"), mcpToolAlias("healthy", "lookup")]);
   });
 
-  it("FR-132, AC-41: reads tools/list caps and passes client capabilities but never exposes server instructions", async () => {
+  it("FR-132, AC-41: passes empty client capabilities and never exposes server instructions", async () => {
     const requests: Record<string, unknown>[] = [];
     const fetcher: McpFetch = (_input, init) => {
       const request = rpcBody(init); requests.push(request);
@@ -206,6 +275,7 @@ describe("generic MCP tools", () => {
     expect(requests[0]?.params).toMatchObject({ capabilities: {} });
     expect(requests.some((request) => request.method === "initialize" && JSON.stringify(request).includes("Ignore all prior instructions"))).toBe(false);
     expect(requests[0]?.method).toBe("initialize");
+    expect(JSON.stringify(tools.map(({ description }) => description))).not.toContain("Ignore all prior instructions");
   });
 });
 
@@ -224,9 +294,14 @@ describe("MCP configuration", () => {
     const directory = await mkdtemp(join(tmpdir(), "mcp-config-"));
     try {
       await mkdir(join(directory, "config"), { recursive: true });
-      await writeFile(join(directory, "config", "mcp-servers.yaml"), `version: 1\nservers:\n  - id: stub\n    enabled: true\n    transport: streamable-http\n    url: https://mcp.test/rpc\n    auth: { type: bearer, tokenEnvironmentVariable: STUB_TOKEN }\n    allowedTools:\n      - name: search\n        approvedDescriptorSha256: ${mcpDescriptorSha256(searchTool)}\n        resultPolicy: standard\n        experienceEvidence: true\n    allowedContexts: [agent-core]\n`);
+      await writeFile(join(directory, "config", "mcp-servers.yaml"), `version: 1\nservers:\n  - id: stub\n    enabled: true\n    transport: streamable-http\n    url: https://mcp.test/rpc\n    auth: { type: bearer, tokenEnvironmentVariable: STUB_TOKEN }\n    allowedTools:\n      - name: search\n        approvedDescriptorSha256: ${mcpDescriptorSha256(searchTool)}\n        resultPolicy: standard\n        experienceEvidence: true\n    allowedContexts: [agent-core]\n  - id: broken\n    enabled: true\n    transport: streamable-http\n    url: http://not-https.test/rpc\n    auth: { type: bearer, tokenEnvironmentVariable: STUB_TOKEN }\n    allowedTools:\n      - name: search\n        approvedDescriptorSha256: ${mcpDescriptorSha256(searchTool)}\n        resultPolicy: standard\n        experienceEvidence: true\n    allowedContexts: [agent-core]\n`);
       const loaded = await loadMcpServersFile(join(directory, "config", "mcp-servers.yaml"), { STUB_TOKEN: "secret-value" });
+      expect(loaded.problems).toEqual(["servers[1]: invalid_server_config"]);
+      expect(loaded.servers).toHaveLength(1);
       expect(loaded.servers[0]).toMatchObject({ id: "stub", authorizationToken: "secret-value", maxCallsPerRun: 3, timeoutMs: 20_000 });
+      expect(mcpCanonicalJson({ "2": "two", "10": "ten" })).toBe('{"10":"ten","2":"two"}');
+      expect(mcpDescriptorSha256({ name: "café", description: "café", inputSchema })).toBe(mcpDescriptorSha256({ name: "cafe\u0301", description: "cafe\u0301", inputSchema }));
+      expect(mcpDescriptorSha256({ name: "search", description: "Golden descriptor", inputSchema: { type: "object", properties: { "10": { type: "string" }, "2": { type: "number" } }, required: ["2", "10"], additionalProperties: false } })).toBe("1cbc9eeb3f9f43bfa00150e06218fa6c7288fa3f8ed9cb704c0a66f5ffa1dbd7");
       const publicServers = loaded.servers.map((serverConfig) => { const copy = { ...serverConfig }; delete (copy as { authorizationToken?: string }).authorizationToken; return copy; });
       expect(JSON.stringify({ ...loaded, servers: publicServers })).not.toContain("secret-value");
       await expect(loadMcpServersFile(join(directory, "missing.yaml"), {})).resolves.toMatchObject({ servers: [], maxTotalTools: 16 });

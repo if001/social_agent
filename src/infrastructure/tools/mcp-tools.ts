@@ -22,16 +22,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function canonicalValue(value: unknown): unknown {
-  if (typeof value === "string") return value.normalize("NFC");
-  if (Array.isArray(value)) return value.map(canonicalValue);
-  if (!isRecord(value)) return value;
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key.normalize("NFC"), canonicalValue(value[key])]));
+/** Canonical JSON with sorted object keys, NFC strings and no reliance on JavaScript's integer-key ordering. */
+export function mcpCanonicalJson(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(value.normalize("NFC"));
+  if (typeof value === "number" || typeof value === "boolean" || value === null) return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => mcpCanonicalJson(item)).join(",")}]`;
+  if (!isRecord(value)) return "null";
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key.normalize("NFC"))}:${mcpCanonicalJson(value[key])}`).join(",")}}`;
 }
 
 /** A stable digest of the remote name, description and input schema approved by an operator. */
 export function mcpDescriptorSha256(tool: { readonly name: string; readonly description: string; readonly inputSchema: Record<string, unknown> }): string {
-  return createHash("sha256").update(JSON.stringify(canonicalValue({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })), "utf8").digest("hex");
+  return createHash("sha256").update(mcpCanonicalJson({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }), "utf8").digest("hex");
 }
 
 /** Deterministic, model-facing alias. The readable prefix is bounded and the hash prevents concatenation collisions. */
@@ -67,6 +69,10 @@ function assertSupportedSchemaNode(value: unknown, topLevel: boolean, depth: num
       for (const property of Object.values(value.properties)) assertSupportedSchemaNode(property, false, depth + 1, count);
     }
     if (value.required !== undefined && (!Array.isArray(value.required) || value.required.some((item) => typeof item !== "string"))) throw new Error("MCP inputSchema required must be an array of strings");
+    if (Array.isArray(value.required)) {
+      const properties = isRecord(value.properties) ? value.properties : {};
+      for (const name of value.required) if (typeof name === "string" && !Object.hasOwn(properties, name)) throw new Error("MCP inputSchema required names must exist in properties");
+    }
     if (value.additionalProperties !== undefined && typeof value.additionalProperties !== "boolean") throw new Error("MCP inputSchema additionalProperties must be boolean");
   } else if (value.properties !== undefined || value.required !== undefined || value.additionalProperties !== undefined) {
     throw new Error("object-only JSON Schema keyword is used by a non-object schema");
@@ -153,6 +159,7 @@ type Candidate = {
 /** Discover configured MCP servers and return only descriptor-approved tools wrapped as normal RegisteredTools. */
 export async function createMcpTools(settings: McpSettings, options: McpToolOptions = {}): Promise<readonly RegisteredTool[]> {
   const logger = options.logger ?? noopLogger;
+  for (const problem of settings.problems ?? []) logger.log("warn", "mcp.config_skipped", { reason: problem });
   const active = settings.servers.filter((server) => server.enabled);
   if (active.length === 0) return [];
   const startedAt = Date.now();
@@ -169,14 +176,11 @@ export async function createMcpTools(settings: McpSettings, options: McpToolOpti
   for (const server of settings.servers) {
     if (!server.enabled) continue;
     const discovery = discoveryByServer.get(server.id);
-    if (discovery === undefined) continue;
-    const allowedByName = new Map(server.allowedTools.map((tool) => [tool.name, tool]));
-    const seenRemote = new Set<string>();
-    for (const tool of discovery.tools) {
-      if (seenRemote.has(tool.name)) continue;
-      seenRemote.add(tool.name);
-      const allowed = allowedByName.get(tool.name);
-      if (allowed === undefined) continue;
+    if (discovery === undefined || !server.allowedContexts.includes("agent-core")) continue;
+    const discoveredByName = new Map(discovery.tools.map((tool) => [tool.name, tool]));
+    for (const allowed of server.allowedTools) {
+      const tool = discoveredByName.get(allowed.name);
+      if (tool === undefined) continue;
       const observedDescriptorSha256 = mcpDescriptorSha256(tool);
       if (observedDescriptorSha256 !== allowed.approvedDescriptorSha256) {
         logger.log("warn", "mcp.tool_skipped", { serverId: server.id, remoteToolName: tool.name, reason: "descriptor_hash_mismatch", observedDescriptorSha256 });

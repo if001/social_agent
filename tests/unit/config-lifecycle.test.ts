@@ -225,4 +225,34 @@ describe("configuration and lifecycle", () => {
     await pool.end(); await scope.close();
   });
 
+
+  it("FR-132, NFR-13: resolves MCP credentials from merged .env input and isolates malformed MCP config", async () => {
+    const scope = new ResourceScope(); const cwd = await temporaryDirectory(scope);
+    await mkdir(`${cwd}/config`, { recursive: true });
+    await writeFile(`${cwd}/.env.sample`, required);
+    const yaml = `version: 1
+servers:
+  - id: stub
+    enabled: true
+    transport: streamable-http
+    url: https://mcp.test/rpc
+    auth: { type: bearer, tokenEnvironmentVariable: STUB_MCP_TOKEN }
+    allowedTools:
+      - name: search
+        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        resultPolicy: standard
+        experienceEvidence: true
+    allowedContexts: [agent-core]
+`;
+    await writeFile(`${cwd}/config/mcp-servers.yaml`, yaml);
+    await writeFile(`${cwd}/.env`, "STUB_MCP_TOKEN=from-dotenv\n");
+    const valid = await loadConfig({ cwd, environment: {} });
+    expect(valid.mcp.servers[0]?.authorizationToken).toBe("from-dotenv");
+    await writeFile(`${cwd}/config/mcp-servers.yaml`, "version: [unterminated\n");
+    const malformed = await loadConfig({ cwd, environment: {} });
+    expect(malformed.mcp.servers).toEqual([]);
+    expect(malformed.mcp.problems?.length).toBeGreaterThan(0);
+    await scope.close();
+  });
+
 });
