@@ -22,7 +22,7 @@ FR-132とFR-133をこの設計のために追加する。MCP ClientとRSS Tool�
 外部の読み取り能力を二つの形で追加する。
 
 - **MCP**：ServerとClientの標準client/server protocolを使い、外部Serverの許可されたToolを既存のToolRegistryへ登録する。接続先は設定で追加でき、alphaXivは最初の接続先である。
-- **RSS/Atom**：購読先の更新一覧を取得する小さな読み取りToolを追加する。Hacker Newsやはてなブックマークは、このToolの初期購読先とする。
+- **RSS/Atom**：ある程度方向性が決まったテーマについて、購読先の新着一覧を取得する小さな読み取りToolを追加する。Hacker Newsやはてなブックマークは、このToolの初期購読先とする。
 
 共通の境界は次のとおり。
 
@@ -175,7 +175,27 @@ alphaXivは、`get_paper_content`が既定でAI生成の中間レポートを返
 | 記事を取得・保存する | `web_page` | 選んだ記事の本文を取得・archive化する |
 | 保存文書を読む | `web_archive_read` / `web_archive_grep` | 取得済み本文の必要箇所を読む |
 
-RSSは`web_list`の検索を置き換えない。Web検索は問いから探す入口、RSSは購読先から新着・偶然の出会いを得る入口である。RSSの項目を読んですぐ記事本文を読んだことにはせず、本文の確認には`web_page`を使う。
+RSSは`web_list`の検索を置き換えない。Web検索は問いから関連ページを探す入口、RSSは方向性が決まっているテーマについて購読先の新着を確認する入口である。RSSの項目を読んですぐ記事本文を読んだことにはせず、本文の確認には`web_page`を使う。
+
+#### 3.1.1 利用場面
+
+RSS/Atomは、検知したいテーマや関心の方向性がすでにあり、そのテーマについて最近の具体的な記事・話題を知らない場面で使う。
+
+使う場面:
+
+- active Concernや探索領域から定まったfocusに沿った最近の記事・動向を見る
+- idle Eventで、現在の関心・Desire・会話文脈から「AI安全性系」「地域交通系」などテーマが決まっているニュースを調べる
+- 会話の話題作りで、すでに決まっているテーマに合う最近の話題を拾う
+
+使わない場面:
+
+- 「何か面白いことを探したい」のように方向性がない自由探索
+- 用語・歴史・人物などの一般的な調査、事実確認
+- 特定記事の本文確認。これは`web_page`を使う
+- 検索語から未知の関連ページを探す必要がある調査。これは`web_list`を使う
+- テーマに合う購読先がない場合。RSSを無理に使わず、既存Web検索を使う
+
+方向性の有無は、Event種別・内部状態のID・テキストの部分一致で機械的に判定しない。AgentがConcern、Desire、会話文脈、現在の観察から意味的に判断する。RuntimeはRSS Toolを特定のEvent種別だけで隠すことをせず、Tool説明と必要なSkillに上記の使い分けを示す。
 
 ### 3.2 購読先の設定
 
@@ -203,6 +223,8 @@ RSS_FEED_MAX_RESPONSE_BYTES=1000000
 - `feed_list`：設定済みの購読先一覧を返す。少なくともURLと、取得できていればFeedのtitleを返す。
 - `feed_read`：`feed_list`が返した設定済みURLを選び、項目一覧を返す。
 
+`feed_list`/`feed_read`のTool説明には、方向性が決まっているConcern探索・idle時のテーマ調査・会話の話題作りに使い、自由探索や一般検索には使わないこと、検索と本文取得は`web_list`/`web_page`へ任せることを短く示す。Tool説明だけで判断できない文脈では、RSSの使い分けを書いたSkillを読む。
+
 `feed_read`の入力は次を基本とする。
 
 - `url`：`RSS_FEED_URLS`に含まれるURLのどれか
@@ -227,7 +249,7 @@ Hacker News専用のToolは作らない。コメント本文やHN内検索はRSS
 - Unit / Contract（MCP結果上限）：adapterが`content-read`と`standard`の成功応答の上限を超える結果を、モデルへ渡す前に切り詰め、`truncated`・元の文字数・省略文字数・hashを残すこと、切り詰め前の本文が会話履歴や次回model入力へ再提示されないことを、実本文を模したStub応答で確認する。Run合計上限でも同様に確認する。remote Toolがoffsetを持たない場合にこの範囲外を読んだように見せないことも確認する。
 - Unit / Contract（MCP capability）：Clientがsampling・elicitation・rootsを宣言せず、Serverからのその種のrequestへmethod not foundを返して未応答状態を作らないこと、prompt/resourceを自動投入しないことを確認する。
 - Unit / Contract（RSS）：RSS 2.0、RSS 1.0（`rdf:about`と`dc:date`）、Atom 1.0の解析、JSON配列の環境変数からの購読先追加（カンマを含むURLを含む）、初期購読先、URL allowlist、重複除去、件数・summary上限、`RSS_FEED_MAX_RESPONSE_BYTES`超過をparse前に拒否、不正XML、DTD/entity展開、userinfo・秘密query URL、loopback/private/link-localへのDNS解決または接続、DNS rebinding、HTTPS→HTTP・クロスオリジンredirect、失敗Feedの隔離を固定fixtureで確認する。フィード取得だけを契機に自動Event・自動Memoryを作らず、Tool結果が既存Experience Integrationで扱われる契約は維持されることを確認する。
-- Unit / Contract（RSS結果）：`feed_list`と`feed_read`の`experienceEvidence`、既存の最大6件枠、自然言語投影、HTML非透過、`web_page`との役割分担を確認する。
+- Unit / Contract（RSS結果）：`feed_list`と`feed_read`の`experienceEvidence`、既存の最大6件枠、自然言語投影、HTML非透過、`web_page`との役割分担を確認する。Tool説明が方向性のある利用場面と使わない場面を示し、Event種別・ID・部分一致でTool公開を切り替えないことを確認する。
 - Integration：MCP Serverが利用不能・認証失敗・initialize hangでも、起動全体の予算内でそのServerだけが無効になり、Agentが起動して他のToolを使えることを確認する。MCP/RSS Toolが既存ToolRegistry・監査・Experience Integrationの契約を通ることも確認する。
 - System：MCP/RSS Toolが既存のDeepAgent Tool Loop、NFR-5のcall budget、結果projection、Action判断から逸脱しないことを確認する。
 - NFR-4：許可Tool数・説明・入力Schemaの登録上限超過が失敗し、黙って切り詰められず、現在のContext・system prompt・全Tool schemaの推定token計測へ統合されることを確認する。

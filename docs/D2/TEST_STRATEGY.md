@@ -167,7 +167,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | FR-37 | Unit, System | `tests/unit/tools.test.ts`, `tests/unit/text-extraction.test.ts`, `tests/unit/experience-integration.test.ts`, `tests/system/invalid-output.test.ts` | 監査保存、Tool投影、Integrationへ渡す経験根拠だけの共通投影 |
 | FR-38 | Contract | `tests/contract/agent-harness.contract.test.ts` | Tool 成否と通知判断の非結合 |
 | FR-132 | Unit, Contract, Integration | `tests/unit/mcp-client.test.ts`, `tests/contract/mcp-tool.test.ts`, `tests/integration/mcp-connection.test.ts`（実装Issueで追加） | MCPの設定・allowlist・descriptor承認・discovery・既存ToolRegistry契約 |
-| FR-133 | Unit, Integration, System | `tests/unit/feed-tools.test.ts`, `tests/integration/feed-tools.test.ts`（実装Issueで追加） | 設定済みRSS/Atom購読先の読取り、既存Web Toolとの分担、安全境界 |
+| FR-133 | Unit, Integration, System | `tests/unit/feed-tools.test.ts`, `tests/integration/feed-tools.test.ts`（実装Issueで追加） | 設定済みRSS/Atom購読先の読取り、方向性が決まった探索・話題作りでの利用、既存Web Toolとの分担、安全境界 |
 | FR-39 | Unit, System | `tests/unit/scheduler.test.ts`, `tests/system/internal-event.test.ts`, `tests/system/self-drive-autonomy.test.ts` | Event-driven な自律起動 |
 | FR-40 | Unit, Integration | `tests/unit/scheduled-task-tools.test.ts`, `tests/unit/scheduler.test.ts`, `tests/integration/persistence.test.ts` | Scheduled Task の分離 |
 | FR-41 | Unit, Integration | `tests/unit/reflection.test.ts`, `tests/unit/scheduler.test.ts`, `tests/integration/persistence.test.ts` | Reflection の maintenance 処理と固定Session内根拠の検証 |
@@ -270,7 +270,7 @@ Live testはproviderとモデルの非決定性を含む。失敗を単なる揺
 | AC-39 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 保存済みWeb記事seedの受け渡し、snapshot保存、記事なし・検索失敗時のcreate中止 |
 | AC-40 | Unit, Integration | `tests/unit/concern-create.test.ts`, `tests/integration/concern-create.test.ts` | 4 policyの排他、deepenだけがparentをseedに使うこと、共通Contextと選択したseed Contextだけを生成へ渡し、他のseed Contextは渡さないこと |
 | AC-41 | Unit, Contract, Integration | `tests/unit/mcp-client.test.ts`, `tests/contract/mcp-tool.test.ts`, `tests/integration/mcp-connection.test.ts`（実装Issueで追加） | MCPの承認済みToolだけの登録、既存Tool契約への適合、失敗・秘密・capability境界 |
-| AC-42 | Unit, Integration | `tests/unit/feed-tools.test.ts`, `tests/integration/feed-tools.test.ts`（実装Issueで追加） | 設定済みRSS購読先、初期値、URL・redirect・XML境界、自動入力しないこと |
+| AC-42 | Unit, Integration | `tests/unit/feed-tools.test.ts`, `tests/integration/feed-tools.test.ts`（実装Issueで追加） | 設定済みRSS購読先、初期値、URL・redirect・XML境界、方向性のある利用場面、自動入力しないこと |
 
 FR-48〜FR-64、FR-71〜FR-74、NFR-14〜NFR-19、AC-11〜AC-18は追加設計の受入要件である。対応するtest fileは実装時に追加するため、実装完了まではtrace_checkで未参照の警告が残る。
 
