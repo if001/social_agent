@@ -65,6 +65,9 @@ import { WebArchiveSeenArticleProvider } from "../infrastructure/agent/web-archi
 import { buildAgentSubstrate, defaultStaticSubstrateProfile, substrateCapabilitiesFromEnvironment, substrateView, type SubstrateView } from "../application/substrate.js";
 import { createScheduledTaskTools } from "../infrastructure/tools/scheduled-task-tools.js";
 import { createAgentContextTools } from "../infrastructure/tools/agent-context-tools.js";
+import { createMcpTools } from "../infrastructure/tools/mcp-tools.js";
+import { createFeedTools } from "../infrastructure/tools/feed-tools.js";
+import { ModelResultBudget } from "../infrastructure/tools/model-result-budget.js";
 
 export type BotCompositionOptions = {
   readonly pool: Pool;
@@ -76,7 +79,7 @@ export type BotCompositionOptions = {
   readonly logger?: Logger;
 };
 
-export function createBotComposition(options: BotCompositionOptions) {
+export async function createBotComposition(options: BotCompositionOptions) {
   const { config, pool } = options;
   const logger = options.logger ?? noopLogger;
   const clock = options.clock ?? new SystemClock(); const ids = options.ids ?? new UuidGenerator();
@@ -115,13 +118,27 @@ export function createBotComposition(options: BotCompositionOptions) {
   } };
   const webArchive = new PostgresWebArchive(database, embeddingProvider, createOllamaWebPageSummarizer(config.auxChat, logger), ids, () => clock.now(), config.embedding.model, config.webArchiveRoot);
   let substrateViewRef: SubstrateView | undefined;
-  const configuredTools = [
+  const baseTools = [
     ...createAgentContextTools(new PostgresAgentContextToolRepository(database, retrievalService), subjects, () => substrateViewRef),
     ...createWebTools(config.web.baseUrl, { archive: webArchive }),
     ...createFileTools({ readRoots: config.fileReadRoots, writeRoots: config.fileWriteRoots }),
     ...createSkillTools({ skillsRoot: resolve(process.cwd(), "skills") }),
     ...createScheduledTaskTools(new PostgresScheduledTaskToolRepository(database), ids, () => clock.now())
   ];
+  const modelResultBudget = new ModelResultBudget(config.mcp.maxRunModelResultCharacters);
+  const feedTools = createFeedTools({
+    feedUrls: config.rss.feedUrls,
+    maxResponseBytes: config.rss.maxResponseBytes,
+    resultBudget: modelResultBudget,
+    logger,
+    now: () => clock.now()
+  });
+  const mcpTools = await createMcpTools(config.mcp, {
+    logger,
+    resultBudget: modelResultBudget,
+    existingToolNames: new Set([...baseTools, ...feedTools].map(({ name }) => name))
+  });
+  const configuredTools = [...baseTools, ...feedTools, ...mcpTools];
   const toolRegistry = new ToolRegistry(configuredTools);
   const substrateProfile = config.substrate ?? defaultStaticSubstrateProfile;
   const substrateCapabilities = substrateCapabilitiesFromEnvironment({ idleIntervalMs: config.schedulerTimings.autonomyReviewIntervalMs, conversation: config.peerConversation, hasChannelOutput: config.discord !== undefined });

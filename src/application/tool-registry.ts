@@ -18,7 +18,7 @@ export type ToolExecutionContext = {
 };
 export type ToolResultPolicy =
   | { readonly kind: "standard"; readonly project?: (result: unknown) => unknown; /** Deterministic Agent-facing view. Raw results remain audit data. */ readonly modelView?: (result: unknown) => unknown }
-  | { readonly kind: "content-read"; readonly defaultRequestCharacters: number; readonly runCharacterBudget: number };
+  | { readonly kind: "content-read"; readonly defaultRequestCharacters: number; readonly runCharacterBudget: number; /** Deterministic bounded model-facing view. Raw values remain audit data. */ readonly modelView?: (result: unknown) => unknown };
 export type ToolResultDestination = "immediate" | "conversation-history" | "recent-experience" | "post-process" | "observation" | "audit";
 export type RegisteredTool<T = unknown> = { readonly name: string; readonly description: string; readonly schema: z.ZodType<T>; readonly resultPolicy: ToolResultPolicy; /** A successful result can establish facts for post-commit Experience Integration. */ readonly experienceEvidence?: boolean; execute(input: T, context: ToolExecutionContext, signal: AbortSignal): Promise<ToolResult> };
 
@@ -83,7 +83,7 @@ export function projectToolInput(input: unknown): unknown { return boundedProjec
 export function projectToolResult(policy: ToolResultPolicy | undefined, result: unknown, destination: ToolResultDestination): unknown {
   if (destination === "audit") return result;
   const narrowed = policy?.kind === "standard" && policy.project !== undefined ? policy.project(result) : result;
-  const modelValue = policy?.kind === "standard" && policy.modelView !== undefined ? policy.modelView(narrowed) : narrowed;
+  const modelValue = (policy?.kind === "standard" || policy?.kind === "content-read") && policy.modelView !== undefined ? policy.modelView(narrowed) : narrowed;
   if (destination === "immediate") return modelValue;
   if (policy?.kind === "content-read") return destination === "recent-experience" ? boundedProjection(metadataOnly(modelValue)) : metadataOnly(modelValue);
   if (destination === "recent-experience") return boundedProjection(modelValue);

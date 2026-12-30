@@ -1,0 +1,44 @@
+version: 1
+startupBudgetMs: 10000
+maxRunModelResultCharacters: 6000
+maxTotalTools: 16
+maxTotalDescriptorCharacters: 16000
+servers:
+  - id: alphaxiv
+    enabled: true
+    transport: streamable-http
+    url: https://api.alphaxiv.org/mcp/v1
+    auth:
+      type: bearer
+      tokenEnvironmentVariable: ALPHAXIV_API_KEY
+    allowedTools:
+      # These placeholder hashes intentionally match no remote descriptor.
+      # After setting ALPHAXIV_API_KEY, replace each hash with the
+      # observedDescriptorSha256 logged for that tool, then restart.
+      - name: discover_papers
+        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        resultPolicy: standard
+        experienceEvidence: true
+      - name: lookup_paper
+        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        resultPolicy: standard
+        experienceEvidence: true
+      - name: get_paper_content
+        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        resultPolicy: content-read
+        defaultRequestCharacters: 2000
+        runCharacterBudget: 6000
+        experienceEvidence: true
+    allowedContexts: [agent-core]
+    connectTimeoutMs: 3000
+    discoveryTimeoutMs: 5000
+    maxDiscoveryPages: 20
+    maxDiscoveryResponseBytes: 1000000
+    maxDiscoveryTotalBytes: 2000000
+    maxDiscoveredTools: 100
+    maxTools: 8
+    maxDescriptorCharacters: 8000
+    maxModelResultCharacters: 2000
+    maxCallsPerRun: 3
+    timeoutMs: 20000
+    maxResponseBytes: 1000000

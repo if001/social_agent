@@ -26,7 +26,7 @@ describeReplay("live shiro Experience Integration replay", () => {
       const [input] = await repository.completedByIds([row.id]);
       expect(input).toBeDefined();
       if (input === undefined) return;
-      const composition = createBotComposition({ pool, config });
+      const composition = await createBotComposition({ pool, config });
       const output = await createOllamaExperienceIntegrationModel({ ...config.auxChat, toolRegistry: composition.toolRegistry }).integrate(input, AbortSignal.timeout(300_000));
       expect(ExperienceIntegrationOutputSchema.safeParse(output).success).toBe(true);
     } finally { await pool.end(); }
