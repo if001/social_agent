@@ -1,6 +1,6 @@
 ---
 created_at: 2026-12-30
-status: doing
+status: done
 type: change
 plan: []
 requirements: [FR-33, FR-34, FR-35, FR-37, FR-114, FR-132, FR-133, NFR-4, NFR-5, NFR-13, AC-41, AC-42]
@@ -97,15 +97,15 @@ requires: agent
 
 ## Acceptance criteria
 
-- [ ] AC-441-1: DD-05がMCP Serverを設定で追加できる汎用Client構造、起動時discoveryと期限、cursor pagination、allowlistと承認descriptor hash（JCS正規化）、決定論的なmodel-facing alias、discoveryの応答・Tool数上限、失敗時の扱いを定めている。
-- [ ] AC-441-2: DD-05がMCP Toolも既存ToolRegistryのschema検証、権限、予算、timeout、中断、冪等性、FR-114の自然言語結果投影、Experience Integration、監査に従い、standard成功結果とcontent-readをadapterで必ず文字数上限内にし、切り詰めsignalを付けることを定めている。
-- [ ] AC-441-3: DD-05がMCP prompt/resource、sampling、elicitation、roots、write Toolを初期の対象外とし、ClientCapabilitiesを空objectとし、Serverが広告したtools capabilityだけを確認し、Serverからの要求を拒否する境界を定めている。
-- [ ] AC-441-4: DD-05がalphaXivを最初のMCP接続先とし、読み取り系Toolだけの初期許可Tool、承認descriptor hash、APIキーの環境変数参照、alphaXiv固有実装を持たないことを定めている。
-- [ ] AC-441-5: DD-05がRSS/Atomを通常の読み取りToolとし、既存`web_list`/`web_page`/Web Archiveとの役割分担を定めている。
-- [ ] AC-441-6: DD-05がHacker Newsとはてなブックマークを初期購読先とし、`RSS_FEED_URLS`のlosslessなJSON配列で購読先を追加できること、許可済みHTTPS購読先だけを読み、userinfo・秘密queryを拒否し、public IP検証・redirect・XML entity・応答byte上限を検証し、フィード取得だけを契機に自動入力・自動Event化しないことを定めている。
-- [ ] AC-441-7: `ARCHITECTURE.md`からDD-05へ参照があり、`DOCUMENTATION_PLAN.md`の詳細設計一覧にDD-05がある。
-- [ ] AC-441-8: 今回のIssueは文書だけを変更し、実装コード・設定ファイル・`.env.sample`を変更していない。
-- [ ] AC-441-9: `trace_check`のERRORが0で、FR-132/133未テストのWARNだけが新規要件に由来すること、新しい文脈のレビューと`spec-analyze change`でCRITICAL/HIGHがない。
+- [x] AC-441-1: DD-05がMCP Serverを設定で追加できる汎用Client構造、起動時discoveryと期限、cursor pagination、allowlistと承認descriptor hash（JCS正規化）、決定論的なmodel-facing alias、discoveryの応答・Tool数上限、失敗時の扱いを定めている。
+- [x] AC-441-2: DD-05がMCP Toolも既存ToolRegistryのschema検証、権限、予算、timeout、中断、冪等性、FR-114の自然言語結果投影、Experience Integration、監査に従い、standard成功結果とcontent-readをadapterで必ず文字数上限内にし、切り詰めsignalを付けることを定めている。
+- [x] AC-441-3: DD-05がMCP prompt/resource、sampling、elicitation、roots、write Toolを初期の対象外とし、ClientCapabilitiesを空objectとし、Serverが広告したtools capabilityだけを確認し、Serverからの要求を拒否する境界を定めている。
+- [x] AC-441-4: DD-05がalphaXivを最初のMCP接続先とし、読み取り系Toolだけの初期許可Tool、承認descriptor hash、APIキーの環境変数参照、alphaXiv固有実装を持たないことを定めている。
+- [x] AC-441-5: DD-05がRSS/Atomを通常の読み取りToolとし、既存`web_list`/`web_page`/Web Archiveとの役割分担を定めている。
+- [x] AC-441-6: DD-05がHacker Newsとはてなブックマークを初期購読先とし、`RSS_FEED_URLS`のlosslessなJSON配列で購読先を追加できること、許可済みHTTPS購読先だけを読み、userinfo・秘密queryを拒否し、public IP検証・redirect・XML entity・応答byte上限を検証し、フィード取得だけを契機に自動入力・自動Event化しないことを定めている。
+- [x] AC-441-7: `ARCHITECTURE.md`からDD-05へ参照があり、`DOCUMENTATION_PLAN.md`の詳細設計一覧にDD-05がある。
+- [x] AC-441-8: 今回のIssueは文書だけを変更し、実装コード・設定ファイル・`.env.sample`を変更していない。
+- [x] AC-441-9: `trace_check`のERRORが0で、FR-132/133未テストのWARNだけが新規要件に由来すること、新しい文脈のレビューと`spec-analyze change`でCRITICAL/HIGHがない。
 
 ## Tests
 
@@ -116,3 +116,15 @@ requires: agent
 - NFR-13: 実装時にAPIキーやAuthorization headerがlog、監査、文書へ出ないことを確認する。
 - NFR-4: 実装時に許可するTool数・Tool説明・Schemaが登録上限とContext予算を超えないことを確認する。
 - AC-41、AC-42: 実装時に各ACを参照するtestを追加する。
+
+### 完了記録
+
+- DD-05を追加し、MCPはServer固有実装を持たない汎用Client、RSS/Atomは通常の読み取りToolとして設計した。
+- alphaXivを最初のMCP接続先、Hacker NewsとはてなブックマークをRSSの初期購読先にした。
+- レビューとspec-analyzeの指摘を受け、descriptor hash承認、起動・discoveryの期限とpagination、schema変換のfail-closed、content-read/standardの結果上限、HTTPS・redirect・secret redaction、RSS 1.0対応、JSON配列の購読設定、DNS/entity/response-size境界を追加した。
+- 要件: FR-132、FR-133、AC-41、AC-42を追加。既存FR-33/34/35/37/114とNFR-4/5/13へ接続した。
+- 文書: DD-05、REQUIREMENTS、TEST_STRATEGY、ARCHITECTURE、DOCUMENTATION_PLAN、Issue 441。実装コード・設定ファイル・`.env.sample`は未変更。
+- レビュー記録: `docs/work/reviews/2026-12-30-issue-441.md`
+- 分析記録: `docs/work/analyze/2026-12-30-441-change.md`
+- 検証: 文書変更のみのため実行testなし。`trace_check`はERROR 0 / WARN 2 / INFO 50。WARNは今回追加したFR-132・FR-133の実装testがまだないこと（実装Issueで解消する想定）。`git diff --check`成功。
+- 最終レビュー: CRITICAL / HIGH / MEDIUMなし。最終spec-analyze change: CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0。
