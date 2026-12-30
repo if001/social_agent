@@ -1,3 +1,4 @@
+import { DomainError } from "../../domain/contracts.js";
 import { renderToolResultForModel } from "../agent/tool-result-model-view.js";
 import { toModelRecordView } from "../agent/model-record-view.js";
 import { modelTextWithLimit, type ModelResultBudget } from "./model-result-budget.js";
@@ -8,6 +9,7 @@ export type BoundedToolResult = { readonly raw: unknown; readonly model: string 
 export function boundToolResult(raw: unknown, runId: string, callLimit: number, budget: ModelResultBudget): BoundedToolResult {
   const rendered = renderToolResultForModel(toModelRecordView(raw));
   const bounded = budget.take(runId, rendered, callLimit);
+  if (bounded.truncated && !bounded.signalComplete) throw new DomainError("LIMIT_EXCEEDED", "The remaining model result budget is too small to include a truncation signal");
   return { raw, model: modelTextWithLimit(bounded) };
 }
 

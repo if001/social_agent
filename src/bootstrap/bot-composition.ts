@@ -68,6 +68,7 @@ import { createAgentContextTools } from "../infrastructure/tools/agent-context-t
 import { createMcpTools } from "../infrastructure/tools/mcp-tools.js";
 import { createFeedTools } from "../infrastructure/tools/feed-tools.js";
 import { ModelResultBudget } from "../infrastructure/tools/model-result-budget.js";
+import type { McpFetch } from "../infrastructure/tools/mcp-client.js";
 
 export type BotCompositionOptions = {
   readonly pool: Pool;
@@ -77,6 +78,8 @@ export type BotCompositionOptions = {
   readonly ids?: IdGenerator;
   readonly limits?: Partial<RunLimits>;
   readonly logger?: Logger;
+  /** Test seam for the MCP transport; production uses fetch. */
+  readonly mcpFetcher?: McpFetch;
 };
 
 export async function createBotComposition(options: BotCompositionOptions) {
@@ -136,7 +139,8 @@ export async function createBotComposition(options: BotCompositionOptions) {
   const mcpTools = await createMcpTools(config.mcp, {
     logger,
     resultBudget: modelResultBudget,
-    existingToolNames: new Set([...baseTools, ...feedTools].map(({ name }) => name))
+    existingToolNames: new Set([...baseTools, ...feedTools].map(({ name }) => name)),
+    ...(options.mcpFetcher === undefined ? {} : { fetcher: options.mcpFetcher })
   });
   const configuredTools = [...baseTools, ...feedTools, ...mcpTools];
   const toolRegistry = new ToolRegistry(configuredTools);

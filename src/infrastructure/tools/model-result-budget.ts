@@ -8,6 +8,8 @@ export type BoundedModelText = {
   readonly sha256: string;
   /** Suffix fitting the remaining budget; empty when even a compact signal cannot fit. */
   readonly suffix: string;
+  /** False means even the full metadata does not fit and the caller must fail the result. */
+  readonly signalComplete: boolean;
 };
 
 function truncationSuffix(originalCharacters: number, omittedCharacters: number, sha256: string): string {
@@ -31,7 +33,7 @@ export class ModelResultBudget {
     const digest = createHash("sha256").update(text).digest("hex").slice(0, 16);
     if (text.length <= allowed) {
       this.#used.set(runId, used + text.length);
-      return { text, truncated: false, originalCharacters: text.length, omittedCharacters: 0, sha256: digest, suffix: "" };
+      return { text, truncated: false, originalCharacters: text.length, omittedCharacters: 0, sha256: digest, suffix: "", signalComplete: true };
     }
     let keep = allowed;
     let suffix = truncationSuffix(text.length, text.length - keep, digest);
@@ -40,16 +42,14 @@ export class ModelResultBudget {
       suffix = truncationSuffix(text.length, text.length - keep, digest);
     }
     if (keep + suffix.length > allowed) {
-      // When the remaining budget cannot hold the full metadata, emit only a compact marker and
-      // never exceed the limit. Full counts/hash remain on the structured BoundedModelText.
-      suffix = "\n[truncated]";
-      keep = Math.max(0, allowed - suffix.length);
-      if (keep + suffix.length > allowed) { keep = 0; suffix = ""; }
+      // There is not enough remaining character budget even for the required truncation signal.
+      // Do not return an empty or signal-less success: the caller surfaces LIMIT_EXCEEDED instead.
+      return { text: "", truncated: true, originalCharacters: text.length, omittedCharacters: text.length, sha256: digest, suffix: "", signalComplete: false };
     }
     const clipped = text.slice(0, keep);
     const omittedCharacters = text.length - clipped.length;
     this.#used.set(runId, used + clipped.length + suffix.length);
-    return { text: clipped, truncated: true, originalCharacters: text.length, omittedCharacters, sha256: digest, suffix };
+    return { text: clipped, truncated: true, originalCharacters: text.length, omittedCharacters, sha256: digest, suffix, signalComplete: true };
   }
 }
 

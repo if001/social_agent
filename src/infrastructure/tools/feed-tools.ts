@@ -104,21 +104,38 @@ function toIsoDate(value: string | undefined): string | undefined {
 function validateXmlStructure(xml: string): void {
   if (/<!DOCTYPE|<!ENTITY/iu.test(xml)) throw new DomainError("VALIDATION", "Feed XML must not contain a DTD or entity declaration");
   const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/gu, " ").replace(/<!--[\s\S]*?-->/gu, " ");
+  if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/iu.test(withoutCdata)) throw new DomainError("VALIDATION", "Feed XML has an undeclared entity");
   const stack: string[] = [];
   let elements = 0;
-  for (const match of withoutCdata.matchAll(/<\s*(\/?)\s*([^\s/>]+)[^>]*?(\/?)>/gu)) {
-    const closing = match[1] === "/"; const name = match[2]?.toLowerCase() ?? ""; const selfClosing = match[3] === "/";
-    if (name === "" || name.startsWith("?") || name.startsWith("!")) continue;
-    if (closing) {
-      if (stack.pop() !== name) throw new DomainError("VALIDATION", "Feed XML is not well formed");
-    } else if (!selfClosing) {
-      stack.push(name); elements += 1;
-      if (stack.length > 32 || elements > 5_000) throw new DomainError("LIMIT_EXCEEDED", "Feed XML is too deep or has too many elements");
+  let roots = 0;
+  for (const match of withoutCdata.matchAll(/<[^>]*>/gu)) {
+    const token = match[0];
+    if (token.startsWith("<?")) continue;
+    if (token.startsWith("!")) throw new DomainError("VALIDATION", "Feed XML has an unsupported declaration");
+    const closing = /^<\s*\/\s*([^\s>]+)\s*>$/u.exec(token);
+    if (closing !== null) {
+      if (stack.pop() !== (closing[1]?.toLowerCase() ?? "")) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+      continue;
+    }
+    const opening = /^<\s*([^\s/>]+)/u.exec(token);
+    if (opening === null) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+    const name = opening[1]?.toLowerCase() ?? "";
+    const selfClosing = /\/\s*>$/u.test(token);
+    const rawAttributes = (selfClosing ? token.slice(0, token.lastIndexOf("/")) : token.slice(0, -1)).slice(opening[0].length).trim();
+    if (rawAttributes !== "") {
+      const withoutAttributes = rawAttributes.replace(/[A-Za-z_:][A-Za-z0-9_.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*')/gu, "").replace(/\s+/gu, "");
+      if (withoutAttributes !== "") throw new DomainError("VALIDATION", "Feed XML has malformed attributes");
+    }
+    if (stack.length === 0) roots += 1;
+    elements += 1;
+    if (elements > 5_000) throw new DomainError("LIMIT_EXCEEDED", "Feed XML has too many elements");
+    if (!selfClosing) {
+      stack.push(name);
+      if (stack.length > 32) throw new DomainError("LIMIT_EXCEEDED", "Feed XML is too deep");
     }
   }
-  if (stack.length !== 0) throw new DomainError("VALIDATION", "Feed XML is not well formed");
-  const textOutsideCdata = withoutCdata.replace(/<\s*\/?\s*[^\s/>]+(?:\s[^<>]*?)?\/?\s*>/gu, "");
-  if (textOutsideCdata.includes("<") || /&(?!(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);)/iu.test(textOutsideCdata)) throw new DomainError("VALIDATION", "Feed XML has malformed text or an entity");
+  if (stack.length !== 0 || roots !== 1) throw new DomainError("VALIDATION", "Feed XML is not well formed");
+  if (withoutCdata.replace(/<[^>]*>/gu, "").includes("<")) throw new DomainError("VALIDATION", "Feed XML has malformed text");
 }
 
 export function parseFeedDocument(xmlInput: string, feedUrl: string, maxItems = 20): ParsedFeed {
@@ -199,7 +216,11 @@ export function isPublicFeedAddress(address: string): boolean {
   if ((first & 0xffc0) === 0xfe80) return false;
   if ((first & 0xff00) === 0xff00) return false;
   if (first === 0x2002) return false;
-  if (first === 0x2001 && (second === 0 || second === 0x0db8)) return false;
+  if (first === 0x2001) {
+    if (second <= 0x0003 || second === 0x0db8 || (second >= 0x0010 && second <= 0x002f)) return false;
+  }
+  if (first === 0x3fff && second < 0x1000) return false;
+  if (first === 0x5f00) return false;
   return (first & 0xe000) === 0x2000;
 }
 

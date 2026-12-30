@@ -1,4 +1,4 @@
-const SECRET_QUERY_KEY = /^(?:access[-_]?token|token|api[-_]?key|key|auth(?:orization)?|client[-_]?secret|secret|password|signature|sig)$/iu;
+const SECRET_QUERY_KEY = /(?:^|[-_])(?:access[-_]?token|token|api[-_]?key|key|auth(?:orization)?|client[-_]?secret|credential|secret|password|signature|security[-_]?token|sig)(?:$|[-_])/iu;
 
 /** Validate one operator-configured feed URL. Feed URLs become model-facing input and audit data, so they must not carry credentials. */
 export function validateRssFeedUrl(value: string): URL {
@@ -19,7 +19,8 @@ export function parseRssFeedUrls(raw: string): readonly string[] {
   const feeds: string[] = [];
   for (const value of parsed as string[]) {
     if (value.trim() === "") continue;
-    const url = validateRssFeedUrl(value.trim());
+    let url: URL;
+    try { url = validateRssFeedUrl(value.trim()); } catch { continue; }
     if (!seen.has(url.href)) { seen.add(url.href); feeds.push(url.href); }
   }
   return feeds;

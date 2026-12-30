@@ -20,12 +20,30 @@ export type McpToolListLimits = {
   readonly timeoutMs: number;
 };
 
-async function readBoundedResponseBody(response: Response, maxBytes: number): Promise<{ readonly text: string; readonly bytes: number }> {
+type SseMessageHandler = (messages: readonly unknown[]) => Promise<void>;
+
+function parseSseDataBlock(block: string): unknown[] {
+  const data = block.split(/\r?\n/u).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+  if (data.trim() === "") return [];
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (!Array.isArray(parsed)) return [parsed];
+    const messages: unknown[] = [];
+    for (const item of parsed) messages.push(item as unknown);
+    return messages;
+  } catch (error) { throw new DomainError("VALIDATION", "MCP returned invalid SSE JSON", { cause: error }); }
+}
+
+async function readBoundedResponseBody(response: Response, maxBytes: number, onSseMessages?: SseMessageHandler): Promise<{ readonly text: string; readonly bytes: number }> {
   const body = response.body;
   if (body === null) return { text: "", bytes: 0 };
+  const contentType = response.headers.get("content-type") ?? "";
+  const streamMessages = contentType.toLowerCase().includes("text/event-stream") && onSseMessages !== undefined;
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
+  let pendingSse = "";
+  const decoder = streamMessages ? new TextDecoder() : undefined;
   try {
     let next = await reader.read();
     while (!next.done) {
@@ -35,9 +53,27 @@ async function readBoundedResponseBody(response: Response, maxBytes: number): Pr
         throw new DomainError("LIMIT_EXCEEDED", "MCP response exceeds its byte limit");
       }
       chunks.push(next.value);
+      if (decoder !== undefined && onSseMessages !== undefined) {
+        pendingSse += decoder.decode(next.value, { stream: true });
+        for (;;) {
+          const separator = /\r?\n\r?\n/u.exec(pendingSse);
+          if (separator === null) break;
+          const block = pendingSse.slice(0, separator.index);
+          pendingSse = pendingSse.slice(separator.index + separator[0].length);
+          const messages = parseSseDataBlock(block);
+          if (messages.length > 0) await onSseMessages(messages);
+        }
+      }
       next = await reader.read();
     }
   } finally { reader.releaseLock(); }
+  if (decoder !== undefined && onSseMessages !== undefined) {
+    pendingSse += decoder.decode();
+    if (pendingSse.trim() !== "") {
+      const messages = parseSseDataBlock(pendingSse);
+      if (messages.length > 0) await onSseMessages(messages);
+    }
+  }
   const combined = new Uint8Array(bytes);
   let offset = 0;
   for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.byteLength; }
@@ -90,7 +126,7 @@ export class McpClient {
     return withoutToken.replace(/\bBearer\s+[^\s,;]+/giu, "Bearer [REDACTED]").slice(0, 500);
   }
 
-  async #post(message: Record<string, unknown>, signal: AbortSignal, timeoutMs: number, maxBytes: number): Promise<{ readonly text: string; readonly bytes: number; readonly status: number; readonly contentType: string }> {
+  async #post(message: Record<string, unknown>, signal: AbortSignal, timeoutMs: number, maxBytes: number, onSseMessages?: SseMessageHandler): Promise<{ readonly text: string; readonly bytes: number; readonly status: number; readonly contentType: string }> {
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
     let response: Response;
     try {
@@ -123,7 +159,7 @@ export class McpClient {
       throw new DomainError("EXTERNAL", `MCP server returned HTTP ${String(response.status)}`);
     }
     try {
-      return { ...(await readBoundedResponseBody(response, maxBytes)), status: response.status, contentType: response.headers.get("content-type") ?? "" };
+      return { ...(await readBoundedResponseBody(response, maxBytes, onSseMessages)), status: response.status, contentType: response.headers.get("content-type") ?? "" };
     } catch (error) {
       if (error instanceof DomainError) throw error;
       if (signal.aborted) throw new DomainError(signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? "TIMEOUT" : "ABORTED", "MCP response was aborted", { cause: error });
@@ -135,15 +171,24 @@ export class McpClient {
   async #rpc(method: string, params: Record<string, unknown>, signal: AbortSignal, timeoutMs: number, maxBytes: number): Promise<{ readonly result: unknown; readonly bytes: number }> {
     const id = this.#nextId;
     this.#nextId += 1;
-    const response = await this.#post({ jsonrpc: "2.0", id, method, params }, signal, timeoutMs, maxBytes);
+    const deadline = Date.now() + timeoutMs;
+    const handled = new Set<unknown>();
+    const answerServerRequest = async (request: Record<string, unknown>): Promise<void> => {
+      if (handled.has(request.id)) return;
+      handled.add(request.id);
+      const remaining = Math.max(1, deadline - Date.now());
+      await this.#post({ jsonrpc: "2.0", id: request.id, error: { code: -32601, message: "Method not found" } }, signal, remaining, maxBytes);
+    };
+    const answerMessages = async (messages: readonly unknown[]): Promise<void> => {
+      for (const candidate of messages) {
+        if (isRecord(candidate) && typeof candidate.method === "string" && candidate.id !== undefined) await answerServerRequest(candidate);
+      }
+    };
+    const response = await this.#post({ jsonrpc: "2.0", id, method, params }, signal, timeoutMs, maxBytes, answerMessages);
     if (response.status === 202 || response.status === 204 || response.text.trim() === "") throw new DomainError("VALIDATION", `MCP ${method} returned no response`);
     try {
       const messages = jsonRpcMessagesFromText(response.text, response.contentType);
-      const serverRequests = messages.filter((candidate) => isRecord(candidate) && typeof candidate.method === "string" && candidate.id !== undefined);
-      for (const request of serverRequests) {
-        const requestRecord = request as Record<string, unknown>;
-        await this.#post({ jsonrpc: "2.0", id: requestRecord.id, error: { code: -32601, message: "Method not found" } }, signal, timeoutMs, maxBytes);
-      }
+      await answerMessages(messages);
       const matching = messages.find((candidate) => isRecord(candidate) && candidate.id === id && !("method" in candidate));
       if (!isRecord(matching)) throw new DomainError("VALIDATION", "MCP response did not contain the JSON-RPC response");
       if (isRecord(matching.error)) {

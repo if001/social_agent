@@ -28,7 +28,13 @@ export function mcpCanonicalJson(value: unknown): string {
   if (typeof value === "number" || typeof value === "boolean" || value === null) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map((item) => mcpCanonicalJson(item)).join(",")}]`;
   if (!isRecord(value)) return "null";
-  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key.normalize("NFC"))}:${mcpCanonicalJson(value[key])}`).join(",")}}`;
+  const entries = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const normalized = key.normalize("NFC");
+    if (entries.has(normalized)) throw new Error("MCP descriptor has keys that collide after NFC normalization");
+    entries.set(normalized, item);
+  }
+  return `{${[...entries.entries()].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, item]) => `${JSON.stringify(key)}:${mcpCanonicalJson(item)}`).join(",")}}`;
 }
 
 /** A stable digest of the remote name, description and input schema approved by an operator. */
@@ -181,7 +187,9 @@ export async function createMcpTools(settings: McpSettings, options: McpToolOpti
     for (const allowed of server.allowedTools) {
       const tool = discoveredByName.get(allowed.name);
       if (tool === undefined) continue;
-      const observedDescriptorSha256 = mcpDescriptorSha256(tool);
+      let observedDescriptorSha256: string;
+      try { observedDescriptorSha256 = mcpDescriptorSha256(tool); }
+      catch (error) { logger.log("warn", "mcp.tool_skipped", { serverId: server.id, remoteToolName: tool.name, reason: "descriptor_canonicalization_failed", errorMessage: safeError(error, server.authorizationToken) }); continue; }
       if (observedDescriptorSha256 !== allowed.approvedDescriptorSha256) {
         logger.log("warn", "mcp.tool_skipped", { serverId: server.id, remoteToolName: tool.name, reason: "descriptor_hash_mismatch", observedDescriptorSha256 });
         continue;

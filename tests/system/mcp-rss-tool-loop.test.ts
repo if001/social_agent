@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { ToolRegistry } from "../../src/application/tool-registry.js";
+import { DeepAgentHarness, type DeepAgentInvoker } from "../../src/infrastructure/agent/deep-agent-harness.js";
 import { projectToolResultForModel } from "../../src/infrastructure/agent/tool-result-model-view.js";
 import { createDeepAgentToolRunContext, createDeepAgentTools } from "../../src/infrastructure/agent/deep-agent-tools.js";
 import { noopLogger } from "../../src/observability/logger.js";
+import { agentCoreInputFixture } from "../../src/testing/contract-fixtures.js";
 import type { FeedTransport } from "../../src/infrastructure/tools/feed-tools.js";
 import { createFeedTools } from "../../src/infrastructure/tools/feed-tools.js";
 import type { McpFetch } from "../../src/infrastructure/tools/mcp-client.js";
@@ -29,15 +31,22 @@ describe("MCP/RSS Deep Agent Tool Loop", () => {
     const transport: FeedTransport = () => Promise.resolve({ status: 200, body: rss });
     const budget = new ModelResultBudget(6_000);
     const registry = new ToolRegistry([...await createMcpTools({ startupBudgetMs: 1_000, maxRunModelResultCharacters: 6_000, maxTotalTools: 16, maxTotalDescriptorCharacters: 16_000, servers: [server] }, { fetcher, resultBudget: budget }), ...createFeedTools({ feedUrls: [feedUrl], maxResponseBytes: 10_000, transport, resultBudget: budget })]);
-    const runContext = createDeepAgentToolRunContext({ agentId: "agent-a", runId: "external-tools-run", eventId: "event-a", maxToolCalls: 4, signal: new AbortController().signal });
-    const runTools = createDeepAgentTools(registry, () => new Date("2026-12-30T00:00:00Z"), noopLogger, (name, value) => projectToolResultForModel(name, value, registry, "immediate"));
-    const names = registry.definitions().map(({ name }) => name);
-    const feedTool = runTools[names.indexOf("feed_read")]; const mcpTool = runTools[names.indexOf(mcpToolAlias("stub", "search"))];
-    if (feedTool === undefined || mcpTool === undefined) throw new Error("external tools were not exposed to the model loop");
-    expect(String(await feedTool.invoke({ url: feedUrl, limit: 1 }, { context: runContext }))).toContain("Loop Feed");
-    expect(String(await mcpTool.invoke({ q: "topic" }, { context: runContext }))).toContain("loop MCP finding");
-    expect(runContext.collector.executions.map(({ name }) => name)).toEqual(["feed_read", mcpToolAlias("stub", "search")]);
-    expect(runContext.collector.executions.every(({ ok }) => ok)).toBe(true);
+    const finalAction = { action: { type: "respond" as const, content: "外部Toolの結果を確認したうえで応答する" } };
+    const invoker: DeepAgentInvoker = { invoke: async (_modelInput, options) => {
+      const runContext = createDeepAgentToolRunContext({ agentId: options.agentId, runId: options.runId, eventId: options.eventId, maxToolCalls: options.maxToolCalls, signal: options.signal });
+      const runTools = createDeepAgentTools(registry, () => new Date("2026-12-30T00:00:00Z"), noopLogger, (name, value) => projectToolResultForModel(name, value, registry, "immediate"));
+      const names = registry.definitions().map(({ name }) => name);
+      const feedTool = runTools[names.indexOf("feed_read")]; const mcpTool = runTools[names.indexOf(mcpToolAlias("stub", "search"))];
+      if (feedTool === undefined || mcpTool === undefined) throw new Error("external tools were not exposed to the model loop");
+      expect(String(await feedTool.invoke({ url: feedUrl, limit: 1 }, { context: runContext }))).toContain("Loop Feed");
+      expect(String(await mcpTool.invoke({ q: "topic" }, { context: runContext }))).toContain("TOOL_CALL_LIMIT_REACHED");
+      return { structuredResponse: finalAction, toolExecutions: runContext.collector.executions, modelCalls: 1 };
+    } };
+    const input = agentCoreInputFixture(); input.availableTools = [...registry.definitions()]; input.limits = { ...input.limits, maxToolCalls: 1 };
+    const result = await new DeepAgentHarness({ invoker, registeredToolNames: new Set(registry.definitions().map(({ name }) => name)), toolRegistry: registry, maxRepairs: 0 }).run(input, new AbortController().signal);
+    expect(result.output.action).toEqual(finalAction.action);
+    expect(result.toolExecutions).toEqual(expect.arrayContaining([expect.objectContaining({ name: "feed_read", ok: true }), expect.objectContaining({ name: mcpToolAlias("stub", "search"), ok: false, error: "Tool call limit reached. No more Tools can be used for this task." })]));
+    expect(result.toolExecutions.map(({ name }) => name)).toEqual(["feed_read", mcpToolAlias("stub", "search")]);
     expect(registry.isExperienceEvidence("feed_read")).toBe(true);
   });
 });

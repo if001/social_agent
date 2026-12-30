@@ -14,9 +14,10 @@ describe("RSS/Atom feed tools", () => {
   it("FR-133, AC-42: accepts a lossless JSON URL array and rejects unsafe feed URLs", () => {
     expect(parseRssFeedUrls(JSON.stringify(["", feedUrl, `${feedUrl}?topic=a,b`, feedUrl]))).toEqual([feedUrl, `${feedUrl}?topic=a,b`]);
     expect(() => parseRssFeedUrls("not-json")).toThrow("JSON string array");
-    expect(() => parseRssFeedUrls(JSON.stringify(["http://example.test/rss"]))).toThrow("HTTPS");
+    expect(parseRssFeedUrls(JSON.stringify(["http://example.test/rss", "https://user:pass@example.test/rss", "https://example.test/rss?access_token=secret"]))).toEqual([]);
     expect(() => validateRssFeedUrl("https://user:pass@example.test/rss")).toThrow("userinfo");
     expect(() => validateRssFeedUrl("https://example.test/rss?access_token=secret")).toThrow("credential query");
+    for (const parameter of ["X-Amz-Signature=abc", "X-Amz-Security-Token=abc", "X-Goog-Signature=abc", "X-Amz-Credential=abc"]) expect(() => validateRssFeedUrl(`https://example.test/rss?${parameter}`)).toThrow("credential query");
   });
 
   it("FR-133: parses RSS 2.0, RSS 1.0 RDF and Atom 1.0 without HTML summaries", () => {
@@ -29,7 +30,10 @@ describe("RSS/Atom feed tools", () => {
     expect(parseFeedDocument(rss1, feedUrl)).toMatchObject({ title: "RDF Feed", items: [{ title: "RDF Article", url: "https://example.test/rdf-item", publishedAt: "2026-12-30T10:00:00.000Z" }] });
     expect(parseFeedDocument(atom, feedUrl)).toMatchObject({ title: "Atom Feed", items: [{ title: "Atom Article", url: "https://example.test/atom", summary: "Atom summary" }] });
     expect(() => parseFeedDocument(`${rss2}<`, feedUrl)).toThrow("malformed");
-    expect(() => parseFeedDocument(rss2.replace("First &amp; Story", "First & Story"), feedUrl)).toThrow("malformed");
+    expect(() => parseFeedDocument(rss2.replace("First &amp; Story", "First & Story"), feedUrl)).toThrow("undeclared entity");
+    expect(() => parseFeedDocument(rss2.replace('version="2.0"', "version=2.0"), feedUrl)).toThrow("malformed attributes");
+    expect(() => parseFeedDocument(`${rss2}${rss2}`, feedUrl)).toThrow("not well formed");
+    expect(() => parseFeedDocument(rss2.replace("First &amp; Story", "First &nbsp; Story"), feedUrl)).toThrow("undeclared entity");
   });
 
   it("FR-133, AC-42: feed_list and feed_read use configured URLs and carry the directed-use contract", async () => {
@@ -72,7 +76,7 @@ describe("RSS/Atom feed tools", () => {
   });
 
   it("FR-133: rejects loopback/private IP ranges", () => {
-    for (const address of ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.1.1", "::1", "fe80::1", "fd00::1", "ff02::1", "2002:7f00:1::", "::ffff:7f00:1", "2001:db8::1"]) expect(isPublicFeedAddress(address)).toBe(false);
+    for (const address of ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.1.1", "::1", "fe80::1", "fd00::1", "ff02::1", "2002:7f00:1::", "::ffff:7f00:1", "2001:db8::1", "2001:2::1", "3fff::1", "2001:10::1", "5f00::1"]) expect(isPublicFeedAddress(address)).toBe(false);
     for (const address of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "[2606:4700:4700::1111]", "::ffff:808:808"]) expect(isPublicFeedAddress(address)).toBe(true);
   });
 

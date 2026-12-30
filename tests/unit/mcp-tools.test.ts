@@ -164,6 +164,36 @@ describe("generic MCP tools", () => {
     await expect(createMcpTools(settings([server()]), { fetcher: invalidToolFetcher })).resolves.toEqual([]);
   });
 
+  it("FR-132, AC-41: answers a server request while its SSE response is still open", async () => {
+    const encoder = new TextEncoder();
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let initializeId: unknown;
+    let answeredBeforeClose = false;
+    const fetcher: McpFetch = (_input, init) => {
+      if (typeof init?.body !== "string") throw new Error("expected a string request body");
+      const request = JSON.parse(init.body) as { id?: unknown; method?: string };
+      if (request.method === "initialize") {
+        initializeId = request.id;
+        const stream = new ReadableStream<Uint8Array>({ start(streamController) {
+          controller = streamController;
+          streamController.enqueue(encoder.encode(`data: ${JSON.stringify({ jsonrpc: "2.0", id: "srv-stream-1", method: "sampling/createMessage", params: {} })}\n\n`));
+        } });
+        return Promise.resolve(new Response(stream, { status: 200, headers: { "content-type": "text/event-stream", "mcp-session-id": "session-1" } }));
+      }
+      if (request.method === undefined && String(request.id) === "srv-stream-1") {
+        answeredBeforeClose = controller !== undefined;
+        controller?.enqueue(encoder.encode(`data: ${JSON.stringify({ jsonrpc: "2.0", id: initializeId, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: {} } })}\n\n`));
+        controller?.close();
+        return Promise.resolve(new Response(null, { status: 202 }));
+      }
+      if (request.method === "notifications/initialized") return Promise.resolve(new Response(null, { status: 202 }));
+      throw new Error("unexpected stream method");
+    };
+    const tools = await createMcpTools(settings([server()]), { fetcher });
+    expect(tools).toEqual([]);
+    expect(answeredBeforeClose).toBe(true);
+  });
+
   it("FR-132, AC-41: rejects tools/call results without a valid content array and tool-reported errors", async () => {
     let result: Record<string, unknown> = {};
     const fetcher: McpFetch = (_input, init) => {
@@ -238,9 +268,7 @@ describe("generic MCP tools", () => {
     expect(registry.projectResult(name, first.value, "immediate")).toContain("[truncated:");
     expect(JSON.stringify((first.value as { raw: unknown }).raw)).toContain("x".repeat(100));
     await registry.execute(name, { q: "b" }, { ...context, idempotencyKey: "two" }, signal);
-    const third = await registry.execute(name, { q: "c" }, { ...context, idempotencyKey: "three" }, signal);
-    expect((third.value as { model: string }).model).toContain("[truncated]");
-    expect((third.value as { model: string }).model.length).toBeLessThanOrEqual(50);
+    await expect(registry.execute(name, { q: "c" }, { ...context, idempotencyKey: "three" }, signal)).rejects.toMatchObject({ code: "LIMIT_EXCEEDED" });
   });
 
   it("FR-132, AC-41: isolates a failed server and a hanging initialize from a healthy server", async () => {
@@ -300,6 +328,7 @@ describe("MCP configuration", () => {
       expect(loaded.servers).toHaveLength(1);
       expect(loaded.servers[0]).toMatchObject({ id: "stub", authorizationToken: "secret-value", maxCallsPerRun: 3, timeoutMs: 20_000 });
       expect(mcpCanonicalJson({ "2": "two", "10": "ten" })).toBe('{"10":"ten","2":"two"}');
+      expect(mcpCanonicalJson({ "e\u0301": 1, "f": 2 })).toBe('{"f":2,"é":1}');
       expect(mcpDescriptorSha256({ name: "café", description: "café", inputSchema })).toBe(mcpDescriptorSha256({ name: "cafe\u0301", description: "cafe\u0301", inputSchema }));
       expect(mcpDescriptorSha256({ name: "search", description: "Golden descriptor", inputSchema: { type: "object", properties: { "10": { type: "string" }, "2": { type: "number" } }, required: ["2", "10"], additionalProperties: false } })).toBe("1cbc9eeb3f9f43bfa00150e06218fa6c7288fa3f8ed9cb704c0a66f5ffa1dbd7");
       const publicServers = loaded.servers.map((serverConfig) => { const copy = { ...serverConfig }; delete (copy as { authorizationToken?: string }).authorizationToken; return copy; });

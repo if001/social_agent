@@ -208,6 +208,8 @@ describe("configuration and lifecycle", () => {
     const config = await loadConfig({ cwd, environment: { RSS_FEED_URLS: JSON.stringify(["https://example.test/feed?topic=a,b", "https://example.test/other"]), RSS_FEED_MAX_RESPONSE_BYTES: "1234" } });
     expect(config.rss).toEqual({ feedUrls: ["https://example.test/feed?topic=a,b", "https://example.test/other"], maxResponseBytes: 1234 });
     expect(config.mcp).toMatchObject({ servers: [], maxRunModelResultCharacters: 6000, maxTotalTools: 16 });
+    const mixed = await loadConfig({ cwd, environment: { RSS_FEED_URLS: JSON.stringify(["http://unsafe.test/rss", "https://news.ycombinator.com/rss", "https://example.test/rss?token=secret", "https://b.hatena.ne.jp/hotentry.rss"]) } });
+    expect(mixed.rss.feedUrls).toEqual(["https://news.ycombinator.com/rss", "https://b.hatena.ne.jp/hotentry.rss"]);
     await expect(loadConfig({ cwd, environment: { RSS_FEED_URLS: "not-json" } })).rejects.toThrow("JSON string array");
     await scope.close();
   });
