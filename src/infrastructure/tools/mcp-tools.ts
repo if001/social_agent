@@ -51,10 +51,11 @@ export function mcpToolAlias(serverId: string, remoteName: string): string {
 
 const SUPPORTED_SCHEMA_KEYS = new Set([
   "$schema", "title", "description", "type", "properties", "required", "additionalProperties", "enum", "const",
-  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern", "minItems",
+  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern", "format", "minItems",
   "maxItems", "items", "default"
 ]);
 const SUPPORTED_TYPES = new Set(["string", "number", "integer", "boolean", "array", "object"]);
+const SUPPORTED_FORMATS = new Set(["date", "uri"]);
 
 function assertSupportedSchemaNode(value: unknown, topLevel: boolean, depth: number, count: { value: number }): void {
   if (!isRecord(value)) throw new Error("MCP inputSchema must be an object");
@@ -69,6 +70,9 @@ function assertSupportedSchemaNode(value: unknown, topLevel: boolean, depth: num
   if (topLevel && type !== "object") throw new Error("MCP inputSchema root must be an object schema");
   if (value.title !== undefined && typeof value.title !== "string") throw new Error("MCP inputSchema title must be a string");
   if (value.description !== undefined && typeof value.description !== "string") throw new Error("MCP inputSchema description must be a string");
+  if (value.format !== undefined) {
+    if (type !== "string" || typeof value.format !== "string" || !SUPPORTED_FORMATS.has(value.format)) throw new Error("MCP inputSchema uses an unsupported format");
+  }
   if (type === "object") {
     if (value.properties !== undefined) {
       if (!isRecord(value.properties)) throw new Error("MCP inputSchema properties must be an object");

@@ -91,6 +91,11 @@ describe("generic MCP tools", () => {
     const unsupported = { name: "search", description: "Search things", inputSchema: { type: "object", properties: { q: { type: "string", oneOf: [{ const: "a" }, { const: "b" }] } }, required: ["q"] } };
     expect(() => jsonSchemaToZod(unsupported.inputSchema)).toThrow("unsupported keyword: oneOf");
     expect(() => jsonSchemaToZod({ type: "object", properties: {}, required: ["x"], additionalProperties: false })).toThrow("required names must exist in properties");
+    const formatSchema = jsonSchemaToZod({ type: "object", properties: { date: { type: "string", format: "date" }, url: { type: "string", format: "uri" } }, required: ["date", "url"], additionalProperties: false });
+    expect(formatSchema.safeParse({ date: "2026-12-30", url: "https://example.test/p" }).success).toBe(true);
+    expect(formatSchema.safeParse({ date: "not-a-date", url: "https://example.test/p" }).success).toBe(false);
+    expect(formatSchema.safeParse({ date: "2026-12-30", url: "not a url" }).success).toBe(false);
+    expect(() => jsonSchemaToZod({ type: "object", properties: { email: { type: "string", format: "email" } } })).toThrow("unsupported format");
     const unsupportedServer = server({ allowedTools: [allowed(unsupported)] });
     const unsupportedFetcher: McpFetch = (_input, init) => {
       const request = rpcBody(init);
@@ -308,13 +313,17 @@ describe("generic MCP tools", () => {
 });
 
 describe("MCP configuration", () => {
-  it("FR-132, AC-41: ships an alphaXiv read-only initial config whose descriptor hashes require operator approval", async () => {
+  it("FR-132, AC-41: ships the three live-approved alphaXiv read-only tool descriptors", async () => {
     const loaded = await loadMcpServersFile(join(process.cwd(), "config", "mcp-servers.yaml"), {});
     const alpha = loaded.servers[0];
     expect(alpha).toMatchObject({ id: "alphaxiv", url: "https://api.alphaxiv.org/mcp/v1", maxCallsPerRun: 3 });
     expect(alpha?.allowedTools.map(({ name }) => name)).toEqual(["discover_papers", "lookup_paper", "get_paper_content"]);
     expect(alpha?.allowedTools.find(({ name }) => name === "get_paper_content")?.resultPolicy).toBe("content-read");
-    expect(alpha?.allowedTools.every(({ approvedDescriptorSha256 }) => approvedDescriptorSha256 === "0".repeat(64))).toBe(true);
+    expect(alpha?.allowedTools.map(({ approvedDescriptorSha256 }) => approvedDescriptorSha256)).toEqual([
+      "99cf0a219a866b2c3a0b020212b4bf330a4d84f55e4d7db66aea03a8c0204874",
+      "9367f8b90589a234feae898a88b68ab716cee3fc6b4a0c7e0154f0ced6627137",
+      "01a5dc0783081803ea3a2c5af925ad08ad5cedd308eabf88e13991f96d1d962b"
+    ]);
     expect(alpha?.authorizationToken).toBeUndefined();
   });
 

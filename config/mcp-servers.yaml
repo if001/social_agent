@@ -12,19 +12,18 @@ servers:
       type: bearer
       tokenEnvironmentVariable: ALPHAXIV_API_KEY
     allowedTools:
-      # These placeholder hashes intentionally match no remote descriptor.
-      # After setting ALPHAXIV_API_KEY, replace each hash with the
-      # observedDescriptorSha256 logged for that tool, then restart.
+      # Approved from the live alphaXiv descriptors on 2026-12-30.
+      # Re-approve these hashes after any description or schema change.
       - name: discover_papers
-        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        approvedDescriptorSha256: "99cf0a219a866b2c3a0b020212b4bf330a4d84f55e4d7db66aea03a8c0204874"
         resultPolicy: standard
         experienceEvidence: true
       - name: lookup_paper
-        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        approvedDescriptorSha256: "9367f8b90589a234feae898a88b68ab716cee3fc6b4a0c7e0154f0ced6627137"
         resultPolicy: standard
         experienceEvidence: true
       - name: get_paper_content
-        approvedDescriptorSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        approvedDescriptorSha256: "01a5dc0783081803ea3a2c5af925ad08ad5cedd308eabf88e13991f96d1d962b"
         resultPolicy: content-read
         defaultRequestCharacters: 2000
         runCharacterBudget: 6000
