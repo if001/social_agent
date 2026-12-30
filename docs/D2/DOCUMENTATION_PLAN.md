@@ -46,6 +46,7 @@
 | `docs/D2/detailed-design/person-knowing.md` | DD-02 | 相手を知る段階、flow、情報不足の計算 |
 | `docs/D2/detailed-design/context-coordination.md` | DD-03 | Contextの時間軸、ToolとActionへの接続 |
 | `docs/D2/detailed-design/concern-creation.md` | DD-04 | Concern作成のContext、policy選択、focus生成、profile、探索候補、記事seed、保存 |
+| `docs/D2/detailed-design/external-tool-connections.md` | DD-05 | MCPの汎用接続とRSS/Atom読み取りTool、既存Tool Registryとの境界 |
 
 ## ID
 
