@@ -66,8 +66,11 @@ describeDatabase("Debug UI repository", () => {
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('debug-self-model','character','落ち着いて確かめる'),('debug-self-model','values','記録を残す') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('debug-person-model','character','落ち着いて判断する') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-multi-person-model','debug-agent','debug-multi','1') ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
+    await database.pool.query("INSERT INTO person_models(id,observer_agent_id,subject_id,version) VALUES ('debug-aspectless-model','debug-agent','debug-aspectless','1') ON CONFLICT (observer_agent_id,subject_id) DO NOTHING");
     await database.pool.query("INSERT INTO person_model_aspects(person_model_id,aspect,summary) VALUES ('debug-multi-person-model','character','傾向'),('debug-multi-person-model','values','価値') ON CONFLICT (person_model_id,aspect) DO UPDATE SET summary=EXCLUDED.summary");
     await database.pool.query("UPDATE person_model_aspects SET source_kind='initial-self' WHERE person_model_id IN ('debug-self-model','debug-person-model','debug-multi-person-model')");
+    await database.pool.query("UPDATE person_model_aspects SET evidence_event_ids=jsonb_build_array('debug-character-event') WHERE person_model_id='debug-person-model' AND aspect='character'");
+    await database.pool.query("UPDATE person_model_aspects SET evidence_event_ids=jsonb_build_array('debug-multi-values-event') WHERE person_model_id='debug-multi-person-model' AND aspect='values'");
     await database.pool.query("INSERT INTO person_topic_clusters(observer_agent_id,subject_id,cluster_id,size) VALUES ('debug-agent','user-main','debug-cluster',1) ON CONFLICT (observer_agent_id,subject_id,cluster_id) DO NOTHING");
     await database.pool.query("INSERT INTO concerns(id,agent_id,focus,motive_kinds,status) VALUES ('debug-concern','debug-agent','展示の比較','[\"curiosity\"]','active')");
     await database.pool.query("INSERT INTO concern_activities(id,concern_id,kind,direction,occurred_at) VALUES ('debug-keep-activity','debug-concern','reviewed','keep',$1)", [at]);
@@ -82,9 +85,17 @@ describeDatabase("Debug UI repository", () => {
     expect(overview?.personBasicKnowledge).toContainEqual(expect.objectContaining({
       evidenceMemories: expect.arrayContaining([expect.objectContaining({ evidenceEventIds: expect.anything() })])
     }));
-    expect((overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships).toContainEqual(expect.objectContaining({ subjectId: "user-main" }));
-    const relationships = (overview?.state as { relationships?: { subjectId: string }[] } | undefined)?.relationships ?? [];
-    expect(relationships.filter(({ subjectId }) => subjectId === "debug-multi")).toHaveLength(1);
+    const relationships = (overview?.state as { relationships?: { subjectId: string; version: number; aspects: { aspect: string; summary: string; evidenceEventIds: string[] }[]; description?: string }[] } | undefined)?.relationships ?? [];
+    const userModel = relationships.find(({ subjectId }) => subjectId === "user-main");
+    expect(userModel).toMatchObject({ subjectId: "user-main", version: 1, aspects: [expect.objectContaining({ aspect: "character", summary: "落ち着いて判断する", evidenceEventIds: ["debug-character-event"] })] });
+    expect(userModel).not.toHaveProperty("description");
+    const multiModels = relationships.filter(({ subjectId }) => subjectId === "debug-multi");
+    expect(multiModels).toHaveLength(1);
+    expect(multiModels[0]?.aspects.map(({ aspect }) => aspect)).toEqual(["character", "values"]);
+    expect(multiModels[0]?.aspects.find(({ aspect }) => aspect === "values")?.evidenceEventIds).toEqual(["debug-multi-values-event"]);
+    expect(multiModels[0]?.aspects.find(({ aspect }) => aspect === "character")?.evidenceEventIds).toEqual([]);
+    expect(relationships.map(({ subjectId }) => subjectId)).not.toContain("debug-no-model");
+    expect(relationships.map(({ subjectId }) => subjectId)).not.toContain("debug-aspectless");
   });
 
   it("NFR-12: exposes current active/residual Emotion episodes in the state overview", async () => {
