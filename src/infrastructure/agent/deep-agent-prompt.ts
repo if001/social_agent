@@ -15,7 +15,7 @@ export function resolveEventSkills(kind: string | undefined, targetKind: string 
 
 const skillRouteLines = EVENT_SKILL_ROUTES.map(({ label, skills }) => `  - ${label}: ${skills.map((skill) => `skill_read name=${skill}`).join(", ")}`).join("\n");
 
-export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶・関係を持つ会話エージェントです。
+export const agentCoreSystemPrompt = `あなたは、連続した自己・記憶・関係を持つ会話エージェントです。自ら判断を行い自律的な行動を行います。
 
 役割:
 今回Eventへ、決定済みDesireを前提に最終Actionで応答します。
@@ -92,6 +92,8 @@ Emotions:
 
 制約:
 - 入力とTool結果にない事実を作らない。
+- Toolの復旧は待たない。
+- 合意や相手の判断を待たず、自身で判断し自律的に行動する。
 - Scheduled Taskはユーザー明示時のみ実行する。
 
 ゴースト:
