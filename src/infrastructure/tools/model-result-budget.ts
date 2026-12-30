@@ -24,6 +24,7 @@ export function truncationSignalCharacters(originalCharacters: number): number {
 /** Shared per-Run budget for the model-facing success results of MCP and RSS/Atom Tools. */
 export class ModelResultBudget {
   readonly #used = new Map<string, number>();
+  readonly #tails = new Map<string, Promise<void>>();
   readonly #runLimit: number;
 
   constructor(runLimit: number) {
@@ -33,6 +34,21 @@ export class ModelResultBudget {
 
   remaining(runId: string): number {
     return Math.max(0, this.#runLimit - (this.#used.get(runId) ?? 0));
+  }
+
+  /** Serialize capacity checks with the fetch and the final budget charge for one Run. */
+  async exclusive<T>(runId: string, work: () => T | Promise<T>): Promise<T> {
+    const previous = this.#tails.get(runId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const tail = previous.then(() => gate);
+    this.#tails.set(runId, tail);
+    await previous;
+    try { return await work(); }
+    finally {
+      release();
+      if (this.#tails.get(runId) === tail) this.#tails.delete(runId);
+    }
   }
 
   take(runId: string, text: string, callLimit: number): BoundedModelText {

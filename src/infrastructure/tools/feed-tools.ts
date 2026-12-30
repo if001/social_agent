@@ -391,11 +391,11 @@ export function createFeedTools(options: FeedToolOptions): readonly RegisteredTo
     schema: z.object({}).strict(),
     resultPolicy: { kind: "standard", modelView: (value: unknown) => modelView(value) },
     experienceEvidence: false,
-    execute: (_input, context) => {
+    execute: (_input, context) => resultBudget.exclusive(context.runId, () => {
       assertModelResultCapacity(resultBudget, context.runId, maxModelResultCharacters, JSON.stringify([...allowed.entries()]).length * 2 + 4096);
       const sources = [...allowed.entries()].map(([url]) => ({ url, ...(titles.has(url) ? { title: titles.get(url) } : {}) }));
-      return Promise.resolve({ ok: true, value: toolResult({ sources }, context.runId) });
-    }
+      return { ok: true, value: toolResult({ sources }, context.runId) };
+    })
   };
   const read: RegisteredTool<z.infer<typeof FeedReadInput>> = {
     name: "feed_read",
@@ -403,24 +403,26 @@ export function createFeedTools(options: FeedToolOptions): readonly RegisteredTo
     schema: FeedReadInput,
     resultPolicy: { kind: "standard", modelView: (value: unknown) => modelView(value) },
     experienceEvidence: true,
-    execute: async (input, context, signal) => {
+    execute: (input, context, signal) => {
       const source = allowed.get(normalizeFeedUrl(input.url).href);
       if (source === undefined) throw new DomainError("VALIDATION", "RSS feed URL is not configured; use feed_list and pass a configured URL");
-      assertModelResultCapacity(resultBudget, context.runId, maxModelResultCharacters, options.maxResponseBytes * 2 + 4096);
-      const combined = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-      try {
-        const loaded = await loadFeed(source, transport, combined, options.maxResponseBytes);
-        const parsed = parseFeedDocument(loaded.body, loaded.finalUrl.href, input.limit);
-        if (parsed.title !== undefined) titles.set(source.href, parsed.title);
-        const raw = { feed: { url: source.href, ...(loaded.finalUrl.href === source.href ? {} : { resolvedUrl: loaded.finalUrl.href }), ...(parsed.title === undefined ? {} : { title: parsed.title }) }, fetchedAt: now().toISOString(), items: parsed.items };
-        return { ok: true, value: toolResult(raw, context.runId) };
-      } catch (error) {
-        if (error instanceof DomainError) {
-          if (error.code !== "VALIDATION") logger.log("warn", "feed.read_failed", { feedUrl: source.href, errorCode: error.code });
-          throw error;
+      return resultBudget.exclusive(context.runId, async () => {
+        assertModelResultCapacity(resultBudget, context.runId, maxModelResultCharacters, options.maxResponseBytes * 2 + 4096);
+        const combined = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+        try {
+          const loaded = await loadFeed(source, transport, combined, options.maxResponseBytes);
+          const parsed = parseFeedDocument(loaded.body, loaded.finalUrl.href, input.limit);
+          if (parsed.title !== undefined) titles.set(source.href, parsed.title);
+          const raw = { feed: { url: source.href, ...(loaded.finalUrl.href === source.href ? {} : { resolvedUrl: loaded.finalUrl.href }), ...(parsed.title === undefined ? {} : { title: parsed.title }) }, fetchedAt: now().toISOString(), items: parsed.items };
+          return { ok: true, value: toolResult(raw, context.runId) };
+        } catch (error) {
+          if (error instanceof DomainError) {
+            if (error.code !== "VALIDATION") logger.log("warn", "feed.read_failed", { feedUrl: source.href, errorCode: error.code });
+            throw error;
+          }
+          throw new DomainError("EXTERNAL", "Feed read failed", { cause: error });
         }
-        throw new DomainError("EXTERNAL", "Feed read failed", { cause: error });
-      }
+      });
     }
   };
   return [list, read];

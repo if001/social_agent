@@ -353,4 +353,27 @@ describe("MCP configuration", () => {
     expect(mcpCalls).toBe(0);
   });
 
+
+  it("FR-37: serializes concurrent same-Run MCP calls so the shared budget is consumed only after the first fetch", async () => {
+    let mcpCalls = 0;
+    const fetcher: McpFetch = async (_input, init) => {
+      const request = rpcBody(init);
+      if (request.method === "initialize") return initializeResponse(request.id);
+      if (request.method === "notifications/initialized") return new Response(null, { status: 202 });
+      if (request.method === "tools/list") return jsonResponse({ jsonrpc: "2.0", id: request.id, result: { tools: [searchTool] } });
+      if (request.method === "tools/call") { mcpCalls += 1; await new Promise((resolve) => setTimeout(resolve, 20)); return jsonResponse({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: "x".repeat(500) }] } }); }
+      throw new Error("unexpected");
+    };
+    const registry = new ToolRegistry(await createMcpTools(settings([server({ allowedTools: [allowed(searchTool)], maxModelResultCharacters: 100 })]), { fetcher, resultBudget: new ModelResultBudget(100) }));
+    const name = mcpToolAlias("stub", "search"); const signal = new AbortController().signal;
+    const results = await Promise.allSettled([
+      registry.execute(name, { q: "one" }, { agentId: "a", runId: "concurrent-mcp", idempotencyKey: "one" }, signal),
+      registry.execute(name, { q: "two" }, { agentId: "a", runId: "concurrent-mcp", idempotencyKey: "two" }, signal)
+    ]);
+    expect(mcpCalls).toBe(1);
+    expect(results[0].status).toBe("fulfilled");
+    expect(results[1].status).toBe("rejected");
+    if (results[1].status === "rejected") expect(results[1].reason).toMatchObject({ code: "LIMIT_EXCEEDED" });
+  });
+
 });

@@ -117,4 +117,20 @@ describe("RSS/Atom feed tools", () => {
     expect(transportCalls).toBe(0);
   });
 
+
+  it("FR-37: serializes concurrent same-Run feeds so both cannot pass budget preflight before the first fetch consumes it", async () => {
+    let transportCalls = 0;
+    const transport: FeedTransport = async () => { transportCalls += 1; await new Promise((resolve) => setTimeout(resolve, 20)); return { status: 200, body: rss2 }; };
+    const registry = new ToolRegistry(createFeedTools({ feedUrls: [feedUrl], maxResponseBytes: 10_000, transport, maxModelResultCharacters: 100, resultBudget: new ModelResultBudget(100) }));
+    const signal = new AbortController().signal;
+    const results = await Promise.allSettled([
+      registry.execute("feed_read", { url: feedUrl, limit: 2 }, { agentId: "a", runId: "concurrent-run", idempotencyKey: "one" }, signal),
+      registry.execute("feed_read", { url: feedUrl, limit: 2 }, { agentId: "a", runId: "concurrent-run", idempotencyKey: "two" }, signal)
+    ]);
+    expect(transportCalls).toBe(1);
+    expect(results[0].status).toBe("fulfilled");
+    expect(results[1].status).toBe("rejected");
+    if (results[1].status === "rejected") expect(results[1].reason).toMatchObject({ code: "LIMIT_EXCEEDED" });
+  });
+
 });

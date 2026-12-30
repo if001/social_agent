@@ -238,7 +238,7 @@ export async function createMcpTools(settings: McpSettings, options: McpToolOpti
       schema,
       resultPolicy,
       experienceEvidence: allowed.experienceEvidence,
-      execute: async (input, context, signal) => {
+      execute: (input, context, signal) => resultBudget.exclusive(context.runId, async () => {
         assertModelResultCapacity(resultBudget, context.runId, resultCharacterLimit, server.maxResponseBytes * 2 + 4096);
         const runCounts = serverCallCounts.get(context.runId) ?? new Map<string, number>();
         const used = runCounts.get(server.id) ?? 0;
@@ -249,7 +249,7 @@ export async function createMcpTools(settings: McpSettings, options: McpToolOpti
         const token = server.authorizationToken;
         const cleaned = redactValue({ content: response.text, ...(response.structuredContent === undefined ? {} : { structuredContent: response.structuredContent }) }, token);
         return { ok: true, value: boundToolResult(cleaned, context.runId, resultCharacterLimit, resultBudget) };
-      }
+      })
     };
     return registered;
   });
