@@ -163,6 +163,8 @@ G3とMainAgentのConversation Memory・Background Experienceの検索は`retriev
 
 完全なTool入出力は監査記録に保存する。モデルへ再提示するTool結果は`ToolResultDestination`に応じて共通projectorで投影し、通常の会話履歴の再提示は`conversation-history`、修復・回復の証拠とExperience Integrationの事実根拠は`recent-experience`投影を使う。再判断に必要な識別子、URL、path、query、件数、状態などのsignalだけを渡し、本文fieldは文字数、短いpreview、hashへ変換して、巨大な本文を次のmodel入力へ戻さない。Tool固有projectorがある場合はそれを優先する。同一Tool入力の反復判定にも同じ投影を使うため、本文をContextへ戻さず反復を検出できる。
 
+MCP Serverの許可された読み取りToolと、設定済みRSS/Atom購読先の読み取りは、同じToolRegistryの境界へ接続する。接続設定、allowlist、認証、結果投影、失敗時の扱いは[外部読み取りTool接続の詳細設計](detailed-design/external-tool-connections.md)を参照する。
+
 ## Event-driven autonomyとReflection
 
 常時思考loopは持たない。Schedulerは`idle`、`concern-formation`、`reflection`および明示的Scheduled TaskをEventとして発火し、lease付きでclaimする。新しいMemoryはAgentごとにcoalesceされた永続`concern-due` signalを発行し、Schedulerがそれをclaimして内部Eventを起動する。`memory-update`はG1/G2/Reflectionと、G3のMemoryIntentを採否したMainAgent、`prediction-g3`はG1/G2、`prediction-g3-result`はG3完了後のRuntimeが発生させるinternal Eventであり、Schedulerの自律Eventとは分ける。Scheduled TaskのTool descriptionはToolの用途、入力schemaは各fieldへ保存する内容、scheduled-task skillは期限到来後の共通実行規則をそれぞれ記述し、実行規則を`instruction`へ複製しない。`idle`の次回時刻はActionに依存せず、`autonomyReviewIntervalMs`で再開する。夜間のidle抑制は`AUTONOMY_IDLE_QUIET_HOURS`と`AUTONOMY_IDLE_QUIET_TIME_ZONE`で設定し、抑制中は次の許可時刻へ再スケジュールする。`idle`などの自律Eventは通常Agent Loopへ入る。Concernごとの時刻scheduleと成功後の自動再予約は持たない。Schedulerは`idle` Eventごとに探索候補を渡さない。Concern作成で`exploration-domain` policyが選ばれたときだけ、`config/exploration-domains.yaml`からランダムな最大8件を候補として渡す。通常Agent Coreは`concern_get` Toolで現在のactive Concernを取得し、Concern一覧からFocusを選択しない。新Concernの形成は`ConcernLifecycle.create`だけが担い、永続的な探索modeとcursorは持たない。モードの成功・失敗による巡回状態も保存しない。

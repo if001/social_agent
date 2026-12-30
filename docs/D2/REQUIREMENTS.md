@@ -246,6 +246,9 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - FR-116：因果・所有権・状態遷移・version・idempotency・retryを辿るIDと状態は監査に残す。一方、更新理由だけの自由文、更新前後JSON、LLM intentの複写はMemory Mutation、Concern Activity、State Changeの正本に保存しない。（D-06）
 - FR-37：完全なTool入出力は監査用に保持し、モデルへ再提示するTool結果は`ToolResultDestination`に応じて共通projectorで投影する。通常の会話履歴の再提示は`conversation-history`投影、修復・回復の証拠とExperience Integrationの事実根拠は`recent-experience`投影を使い、Tool固有の要約または識別子・状態・件数と本文のpreview/hashだけを渡す。Experience Integrationへは同じToolRegistryの共通投影を通した、外部・ファイル読取りなどEventの事実根拠になり得る成功結果を最大6件だけ渡す。`self_get`、`skill_read`、Concern / Memory / Relationshipの文脈取得、失敗結果など、Coreの判断材料に過ぎない結果は渡さない。（OV-10, OV-16、追加：保存形式は実装判断）
 - FR-38：Tool成否と通知判断の整合性をRuntimeで結合しない。（OV-17）
+- FR-132：Runtimeは設定で登録したHTTPSのMCP Serverへ接続し、Serverが公開するToolのうち明示的に許可・承認した読み取り専用Toolだけを既存のToolRegistryへ登録する。サーバー固有の実装を追加せず、設定でServerとToolを追加できる。認証情報は環境変数から実行時に読み込み、設定・log・監査へ値やAuthorization headerを出さない。接続・認証・Tool一覧取得の失敗はそのServerのToolだけを利用不可にし、Agentの通常起動・Runを停止させない。MCP Toolも通常Toolと同じ入力検証、権限、call budget、timeout、中断、冪等性、結果投影、Experience Integration、監査保存に従う。MCPのprompt/resourceの自動投入、sampling、elicitation、roots公開、write Toolは初期実装で扱わない。（OV-16, D-08, D-09、追加：Agentの自律探索に外部の読み取り能力を追加するため）
+- FR-133：Runtimeは環境設定で指定された公開RSS/Atomフィードの購読先を、一覧取得と項目読み取りの読み取り専用Toolで扱える。購読先は設定変更で追加でき、設定済みURLだけを取得する。記事本文の取得・保存は既存Web Toolに委ねる。取得結果を毎ターン自動的にAgent入力へ入れず、購読処理やフィード取得だけを契機にEvent・Memoryを自動作成しない。Tool結果としての既存Experience Integrationの証拠経路は妨げない。初期設定にはHacker Newsとはてなブックマークを含む。（OV-16, D-08、追加：Agentが設定済みの外部情報源から自律的に新着・偶然の出会いを得るため）
+
 
 ## R7. Event-driven autonomyとReflection
 
@@ -364,6 +367,9 @@ Schema適合を人格らしさの成功条件にしない。pair比較または�
 - AC-38：Conversation TreeのCT-1〜CT-11をUnit / Integration / System testで確認する。（FR-125, FR-126, NFR-12）
 - AC-39：Concern作成のsaved-article policyが保存済みWeb記事をseedとして使い、記事のsnapshotを保存し、記事なし・検索失敗時は別seedへfallbackせず作成しないことをUnit / Integration testで確認する。（FR-131）
 - AC-40：Concern作成policyがdeepen / memory / saved-article / exploration-domainの4つで排他であり、deepenだけがparent Concernをseedにし、共通Contextと選択したpolicyのseed ContextだけがgenerateWithPolicyへ渡され、他のseed Contextは渡されないことをUnit / Integration testで確認する。（FR-122）
+
+- AC-41：MCP Clientが設定allowlist外のToolを公開・実行せず、承認したTool説明・schemaだけを登録し、入力検証、timeout、中断、call上限、実行記録、結果投影、Experience Integrationの既存Tool契約へ従うこと、Serverの接続・認証・応答異常がAgentの起動・Runを停止させないこと、MCPのprompt/resource/sampling/elicitation/rootsを使わないことをUnit / Contract / Integration testで確認する。（FR-132）
+- AC-42：設定したRSS/Atom購読先を一覧・取得でき、Hacker Newsとはてなブックマークが初期設定に含まれ、購読先の追加が設定だけででき、設定外URL・クロスオリジンredirect・不正XMLを拒否し、フィード取得だけを契機にAgent入力やEventが自動作成されず、通常のTool結果Experience Integrationの契約は維持され、既存Web Toolの役割を置き換えないことをUnit / Integration testで確認する。（FR-133）
 - AC-3：隔離PostgreSQLを使うproduction-like E2EはUIに依存せずContext、Tool binding、commit、Outbox配送まで通ることを確認する。（FR-2, FR-4, NFR-8, NFR-9）
 - AC-4：人格・状態差が行動差を生むという概念上の主張は、自動test合格だけでは完了としない。同一ObservationでSelf、感情Episode、Concern、Relationship、Memoryだけを変えた反復paired live evaluationと保存artifactで評価する。（OV-03, OV-13, OV-14, D-10, D-34, FR-3, FR-41）
 - AC-5：Event種別とinteractionに応じたTool公開と実行拒否を自動testで確認する。Concern一覧・本文・履歴Toolと`concern_propose`がRegistryに存在せず、`concern_due_focus`はconcern-due以外で公開・実行されないことを確認する。（FR-33, FR-90）
