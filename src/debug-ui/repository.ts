@@ -1,6 +1,5 @@
 import type { QueryResultRow } from "pg";
 import { computePersonKnowingProfile } from "../application/person-knowing-profile.js";
-import { describePersonModel } from "../application/other-person-model.js";
 import { PersonBasicFieldSchema, PersonBasicStatusSchema, PersonModelAspectRecordSchema, PersonModelViewSchema } from "../domain/contracts.js";
 import type { RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import { concernLifecycleHealth } from "./concern-lifecycle-health.js";
@@ -282,11 +281,12 @@ export class DebugUiRepository {
     const profileSubjects = [...new Set([...personModelRows.map((row) => String(row.subjectId)), ...personBasicKnowledge.map((row) => String(row.subjectId)), ...profileClusterRows.map((row) => String(row.subjectId))])];
     const selfModelRows = personModelRows.filter((row) => String(row.subjectId) === agentId);
     const relationshipViews = [...new Set(personModelRows.map((row) => String(row.subjectId)).filter((subjectId) => subjectId !== agentId))].flatMap((subjectId) => {
-      const aspects = personModelRows.filter((candidate) => String(candidate.subjectId) === subjectId).flatMap((candidate) => {
+      const modelRows = personModelRows.filter((candidate) => String(candidate.subjectId) === subjectId);
+      const aspects = modelRows.flatMap((candidate) => {
         const parsed = PersonModelAspectRecordSchema.safeParse({ aspect: candidate.aspect, summary: candidate.summary, updatedAt: candidate.updatedAt === null ? new Date(0).toISOString() : candidate.updatedAt instanceof Date ? candidate.updatedAt.toISOString() : String(candidate.updatedAt), ...(candidate.sourceKind === null ? {} : { sourceKind: candidate.sourceKind }), evidenceMemoryIds: Array.isArray(candidate.evidenceMemoryIds) ? candidate.evidenceMemoryIds : [], evidenceEventIds: Array.isArray(candidate.evidenceEventIds) ? candidate.evidenceEventIds : [], ...(candidate.sourceReflectionId === null ? {} : { sourceReflectionId: candidate.sourceReflectionId }) });
         return parsed.success ? [parsed.data] : [];
       });
-      return aspects.length === 0 ? [] : [{ subjectId, description: describePersonModel({ aspects }), evidenceEventIds: [...new Set(aspects.flatMap(({ evidenceEventIds }) => evidenceEventIds))] }];
+      return aspects.length === 0 ? [] : [{ subjectId, version: Number(modelRows[0]?.version ?? 0), aspects }];
     });
     const selfAspects = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), String(row.summary)]));
     const selfProvenance = Object.fromEntries(selfModelRows.map((row) => [String(row.aspect), { sourceKind: row.sourceKind ?? null, sourceReflectionId: row.sourceReflectionId ?? null, evidenceEventIds: Array.isArray(row.evidenceEventIds) ? row.evidenceEventIds : [] }]));

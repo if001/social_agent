@@ -9,6 +9,7 @@ import { concernLifecycleHealth } from "../../src/debug-ui/concern-lifecycle-hea
 import { conversationSummary, conversationTree, conversationTreeSummary } from "../../src/debug-ui/conversation-view.js";
 import { debugPage } from "../../src/debug-ui/page.js";
 import { eventCommitView, eventDecisionView, eventPostProcessView, eventSpeakerView } from "../../src/debug-ui/event-view.js";
+import { personModelFieldHtml, relationshipFieldsHtml } from "../../src/debug-ui/person-model-view.js";
 
 async function request(server: Server, url: string): Promise<{ readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }> {
   return new Promise((resolve) => {
@@ -20,6 +21,12 @@ async function request(server: Server, url: string): Promise<{ readonly status: 
     server.emit("request", { method: "GET", url } as IncomingMessage, response);
   });
 }
+
+const testEscapeHtml = (value: unknown): string => {
+  if (typeof value === "string") return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "—";
+};
 
 describe("Agent Debug UI", () => {
   it("FR-90, FR-94: presents active/inactive Conversation state without Goal/mode", () => {
@@ -69,6 +76,33 @@ describe("Agent Debug UI", () => {
     expect(debugPage).toContain("recordLinks");
     expect(debugPage).toContain("record.runId");
     expect(debugPage).toContain("Conversation root");
+  });
+
+  it("NFR-12: renders Relationship aspects as subject-scoped fields with aspect-specific evidence", () => {
+    const kvHtml = (label: string, value: string) => `<div data-field="${label}">${value}</div>`;
+    const evidenceLinks = (ids: unknown) => Array.isArray(ids) && ids.length > 0 ? ` <a data-evidence>${ids.join(",")}</a>` : "";
+    const html = relationshipFieldsHtml([
+      { subjectId: "user-main", version: 2, aspects: [{ aspect: "character", summary: "<慎重>", evidenceEventIds: ["event-char"] }, { aspect: "stance", summary: "まず確かめる", evidenceEventIds: ["event-stance"] }] },
+      { subjectId: "shiro", version: 1, aspects: [{ aspect: "values", summary: "仲間を大切にする", evidenceEventIds: [] }] }
+    ], kvHtml, testEscapeHtml, evidenceLinks);
+    expect(html).toContain("user-main");
+    expect(html).toContain("version 2");
+    expect(html).toContain('<div data-field="character">&lt;慎重&gt; <a data-evidence>event-char</a></div>');
+    expect(html).toContain('<div data-field="stance">まず確かめる <a data-evidence>event-stance</a></div>');
+    expect(html).toContain("shiro");
+    expect(html).toContain('<div data-field="values">仲間を大切にする</div>');
+    expect(html).not.toContain("description");
+    expect(relationshipFieldsHtml([], kvHtml, testEscapeHtml, evidenceLinks)).toBe("");
+  });
+
+  it("NFR-12: uses the same person-model field helper for Self and Relationship", () => {
+    const pageSource = readFileSync(resolve(process.cwd(), "src/debug-ui/page.ts"), "utf8");
+    expect(pageSource).toContain("const proven=(field,value)=>personModelFieldHtml(");
+    expect(pageSource).toContain("relationshipFieldsHtml(state.relationships||[]");
+    expect(pageSource).not.toContain("<th>description</th>");
+    expect(pageSource).toContain("hpanel('Relationship',relationshipHtml||empty('Relationship なし')");
+    expect(pageSource).toContain("snapshot.otherPersonModels||[]");
+    expect(personModelFieldHtml({ aspect: "character", summary: "<慎重>", evidenceEventIds: ["event-char"] }, (label, value) => `<div data-field="${label}">${value}</div>`, testEscapeHtml, (ids) => Array.isArray(ids) ? ` <a>${ids.join(",")}</a>` : "")).toBe('<div data-field="character">&lt;慎重&gt; <a>event-char</a></div>');
   });
 
   it("NFR-12: generates a syntactically valid client script", () => {

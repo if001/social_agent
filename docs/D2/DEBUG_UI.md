@@ -101,7 +101,7 @@ PostgreSQL (app schema)
 
 - Metrics: `/api/agents/:agentId/metrics?days=`のresponseへ、同長の前期間の`previous`を追加した
 - Event詳細: Event traceへ、同じcorrelationのEvent、causationでつながるEvent、派生Event、同じConversationのEventを`relatedEvents`として追加した
-- State: self person modelの`selfProvenance`、Relationshipの`evidenceEventIds`、PersonBasicKnowledgeのevidence Memoryごとの`evidenceEventIds`を追加した
+- State: self person modelの`selfProvenance`、Relationshipのsubjectごとの`aspects`（aspect、summary、aspectごとの`evidenceEventIds`）、PersonBasicKnowledgeのevidence Memoryごとの`evidenceEventIds`を追加した
 - 要確認: 失敗Event / Run、保存断面なし、trace gap、Experience Integration失敗、配送失敗を集める`/api/agents/:agentId/findings`を追加した
 - Peer Initiation Gateの判断は監査記録を保存していないため、まだ表示しない
 
@@ -318,7 +318,7 @@ Event → Gate: engage → Desire: verify / 確かめる → Action: respond →
   - 注意候補（kind、label、score、reason）
   - 人物知識プロファイル（basic / breadth / depth / model）
   - Self（character、values、communicationStyle、boundaries）
-  - Relationship（description）。関係知識の表示用分類`relationshipKnowledge`（limited / known）は、人物知識プロファイルからUIが導出するもので、保存された入力ではない
+  - Relationship（subjectごとのperson_model aspect）。関係知識の表示用分類`relationshipKnowledge`（limited / known）は、人物知識プロファイルからUIが導出するもので、保存された入力ではない
   - 感情Episodeの作動集合（件数と、最大5件の代表）
   - PredictionContext。direct messageではDesire Selectorの前に応答前G1/G2とpre-response G3を実行し、その結果も含む。前回の予測・評価・G3結果も参照する
 - **判断**:
@@ -538,7 +538,12 @@ Event詳細の下部に「関連Event」を置く。
 
 - **active Concern** — activeなConcernのfocus、status、そのConcernのreviewed keep件数
 - **Emotion** — emotion、status、intensity、target（targetKind: targetLabel）、causeLabel、sourceKinds、origin、updatedAt
-- **Relationship** — subjectId、description
+- **Relationship** — subjectごとにperson_modelのaspectを表示する
+  - `subjectId`と`version`を見出しにする
+  - subjectに存在する`character`、`values`、`communicationStyle`、`boundaries`、`stance`を、field名とsummaryの組で表示する
+  - 根拠がある場合は、aspectごとの`evidenceEventIds`から変化元Eventへのリンクをsummaryの横に置く
+  - aspectを一つの`description`へ連結して表示しない。`description`はモデル向けの派生viewとして扱い、State画面の正本表示には使わない
+  - aspectを持たないsubjectはRelationshipパネルに表示しない
 - **Reflection** — 最新10件の作成時刻、status、failureReason。詳細は全Reflection
 - **Reflector attempts** — 件数。詳細は全attempt
 - **Memory batch** — 件数。詳細は全batch
@@ -707,7 +712,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
 - Timelineのcompact / all、検索、期間、異常のみ、異常の短い理由、Conversation列、URL state
 - 要確認ビュー、Compareビュー、関連Eventパネル
 - Metricsの前期間比較、定義・分母、Timelineへの絞り込みリンク
-- Stateの変化元Event参照、スレッド見出しのcounter / cooldown、検索・折りたたみ
+- Stateの変化元Event参照、Relationshipのsubject・aspect別表示、スレッド見出しのcounter / cooldown、検索・折りたたみ
 - 未実行・対象外・記録なしの区別、主な日本語ラベル、用語ヘルプ
 - Tool実行とStateのReflection / Reflector attemptsから、raw Tool input / outputを除いた表示
 
@@ -731,7 +736,7 @@ Concern activityは「選ばれたConcernの一覧」ではない。`focused`は
   - Tool / Reflectionのraw I/O非表示
 - `tests/unit/debug-ui-person-knowing-profile.test.ts` / `tests/integration/debug-ui-repository.test.ts`
   - PersonKnowingProfileの表示とrepositoryの読取り契約
-  - 前期間metrics、関連Event、State provenance、Findings
+  - 前期間metrics、関連Event、State provenance、Relationshipのaspect表示、Findings
 - `tests/unit/conversation-tree.test.ts` / `tests/integration/conversation-tree.test.ts` / `tests/integration/conversation-normal-message.test.ts`
   - Conversation TreeのCT-1〜CT-11
   - message_relations / conversation_messages / message_processingのjoin
